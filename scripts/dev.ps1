@@ -26,9 +26,10 @@ try {
     Invoke-Passo $raiz 'criando o bucket dos comprovantes' { docker compose run --rm s3-init }
 
     # 2. A API aponta para o compose quando DATABASE_URL ainda não está definida.
-    #    O compose lê o .env da raiz sozinho; o PowerShell não. Por isso perguntamos
-    #    ao compose qual porta ele publicou para o Postgres (POSTGRES_PORT no .env
-    #    pode não ser 5432, por exemplo quando há um PostgreSQL nativo na 5432).
+    #    O compose lê o .env da raiz sozinho; o PowerShell não. Por isso pegamos do
+    #    compose a porta publicada (POSTGRES_PORT no .env pode não ser 5432, por
+    #    exemplo quando há um PostgreSQL nativo na 5432) e a configuração já
+    #    resolvida do serviço (usuário, senha e banco), sem ler o .env diretamente.
     if ([string]::IsNullOrEmpty($env:DATABASE_URL)) {
         Push-Location $raiz
         try {
@@ -37,23 +38,41 @@ try {
                 throw 'não foi possível descobrir a porta publicada do PostgreSQL (docker compose port postgres 5432)'
             }
             $porta = ($saidaPorta[0] -split ':')[-1].Trim()
+
+            $saidaConfig = @(& docker compose config --format json)
+            if ($LASTEXITCODE -ne 0 -or $saidaConfig.Count -eq 0) {
+                throw 'não foi possível ler a configuração do PostgreSQL (docker compose config --format json)'
+            }
+            try {
+                $configCompose = ($saidaConfig -join "`n") | ConvertFrom-Json
+            } catch {
+                throw 'não foi possível interpretar a configuração do PostgreSQL (docker compose config --format json)'
+            }
+            $ambientePostgres = $configCompose.services.postgres.environment
         } finally {
             Pop-Location
         }
         if ($porta -notmatch '^\d+$') {
             throw "o compose devolveu uma porta inválida para o PostgreSQL: $($saidaPorta[0])"
         }
+        if ($null -eq $ambientePostgres) {
+            throw 'o compose não devolveu a configuração do serviço postgres'
+        }
 
-        $usuario = if ($env:POSTGRES_USER) { $env:POSTGRES_USER } else { 'siena' }
-        $senha = if ($env:POSTGRES_PASSWORD) { $env:POSTGRES_PASSWORD } else { 'siena' }
-        $banco = if ($env:POSTGRES_DB) { $env:POSTGRES_DB } else { 'siena' }
-        $env:DATABASE_URL = "postgres://${usuario}:${senha}@localhost:${porta}/${banco}?sslmode=disable"
+        $usuario = $ambientePostgres.POSTGRES_USER
+        $senha = $ambientePostgres.POSTGRES_PASSWORD
+        $banco = $ambientePostgres.POSTGRES_DB
+        if ([string]::IsNullOrEmpty($usuario) -or [string]::IsNullOrEmpty($senha) -or [string]::IsNullOrEmpty($banco)) {
+            throw 'o compose não definiu POSTGRES_USER, POSTGRES_PASSWORD ou POSTGRES_DB para o serviço postgres'
+        }
+        $env:DATABASE_URL = "postgres://$([uri]::EscapeDataString($usuario)):$([uri]::EscapeDataString($senha))@localhost:${porta}/$([uri]::EscapeDataString($banco))?sslmode=disable"
         Write-Host "==> [dev] DATABASE_URL definida para o compose (porta $porta)" -ForegroundColor Cyan
     }
 
     # 3. Compila a API uma vez: `go run` deixa um processo filho que sobrevive ao
-    #    encerramento e mantém a porta 8080 ocupada.
-    $exeApi = Join-Path ([System.IO.Path]::GetTempPath()) 'siena-api.exe'
+    #    encerramento e mantém a porta 8080 ocupada. O nome leva o PID para não
+    #    colidir com um siena-api.exe de outra worktree ainda em execução.
+    $exeApi = Join-Path ([System.IO.Path]::GetTempPath()) "siena-api-$($PID).exe"
     Invoke-Passo (Join-Path $raiz 'api') 'compilando a API' { go build -o $exeApi ./cmd/api }
 
     # 4. Migrações antes de subir a API.
@@ -68,9 +87,12 @@ try {
     Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 } finally {
-    # 6. Encerra a API ao sair (Ctrl+C ou erro).
+    # 6. Encerra a API ao sair (Ctrl+C ou erro) e apaga o binário desta execução.
     if ($null -ne $procApi -and -not $procApi.HasExited) {
         Write-Host '==> [dev] encerrando a API' -ForegroundColor Cyan
         Stop-Process -Id $procApi.Id -ErrorAction SilentlyContinue
+    }
+    if ($null -ne $exeApi) {
+        Remove-Item -Path $exeApi -ErrorAction SilentlyContinue
     }
 }

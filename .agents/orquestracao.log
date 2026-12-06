@@ -47,3 +47,4 @@
 2026-12-06 | revisão r1 web 1,5,6 (precache da página offline, ícones do cache) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_de01bc1517ca | Claude
 2026-12-06 | revisão r1 sw.js: url() do CSS resolvida a partir do próprio CSS (o Next usa ../media) | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
 2026-12-06 | revisão r1 web 3,12,13 (ícones na camada base, register com catch, API_URL) | aceita | ok (scripts/validar.ps1; npm run build; ícones 18/20px no navegador) | - | 1 | ctx_3e26bd95464f | Claude
+2026-12-06 | revisão r1 API 5,7 (dev.ps1: credenciais do compose e exe por PID) | aceita | ok (scripts/validar.ps1; dev.ps1 rodado, rotas 200) | - | 1 | ctx_9dc3dfda10b2 | Claude

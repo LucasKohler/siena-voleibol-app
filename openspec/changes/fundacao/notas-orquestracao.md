@@ -35,7 +35,6 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- A LANÇAR quando abrir vaga: fix-dev.md (achados API 5 e 7, dev.ps1)
 
 ## Revisão Gemini do change (PR #1 em rascunho)
 - Rodada 1: intervalo 2c25689..3a35508 (o lote 1 já tinha 2 rodadas encerradas em 2c25689). Dividida em API+ambiente e web. Briefings em C:\Users\lucas\AppData\Local\Temp\claude\6f117091f092f3d6\3ce50b9e-f30f-4c25-800a-741f98486214\scratchpad\rev-{api,web}.md.

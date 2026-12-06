@@ -56,7 +56,7 @@ describe('Toast', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Disparar toast' }));
 
     expect(toastVisual()).toHaveClass('z-[60]', 'w-max', 'max-w-[calc(100vw-2rem)]');
-    expect(screen.getByText('Presença confirmada')).toHaveClass('whitespace-nowrap');
+    expect(screen.getByText('Presença confirmada')).toHaveClass('min-w-0');
     expect(screen.getByRole('button', { name: 'Alterar' })).toHaveClass('whitespace-nowrap');
   });
 

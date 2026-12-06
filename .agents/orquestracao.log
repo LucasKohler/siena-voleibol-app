@@ -48,3 +48,7 @@
 2026-12-06 | revisão r1 sw.js: url() do CSS resolvida a partir do próprio CSS (o Next usa ../media) | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
 2026-12-06 | revisão r1 web 3,12,13 (ícones na camada base, register com catch, API_URL) | aceita | ok (scripts/validar.ps1; npm run build; ícones 18/20px no navegador) | - | 1 | ctx_3e26bd95464f | Claude
 2026-12-06 | revisão r1 API 5,7 (dev.ps1: credenciais do compose e exe por PID) | aceita | ok (scripts/validar.ps1; dev.ps1 rodado, rotas 200) | - | 1 | ctx_9dc3dfda10b2 | Claude
+2026-12-06 | revisão r2 API: WaitForExit antes do Remove-Item no dev.ps1 | assumida | ok (parse do dev.ps1; scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão Gemini rodada 2 API | revisão | - | 1 achado (baixa), corrigido | 2 | ctx_4d8d12df5c98 | Claude
+2026-12-06 | revisão r2 web: toast longo quebra em vez de vazar (min-w-0, shrink-0) e alça do sheet shrink-0 | assumida | ok (scripts/validar.ps1; toast curto e longo medidos a 360px) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão Gemini rodada 2 web | revisão | - | 2 achados (1 média, 1 baixa), corrigidos | 2 | ctx_7637e5c59d9c | Claude

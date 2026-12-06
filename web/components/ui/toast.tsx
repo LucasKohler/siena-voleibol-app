@@ -47,12 +47,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div className="siena-toast fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] px-space-4 py-space-3 rounded-full bg-noite text-on-primary border border-on-primary/15 shadow-sheet flex items-center gap-space-2">
             <span
-              className="material-symbols-outlined text-[18px] text-sucesso"
+              className="material-symbols-outlined shrink-0 text-[18px] text-sucesso"
               aria-hidden="true"
             >
               check_circle
             </span>
-            <span className="font-label text-label-lg whitespace-nowrap">{toast.mensagem}</span>
+            <span className="min-w-0 font-label text-label-lg">{toast.mensagem}</span>
             {acao && (
               <button
                 type="button"
@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   setToast(null);
                   acao.aoAcionar();
                 }}
-                className="siena-press min-h-[32px] px-space-2 font-label text-label-lg text-on-primary whitespace-nowrap"
+                className="siena-press shrink-0 min-h-[32px] px-space-2 font-label text-label-lg text-on-primary whitespace-nowrap"
               >
                 {acao.rotulo}
               </button>

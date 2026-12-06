@@ -91,6 +91,8 @@ try {
     if ($null -ne $procApi -and -not $procApi.HasExited) {
         Write-Host '==> [dev] encerrando a API' -ForegroundColor Cyan
         Stop-Process -Id $procApi.Id -ErrorAction SilentlyContinue
+        # Espera o processo sair para o Windows liberar o executável antes do Remove-Item.
+        $null = $procApi.WaitForExit(5000)
     }
     if ($null -ne $exeApi) {
         Remove-Item -Path $exeApi -ErrorAction SilentlyContinue

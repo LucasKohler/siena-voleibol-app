@@ -1,0 +1,3 @@
+# Hindsight: bank deste repositório (eng-<repo>)
+[mcp_servers.hindsight]
+url = "http://127.0.0.1:8888/mcp/eng-siena-app/"

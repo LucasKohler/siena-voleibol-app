@@ -1,5 +1,6 @@
 # Dependências locais do siena-app: PostgreSQL 17 e SeaweedFS (S3 compatível).
-# A API e o web rodam nativos; suba só as dependências com `docker compose up -d --wait`.
+# A API e o web rodam nativos; suba as dependências com `docker compose up -d --wait postgres s3`
+# e crie o bucket com `docker compose run --rm s3-init` (veja o comentário do s3-init).
 # As credenciais abaixo são de desenvolvimento e podem vir de um .env na raiz (ignorado pelo git).
 
 services:

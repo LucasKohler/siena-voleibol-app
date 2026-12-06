@@ -27,5 +27,11 @@ Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 
 - 7.1 (dev.ps1): subir com `docker compose up -d --wait postgres s3` + `docker compose run --rm s3-init`; `up --wait` geral falha às vezes com o job já encerrado (exited 0). Já está no design D10 e no tasks 7.1; o briefing t7.1 aponta para lá.
 - 3.3 vai rodar os testes de banco de verdade (até lá eles pulam).
 
+## Revisão Gemini lote 1, rodada 1 (commit revisado a9042c6, 14 achados)
+- Corrigir (delegado): db_test/dbtest (2 altas confirmadas no PG17: version_id=0 do goose; nomes NOT NULL sintéticos com OID; status, gender, 2º up, cleanup antes do CREATE, url.Parse vaza senha) -> ctx_0244eb1a1ad9; config (senha em ?password= e DSN chave=valor, GoString) -> ctx_4e1e9ba79723; httpapi (recover após resposta iniciada e ErrAbortHandler, Unwrap, Content-Length, teste do prazo 2s literal e timeout real) -> ctx_d3c735559a4d.
+- Corrigido por mim: comentário do topo do compose apontava `up --wait` geral (correção pequena).
+- Justificado: compose `up --wait` com s3-init (design D10 já define up postgres s3 + run s3-init); readyz com pronto nil (nenhum chamador passa nil; main.go sempre passa uma função).
+- Depois das correções: 2ª rodada Gemini só em a9042c6..HEAD.
+
 ## Workers em andamento (dispatch: tarefa)
-- ctx_55d0772f331e: revisão Gemini (agy) do lote 1, rodada 1, intervalo main...a9042c6 (task_97274de9fd1e)
+- ctx_0244eb1a1ad9: revisão r1 db | ctx_4e1e9ba79723: revisão r1 config | ctx_d3c735559a4d: revisão r1 httpapi

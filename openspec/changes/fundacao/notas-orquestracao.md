@@ -31,7 +31,7 @@ Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 
 - Corrigir (delegado): db_test/dbtest (2 altas confirmadas no PG17: version_id=0 do goose; nomes NOT NULL sintéticos com OID; status, gender, 2º up, cleanup antes do CREATE, url.Parse vaza senha) -> ctx_0244eb1a1ad9; config (senha em ?password= e DSN chave=valor, GoString) -> ctx_4e1e9ba79723; httpapi (recover após resposta iniciada e ErrAbortHandler, Unwrap, Content-Length, teste do prazo 2s literal e timeout real) -> ctx_d3c735559a4d.
 - Corrigido por mim: comentário do topo do compose apontava `up --wait` geral (correção pequena).
 - Justificado: compose `up --wait` com s3-init (design D10 já define up postgres s3 + run s3-init); readyz com pronto nil (nenhum chamador passa nil; main.go sempre passa uma função).
-- Depois das correções: 2ª rodada Gemini só em a9042c6..HEAD.
+- Correções aceitas (httpapi 33b0797, config e db no commit seguinte). Depois: 2ª rodada Gemini só em a9042c6..HEAD.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_0244eb1a1ad9: revisão r1 db | ctx_4e1e9ba79723: revisão r1 config
+- nenhum (falta a 2ª rodada Gemini em a9042c6..HEAD)

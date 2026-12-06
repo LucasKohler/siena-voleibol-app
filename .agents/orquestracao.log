@@ -10,3 +10,5 @@
 2026-12-06 | revisão lote 1 (Gemini, rodada 1, main...a9042c6) | revisão | - | 14 achados: 11 delegados, 1 corrigido por mim, 2 justificados | 1 | ctx_55d0772f331e | Claude
 2026-12-06 | revisão r1: comentário do compose | assumida | ok (docker compose config) | correção pequena | 1 | - | Claude
 2026-12-06 | revisão r1: httpapi (recover, Unwrap, Content-Length, prazo 2s) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_d3c735559a4d | Claude
+2026-12-06 | revisão r1: config (senha em query/DSN, GoString) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_4e1e9ba79723 | Claude
+2026-12-06 | revisão r1: testes de banco (version 0, dump sem OID, status, gender, 2º up, cleanup) | aceita | ok (scripts/validar.ps1; testes de banco pulados até a 3.2/3.3) | - | 1 | ctx_0244eb1a1ad9 | Claude

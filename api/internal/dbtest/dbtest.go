@@ -31,7 +31,7 @@ func New(t *testing.T) string {
 
 	alvo, err := url.Parse(urlBase)
 	if err != nil {
-		t.Fatalf("interpretar SIENA_TEST_DATABASE_URL: %v", err)
+		t.Fatal("SIENA_TEST_DATABASE_URL não é uma URL válida")
 	}
 
 	ctx, cancelar := context.WithTimeout(t.Context(), 30*time.Second)
@@ -44,9 +44,6 @@ func New(t *testing.T) string {
 	defer conexao.Close(context.Background())
 
 	nome := "siena_test_" + sufixoAleatorio(t)
-	if _, err := conexao.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{nome}.Sanitize()); err != nil {
-		t.Fatalf("criar banco de teste %q: %v", nome, err)
-	}
 
 	t.Cleanup(func() {
 		ctx, cancelar := context.WithTimeout(context.Background(), 30*time.Second)
@@ -63,6 +60,10 @@ func New(t *testing.T) string {
 			t.Logf("não foi possível apagar o banco %q: %v", nome, err)
 		}
 	})
+
+	if _, err := conexao.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{nome}.Sanitize()); err != nil {
+		t.Fatalf("criar banco de teste %q: %v", nome, err)
+	}
 
 	alvo.Path = "/" + nome
 	alvo.RawPath = ""

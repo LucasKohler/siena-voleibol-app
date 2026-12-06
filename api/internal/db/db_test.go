@@ -89,6 +89,7 @@ func cenarioSegundaExecucaoDoUp(t *testing.T) {
 	subir(t, pool)
 	antes := categorias(t, pool)
 	versaoAntes := versaoAplicada(t, pool)
+	linhasAntes := linhasGoose(t, pool)
 
 	subir(t, pool)
 
@@ -98,24 +99,30 @@ func cenarioSegundaExecucaoDoUp(t *testing.T) {
 	if versaoDepois := versaoAplicada(t, pool); versaoDepois != versaoAntes {
 		t.Fatalf("versão mudou na segunda execução do up: antes = %d, depois = %d", versaoAntes, versaoDepois)
 	}
+	if linhasDepois := linhasGoose(t, pool); linhasDepois != linhasAntes {
+		t.Fatalf("goose_db_version ganhou linhas na segunda execução do up: antes = %d, depois = %d", linhasAntes, linhasDepois)
+	}
 }
 
 func cenarioStatusListaAsMigracoes(t *testing.T) {
 	pool := bancoDeTeste(t)
 	nomes := migracoesNoDisco(t)
 
+	virgem := status(t, pool)
+	for _, nome := range nomes {
+		linha := linhaDoStatus(t, virgem, nome)
+		if !linhaPendente(linha) {
+			t.Errorf("status num banco virgem não indicou a migração %q como pendente (linha %q):\n%s", nome, linha, virgem)
+		}
+	}
+
 	subir(t, pool)
 	aplicado := status(t, pool)
 	for _, nome := range nomes {
-		if !strings.Contains(aplicado, strings.ToLower(nome)) {
-			t.Errorf("status com tudo aplicado não listou a migração %q:\n%s", nome, aplicado)
+		linha := linhaDoStatus(t, aplicado, nome)
+		if linhaPendente(linha) {
+			t.Errorf("status com tudo aplicado indicou a migração %q como pendente (linha %q):\n%s", nome, linha, aplicado)
 		}
-	}
-	if strings.Contains(aplicado, "pendente") {
-		t.Errorf("status com tudo aplicado indicou pendência:\n%s", aplicado)
-	}
-	if !strings.Contains(aplicado, "aplicada") {
-		t.Errorf("status com tudo aplicado não indicou as migrações como aplicadas:\n%s", aplicado)
 	}
 
 	for range nomes {
@@ -125,13 +132,36 @@ func cenarioStatusListaAsMigracoes(t *testing.T) {
 	}
 	pendente := status(t, pool)
 	for _, nome := range nomes {
-		if !strings.Contains(pendente, strings.ToLower(nome)) {
-			t.Errorf("status sem nada aplicado não listou a migração %q:\n%s", nome, pendente)
+		linha := linhaDoStatus(t, pendente, nome)
+		if !linhaPendente(linha) {
+			t.Errorf("status sem nada aplicado não indicou a migração %q como pendente (linha %q):\n%s", nome, linha, pendente)
 		}
 	}
-	if !strings.Contains(pendente, "pendente") {
-		t.Errorf("status sem nada aplicado não indicou pendência:\n%s", pendente)
+}
+
+// linhaPendente informa se a linha do status marca a migração como pendente
+// (o goose imprime "Pending"; a saída de MigrarStatus é normalizada em minúsculas).
+func linhaPendente(linha string) bool {
+	return strings.Contains(linha, "pending") || strings.Contains(linha, "pendente")
+}
+
+// linhaDoStatus devolve a única linha da saída de MigrarStatus que cita a
+// migração nome, para conferir o estado de cada migração separadamente.
+func linhaDoStatus(t *testing.T, saida, nome string) string {
+	t.Helper()
+	alvo := strings.ToLower(nome)
+	var encontrada string
+	var vezes int
+	for _, linha := range strings.Split(saida, "\n") {
+		if strings.Contains(linha, alvo) {
+			encontrada = linha
+			vezes++
+		}
 	}
+	if vezes != 1 {
+		t.Fatalf("status citou a migração %q em %d linhas; esperado exatamente 1:\n%s", nome, vezes, saida)
+	}
+	return encontrada
 }
 
 func cenarioServidorNaoMigraAoSubir(t *testing.T) {
@@ -182,13 +212,25 @@ func cenarioNaipeENivelRestritos(t *testing.T) {
 	pool := bancoDeTeste(t)
 	subir(t, pool)
 
-	_, err := pool.Exec(t.Context(), `
+	t.Run("Nível juvenil", func(t *testing.T) {
+		_, err := pool.Exec(t.Context(), `
 INSERT INTO categories (id, name, gender, level, sort_order)
 VALUES ('masc_juvenil', 'Masculino Juvenil', 'male', 'juvenil', 5)`)
-	if err == nil {
-		t.Fatal("banco aceitou uma categoria com level 'juvenil'")
-	}
-	exigirCodigoPg(t, err, "23514")
+		if err == nil {
+			t.Fatal("banco aceitou uma categoria com level 'juvenil'")
+		}
+		exigirCodigoPg(t, err, "23514")
+	})
+
+	t.Run("Naipe misto", func(t *testing.T) {
+		_, err := pool.Exec(t.Context(), `
+INSERT INTO categories (id, name, gender, level, sort_order)
+VALUES ('genero_misto', 'Gênero Misto', 'misto', 'competition', 6)`)
+		if err == nil {
+			t.Fatal("banco aceitou uma categoria com gender 'misto'")
+		}
+		exigirCodigoPg(t, err, "23514")
+	})
 }
 
 func cenarioSessaoDaConexaoEmUTC(t *testing.T) {
@@ -271,7 +313,7 @@ func versaoAplicada(t *testing.T, pool *pgxpool.Pool) int64 {
 	err := pool.QueryRow(t.Context(), `
 SELECT coalesce(max(version_id), 0)
 FROM goose_db_version
-WHERE is_applied`).Scan(&versao)
+WHERE is_applied AND version_id > 0`).Scan(&versao)
 	if err != nil {
 		t.Fatalf("consultar a versão aplicada: %v", err)
 	}
@@ -283,7 +325,7 @@ func versoesAplicadas(t *testing.T, pool *pgxpool.Pool) []int64 {
 	linhas, err := pool.Query(t.Context(), `
 SELECT version_id
 FROM goose_db_version
-WHERE is_applied
+WHERE is_applied AND version_id > 0
 ORDER BY id`)
 	if err != nil {
 		t.Fatalf("consultar as versões aplicadas: %v", err)
@@ -304,6 +346,15 @@ ORDER BY id`)
 	return versoes
 }
 
+func linhasGoose(t *testing.T, pool *pgxpool.Pool) int {
+	t.Helper()
+	var total int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM goose_db_version`).Scan(&total); err != nil {
+		t.Fatalf("contar as linhas de goose_db_version: %v", err)
+	}
+	return total
+}
+
 func dumpEsquema(t *testing.T, pool *pgxpool.Pool) string {
 	t.Helper()
 	linhas, err := pool.Query(t.Context(), `
@@ -312,9 +363,11 @@ SELECT 'coluna ' || table_name || '.' || column_name || ' ' || data_type ||
 FROM information_schema.columns
 WHERE table_schema = 'public'
 UNION ALL
-SELECT 'constraint ' || constraint_type || ' ' || table_name || '.' || constraint_name
-FROM information_schema.table_constraints
-WHERE table_schema = 'public'
+SELECT 'constraint ' || c.contype || ' ' || c.conrelid::regclass::text || '.' || c.conname ||
+       ' ' || pg_get_constraintdef(c.oid)
+FROM pg_constraint c
+WHERE c.connamespace = 'public'::regnamespace
+  AND c.conrelid <> 0
 ORDER BY 1`)
 	if err != nil {
 		t.Fatalf("consultar o esquema: %v", err)

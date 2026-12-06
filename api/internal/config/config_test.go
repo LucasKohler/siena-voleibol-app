@@ -11,6 +11,7 @@ import (
 const (
 	senhaURL    = "senha-super-secreta"
 	databaseURL = "postgres://usuario:" + senhaURL + "@localhost:5432/siena?sslmode=disable"
+	segredo     = "segredo"
 )
 
 func TestLoad(t *testing.T) {
@@ -82,34 +83,68 @@ func TestLoad(t *testing.T) {
 }
 
 func TestConfigNaoExpoeSenha(t *testing.T) {
-	cfg, err := Load(func(nome string) string {
-		if nome == "DATABASE_URL" {
-			return databaseURL
-		}
-		return ""
-	})
-	if err != nil {
-		t.Fatalf("Load() erro inesperado: %v", err)
+	testes := []struct {
+		nome        string
+		databaseURL string
+		querer      string
+	}{
+		{
+			nome:        "Senha na user-info da URL",
+			databaseURL: "postgres://usuario:" + segredo + "@localhost:5432/siena?sslmode=disable",
+			querer:      "postgres://usuario:xxxxx@localhost:5432/siena?sslmode=disable",
+		},
+		{
+			nome:        "Senha no parâmetro password",
+			databaseURL: "postgres://usuario@localhost:5432/siena?password=" + segredo,
+			querer:      "postgres://usuario@localhost:5432/siena?password=xxxxx",
+		},
+		{
+			nome:        "Senha em DSN chave=valor",
+			databaseURL: "host=localhost user=usuario password=" + segredo + " dbname=siena",
+			querer:      "host=localhost user=usuario password=xxxxx dbname=siena",
+		},
+		{
+			nome:        "Senha entre aspas em DSN chave=valor",
+			databaseURL: "host=localhost user=usuario password='" + segredo + "' dbname=siena",
+			querer:      "host=localhost user=usuario password='xxxxx' dbname=siena",
+		},
 	}
 
-	saidas := []string{
-		fmt.Sprintf("%v", cfg),
-		fmt.Sprintf("%+v", cfg),
-		fmt.Sprintf("%s", cfg),
-	}
-	for _, saida := range saidas {
-		if strings.Contains(saida, senhaURL) {
-			t.Error("a formatação da Config expõe a senha da DATABASE_URL")
-		}
-	}
+	for _, teste := range testes {
+		t.Run(teste.nome, func(t *testing.T) {
+			cfg, err := Load(func(nome string) string {
+				if nome == "DATABASE_URL" {
+					return teste.databaseURL
+				}
+				return ""
+			})
+			if err != nil {
+				t.Fatalf("Load() erro inesperado: %v", err)
+			}
 
-	var buffer bytes.Buffer
-	log := slog.New(slog.NewJSONHandler(&buffer, nil))
-	log.Info("configuração carregada", "config", cfg)
-	if strings.Contains(buffer.String(), senhaURL) {
-		t.Error("o log expõe a senha da DATABASE_URL")
-	}
-	if !strings.Contains(buffer.String(), "database_url") {
-		t.Errorf("o log não registrou a configuração: %s", buffer.String())
+			saidas := map[string]string{
+				"String()": cfg.String(),
+				"%v":       fmt.Sprintf("%v", cfg),
+				"%+v":      fmt.Sprintf("%+v", cfg),
+				"%#v":      fmt.Sprintf("%#v", cfg),
+			}
+
+			var buffer bytes.Buffer
+			log := slog.New(slog.NewJSONHandler(&buffer, nil))
+			log.Info("configuração carregada", "config", cfg)
+			saidas["log slog JSON"] = buffer.String()
+
+			for formato, saida := range saidas {
+				if strings.Contains(saida, segredo) {
+					t.Errorf("%s expõe a senha da DATABASE_URL: %s", formato, saida)
+				}
+			}
+			if !strings.Contains(saidas["String()"], teste.querer) {
+				t.Errorf("String() = %q; querer conter %q", saidas["String()"], teste.querer)
+			}
+			if !strings.Contains(buffer.String(), "database_url") {
+				t.Errorf("o log não registrou a configuração: %s", buffer.String())
+			}
+		})
 	}
 }

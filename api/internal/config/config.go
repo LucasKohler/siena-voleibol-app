@@ -62,8 +62,13 @@ func (c Config) LogValue() slog.Value {
 }
 
 // senhaDSN casa o valor de password= em um DSN no formato chave=valor, com o
-// valor entre aspas simples, entre aspas duplas ou sem aspas.
-var senhaDSN = regexp.MustCompile(`(?i)(password\s*=\s*)('[^']*'|"[^"]*"|[^\s]*)`)
+// valor entre aspas simples (com escape \' como no libpq), entre aspas duplas
+// ou sem aspas.
+var senhaDSN = regexp.MustCompile(`(?i)(password\s*=\s*)('(?:\\.|[^'\\])*'|"[^"]*"|[^\s]*)`)
+
+// senhaQuery casa password= na query crua da URL. Trabalha no texto, e não em
+// u.Query(), que descarta pares com escape inválido (ex.: 100%segredo).
+var senhaQuery = regexp.MustCompile(`(?i)((?:^|[&;])password=)[^&;]*`)
 
 // mascararSenha substitui a senha da DATABASE_URL por "xxxxx" para que ela não
 // vaze em log nem em mensagem de erro. Trata a senha na user-info da URL, no
@@ -87,9 +92,6 @@ func mascararSenha(databaseURL string) string {
 		})
 	}
 
-	if q := u.Query(); q.Has("password") {
-		q.Set("password", "xxxxx")
-		u.RawQuery = q.Encode()
-	}
+	u.RawQuery = senhaQuery.ReplaceAllString(u.RawQuery, "${1}xxxxx")
 	return u.Redacted()
 }

@@ -12,3 +12,5 @@
 2026-12-06 | revisão r1: httpapi (recover, Unwrap, Content-Length, prazo 2s) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_d3c735559a4d | Claude
 2026-12-06 | revisão r1: config (senha em query/DSN, GoString) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_4e1e9ba79723 | Claude
 2026-12-06 | revisão r1: testes de banco (version 0, dump sem OID, status, gender, 2º up, cleanup) | aceita | ok (scripts/validar.ps1; testes de banco pulados até a 3.2/3.3) | - | 1 | ctx_0244eb1a1ad9 | Claude
+2026-12-06 | revisão lote 1 (Gemini, rodada 2, a9042c6..925428b) | revisão | - | 4 achados, 4 corrigidos | 2 | ctx_3e82197680b8 | Claude
+2026-12-06 | revisão r2: senha em query com escape inválido e DSN com \' ; Flush antes de pânico; status aplicado positivo | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude

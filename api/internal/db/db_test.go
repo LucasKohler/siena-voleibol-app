@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,8 +121,8 @@ func cenarioStatusListaAsMigracoes(t *testing.T) {
 	aplicado := status(t, pool)
 	for _, nome := range nomes {
 		linha := linhaDoStatus(t, aplicado, nome)
-		if linhaPendente(linha) {
-			t.Errorf("status com tudo aplicado indicou a migração %q como pendente (linha %q):\n%s", nome, linha, aplicado)
+		if linhaPendente(linha) || !linhaAplicada.MatchString(linha) {
+			t.Errorf("status com tudo aplicado não indicou a migração %q como aplicada (linha %q):\n%s", nome, linha, aplicado)
 		}
 	}
 
@@ -138,6 +139,10 @@ func cenarioStatusListaAsMigracoes(t *testing.T) {
 		}
 	}
 }
+
+// linhaAplicada reconhece a marca positiva de aplicação: a data em que o goose
+// aplicou a migração (ano com 4 dígitos) ou a palavra applied/aplicada.
+var linhaAplicada = regexp.MustCompile(`\b(19|20)\d\d\b|applied|aplicada`)
 
 // linhaPendente informa se a linha do status marca a migração como pendente
 // (o goose imprime "Pending"; a saída de MigrarStatus é normalizada em minúsculas).

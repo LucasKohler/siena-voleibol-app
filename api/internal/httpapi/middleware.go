@@ -90,6 +90,12 @@ func (r *registradorEscrita) Write(b []byte) (int, error) {
 	return r.ResponseWriter.Write(b)
 }
 
+// FlushError marca a resposta como iniciada: um Flush já envia o status 200.
+func (r *registradorEscrita) FlushError() error {
+	r.escreveu = true
+	return http.NewResponseController(r.ResponseWriter).Flush()
+}
+
 func (r *registradorEscrita) Unwrap() http.ResponseWriter {
 	return r.ResponseWriter
 }
@@ -112,6 +118,13 @@ func (r *registradorStatus) Write(b []byte) (int, error) {
 		r.status = http.StatusOK
 	}
 	return r.ResponseWriter.Write(b)
+}
+
+func (r *registradorStatus) FlushError() error {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return http.NewResponseController(r.ResponseWriter).Flush()
 }
 
 func (r *registradorStatus) Unwrap() http.ResponseWriter {

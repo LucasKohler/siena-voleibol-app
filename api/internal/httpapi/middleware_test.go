@@ -203,3 +203,17 @@ func (c *contadorDeWriteHeader) WriteHeader(status int) {
 	c.ResponseWriter.WriteHeader(status)
 }
 
+
+func TestPanicoDepoisDeFlushNaoAnexaJSON(t *testing.T) {
+	h := ComMiddlewares(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Fatalf("Flush: %v", err)
+		}
+		panic("depois do flush")
+	}), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/x", nil))
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "internal") {
+		t.Fatalf("pânico após Flush anexou erro: %d %q", rec.Code, rec.Body.String())
+	}
+}

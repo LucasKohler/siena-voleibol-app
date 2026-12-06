@@ -108,6 +108,16 @@ func TestConfigNaoExpoeSenha(t *testing.T) {
 			databaseURL: "host=localhost user=usuario password='" + segredo + "' dbname=siena",
 			querer:      "host=localhost user=usuario password='xxxxx' dbname=siena",
 		},
+		{
+			nome:        "Senha com escape inválido no parâmetro password",
+			databaseURL: "postgres://usuario@localhost:5432/siena?sslmode=disable;password=100%" + segredo,
+			querer:      "postgres://usuario@localhost:5432/siena?sslmode=disable;password=xxxxx",
+		},
+		{
+			nome:        "Senha com apóstrofo escapado em DSN chave=valor",
+			databaseURL: `host=localhost user=usuario password='abc\'` + segredo + `' dbname=siena`,
+			querer:      "host=localhost user=usuario password='xxxxx' dbname=siena",
+		},
 	}
 
 	for _, teste := range testes {

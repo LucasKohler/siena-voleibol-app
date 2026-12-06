@@ -81,7 +81,7 @@ Convenções deste change:
 
 ## 4. Web base e CI (specs `design-system-web` e `app-shell-pwa`)
 
-- [ ] 4.1 [opencode] Ferramentas do `web/` e tokens da raiz.
+- [x] 4.1 [opencode] Ferramentas do `web/` e tokens da raiz.
   - ALVOS: `web/package.json` (só `scripts` e `engines`), `web/tsconfig.json`, `web/next.config.ts`, `web/postcss.config.mjs`, `web/eslint.config.mjs`, `web/vitest.config.mts`, `web/test/setup.ts`, `web/app/globals.css`, `web/lib/cx.ts`, `web/test/tokens.test.ts`, `web/test/fonte-unica.test.ts`.
   - REF: design D7.
   - Scripts: `dev`, `build`, `start`, `lint`=`eslint .`, `typecheck`=`tsc --noEmit`, `test`=`vitest run`, `icones`=`node scripts/gerar-icones.mjs`.

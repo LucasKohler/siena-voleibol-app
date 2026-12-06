@@ -1,0 +1,3 @@
+@import "tailwindcss" source("../");
+@config "../../tailwind.config.js";
+@import "../../styles/siena-motion.css";

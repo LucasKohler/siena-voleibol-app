@@ -17,3 +17,5 @@
 2026-12-06 | 4.3 CI no GitHub Actions | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_cf89f33b30ff | Claude
 2026-12-06 | 4.3 cache-dependency-path do setup-go | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
 2026-12-06 | 2.3 binário da API com desligamento gracioso | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_b5c962dbc653 | Claude
+2026-12-06 | 4.1 npm ci no worktree do worker | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
+2026-12-06 | 4.1 ferramentas do web e tokens da raiz | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_695c56393de3 | Claude

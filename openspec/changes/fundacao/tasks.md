@@ -175,7 +175,7 @@ Convenções deste change:
 
 ## 7. Ambiente local e fechamento
 
-- [ ] 7.1 [opencode] Script de desenvolvimento e documentação.
+- [x] 7.1 [opencode] Script de desenvolvimento e documentação.
   - ALVOS: `scripts/dev.ps1`, `AGENTS.md` (seção curta "Ambiente local").
   - REF: design D10, passos 1 a 5 (passo 1: `up -d --wait postgres s3` + `run --rm s3-init`, não `up --wait` geral).
   - O script usa `$PSScriptRoot` para achar a raiz. Define `DATABASE_URL` só se vazia. Para no primeiro erro, com mensagem em pt-BR. No `finally`, encerra o job da API.

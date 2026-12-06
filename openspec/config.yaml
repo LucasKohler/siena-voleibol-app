@@ -22,6 +22,7 @@ rules:
     - "Toda tarefa [opencode] cita ALVOS, VALIDADOR e REF, TESTES ou o esqueleto/cenários que o worker deve seguir. Decisões de arquitetura ou regra ambígua ficam escritas na tarefa ou no design.md, não reservam a tarefa ao orquestrador."
     - "Área sensível (autenticação, dinheiro, integridade de dados): duas tarefas [opencode], uma que escreve os testes a partir dos cenários do spec e outra que implementa sem alterar esses testes."
     - "Meta: 80% ou mais das tarefas [opencode]."
+    - "Por último, confira a própria proposta e escolha o orquestrador: classifique cada tarefa pelo que ela entrega, tela (páginas, componentes, estilos, layout, interação visual e os testes deles) ou lógica (dados, API, regras de negócio, integração, configuração, CI). Mais tarefas de tela: Orquestrador Claude. Mais de lógica, empate ou menos de 3 tarefas: Orquestrador Codex. Se a linha `Orquestrador:` do proposal.md disser outra coisa, corrija-a. Termine o tasks.md com a linha `Classificação: <N> de tela, <M> de lógica. Próximo passo: sessão nova de <Orquestrador> neste worktree, pedindo: aplicar <change>.`"
 
 operations:
   apply:

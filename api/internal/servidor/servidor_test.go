@@ -82,6 +82,68 @@ func TestRequisicaoEmAndamentoDuranteDesligamento(t *testing.T) {
 	}
 }
 
+// TestDesligamentoForaDoPrazoCancelaRequisicoes garante que, estourado o prazo
+// do Shutdown, as requisições em andamento são canceladas e rodar retorna nil.
+func TestDesligamentoForaDoPrazoCancelaRequisicoes(t *testing.T) {
+	addr := reservarEndereco(t)
+
+	iniciou := make(chan struct{})
+	cancelada := make(chan struct{})
+	handler := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(iniciou)
+		<-r.Context().Done()
+		close(cancelada)
+	})
+
+	ctx, cancelar := context.WithCancel(context.Background())
+	defer cancelar()
+
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	resultado := make(chan error, 1)
+	go func() {
+		resultado <- rodar(ctx, addr, handler, log, 100*time.Millisecond)
+	}()
+
+	aguardarEscuta(t, addr)
+
+	fimRequisicao := make(chan error, 1)
+	go func() {
+		resp, err := http.Get("http://" + addr + "/")
+		if err == nil {
+			resp.Body.Close()
+		}
+		fimRequisicao <- err
+	}()
+
+	select {
+	case <-iniciou:
+	case <-time.After(5 * time.Second):
+		t.Fatal("requisição não chegou ao handler")
+	}
+	cancelar()
+
+	select {
+	case err := <-resultado:
+		if err != nil {
+			t.Fatalf("rodar() = %v, quer nil", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("rodar não retornou em menos de 2s depois de o prazo de desligamento estourar")
+	}
+
+	select {
+	case <-cancelada:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handler não viu o cancelamento da requisição")
+	}
+
+	select {
+	case <-fimRequisicao:
+	case <-time.After(2 * time.Second):
+		t.Fatal("requisição do teste não terminou")
+	}
+}
+
 // reservarEndereco escolhe uma porta livre para o servidor do teste.
 func reservarEndereco(t *testing.T) string {
 	t.Helper()

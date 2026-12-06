@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -32,7 +33,9 @@ var migracoes embed.FS
 func Abrir(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	config, err := pgxpool.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("configurar o pool: %w", err)
+		// A DSN pode conter a senha, e o mascaramento do pgconn é parcial:
+		// devolva um erro fixo, sem o texto original.
+		return nil, errors.New("configurar o pool: DATABASE_URL inválida")
 	}
 	if config.ConnConfig.RuntimeParams == nil {
 		config.ConnConfig.RuntimeParams = make(map[string]string)
@@ -100,28 +103,53 @@ func MigrarStatus(ctx context.Context, pool *pgxpool.Pool, saida io.Writer) erro
 }
 
 // Pronto informa se o banco está acessível e com todas as migrações aplicadas.
+// A verificação é só de leitura: não cria a tabela de versões do goose nem
+// executa o initialize/ensureVersionTable do provider.
 func Pronto(ctx context.Context, pool *pgxpool.Pool) error {
 	ctx, cancelar := context.WithTimeout(ctx, prazoPronto)
 	defer cancelar()
 
-	provedor, conexao, err := novoProvedor(pool)
-	if err != nil {
-		return err
-	}
-	defer conexao.Close()
-
-	if err := provedor.Ping(ctx); err != nil {
+	if err := pool.Ping(ctx); err != nil {
 		return fmt.Errorf("banco inacessível: %w", err)
 	}
 
-	versao, alvo, err := provedor.GetVersions(ctx)
-	if err != nil {
+	var tabelaExiste bool
+	if err := pool.QueryRow(ctx, `SELECT to_regclass('goose_db_version') IS NOT NULL`).Scan(&tabelaExiste); err != nil {
+		return fmt.Errorf("consultar a tabela de migrações: %w", err)
+	}
+	if !tabelaExiste {
+		return errors.New("migrações não aplicadas (rode `api migrate up`)")
+	}
+
+	var versao int64
+	if err := pool.QueryRow(ctx, `SELECT coalesce(max(version_id), 0) FROM goose_db_version WHERE is_applied`).Scan(&versao); err != nil {
 		return fmt.Errorf("versão do banco indisponível: %w", err)
+	}
+
+	alvo, err := versaoAlvo(pool)
+	if err != nil {
+		return err
 	}
 	if versao != alvo {
 		return fmt.Errorf("banco na versão %d; esperada %d (rode `api migrate up`)", versao, alvo)
 	}
 	return nil
+}
+
+// versaoAlvo devolve a maior versão embutida. O provider é montado apenas para
+// ler a lista de fontes; a construção não toca no banco.
+func versaoAlvo(pool *pgxpool.Pool) (int64, error) {
+	provedor, conexao, err := novoProvedor(pool)
+	if err != nil {
+		return 0, err
+	}
+	defer conexao.Close()
+
+	fontes := provedor.ListSources()
+	if len(fontes) == 0 {
+		return 0, errors.New("nenhuma migração embutida")
+	}
+	return fontes[len(fontes)-1].Version, nil
 }
 
 // novoProvedor monta o goose sobre o pool, com as migrações embutidas. A

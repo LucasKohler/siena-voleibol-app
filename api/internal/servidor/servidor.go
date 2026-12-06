@@ -17,6 +17,15 @@ const prazoDesligamento = 10 * time.Second
 // cancelamento, para de aceitar conexões novas, conclui as requisições em
 // andamento por até 10 segundos e devolve nil.
 func Rodar(ctx context.Context, addr string, h http.Handler, log *slog.Logger) error {
+	return rodar(ctx, addr, h, log, prazoDesligamento)
+}
+
+// rodar é Rodar com prazo de desligamento configurável, usado nos testes.
+//
+// Se o prazo estourar, o BaseContext é cancelado e o servidor é fechado à
+// força: sem isso, as requisições seguem rodando e o Close do pool no main
+// trava.
+func rodar(ctx context.Context, addr string, h http.Handler, log *slog.Logger, prazo time.Duration) error {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -26,7 +35,16 @@ func Rodar(ctx context.Context, addr string, h http.Handler, log *slog.Logger) e
 		return err
 	}
 
-	srv := &http.Server{Handler: h}
+	baseCtx, cancelarBase := context.WithCancel(context.Background())
+	defer cancelarBase()
+
+	srv := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext: func(net.Listener) context.Context {
+			return baseCtx
+		},
+	}
 	encerrou := make(chan error, 1)
 	go func() {
 		encerrou <- srv.Serve(ouvinte)
@@ -39,10 +57,14 @@ func Rodar(ctx context.Context, addr string, h http.Handler, log *slog.Logger) e
 	case <-ctx.Done():
 	}
 
-	prazo, cancelar := context.WithTimeout(context.Background(), prazoDesligamento)
+	prazoCtx, cancelar := context.WithTimeout(context.Background(), prazo)
 	defer cancelar()
-	if err := srv.Shutdown(prazo); err != nil {
+	if err := srv.Shutdown(prazoCtx); err != nil {
 		log.Error("desligamento não concluído no prazo", "erro", err)
+		cancelarBase()
+		if errFechar := srv.Close(); errFechar != nil {
+			log.Error("fechar o servidor à força", "erro", errFechar)
+		}
 	}
 	return nil
 }

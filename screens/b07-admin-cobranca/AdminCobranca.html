@@ -1,0 +1,362 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>B07 · Admin — Nova cobrança</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'carmim-600': '#B3122E',
+        'carmim-800': '#8C0D23',
+        'carmim-100': '#FBE9EC',
+        'carmim-200': '#F3C6CE',
+        'tinta-900': '#16110F',
+        'tinta-700': '#3B3330',
+        'pedra-500': '#6B625D',
+        'pedra-300': '#A89D97',
+        'linha': '#ECE5E0',
+        'osso': '#F7F3EF',
+        'noite': '#1A1311',
+        'sucesso': '#12704F',
+        'on-sucesso': '#FFFFFF',
+        'sucesso-suave': '#E3F3EB',
+        'avatar-roxo': '#6D28D9',
+        'avatar-laranja': '#C2410C',
+        'avatar-petroleo': '#136F7D',
+        'atencao': '#9E5E00',
+        'on-atencao': '#FFFFFF',
+        'atencao-suave': '#FDF0DA',
+        'info': '#2454C7',
+        'on-info': '#FFFFFF',
+        'info-suave': '#E8EEFC',
+        'ouro': '#785C16',
+        'on-ouro': '#FFFFFF',
+        'ouro-suave': '#F8F0DD',
+        'primary': '#B3122E',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FBE9EC',
+        'on-primary-container': '#8C0D23',
+        'secondary': '#1A1311',
+        'on-secondary': '#FFFFFF',
+        'surface': '#F7F3EF',
+        'on-surface': '#16110F',
+        'surface-container': '#FFFFFF',
+        'on-surface-container': '#16110F',
+        'surface-container-low': '#F1ECE7',
+        'on-surface-variant': '#6B625D',
+        'outline': '#ECE5E0',
+        'outline-variant': '#D9CFC9',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '44px', letterSpacing: '-0.7px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['26px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'title-lg': ['17px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-sm': ['12.5px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '15px', letterSpacing: '0.6px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'micro': '120ms',
+        'padrao': '220ms',
+        'enfase': '320ms',
+        'sheet-spring': '380ms',
+      },
+      transitionDelay: {
+        'micro': '0ms',
+        'padrao': '0ms',
+        'enfase': '0ms',
+        'sheet-spring': '0ms',
+      },
+      transitionTimingFunction: {
+        'micro': 'ease-out',
+        'padrao': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'enfase': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'sheet-spring': 'cubic-bezier(0.18, 0.89, 0.32, 1.12)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>/* Siena Design System v1.2 — Motion & Fluidity Primitives */
+@layer utilities {
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.siena-press {
+  transition: transform 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              background-color 140ms ease-out,
+              border-color 140ms ease-out,
+              opacity 140ms ease-out;
+}
+.siena-press:active {
+  transform: scale(0.972);
+}
+
+.siena-fade-slide {
+  animation: sienaFadeSlide 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Staggered cascade for main sections & card lists */
+.siena-stagger > * {
+  animation: sienaFadeSlide 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.siena-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.siena-stagger > *:nth-child(2) { animation-delay: 25ms; }
+.siena-stagger > *:nth-child(3) { animation-delay: 50ms; }
+.siena-stagger > *:nth-child(4) { animation-delay: 75ms; }
+.siena-stagger > *:nth-child(5) { animation-delay: 100ms; }
+.siena-stagger > *:nth-child(6) { animation-delay: 125ms; }
+.siena-stagger > *:nth-child(n+7) { animation-delay: 140ms; }
+
+@keyframes sienaFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tab / Category content swap */
+.siena-tab-swap {
+  animation: sienaTabSwap 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes sienaTabSwap {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-sheet-scrim {
+  transition: opacity 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-sheet-panel {
+  animation: sienaSheetUp 380ms cubic-bezier(0.18, 0.89, 0.32, 1.12) both;
+}
+
+@keyframes sienaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-toast {
+  transition: transform 320ms cubic-bezier(0.18, 0.89, 0.32, 1.12), opacity 220ms ease-out;
+}
+
+.siena-check-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: sienaCheckDraw 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms forwards;
+}
+
+@keyframes sienaCheckDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+.siena-bar-fill {
+  transform-origin: left center;
+  animation: sienaBarGrow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sienaBarGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.siena-pill-thumb {
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-pulse-dot {
+  animation: sienaPulseDot 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes sienaPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siena-fade-slide,
+  .siena-stagger > *,
+  .siena-tab-swap,
+  .siena-sheet-panel,
+  .siena-bar-fill {
+    animation: sienaReducedFade 120ms ease-out both;
+    animation-delay: 0ms !important;
+  }
+  .siena-pulse-dot {
+    animation: none;
+  }
+  .siena-press,
+  .siena-pill-thumb,
+  .siena-bar-fill,
+  .siena-toast,
+  .siena-sheet-scrim {
+    transition-duration: 120ms !important;
+  }
+  .siena-press:active {
+    transform: none;
+  }
+  @keyframes sienaReducedFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+</style>
+  <style>.material-symbols-outlined{display:inline-block;width:1em;height:1em;line-height:1!important;box-sizing:content-box;overflow:hidden;white-space:nowrap;direction:ltr;vertical-align:middle;}</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="min-h-[884px] w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between bg-surface siena-fade-slide" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="flex flex-col gap-space-4">
+      <header class="flex items-center justify-between">
+        <a href="../b06-admin-financeiro/AdminFinanceiro.html" aria-label="Fechar" class="siena-press w-11 h-11 rounded-full bg-surface-container border border-outline flex items-center justify-center text-on-surface">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </a>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Nova cobrança</h1>
+        <div class="w-11"></div>
+      </header>
+
+      <!-- Tipo -->
+      <div class="flex flex-col gap-space-2">
+        <span class="font-label text-label-lg text-on-surface">Tipo</span>
+        <div class="relative grid grid-cols-3 p-1 rounded-full bg-surface-container-low border border-outline" id="tipo-seg">
+          <div id="tipo-thumb" class="siena-pill-thumb absolute top-1 bottom-1 left-1 w-[calc(33.333%-3px)] rounded-full bg-surface-container border border-outline"></div>
+          <button type="button" onclick="setTipo(0,&#39;Mensalidade dez.&#39;)" class="relative z-10 min-h-10 font-label text-label-lg text-on-surface">Mensalidade</button>
+          <button type="button" onclick="setTipo(1,&#39;Taxa de liga&#39;)" class="relative z-10 min-h-10 font-label text-label-lg text-on-surface-variant">Taxa de liga</button>
+          <button type="button" onclick="setTipo(2,&#39;Cobrança extra&#39;)" class="relative z-10 min-h-10 font-label text-label-lg text-on-surface-variant">Outra</button>
+        </div>
+      </div>
+
+      <!-- Valor por atleta -->
+      <div class="flex flex-col gap-space-1">
+        <label for="cob-val" class="font-label text-label-lg text-on-surface">Valor por atleta</label>
+        <input id="cob-val" type="text" value="R$ 90,00" oninput="document.getElementById(&#39;prev-val&#39;).textContent=this.value" class="bg-transparent border-0 border-b-2 border-carmim-600 px-0 py-space-2 font-display text-display-lg-mobile text-on-surface tabular-nums focus:ring-0 focus:border-carmim-800">
+      </div>
+
+      <div class="grid grid-cols-2 gap-space-3">
+        <div class="flex flex-col gap-space-2">
+          <span class="font-label text-label-lg text-on-surface">Vencimento</span>
+          <div class="min-h-[52px] px-space-3 rounded-DEFAULT bg-surface-container border border-outline flex items-center gap-space-2">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant">calendar_today</span>
+            <span class="font-label text-[15px] text-on-surface tabular-nums">10/12</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-space-2">
+          <span class="font-label text-label-lg text-on-surface">Repetir</span>
+          <div class="min-h-[52px] px-space-3 rounded-DEFAULT bg-surface-container border border-outline flex items-center justify-between">
+            <div class="flex items-center gap-space-2">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant">autorenew</span>
+              <span class="font-label text-[14px] text-on-surface">Todo mês</span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant">expand_more</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-space-2">
+        <span class="font-label text-label-lg text-on-surface">Quem paga</span>
+        <div class="rounded-lg bg-carmim-100 border-2 border-carmim-600 p-space-4 flex items-center gap-space-3">
+          <span class="w-5 h-5 rounded-full border-4 border-carmim-600 bg-surface-container shrink-0"></span>
+          <div class="flex flex-col">
+            <span class="font-title text-title-lg text-on-surface">Toda a categoria · Comp. Masc</span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums">18 atletas</span>
+          </div>
+        </div>
+        <div class="rounded-lg bg-surface-container border border-outline p-space-4 flex items-center gap-space-3">
+          <span class="w-5 h-5 rounded-full border border-outline-variant bg-surface-container shrink-0"></span>
+          <span class="font-title text-title-lg text-on-surface">Selecionar atletas</span>
+        </div>
+      </div>
+
+      <!-- Live Athlete Preview -->
+      <div class="flex flex-col gap-space-2">
+        <span class="font-label text-label-sm uppercase text-on-surface-variant">PRÉVIA NO APP DO ATLETA</span>
+        <div class="rounded-lg bg-surface-container border border-outline p-space-4 flex items-center justify-between gap-space-3">
+          <div class="flex items-center gap-space-3">
+            <div class="w-11 h-11 rounded-sm bg-atencao-suave text-atencao flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">calendar_today</span>
+            </div>
+            <div class="flex flex-col">
+              <span id="prev-title" class="font-title text-title-lg text-on-surface">Mensalidade dez.</span>
+              <span class="font-body text-body-sm text-on-surface-variant tabular-nums">Vence em 10/12 · PIX</span>
+            </div>
+          </div>
+          <span id="prev-val" class="font-title text-title-lg text-on-surface tabular-nums">R$ 90,00</span>
+        </div>
+      </div>
+    </div>
+
+    <a href="../b06-admin-financeiro/AdminFinanceiro.html" class="siena-press min-h-[52px] w-full rounded-DEFAULT bg-carmim-600 hover:bg-carmim-800 text-on-primary flex items-center justify-center gap-space-2 px-space-5 mt-space-5">
+      <span class="material-symbols-outlined text-[20px]">send</span>
+      <span class="font-label text-label-lg text-[15px]">Lançar para 18 atletas</span>
+    </a>
+  </main>
+
+  <script>
+    function setTipo(idx, label) {
+      document.getElementById('tipo-thumb').style.transform = `translateX(${idx * 100}%)`;
+      document.querySelectorAll('#tipo-seg button').forEach((b, i) => {
+        b.className = 'relative z-10 min-h-10 font-label text-label-lg ' + (i === idx ? 'text-on-surface' : 'text-on-surface-variant');
+      });
+      document.getElementById('prev-title').textContent = label;
+    }
+  </script>
+
+
+</body></html>

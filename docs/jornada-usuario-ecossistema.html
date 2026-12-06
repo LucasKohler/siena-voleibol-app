@@ -1,0 +1,663 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jornada do Usuário · A.E. Siena Voleibol</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'carmim-600': '#B3122E',
+        'carmim-800': '#8C0D23',
+        'carmim-100': '#FBE9EC',
+        'carmim-200': '#F3C6CE',
+        'tinta-900': '#16110F',
+        'tinta-700': '#3B3330',
+        'pedra-500': '#6B625D',
+        'pedra-300': '#A89D97',
+        'linha': '#ECE5E0',
+        'osso': '#F7F3EF',
+        'noite': '#1A1311',
+        'sucesso': '#12704F',
+        'on-sucesso': '#FFFFFF',
+        'sucesso-suave': '#E3F3EB',
+        'avatar-roxo': '#6D28D9',
+        'avatar-laranja': '#C2410C',
+        'avatar-petroleo': '#136F7D',
+        'atencao': '#9E5E00',
+        'on-atencao': '#FFFFFF',
+        'atencao-suave': '#FDF0DA',
+        'info': '#2454C7',
+        'on-info': '#FFFFFF',
+        'info-suave': '#E8EEFC',
+        'ouro': '#785C16',
+        'on-ouro': '#FFFFFF',
+        'ouro-suave': '#F8F0DD',
+        'primary': '#B3122E',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FBE9EC',
+        'on-primary-container': '#8C0D23',
+        'secondary': '#1A1311',
+        'on-secondary': '#FFFFFF',
+        'surface': '#F7F3EF',
+        'on-surface': '#16110F',
+        'surface-container': '#FFFFFF',
+        'on-surface-container': '#16110F',
+        'surface-container-low': '#F1ECE7',
+        'on-surface-variant': '#6B625D',
+        'outline': '#ECE5E0',
+        'outline-variant': '#D9CFC9',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '44px', letterSpacing: '-0.7px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['26px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'title-lg': ['17px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-sm': ['12.5px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '15px', letterSpacing: '0.6px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'micro': '120ms',
+        'padrao': '220ms',
+        'enfase': '320ms',
+        'sheet-spring': '380ms',
+      },
+      transitionDelay: {
+        'micro': '0ms',
+        'padrao': '0ms',
+        'enfase': '0ms',
+        'sheet-spring': '0ms',
+      },
+      transitionTimingFunction: {
+        'micro': 'ease-out',
+        'padrao': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'enfase': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'sheet-spring': 'cubic-bezier(0.18, 0.89, 0.32, 1.12)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>/* Siena Design System v1.2 — Motion & Fluidity Primitives */
+@layer utilities {
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.siena-press {
+  transition: transform 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              background-color 140ms ease-out,
+              border-color 140ms ease-out,
+              opacity 140ms ease-out;
+}
+.siena-press:active {
+  transform: scale(0.972);
+}
+
+.siena-fade-slide {
+  animation: sienaFadeSlide 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Staggered cascade for main sections & card lists */
+.siena-stagger > * {
+  animation: sienaFadeSlide 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.siena-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.siena-stagger > *:nth-child(2) { animation-delay: 25ms; }
+.siena-stagger > *:nth-child(3) { animation-delay: 50ms; }
+.siena-stagger > *:nth-child(4) { animation-delay: 75ms; }
+.siena-stagger > *:nth-child(5) { animation-delay: 100ms; }
+.siena-stagger > *:nth-child(6) { animation-delay: 125ms; }
+.siena-stagger > *:nth-child(n+7) { animation-delay: 140ms; }
+
+@keyframes sienaFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tab / Category content swap */
+.siena-tab-swap {
+  animation: sienaTabSwap 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes sienaTabSwap {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-sheet-scrim {
+  transition: opacity 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-sheet-panel {
+  animation: sienaSheetUp 380ms cubic-bezier(0.18, 0.89, 0.32, 1.12) both;
+}
+
+@keyframes sienaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-toast {
+  transition: transform 320ms cubic-bezier(0.18, 0.89, 0.32, 1.12), opacity 220ms ease-out;
+}
+
+.siena-check-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: sienaCheckDraw 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms forwards;
+}
+
+@keyframes sienaCheckDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+.siena-bar-fill {
+  transform-origin: left center;
+  animation: sienaBarGrow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sienaBarGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.siena-pill-thumb {
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-pulse-dot {
+  animation: sienaPulseDot 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes sienaPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siena-fade-slide,
+  .siena-stagger > *,
+  .siena-tab-swap,
+  .siena-sheet-panel,
+  .siena-bar-fill {
+    animation: sienaReducedFade 120ms ease-out both;
+    animation-delay: 0ms !important;
+  }
+  .siena-pulse-dot {
+    animation: none;
+  }
+  .siena-press,
+  .siena-pill-thumb,
+  .siena-bar-fill,
+  .siena-toast,
+  .siena-sheet-scrim {
+    transition-duration: 120ms !important;
+  }
+  .siena-press:active {
+    transform: none;
+  }
+  @keyframes sienaReducedFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+</style>
+  <style>
+    .material-symbols-outlined{display:inline-block;width:1em;height:1em;line-height:1!important;box-sizing:content-box;overflow:hidden;white-space:nowrap;direction:ltr;vertical-align:middle;}
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased p-space-6">
+  <div class="w-full max-w-[1152px] mx-auto flex flex-col gap-space-6">
+
+    <!-- Header + Filter Tabs -->
+    <header class="rounded-xl bg-noite text-on-primary p-space-6 flex flex-col lg:flex-row lg:items-center justify-between gap-space-5 border border-tinta-700">
+      <div class="flex items-center gap-space-4">
+        <div class="w-12 h-12 rounded-full bg-surface-container p-0.5 shrink-0">
+          <img src="data:image/png;base64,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MQmYATGNhkkT5p556rgzToHJ48BG4NoHDh166JFHH/7Fwzt37oil0nV1tZcuufhz/+eznZ2d119//YIFC3784x9LKQuFgmVZozXJow2hZdl729ouXnrJ5m1bzjjrnK7+3je3b8GGkalI//0VV177qU9PmDAFGIbB/O6Va7e89ErrC89XYiIDzsOopqnp+NNPbTn9FJjYDLUZIAqklBgjQgUCLhSTwjJIPp/1PM8wjMp0hZ6pKIqG/dFSagk27NpGiCAApZgUQgOPERBMASMAFTLCJaEmIAISIAhhsJB7bUP7qnVt6zcXewby2ZyveN3MyVNOPuHkJRdAdSXUVQPBbdvfvP+Xjz62bNm+3e2g5LFz59TX1z/91FNzj5376KOPTpo0iXM+7OMdjUkedUEqhZTwuS9+8anlzwoJRd9zYvaSiy/4p698eWpDM2ATenK5l15f88QzHRtaCSE9UT7ZWDN5zsxZp5xQd/xcaK4DAwAJyZhCQIgJhgFChCyUmBiWSTFasWLFueee+6lPfer222+3LEv7rLUdpl/oDcnzvHQ6LTiHsgGJ3jZUNOK2fot1JQZMIVCw78CulWs3rHj+4NZtpOQnTNtJp5vnTJv38Y86Jx8PcRuwWrNxw09uv+PlF1/p7e21bVspdcG55911112maVJK9db4birN3wrtqEcqEMGW61RmMiXfM233oiUXX3zRheeddmqFG4NA5F969dmHHuvc2JoCK2nbPoaLPvnphmNnpOcfC5VxsCAIS0Ih07YlBqItc6UAAUJISR4Fwhfil7/8Jcb4ySef/Na3vtXc3JzL5aqqqrQCrO0zxhjGOJlMau58a2xv1zAUgEBvn2YCEWOWRcnU5skTmydfuLiw+rXNz/xx99o3etr3BMXCzva2prnTT11ygTl72knHHT//wV/cc98DL73y6osvvjg4OFjX2JBIJcKIMSlGL8NldCGUGELJYwjq6uqUkBY1Tl+46PKPX0IiyVdvePnBX73+xxcgjKx0MhqTnLTo5PkfXezMmgYGAYKASFASmwaAYoyZhBKEASElpVKAKJGRCMLg2/988+7du6OIUxpeccUVv/rVr6qrq33f1wufMWbbto41at/3e9qTkALXMmQomR8ZlgF1icTFp52yYNopnf0vP/ibfRu39e49ONh+4MDKDQs+fv7Uyy8gLY2f/z+fI4b5yiuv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H3vssUKhpMecTqeFEAcOHOjvH3ziiScqKipOPPFESjHGuLe3/8EHHywWiz09PVu3bfV8L5VMAcCOHTuklMlkUntk2ne3X3755Zs3byaYFIqFeCze1dU1adKkQqG0ePHiqdOm3XTTTcuWLTvllFMIQbZtI4RKJd9xrO7u3quvvvrMM8/MZDJtbW0A4HmegmEbMYxCPZOH44cx9nzPdizLtstePZ3KVSx65RYrbswhhLAgIoSk3i0b/agQ6hWh3SI69RYhBAhxJaVSlm1KpbyQv7p6zX333bd27TodJQd4y0bU22YYDHsl8oU8AGzatOmKK6544IEHfN+/6aabenp7dHaCkEKb0qZhainKOaeETp48GWP8xz/+cSg7tHr16t/97nednZ3xWFwp1dbW9stf/vLhhx/WjjdCyNe//vVjjz126dKlixYt6uzs/MEPfnDiiSfmcgXXtbdu3fr8889/7GMf27Vr1+OPP04IYZzt3bv36quv3rRpU6FQuOiiiy697NIrr7yyvb29paUlCAPbtkte6aWXXpozZ04iETvuuLmXXnrpvn371q9f39jYqLcISrHjOIyJb3zjGyeeeOK9996dSqV07qFlWcPuDkCWab3DINadaF5//fXv/fBHL7z0IhcinogBQjqxDxAKWeTEbNO2gjDywgAbFBs0ZNG7HKLgH4V0dnOpVOKcZ7PZbDarlAojzpUaKvrbdrZ/9/s/OuvcC5KV1fFE6ru33CqV8oMoCKJykFZJpYRUShVKxSAKpVJM8I9dfNHX/unGu++9Z1zLeMDon799s9QfVFIqtWrN6lu//73+wQGplB8Gq9euOenkBYBgxqyZx0ybetoZp5951uInf7tMfyWIwueeX7FjZ1sQMsal/meh6A1l8zt3tYcR1//hQpXfjZgQSnqBP/yWFBs2bVy1ZvWKF56/9/77fn73Xf9w3Zd+8tP/0O/29PX+/ac/VVvXcNKCU9a9/oZUavubO+afcBIA7jzYJZUayualUrl88ed33QOAP37Jpf966/fHjh937Ly5B7sO6eeNONND1Q+obyqVClkklbrhxq8BwnVjx56/ZMm//fSnG7du0xFULlQ2V/D8MJvNl0q+nqBiviS5OhKpo0KobaxSqVQqlYIg0Hklu9p23//woxcsvayueTwgWllTP+GY6anMmEVnnKWnqVj0lFKCScGk0kNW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" alt="Escudo A.E. Siena" class="w-full h-full rounded-full object-cover">
+        </div>
+        <div class="flex flex-col gap-space-1">
+          <span class="font-label text-label-sm uppercase text-carmim-200">MAPA DE FLUXOS · ECOSSISTEMA COMPLETO</span>
+          <h1 class="font-headline text-headline-lg text-on-primary">Jornada do Usuário — App, Admin, Landing Page &amp; CMS</h1>
+          <p class="font-body text-body-sm text-pedra-300">Ciclo fechado entre Atleta (A01–A22), Técnico/Admin (B01–B08), Visitante (LP01–LP02) e Operador CMS (LP03).</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-space-2 bg-tinta-700/60 p-1.5 rounded-lg border border-on-primary/10 shrink-0" role="tablist" aria-label="Filtrar jornada">
+        <button type="button" onclick="setTrack(&#39;all&#39;, this)" class="track-btn siena-press min-h-[40px] px-space-3 rounded-sm bg-carmim-600 text-on-primary font-label text-label-sm whitespace-nowrap">Tudo (33 telas)</button>
+        <button type="button" onclick="setTrack(&#39;atleta&#39;, this)" class="track-btn siena-press min-h-[40px] px-space-3 rounded-sm text-pedra-300 hover:text-on-primary font-label text-label-sm whitespace-nowrap">App Atleta</button>
+        <button type="button" onclick="setTrack(&#39;admin&#39;, this)" class="track-btn siena-press min-h-[40px] px-space-3 rounded-sm text-pedra-300 hover:text-on-primary font-label text-label-sm whitespace-nowrap">Painel Admin</button>
+        <button type="button" onclick="setTrack(&#39;lp&#39;, this)" class="track-btn siena-press min-h-[40px] px-space-3 rounded-sm text-pedra-300 hover:text-on-primary font-label text-label-sm whitespace-nowrap">Landing &amp; CMS</button>
+      </div>
+    </header>
+
+    <!-- Selected Step Inspector Bar -->
+    <section id="inspector" class="rounded-lg bg-surface-container border border-outline p-space-4 flex flex-col sm:flex-row sm:items-center justify-between gap-space-3">
+      <div class="flex items-start sm:items-center gap-space-3">
+        <div class="w-10 h-10 rounded-sm bg-carmim-100 text-carmim-600 flex items-center justify-center shrink-0">
+          <span id="insp-icon" class="material-symbols-outlined text-[20px]">route</span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <div class="flex flex-wrap items-center gap-space-2">
+            <span id="insp-badge" class="px-space-2 py-0.5 rounded-full bg-carmim-100 text-carmim-600 font-label text-label-sm">VISÃO GERAL</span>
+            <span id="insp-title" class="font-title text-title-lg text-on-surface">Clique em qualquer etapa abaixo para ver regras, gatilhos e telas conectadas</span>
+          </div>
+          <p id="insp-desc" class="font-body text-body-sm text-on-surface-variant">
+            Cada etapa mostra a ação do usuário, o retorno automático do sistema (push, badge ou hidratação) e a ponte com o outro perfil.
+          </p>
+        </div>
+      </div>
+      <span id="insp-screens" class="px-space-3 py-space-1 rounded-full bg-surface-container-low border border-outline font-label text-label-sm text-on-surface shrink-0 tabular-nums">A01–A22 · B01–B08 · LP01–LP03</span>
+    </section>
+
+    <!-- JORNADA 1: WEB APP (ATLETA <-> ADMIN) -->
+    <section id="sec-app" class="rounded-xl bg-surface-container border border-outline p-space-5 flex flex-col gap-space-5">
+      <div class="flex flex-wrap items-center justify-between gap-space-3 pb-space-3 border-b border-outline">
+        <div class="flex items-center gap-space-3">
+          <span class="w-9 h-9 rounded-sm bg-carmim-600 text-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]">smartphone</span>
+          </span>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm uppercase text-carmim-600">JORNADA 1 · WEB APP DO CLUBE (MOBILE-FIRST 390PT)</span>
+            <h2 class="font-headline text-headline-md text-on-surface">Ciclo Fechado Atleta (A01–A22) ↔ Técnico/Admin (B01–B08)</h2>
+          </div>
+        </div>
+        <div class="flex items-center gap-space-2">
+          <span class="px-space-3 py-space-1 rounded-full bg-carmim-100 text-carmim-600 font-label text-label-sm">Atleta</span>
+          <span class="px-space-3 py-space-1 rounded-full bg-noite text-on-primary font-label text-label-sm">Admin / Técnico</span>
+          <span class="px-space-3 py-space-1 rounded-full bg-info-suave text-info font-label text-label-sm">Gatilho Push / Estado</span>
+        </div>
+      </div>
+
+      <!-- 5 Columns of the App Journey -->
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-space-3 items-stretch">
+
+        <!-- Etapa 1 -->
+        <button type="button" onclick="inspectStep(&#39;etapa1&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-4 border border-outline hover:border-carmim-600 flex flex-col justify-between gap-space-3 transition-colors duration-micro" data-track="atleta">
+          <div class="flex flex-col gap-space-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-carmim-600">ETAPA 1 · ENTRADA</span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant">login</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Boas-vindas, Login &amp; Cadastro</h3>
+            <p class="font-body text-body-sm text-on-surface-variant">Entrada por celular/senha ou Google. Cadastro em 4 passos com força de senha, nascimento e escolha da categoria.</p>
+          </div>
+          <div class="flex flex-col gap-1.5 pt-space-2 border-t border-outline">
+            <span class="px-2 py-1 rounded bg-surface-container border border-outline font-label text-[11px] text-on-surface">A01 Boas-vindas → A02 Login</span>
+            <span class="px-2 py-1 rounded bg-surface-container border border-outline font-label text-[11px] text-on-surface">A03 Acesso → A04 Dados → A05 Cat.</span>
+            <span class="px-2 py-1 rounded bg-surface-container-low font-label text-[11px] text-on-surface-variant">A20 Recuperar Senha</span>
+          </div>
+        </button>
+
+        <!-- Etapa 2 -->
+        <button type="button" onclick="inspectStep(&#39;etapa2&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-4 border border-outline hover:border-carmim-600 flex flex-col justify-between gap-space-3 transition-colors duration-micro" data-track="atleta admin">
+          <div class="flex flex-col gap-space-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-carmim-600">ETAPA 2 · APROVAÇÃO</span>
+              <span class="material-symbols-outlined text-[18px] text-info">verified_user</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Análise &amp; Filtro por Categoria</h3>
+            <p class="font-body text-body-sm text-on-surface-variant">Atleta aguarda em A06 (pode editar categoria ou sair). Admin aprova em B02 e libera a Home contextual.</p>
+          </div>
+          <div class="flex flex-col gap-1.5 pt-space-2 border-t border-outline">
+            <span class="px-2 py-1 rounded bg-surface-container border border-outline font-label text-[11px] text-on-surface">A06 Em Análise (Editar / Sair)</span>
+            <span class="px-2 py-1 rounded bg-noite text-on-primary font-label text-[11px]">B02 Admin Aprova / Reclassifica</span>
+            <span class="px-2 py-1 rounded bg-sucesso-suave text-sucesso font-label text-[11px]">A07 Competição / A08 Base</span>
+          </div>
+        </button>
+
+        <!-- Etapa 3 -->
+        <button type="button" onclick="inspectStep(&#39;etapa3&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-4 border border-outline hover:border-carmim-600 flex flex-col justify-between gap-space-3 transition-colors duration-micro" data-track="atleta admin">
+          <div class="flex flex-col gap-space-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-carmim-600">ETAPA 3 · TREINOS</span>
+              <span class="material-symbols-outlined text-[18px] text-sucesso">sports_volleyball</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Presença em 1 Toque &amp; Ausência</h3>
+            <p class="font-body text-body-sm text-on-surface-variant">Treino criado em B03 dispara push 24h e 3h antes. Atleta toca em &#34;Eu vou&#34; (desfazer rápido) ou justifica ausência.</p>
+          </div>
+          <div class="flex flex-col gap-1.5 pt-space-2 border-t border-outline">
+            <span class="px-2 py-1 rounded bg-noite text-on-primary font-label text-[11px]">B03 Admin Treinos → Push 24h/3h</span>
+            <span class="px-2 py-1 rounded bg-sucesso-suave text-sucesso font-label text-[11px]">A13 Eu vou → Confirmado</span>
+            <span class="px-2 py-1 rounded bg-carmim-100 text-carmim-600 font-label text-[11px]">A14 Não vou → Justificativa</span>
+          </div>
+        </button>
+
+        <!-- Etapa 4 -->
+        <button type="button" onclick="inspectStep(&#39;etapa4&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-4 border border-outline hover:border-carmim-600 flex flex-col justify-between gap-space-3 transition-colors duration-micro" data-track="atleta admin">
+          <div class="flex flex-col gap-space-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-carmim-600">ETAPA 4 · LIGAS</span>
+              <span class="material-symbols-outlined text-[18px] text-atencao">emoji_events</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">Disponibilidade &amp; Convocação</h3>
+            <p class="font-body text-body-sm text-on-surface-variant">Admin abre etapa com prazo em B04. Atleta confirma disponibilidade, aguarda lista e vê escalação por posição.</p>
+          </div>
+          <div class="flex flex-col gap-1.5 pt-space-2 border-t border-outline">
+            <span class="px-2 py-1 rounded bg-noite text-on-primary font-label text-[11px]">B04 Lançar Etapa + Prazo</span>
+            <span class="px-2 py-1 rounded bg-surface-container border border-outline font-label text-[11px] text-on-surface">A15 Disponib. → A17 Em Breve</span>
+            <span class="px-2 py-1 rounded bg-info-suave text-info font-label text-[11px]">B05 Publicar → A16 Lista Oficial</span>
+          </div>
+        </button>
+
+        <!-- Etapa 5 -->
+        <button type="button" onclick="inspectStep(&#39;etapa5&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-4 border border-outline hover:border-carmim-600 flex flex-col justify-between gap-space-3 transition-colors duration-micro" data-track="atleta admin">
+          <div class="flex flex-col gap-space-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-carmim-600">ETAPA 5 · CLUBE &amp; PIX</span>
+              <span class="material-symbols-outlined text-[18px] text-carmim-600">qr_code_2</span>
+            </div>
+            <h3 class="font-title text-title-lg text-on-surface">PIX, Agenda &amp; Diretório</h3>
+            <p class="font-body text-body-sm text-on-surface-variant">Cobrança gera alerta na Home. Copia PIX + envia comprovante (&#34;Em análise&#34;) e Admin confirma em B06. Agenda e O Clube completam o ciclo.</p>
+          </div>
+          <div class="flex flex-col gap-1.5 pt-space-2 border-t border-outline">
+            <span class="px-2 py-1 rounded bg-carmim-100 text-carmim-600 font-label text-[11px]">B07 → A11/A12 PIX → B06 Confirmar</span>
+            <span class="px-2 py-1 rounded bg-surface-container border border-outline font-label text-[11px] text-on-surface">B08 → A09 Agenda / A10 Aniv.</span>
+            <span class="px-2 py-1 rounded bg-surface-container-low font-label text-[11px] text-on-surface-variant">A18/A19 O Clube · A21/A22 Perfil</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Admin Cockpit Strip -->
+      <div class="rounded-lg bg-noite text-on-primary p-space-4 flex flex-col md:flex-row md:items-center justify-between gap-space-3" data-track="admin">
+        <div class="flex items-center gap-space-3">
+          <span class="material-symbols-outlined text-[22px] text-carmim-200">admin_panel_settings</span>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-carmim-200">PAINEL ADMIN UNIFICADO (B01–B08)</span>
+            <span class="font-body text-body-sm text-pedra-300">Seletor fixo de 4 categorias no topo (Masc/Fem · Competição/Base) com pontos âmbar de pendência em tempo real.</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-space-2">
+          <span class="px-space-3 py-1 rounded-full bg-tinta-700 font-label text-[11px] text-on-primary">B01 Painel</span>
+          <span class="px-space-3 py-1 rounded-full bg-tinta-700 font-label text-[11px] text-on-primary">B02 Cadastros</span>
+          <span class="px-space-3 py-1 rounded-full bg-tinta-700 font-label text-[11px] text-on-primary">B03 Treinos</span>
+          <span class="px-space-3 py-1 rounded-full bg-tinta-700 font-label text-[11px] text-on-primary">B04–B05 Liga</span>
+          <span class="px-space-3 py-1 rounded-full bg-tinta-700 font-label text-[11px] text-on-primary">B06–B07 PIX</span>
+          <span class="px-space-3 py-1 rounded-full bg-tinta-700 font-label text-[11px] text-on-primary">B08 Evento</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- JORNADA 2: LANDING PAGE + CMS -->
+    <section id="sec-lp" class="grid grid-cols-1 lg:grid-cols-12 gap-space-5 items-stretch">
+
+      <!-- Trilha Visitante (Landing Page LP01 / LP02) -->
+      <div class="lg:col-span-6 rounded-xl bg-surface-container border border-outline p-space-5 flex flex-col justify-between gap-space-4" data-track="lp">
+        <div class="flex flex-col gap-space-4">
+          <div class="flex items-center justify-between gap-space-2 pb-space-3 border-b border-outline">
+            <div class="flex items-center gap-space-3">
+              <span class="w-9 h-9 rounded-sm bg-info-suave text-info flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">public</span>
+              </span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-sm uppercase text-info">JORNADA 2A · VISITANTE &amp; FUTURO ATLETA</span>
+                <h2 class="font-headline text-headline-md text-on-surface">Landing Page (LP01 Desktop / LP02 Mobile)</h2>
+              </div>
+            </div>
+            <span class="px-space-3 py-1 rounded-full bg-info-suave text-info font-label text-label-sm">Pública</span>
+          </div>
+
+          <div class="flex flex-col gap-space-3">
+            <button type="button" onclick="inspectStep(&#39;lp1&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-3 border border-outline hover:border-carmim-600 flex items-start gap-space-3 transition-colors duration-micro">
+              <span class="w-7 h-7 rounded-full bg-noite text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">1</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-lg text-on-surface">Hero, Identidade &amp; Equipes</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Entende a tradição desde 2000, vê os 4 KPIs oficiais, conhece Masculino, Feminino, Base e a linha do tempo de títulos.</span>
+              </div>
+            </button>
+
+            <button type="button" onclick="inspectStep(&#39;lp2&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-3 border border-outline hover:border-carmim-600 flex items-start gap-space-3 transition-colors duration-micro">
+              <span class="w-7 h-7 rounded-full bg-noite text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">2</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-lg text-on-surface">Showcase do Web App &amp; Simulador Tático 2D</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Alterna Visão do Atleta ↔ Painel do Técnico e testa formações 5-1, 6-2 e 4-2 (6 rotações, com/sem líbero e animação fluida).</span>
+              </div>
+            </button>
+
+            <button type="button" onclick="inspectStep(&#39;lp3&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-3 border border-outline hover:border-carmim-600 flex items-start gap-space-3 transition-colors duration-micro">
+              <span class="w-7 h-7 rounded-full bg-carmim-600 text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">3</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-lg text-on-surface">Conversão: Seletivas 2027 &amp; @sienavoleibol</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Explora a galeria e os últimos posts do Instagram e clica no CTA das Seletivas 2027/1 (16+ anos, Masc. e Fem.).</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-space-3 border-t border-outline flex items-center justify-between gap-space-2">
+          <span class="font-body text-body-sm text-on-surface-variant">Hidratação automática via CMS ao abrir a página</span>
+          <span class="px-space-3 py-1 rounded-full bg-surface-container-low font-label text-label-sm text-on-surface">LP01 · LP02</span>
+        </div>
+      </div>
+
+      <!-- Trilha Operador (CMS LP03) -->
+      <div class="lg:col-span-6 rounded-xl bg-surface-container border border-outline p-space-5 flex flex-col justify-between gap-space-4" data-track="lp">
+        <div class="flex flex-col gap-space-4">
+          <div class="flex items-center justify-between gap-space-2 pb-space-3 border-b border-outline">
+            <div class="flex items-center gap-space-3">
+              <span class="w-9 h-9 rounded-sm bg-carmim-100 text-carmim-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">tune</span>
+              </span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-sm uppercase text-carmim-600">JORNADA 2B · DIRETORIA &amp; COMUNICAÇÃO</span>
+                <h2 class="font-headline text-headline-md text-on-surface">CMS da Landing Page (LP03)</h2>
+              </div>
+            </div>
+            <span class="px-space-3 py-1 rounded-full bg-carmim-100 text-carmim-600 font-label text-label-sm">Sem Deploy</span>
+          </div>
+
+          <div class="flex flex-col gap-space-3">
+            <button type="button" onclick="inspectStep(&#39;cms1&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-3 border border-outline hover:border-carmim-600 flex items-start gap-space-3 transition-colors duration-micro">
+              <span class="w-7 h-7 rounded-full bg-carmim-600 text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">1</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-lg text-on-surface">Carregamento &amp; Navegação nos 9 Blocos</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Lê a configuração salva (ou padrão oficial 100% sincronizado). Barra lateral espelha a ordem exata da LP com pontos de edição pendente.</span>
+              </div>
+            </button>
+
+            <button type="button" onclick="inspectStep(&#39;cms2&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-3 border border-outline hover:border-carmim-600 flex items-start gap-space-3 transition-colors duration-micro">
+              <span class="w-7 h-7 rounded-full bg-carmim-600 text-on-primary font-label text-label-sm flex items-center justify-center shrink-0">2</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-lg text-on-surface">Edição Segura em Rascunho</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Edita números, textos, patrocinadores, links, reordena posts/títulos (↑/↓) e escolhe fotos do acervo. Avisa ao sair se houver pendências.</span>
+              </div>
+            </button>
+
+            <button type="button" onclick="inspectStep(&#39;cms3&#39;)" class="journey-card text-left rounded-lg bg-surface p-space-3 border border-outline hover:border-carmim-600 flex items-start gap-space-3 transition-colors duration-micro">
+              <span class="w-7 h-7 rounded-full bg-sucesso text-on-sucesso font-label text-label-sm flex items-center justify-center shrink-0">3</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-lg text-on-surface">Publicação (Ctrl+S), Backup JSON &amp; Conferência</span>
+                <span class="font-body text-body-sm text-on-surface-variant">Salva &amp; Publica direto para LP01/LP02, permite Desfazer exclusões, Restaurar padrão (com modal) e exportar/importar JSON.</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-space-3 border-t border-outline flex items-center justify-between gap-space-2">
+          <span class="font-body text-body-sm text-on-surface-variant">Atalho &#34;Ver Landing Page&#34; no topo para validar ao vivo</span>
+          <span class="px-space-3 py-1 rounded-full bg-surface-container-low font-label text-label-sm text-on-surface">LP03 → LP01/LP02</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const DETAILS = {
+      etapa1: {
+        badge: 'ETAPA 1 · ENTRADA & CADASTRO',
+        icon: 'login',
+        title: 'Acesso rápido sem fricção + Cadastro em 4 passos',
+        desc: 'Login aceita celular/e-mail ou Google. No cadastro, A04 coleta data de nascimento para alimentar A10 (Aniversários) e A05 define a categoria que filtrará todo o app.',
+        screens: 'A01 · A02 · A03 · A04 · A05 · A20'
+      },
+      etapa2: {
+        badge: 'ETAPA 2 · APROVAÇÃO ADMIN',
+        icon: 'verified_user',
+        title: 'Loop seguro entre Cadastro em Análise (A06) e Admin (B02)',
+        desc: 'Atleta pendente nunca fica preso: A06 oferece "Alterar categoria" e "Sair da conta". Assim que o Admin aprova em B02, o app libera A07 (Competição) ou A08 (Base).',
+        screens: 'A06 ↔ B02 → A07 / A08'
+      },
+      etapa3: {
+        badge: 'ETAPA 3 · ROTINA DE TREINOS',
+        icon: 'sports_volleyball',
+        title: 'Push automático (24h e 3h antes) + Confirmação em 1 toque',
+        desc: 'Admin cria o treino em B03. Quem não respondeu recebe lembrete. Tocar em "Eu vou" confirma na hora com toast "Alterar"; "Não vou" abre A14 para justificar.',
+        screens: 'B03 → A07/A08 · A13 · A14 → B03'
+      },
+      etapa4: {
+        badge: 'ETAPA 4 · LIGAS & CONVOCAÇÃO',
+        icon: 'emoji_events',
+        title: 'Da abertura da etapa até a lista publicada por posição',
+        desc: 'B04 define jogo e prazo. Atleta marca disponibilidade em A15 e vê estado A17 ("Em breve") até o Admin selecionar o elenco por posição em B05 e publicar A16.',
+        screens: 'B04 → A15 → A17 → B05 → A16'
+      },
+      etapa5: {
+        badge: 'ETAPA 5 · FINANCEIRO PIX, AGENDA & CLUBE',
+        icon: 'qr_code_2',
+        title: 'PIX sem atrito com status espelhado + Agenda & O Clube',
+        desc: 'Cobrança de B07 gera alerta na Home. Em A12, o atleta copia o PIX e envia o comprovante (badge "Comprovante em análise"), que o Admin confirma em 1 toque no B06.',
+        screens: 'B07 → A11/A12 → B06 · B08 → A09/A10 · A18/A19'
+      },
+      lp1: {
+        badge: 'LANDING PAGE · DESCOBERTA',
+        icon: 'public',
+        title: 'História, Equipes (Masc/Fem/Base) e Conquistas oficiais',
+        desc: 'Apresenta os 26 anos do Siena, os 4 KPIs principais no Hero, as 3 frentes de atuação e a linha do tempo completa de títulos e patrocinadores.',
+        screens: 'LP01 (Desktop) · LP02 (Mobile)'
+      },
+      lp2: {
+        badge: 'LANDING PAGE · INTERATIVIDADE',
+        icon: 'sports_volleyball',
+        title: 'Showcase do Web App + Simulador Tático 2D (5-1, 6-2, 4-2)',
+        desc: 'Visitante alterna o celular entre Visão do Atleta e Painel do Técnico e simula rotações R1–R6 nas 3 fases (Rodízio, Recepção/Infiltração e Em Jogo).',
+        screens: 'LP01 · LP02 (#aplicativo & #formacoes)'
+      },
+      lp3: {
+        badge: 'LANDING PAGE · CONVERSÃO',
+        icon: 'campaign',
+        title: 'Seletivas 2027/1, Galeria da Matilha e Feed do Instagram',
+        desc: 'Converte novos atletas (16+ anos) para as seletivas de janeiro de 2027 e direciona para o perfil oficial @sienavoleibol.',
+        screens: 'LP01 · LP02 (#seletivas, #galeria, #instagram)'
+      },
+      cms1: {
+        badge: 'CMS · CARREGAMENTO',
+        icon: 'tune',
+        title: '9 blocos espelhando a Landing Page com dados sincronizados',
+        desc: 'Carrega a configuração publicada (ou o padrão oficial idêntico à LP) e sinaliza na barra lateral quais seções têm alterações não publicadas.',
+        screens: 'LP03 (Sidebar + Estado)'
+      },
+      cms2: {
+        badge: 'CMS · EDIÇÃO SEGURA',
+        icon: 'edit_note',
+        title: 'Rascunho protegido, reordenação ↑/↓ e acervo oficial',
+        desc: 'Edições ficam em memória sem quebrar a página pública. Permite subir/descer marcos e posts, escolher fotos do acervo e protege contra fechamento acidental.',
+        screens: 'LP03 (9 Blocos Editáveis)'
+      },
+      cms3: {
+        badge: 'CMS · PUBLICAÇÃO',
+        icon: 'publish',
+        title: 'Publicação instantânea em LP01/LP02 + Backup JSON',
+        desc: 'Ctrl+S ou "Salvar & Publicar" atualiza a Landing Page Desktop e Mobile na hora. Inclui desfazer no toast, modal de confirmação no reset e Exportar/Importar JSON.',
+        screens: 'LP03 → LP01 & LP02'
+      }
+    };
+
+    function inspectStep(key) {
+      const d = DETAILS[key];
+      if (!d) return;
+      document.getElementById('insp-badge').textContent = d.badge;
+      document.getElementById('insp-icon').textContent = d.icon;
+      document.getElementById('insp-title').textContent = d.title;
+      document.getElementById('insp-desc').textContent = d.desc;
+      document.getElementById('insp-screens').textContent = d.screens;
+    }
+
+    function setTrack(track, btn) {
+      document.querySelectorAll('.track-btn').forEach(b => {
+        b.className = 'track-btn siena-press min-h-[40px] px-space-3 rounded-sm text-pedra-300 hover:text-on-primary font-label text-label-sm whitespace-nowrap';
+      });
+      btn.className = 'track-btn siena-press min-h-[40px] px-space-3 rounded-sm bg-carmim-600 text-on-primary font-label text-label-sm whitespace-nowrap';
+
+      const secApp = document.getElementById('sec-app');
+      const secLp = document.getElementById('sec-lp');
+      if (track === 'all') {
+        secApp.classList.remove('hidden');
+        secLp.classList.remove('hidden');
+      } else if (track === 'atleta' || track === 'admin') {
+        secApp.classList.remove('hidden');
+        secLp.classList.add('hidden');
+      } else if (track === 'lp') {
+        secApp.classList.add('hidden');
+        secLp.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.journey-card').forEach(card => {
+        const tracks = (card.getAttribute('data-track') || '').split(' ');
+        if (track === 'all' || tracks.includes(track) || track === 'lp') {
+          card.style.opacity = '1';
+        } else {
+          card.style.opacity = '0.45';
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

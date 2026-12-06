@@ -1,0 +1,146 @@
+/* Siena Design System v1.2 — Motion & Fluidity Primitives */
+@layer utilities {
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.siena-press {
+  transition: transform 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              background-color 140ms ease-out,
+              border-color 140ms ease-out,
+              opacity 140ms ease-out;
+}
+.siena-press:active {
+  transform: scale(0.972);
+}
+
+.siena-fade-slide {
+  animation: sienaFadeSlide 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Staggered cascade for main sections & card lists */
+.siena-stagger > * {
+  animation: sienaFadeSlide 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.siena-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.siena-stagger > *:nth-child(2) { animation-delay: 25ms; }
+.siena-stagger > *:nth-child(3) { animation-delay: 50ms; }
+.siena-stagger > *:nth-child(4) { animation-delay: 75ms; }
+.siena-stagger > *:nth-child(5) { animation-delay: 100ms; }
+.siena-stagger > *:nth-child(6) { animation-delay: 125ms; }
+.siena-stagger > *:nth-child(n+7) { animation-delay: 140ms; }
+
+@keyframes sienaFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tab / Category content swap */
+.siena-tab-swap {
+  animation: sienaTabSwap 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes sienaTabSwap {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-sheet-scrim {
+  transition: opacity 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-sheet-panel {
+  animation: sienaSheetUp 380ms cubic-bezier(0.18, 0.89, 0.32, 1.12) both;
+}
+
+@keyframes sienaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-toast {
+  transition: transform 320ms cubic-bezier(0.18, 0.89, 0.32, 1.12), opacity 220ms ease-out;
+}
+
+.siena-check-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: sienaCheckDraw 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms forwards;
+}
+
+@keyframes sienaCheckDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+.siena-bar-fill {
+  transform-origin: left center;
+  animation: sienaBarGrow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sienaBarGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.siena-pill-thumb {
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-pulse-dot {
+  animation: sienaPulseDot 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes sienaPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siena-fade-slide,
+  .siena-stagger > *,
+  .siena-tab-swap,
+  .siena-sheet-panel,
+  .siena-bar-fill {
+    animation: sienaReducedFade 120ms ease-out both;
+    animation-delay: 0ms !important;
+  }
+  .siena-pulse-dot {
+    animation: none;
+  }
+  .siena-press,
+  .siena-pill-thumb,
+  .siena-bar-fill,
+  .siena-toast,
+  .siena-sheet-scrim {
+    transition-duration: 120ms !important;
+  }
+  .siena-press:active {
+    transform: none;
+  }
+  @keyframes sienaReducedFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}

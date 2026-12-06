@@ -1,0 +1,387 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A03 · Cadastro — Acesso</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'carmim-600': '#B3122E',
+        'carmim-800': '#8C0D23',
+        'carmim-100': '#FBE9EC',
+        'carmim-200': '#F3C6CE',
+        'tinta-900': '#16110F',
+        'tinta-700': '#3B3330',
+        'pedra-500': '#6B625D',
+        'pedra-300': '#A89D97',
+        'linha': '#ECE5E0',
+        'osso': '#F7F3EF',
+        'noite': '#1A1311',
+        'sucesso': '#12704F',
+        'on-sucesso': '#FFFFFF',
+        'sucesso-suave': '#E3F3EB',
+        'avatar-roxo': '#6D28D9',
+        'avatar-laranja': '#C2410C',
+        'avatar-petroleo': '#136F7D',
+        'atencao': '#9E5E00',
+        'on-atencao': '#FFFFFF',
+        'atencao-suave': '#FDF0DA',
+        'info': '#2454C7',
+        'on-info': '#FFFFFF',
+        'info-suave': '#E8EEFC',
+        'ouro': '#785C16',
+        'on-ouro': '#FFFFFF',
+        'ouro-suave': '#F8F0DD',
+        'primary': '#B3122E',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FBE9EC',
+        'on-primary-container': '#8C0D23',
+        'secondary': '#1A1311',
+        'on-secondary': '#FFFFFF',
+        'surface': '#F7F3EF',
+        'on-surface': '#16110F',
+        'surface-container': '#FFFFFF',
+        'on-surface-container': '#16110F',
+        'surface-container-low': '#F1ECE7',
+        'on-surface-variant': '#6B625D',
+        'outline': '#ECE5E0',
+        'outline-variant': '#D9CFC9',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '44px', letterSpacing: '-0.7px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.6px', fontWeight: '800' }],
+        'headline-lg': ['26px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '800' }],
+        'title-lg': ['17px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-sm': ['12.5px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '15px', letterSpacing: '0.6px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'micro': '120ms',
+        'padrao': '220ms',
+        'enfase': '320ms',
+        'sheet-spring': '380ms',
+      },
+      transitionDelay: {
+        'micro': '0ms',
+        'padrao': '0ms',
+        'enfase': '0ms',
+        'sheet-spring': '0ms',
+      },
+      transitionTimingFunction: {
+        'micro': 'ease-out',
+        'padrao': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'enfase': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'sheet-spring': 'cubic-bezier(0.18, 0.89, 0.32, 1.12)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>/* Siena Design System v1.2 — Motion & Fluidity Primitives */
+@layer utilities {
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.siena-press {
+  transition: transform 130ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              background-color 140ms ease-out,
+              border-color 140ms ease-out,
+              opacity 140ms ease-out;
+}
+.siena-press:active {
+  transform: scale(0.972);
+}
+
+.siena-fade-slide {
+  animation: sienaFadeSlide 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Staggered cascade for main sections & card lists */
+.siena-stagger > * {
+  animation: sienaFadeSlide 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.siena-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.siena-stagger > *:nth-child(2) { animation-delay: 25ms; }
+.siena-stagger > *:nth-child(3) { animation-delay: 50ms; }
+.siena-stagger > *:nth-child(4) { animation-delay: 75ms; }
+.siena-stagger > *:nth-child(5) { animation-delay: 100ms; }
+.siena-stagger > *:nth-child(6) { animation-delay: 125ms; }
+.siena-stagger > *:nth-child(n+7) { animation-delay: 140ms; }
+
+@keyframes sienaFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tab / Category content swap */
+.siena-tab-swap {
+  animation: sienaTabSwap 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes sienaTabSwap {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-sheet-scrim {
+  transition: opacity 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-sheet-panel {
+  animation: sienaSheetUp 380ms cubic-bezier(0.18, 0.89, 0.32, 1.12) both;
+}
+
+@keyframes sienaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siena-toast {
+  transition: transform 320ms cubic-bezier(0.18, 0.89, 0.32, 1.12), opacity 220ms ease-out;
+}
+
+.siena-check-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: sienaCheckDraw 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms forwards;
+}
+
+@keyframes sienaCheckDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+.siena-bar-fill {
+  transform-origin: left center;
+  animation: sienaBarGrow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sienaBarGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.siena-pill-thumb {
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.siena-pulse-dot {
+  animation: sienaPulseDot 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes sienaPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siena-fade-slide,
+  .siena-stagger > *,
+  .siena-tab-swap,
+  .siena-sheet-panel,
+  .siena-bar-fill {
+    animation: sienaReducedFade 120ms ease-out both;
+    animation-delay: 0ms !important;
+  }
+  .siena-pulse-dot {
+    animation: none;
+  }
+  .siena-press,
+  .siena-pill-thumb,
+  .siena-bar-fill,
+  .siena-toast,
+  .siena-sheet-scrim {
+    transition-duration: 120ms !important;
+  }
+  .siena-press:active {
+    transform: none;
+  }
+  @keyframes sienaReducedFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+</style>
+  <style>.material-symbols-outlined{display:inline-block;width:1em;height:1em;line-height:1!important;box-sizing:content-box;overflow:hidden;white-space:nowrap;direction:ltr;vertical-align:middle;}</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="min-h-[884px] w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col gap-space-5 bg-surface siena-fade-slide" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Bar + Stepper -->
+    <header class="flex flex-col gap-space-4">
+      <a href="../a01-boas-vindas/BoasVindas.html" aria-label="Voltar" class="siena-press w-11 h-11 rounded-full bg-surface-container border border-outline flex items-center justify-center text-on-surface">
+        <span class="material-symbols-outlined text-[20px]">chevron_left</span>
+      </a>
+      <div class="flex flex-col gap-space-2">
+        <div class="grid grid-cols-4 gap-space-2">
+          <div class="h-1 rounded-full bg-carmim-600"></div>
+          <div class="h-1 rounded-full bg-outline-variant"></div>
+          <div class="h-1 rounded-full bg-outline-variant"></div>
+          <div class="h-1 rounded-full bg-outline-variant"></div>
+        </div>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Etapa 1 de 4</span>
+      </div>
+    </header>
+
+    <div class="flex flex-col gap-space-1">
+      <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Crie seu acesso</h1>
+      <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant">Você vai entrar com celular e senha.</p>
+    </div>
+
+    <form class="flex flex-col gap-space-4" onsubmit="event.preventDefault(); window.location.href=&#39;../a04-cadastro-dados/CadastroDados.html&#39;">
+      <div class="flex flex-col gap-space-2">
+        <label for="cad-phone" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Celular</label>
+        <div class="flex items-center gap-space-3 min-h-[52px] px-space-4 rounded-DEFAULT bg-surface-container border border-outline focus-within:border-carmim-600 transition-colors duration-micro">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant">call</span>
+          <input id="cad-phone" type="tel" value="(51) 99812-4407" class="w-full bg-transparent border-0 p-0 text-body-lg font-semibold text-on-surface tabular-nums focus:ring-0">
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-space-2">
+        <label for="cad-pass" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Criar senha</label>
+        <div class="flex items-center gap-space-3 min-h-[52px] px-space-4 rounded-DEFAULT bg-surface-container border border-outline focus-within:border-carmim-600 transition-colors duration-micro">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant">lock</span>
+          <input id="cad-pass" type="password" value="Siena2026" oninput="checkRules(this.value)" class="w-full bg-transparent border-0 p-0 text-body-lg font-semibold text-on-surface focus:ring-0">
+          <button type="button" onclick="togglePass(&#39;cad-pass&#39;, this)" aria-label="Mostrar senha" class="siena-press w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]">visibility_off</span>
+          </button>
+        </div>
+
+        <!-- Live Rules -->
+        <div class="grid grid-cols-2 gap-x-space-3 gap-y-space-2 pt-space-1" id="rules-grid">
+          <div id="r-len" class="flex items-center gap-space-2 text-sucesso transition-colors duration-micro">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:&#39;FILL&#39; 1;">check_circle</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">8+ caracteres</span>
+          </div>
+          <div id="r-up" class="flex items-center gap-space-2 text-sucesso transition-colors duration-micro">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:&#39;FILL&#39; 1;">check_circle</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Letra maiúscula</span>
+          </div>
+          <div id="r-num" class="flex items-center gap-space-2 text-sucesso transition-colors duration-micro">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:&#39;FILL&#39; 1;">check_circle</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Um número</span>
+          </div>
+          <div id="r-sym" class="flex items-center gap-space-2 text-on-surface-variant transition-colors duration-micro">
+            <span class="material-symbols-outlined text-[18px]">radio_button_unchecked</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Símbolo (opcional)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-space-2">
+        <label for="cad-confirm" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Confirmar senha</label>
+        <div class="flex items-center gap-space-3 min-h-[52px] px-space-4 rounded-DEFAULT bg-surface-container border-2 border-carmim-600 transition-colors duration-micro">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant">lock</span>
+          <input id="cad-confirm" type="password" value="Siena2026" class="w-full bg-transparent border-0 p-0 text-body-lg font-semibold text-on-surface focus:ring-0">
+          <button type="button" onclick="togglePass(&#39;cad-confirm&#39;, this)" aria-label="Mostrar confirmação" class="siena-press w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]">visibility_off</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="siena-press min-h-[52px] w-full rounded-DEFAULT bg-carmim-600 hover:bg-carmim-800 text-on-primary flex items-center justify-center gap-space-2 px-space-5 mt-space-1">
+        <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Continuar</span>
+      </button>
+    </form>
+
+    <div class="flex items-center gap-space-3">
+      <div class="h-px flex-1 bg-outline"></div>
+      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">ou</span>
+      <div class="h-px flex-1 bg-outline"></div>
+    </div>
+
+    <div class="flex flex-col gap-space-2 items-center">
+      <button type="button" onclick="window.location.href=&#39;../a04-cadastro-dados/CadastroDados.html&#39;" class="siena-press min-h-[52px] w-full rounded-DEFAULT bg-surface-container border border-outline text-on-surface flex items-center justify-center gap-space-3 px-space-5">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"></path>
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"></path>
+          <path fill="#FBBC05" d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"></path>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"></path>
+        </svg>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Cadastrar com Google</span>
+      </button>
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant text-center">Com Google, nome e foto já vêm preenchidos.</p>
+    </div>
+  </main>
+
+  <script>
+    function togglePass(id, btn) {
+      const input = document.getElementById(id);
+      const icon = btn.querySelector('.material-symbols-outlined');
+      input.type = input.type === 'password' ? 'text' : 'password';
+      icon.textContent = input.type === 'password' ? 'visibility_off' : 'visibility';
+    }
+    function setRule(id, ok) {
+      const el = document.getElementById(id);
+      const ic = el.querySelector('.material-symbols-outlined');
+      el.className = 'flex items-center gap-space-2 transition-colors duration-micro ' + (ok ? 'text-sucesso' : 'text-on-surface-variant');
+      ic.textContent = ok ? 'check_circle' : 'radio_button_unchecked';
+      ic.style.fontVariationSettings = ok ? "'FILL' 1" : "'FILL' 0";
+    }
+    function checkRules(v) {
+      setRule('r-len', v.length >= 8);
+      setRule('r-up', /[A-Z]/.test(v));
+      setRule('r-num', /[0-9]/.test(v));
+      setRule('r-sym', /[^A-Za-z0-9]/.test(v));
+    }
+  </script>
+
+
+</body></html>

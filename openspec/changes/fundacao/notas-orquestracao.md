@@ -37,4 +37,5 @@ Próxima tarefa: lote 4 = 5.5, 6.3, 7.1 (workers) + 3.3 (eu); depois 6.2 (após 
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_72361176696f: 7.1 t2 (task_e1e361fb4e18, mesmo worktree t71-dev). Liberar também o ctx_9e19b7709891 (t1) ao fechar.
+- ctx_a6be1eb42bae: 6.4 (t64-registrar-sw)
 (npm ci já rodado em todos)

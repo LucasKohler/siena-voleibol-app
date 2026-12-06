@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingRoot: raiz,
   async rewrites() {
-    const apiUrl = process.env.API_URL ?? 'http://localhost:8080';
+    const apiUrl = (process.env.API_URL || 'http://localhost:8080').replace(/\/+$/, '');
     return [
       {
         source: '/api/:path*',

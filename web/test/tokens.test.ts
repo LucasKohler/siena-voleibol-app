@@ -23,12 +23,26 @@ function valorDaUtilidade(css: string, classe: string, propriedade: string): str
   return token?.[1].trim() ?? valor;
 }
 
+/**
+ * Diz se o seletor existe dentro do bloco `@layer <camada>` do CSS gerado.
+ */
+function estaNaCamada(css: string, camada: string, seletor: string): boolean {
+  let encontrado = false;
+  postcss.parse(css).walkAtRules('layer', (atRule) => {
+    if (atRule.params.trim() !== camada) return;
+    atRule.walkRules((regra) => {
+      if (regra.selector === seletor) encontrado = true;
+    });
+  });
+  return encontrado;
+}
+
 let cssGerado = '';
 
 beforeAll(async () => {
   const globals = readFileSync(caminhoGlobals, 'utf8');
   // Ainda não há componente usando essas classes: o teste as declara na fonte.
-  const comClassesDoTeste = `${globals}\n@source inline("bg-carmim-600");\n@source inline("rounded-xl");\n`;
+  const comClassesDoTeste = `${globals}\n@source inline("bg-carmim-600");\n@source inline("rounded-xl");\n@source inline("text-[18px]");\n`;
   const resultado = await postcss([tailwindcss()]).process(comClassesDoTeste, {
     from: caminhoGlobals,
   });
@@ -48,5 +62,11 @@ describe('Fonte única de tokens e motion', () => {
     expect(cssGerado).toContain('.siena-sheet-panel');
     expect(cssGerado).toContain('.siena-toast');
     expect(cssGerado).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  });
+
+  it('ícones do Material Symbols entram na camada base, abaixo das utilidades', () => {
+    // Sem camada, o font-size fixo de 24px venceria text-[18px]/text-[20px].
+    expect(estaNaCamada(cssGerado, 'base', '.material-symbols-outlined')).toBe(true);
+    expect(estaNaCamada(cssGerado, 'utilities', '.text-\\[18px\\]')).toBe(true);
   });
 });

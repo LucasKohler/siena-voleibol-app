@@ -27,4 +27,14 @@ describe('proxy da API', () => {
     delete process.env.API_URL;
     await expect(destinoDoProxy()).resolves.toBe('http://localhost:8080/api/:path*');
   });
+
+  it('usa http://localhost:8080 com API_URL vazia', async () => {
+    process.env.API_URL = '';
+    await expect(destinoDoProxy()).resolves.toBe('http://localhost:8080/api/:path*');
+  });
+
+  it('remove barras finais de API_URL', async () => {
+    process.env.API_URL = 'http://x:9/';
+    await expect(destinoDoProxy()).resolves.toBe('http://x:9/api/:path*');
+  });
 });

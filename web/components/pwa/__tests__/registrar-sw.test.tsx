@@ -37,6 +37,31 @@ describe('Service worker registrado em produção', () => {
     expect(registrar).not.toHaveBeenCalled();
   });
 
+  it('Falha no registro não gera rejeição não tratada', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const erroConsole = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const rejeicoes: unknown[] = [];
+    const aoRejeitar = (motivo: unknown) => rejeicoes.push(motivo);
+    process.on('unhandledRejection', aoRejeitar);
+    const registrar = vi.fn(() => Promise.reject(new Error('registro recusado')));
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: registrar },
+    });
+
+    try {
+      render(<RegistrarSW />);
+      // Dá tempo para um eventual unhandledRejection ser disparado.
+      await new Promise((resolver) => setTimeout(resolver, 0));
+
+      expect(registrar).toHaveBeenCalledTimes(1);
+      expect(rejeicoes).toHaveLength(0);
+      expect(erroConsole).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', aoRejeitar);
+    }
+  });
+
   it('Navegador sem suporte', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const erroConsole = vi.spyOn(console, 'error').mockImplementation(() => {});

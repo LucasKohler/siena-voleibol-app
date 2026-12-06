@@ -181,7 +181,7 @@ Convenções deste change:
   - O script usa `$PSScriptRoot` para achar a raiz. Define `DATABASE_URL` só se vazia. Para no primeiro erro, com mensagem em pt-BR. No `finally`, encerra o job da API.
   - `AGENTS.md`: como subir (`powershell -NoProfile -File scripts/dev.ps1`), as portas e como rodar os testes de banco (`SIENA_TEST_DATABASE_URL`).
   - Verificação: VALIDADOR; o orquestrador roda o `dev.ps1` numa máquina limpa de containers e confere 4.4 de novo, por esse caminho.
-- [ ] 7.2 [claude] Verificação final do change.
+- [x] 7.2 [claude] Verificação final do change.
   - VALIDADOR completo com banco (`SIENA_EXIGIR_BANCO_TESTE=1`) e `npm run build`.
   - Pelo `dev.ps1`: `/`, `/manifest.webmanifest`, `/icons/icon-512.png`, `/api/healthz` e `/api/readyz` via porta 3000, e `/catalogo`.
   - Com `npm run build && npm start`: o SW registrado, `/catalogo` 404, e a página offline com a rede desligada no DevTools.

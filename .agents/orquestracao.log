@@ -39,3 +39,5 @@
 2026-12-06 | 1.1 remove "type": "commonjs" do web/package.json (Turbopack dava 500) | assumida | ok (scripts/validar.ps1; rotas 200 no dev) | correção pequena | 1 | - | Claude
 2026-12-06 | 6.4 registro do service worker | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_a6be1eb42bae | Claude
 2026-12-06 | 4.4 build, proxy e CI | aceita | ok (npm run build; workflow validar verde, run 47664839214) | - | 1 | - | Claude
+2026-12-06 | 7.2a testes dos cenários de fonte | aceita | ok (scripts/validar.ps1 com banco) | - | 1 | ctx_b9795837a461 | Claude
+2026-12-06 | 7.2 verificação final do change | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1; npm run build; dev.ps1; npm start + Playwright; matriz 59/59) | - | 1 | - | Claude

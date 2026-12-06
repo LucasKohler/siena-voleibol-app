@@ -1,6 +1,6 @@
 # Notas de orquestração: fundacao
-Sessão 2 (lote 4 fechado; 7.2 em andamento) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation (no origin)
-Próxima tarefa: 7.2 = aceitar o teste de fontes (ctx_b9795837a461) e fechar; depois fim do change: PR em rascunho (com OK do Lucas) + revisão Gemini pelo ~/eng-home/REVIEW.md
+Sessão 2 (implementação concluída) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation (no origin)
+Próxima tarefa: revisão cruzada do Gemini pelo ~/eng-home/REVIEW.md (PR em rascunho com OK do Lucas); depois arquivar o change
 
 ## Decisões (com o porquê)
 - Aceitas no lote 1: 1.1 (assumida, sem acesso), 1.2, 2.1, 2.2, 3.1.
@@ -8,7 +8,8 @@ Próxima tarefa: 7.2 = aceitar o teste de fontes (ctx_b9795837a461) e fechar; de
 - Aceitas no lote 3: 5.1, 5.2, 5.3, 5.4, 6.1. 5.3: a A13 não tem toast com "Alterar" (só o CSS); o worker usou o `#pix-toast` da A12, com a ação em text-on-primary.
 - Aceitas no lote 4: 3.3 (eu), 5.5, 6.2, 6.3, 6.4, 7.1 (t2). Correções minhas: 6.2 ícone 512 `any` + `maskable` e sem `metadata.manifest` (o app/manifest.ts já gera o link); 6.3 `globals` em devDependencies (sem acesso); `"type": "commonjs"` removido do web/package.json (o Turbopack dava 500 nas páginas; o validador não pega porque não roda o Next).
 - 4.4 feita: `npm run build` ok; branch enviada ao origin; workflow `validar` verde (run 47664839214) com internal/db rodando (EXIGIR=1). Health pela origem conferido no dev (porta 3210, porque a 3000 é do WSL).
-- 7.2 feita, exceto a matriz: dev.ps1 (descobre a porta, migra, sobe API e web; todas as rotas 200); produção (`npm start`): /catalogo 404, sw.js com no-cache, SW registrado com escopo / (Playwright) e página offline sem rede. Matriz: 57/59 cenários com teste; faltavam "Fonte aplicada no corpo" e "Sem fonte de terceiros" (nenhuma tarefa os listava) -> task_b7c6a20225d8 (web/test/fontes.test.ts).
+- 7.2 feita, exceto a matriz: dev.ps1 (descobre a porta, migra, sobe API e web; todas as rotas 200); produção (`npm start`): /catalogo 404, sw.js com no-cache, SW registrado com escopo / (Playwright) e página offline sem rede. Matriz 59/59: os 2 cenários de fonte que nenhuma tarefa listava ganharam web/test/fontes.test.ts (7.2a, ctx_b9795837a461).
+- Resumo das delegações (log): 26 aceitas, 23 delas de worker (88%; 100% das tarefas de código); 12 assumidas (8 correção pequena, 4 sem acesso), 2 rejeitadas (1.2 t1, 7.1 t1), nenhuma pendente sem resolução.
 - 4.2: `/// <reference types="next/image-types/global" />` em page.tsx e offline/page.tsx é proposital (no CI o typecheck roda antes do next build gerar o next-env.d.ts).
 - web/AGENTS.md é gerado pelo `next dev` (regras do Next para agentes); fica commitado, como o próprio arquivo recomenda.
 - worker-start: `--run run_ebd3769effaa --task <id> --agent opencode --worktree new-child --base-branch LucasKohler/feat/foundation --name <n>`. Worktree novo não traz web/node_modules: rodar `npm ci` em <worktree>/web logo depois. Workers não commitam: o orquestrador copia, valida, commita e faz worker-release.
@@ -34,4 +35,4 @@ Próxima tarefa: 7.2 = aceitar o teste de fontes (ctx_b9795837a461) e fechar; de
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_b9795837a461: 7.2a testes de fonte (task_b7c6a20225d8, worktree t72-fontes, npm ci já rodado)
+- nenhum

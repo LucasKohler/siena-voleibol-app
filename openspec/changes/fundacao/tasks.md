@@ -102,7 +102,7 @@ Convenções deste change:
     - O layout renderizado (`renderToStaticMarkup`) tem `lang="pt-BR"` e o contêiner `max-w-[390px] mx-auto`.
     - Cenário "Página inicial" com Testing Library (mock de `next/image` no setup).
   - Verificação: VALIDADOR.
-- [ ] 4.3 [opencode] CI no GitHub Actions.
+- [x] 4.3 [opencode] CI no GitHub Actions.
   - ALVOS: `.github/workflows/validar.yml`.
   - REF: design D11. Gatilhos `push` e `pull_request`; `ubuntu-latest`; service `postgres:17` com healthcheck; `actions/setup-go` com `go-version-file: api/go.mod` e cache; `actions/setup-node` 26 com cache npm (`web/package-lock.json`).
   - Passos: `npm ci` em `web/`; `pwsh -NoProfile -File scripts/validar.ps1` com `SIENA_TEST_DATABASE_URL=postgres://siena:siena@localhost:5432/postgres?sslmode=disable` e `SIENA_EXIGIR_BANCO_TESTE=1`; `npm run build` em `web/`.

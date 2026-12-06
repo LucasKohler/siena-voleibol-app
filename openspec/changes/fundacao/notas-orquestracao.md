@@ -1,9 +1,10 @@
 # Notas de orquestração: fundacao
-Sessão 1 (lote 1 fechado) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation
+Sessão 2 (lote 2 em andamento) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation
 Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 (CI), em paralelo; depois 3.2
 
 ## Decisões (com o porquê)
 - Aceitas no lote 1: 1.1 (assumida, sem acesso), 1.2, 2.1, 2.2, 3.1.
+- Lote 2: 4.3 aceita (eu acrescentei cache-dependency-path: api/go.sum). O CI fica vermelho até a 3.2 (banco exigido) e a 4.1/4.2 (build do web): esperado, conferido na 4.4.
 - Todas as tarefas delegáveis estão no Run com deps e um briefing por tarefa (gerado do tasks.md; regenerar na pasta temporária se sumir: objetivo + ALVOS + regras + VALIDADOR + "Não faça commit... envie worker_done"). task_ids: 2.3 10d8a2a4354a, 3.2 21b09b0c14ec, 4.1 371840e75416, 4.2 b12e48ad7eec, 4.3 1869282943e9, 5.1 169005bbcf60, 5.2 fc01df4a234a, 5.3 96865151109d, 5.4 87908d8363ea, 5.5 9073140e0de6, 6.1 1189a378454a, 6.2 d5fd1959dc1d, 6.3 07855e5ffec3, 6.4 4e0d03862bbf, 7.1 99e413ba928b (prefixo task_). A 1.2 que vale é a task_9ad6b7bc9593 (retry).
 - O worktree do worker nasce da branch na hora do worker-start: só iniciar a dependente depois de trazer a dependência. worker-start: `--run run_ebd3769effaa --task <id> --agent opencode --worktree new-child --base-branch LucasKohler/feat/foundation --name <n>`.
 - Workers não commitam (shell restrito): o orquestrador copia os arquivos do worktree (../<nome>), roda o validador, commita e faz worker-release.
@@ -35,4 +36,5 @@ Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 
 - Rodada 2 (a9042c6..925428b, ctx_3e82197680b8): 4 achados, todos corrigidos por mim em 5bc69d9 (correção pequena): máscara de password= na query crua (u.Query descartava `100%segredo`), escape com barra no DSN, FlushError nos registradores, status "aplicado" exige data ou applied. Revisão do lote 1 encerrada (máx. 2 rodadas).
 
 ## Workers em andamento (dispatch: tarefa)
-- nenhum
+- ctx_b5c962dbc653: 2.3 (worktree t23-api-bin)
+- ctx_695c56393de3: 4.1 (worktree t41-web-tools)

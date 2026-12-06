@@ -138,7 +138,7 @@ Convenções deste change:
   - Props: `variante: 'atleta'|'admin'`, `pendencias?: Partial<Record<string, boolean>>`. O link com pendência ganha o ponto `bg-carmim-600` e `aria-label` "<Rótulo>, com pendência".
   - TESTES: os 4 cenários de "Barra inferior", com `next/navigation` mockado, incluindo `/admin/treinos` ativando só Treinos (e não Painel).
   - Verificação: VALIDADOR.
-- [ ] 5.5 [opencode] Catálogo de componentes.
+- [x] 5.5 [opencode] Catálogo de componentes.
   - ALVOS: `web/app/catalogo/page.tsx`, `web/app/catalogo/catalogo-cliente.tsx`, `web/test/catalogo.test.tsx`; montar `ToastProvider` em `web/app/layout.tsx` (só essa linha e o import).
   - A página chama `notFound()` quando `process.env.NODE_ENV === 'production'`. Senão, mostra cada componente em todas as variantes e estados: botões normal/desabilitado/carregando, cards, um botão que abre o sheet, um que dispara toast com "Alterar", e as duas barras com uma pendência.
   - TESTES: cenário "Catálogo em produção" (espera o erro de `notFound`) e a renderização em desenvolvimento sem erro.

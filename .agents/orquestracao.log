@@ -29,3 +29,4 @@
 2026-12-06 | 6.1 npm run icones e commit dos PNGs | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
 2026-12-06 | 5.2 BottomSheet | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_1c54bdd4c4e4 | Claude
 2026-12-06 | 3.3 verificação do banco de verdade | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1, 0 SKIP; migrate up 2x; readyz 200/503, healthz 200 sem PG) | - | 1 | - | Claude
+2026-12-06 | 5.5 catálogo de componentes | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_afc230eb87c4 | Claude

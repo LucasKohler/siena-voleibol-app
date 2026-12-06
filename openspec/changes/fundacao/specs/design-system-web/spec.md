@@ -1,0 +1,130 @@
+## Purpose
+
+Leva o Siena Design System v1.1 (tokens, tipografia, ícones, motion) para o app web e define os componentes base que todas as telas do atleta e do admin reutilizam.
+
+## ADDED Requirements
+
+### Requirement: Fonte única de tokens e motion
+O app web SHALL obter cores, raios, espaçamentos, tipografia e tempos de transição do `tailwind.config.js` da raiz do repositório, e as classes `siena-*` do `styles/siena-motion.css` da raiz, sem cópia desses arquivos dentro de `web/`.
+
+#### Scenario: Token da raiz chega ao CSS gerado
+- **WHEN** o app é compilado
+- **THEN** o CSS gerado contém a utilidade `bg-carmim-600` com a cor `#B3122E` e `rounded-xl` com raio `24px`
+
+#### Scenario: Classes de motion disponíveis
+- **WHEN** o app é compilado
+- **THEN** o CSS gerado contém as regras de `.siena-press`, `.siena-sheet-panel` e `.siena-toast`
+- **AND** contém o bloco `@media (prefers-reduced-motion: reduce)` do arquivo da raiz
+
+#### Scenario: Nenhuma cópia dos arquivos da raiz
+- **WHEN** a árvore de `web/` é inspecionada
+- **THEN** não existe outro arquivo de configuração do Tailwind com a paleta Siena nem outra cópia das regras `siena-*`
+
+### Requirement: Tipografia e ícones servidos pelo próprio app
+O app SHALL usar Plus Jakarta Sans (pesos 500, 600, 700 e 800) como fonte de todo o texto e Material Symbols Outlined para ícones, ambos servidos pelo próprio domínio do app, sem requisição a servidores de fontes de terceiros em tempo de execução.
+
+#### Scenario: Fonte aplicada no corpo
+- **WHEN** qualquer página é renderizada
+- **THEN** o `body` usa a família Plus Jakarta Sans
+
+#### Scenario: Sem fonte de terceiros
+- **WHEN** o HTML de uma página é inspecionado
+- **THEN** não há `<link>` para `fonts.googleapis.com` nem `fonts.gstatic.com`
+
+### Requirement: Botão
+O componente de botão SHALL oferecer as variantes `primario` (fundo `carmim-600`, texto branco), `secundario` (fundo `surface-container`, borda `outline`) e `fantasma` (sem fundo), ter altura mínima de 44px, aplicar a classe `siena-press` e aceitar ícone Material Symbols opcional antes do rótulo.
+
+#### Scenario: Variante primária
+- **WHEN** o botão é renderizado com a variante `primario` e o rótulo "Eu vou"
+- **THEN** existe um `button` acessível com nome "Eu vou" e as classes `bg-carmim-600`, `text-on-primary`, `min-h-[44px]` e `siena-press`
+
+#### Scenario: Botão desabilitado
+- **WHEN** o botão é renderizado com `disabled` e o usuário clica nele
+- **THEN** o elemento tem o atributo `disabled`
+- **AND** o manipulador de clique não é chamado
+
+#### Scenario: Botão carregando
+- **WHEN** o botão é renderizado com `carregando`
+- **THEN** ele fica com `aria-busy="true"` e desabilitado
+- **AND** o manipulador de clique não é chamado
+
+### Requirement: Card
+O componente de card SHALL renderizar uma superfície com as variantes `padrao` (fundo `surface-container`, borda 1px `outline`, raio `lg`, sem sombra) e `destaque` (fundo `noite`, texto `on-secondary`), aceitando qualquer conteúdo como filho.
+
+#### Scenario: Card padrão
+- **WHEN** o card é renderizado sem variante com o texto "Próximo treino"
+- **THEN** o texto aparece dentro de um elemento com as classes `bg-surface-container`, `border`, `border-outline` e `rounded-lg`
+- **AND** esse elemento não tem classe de sombra
+
+#### Scenario: Card de destaque
+- **WHEN** o card é renderizado com a variante `destaque`
+- **THEN** o elemento tem as classes `bg-noite` e `text-on-secondary`
+
+### Requirement: Bottom sheet
+O bottom sheet SHALL abrir um diálogo modal ancorado embaixo, com scrim, título, botão de fechar "Fechar" de 40px e painel com a classe `siena-sheet-panel`. Enquanto aberto, o foco MUST ficar preso no painel; ao fechar, o foco MUST voltar ao elemento que o abriu.
+
+#### Scenario: Abertura acessível
+- **WHEN** o sheet é aberto com o título "Pagar com PIX"
+- **THEN** existe um elemento `role="dialog"` com `aria-modal="true"` e nome acessível "Pagar com PIX"
+- **AND** o foco está dentro desse diálogo
+
+#### Scenario: Fechar pelo botão, pelo scrim e pelo Esc
+- **WHEN** o sheet está aberto e o usuário aciona o botão "Fechar", ou clica no scrim, ou pressiona Esc
+- **THEN** a função de fechamento é chamada uma vez em cada caso
+
+#### Scenario: Foco preso e devolvido
+- **WHEN** o sheet está aberto e o usuário pressiona Tab no último elemento focável
+- **THEN** o foco vai para o primeiro elemento focável do sheet
+- **AND** depois que o sheet fecha, o foco volta ao botão que o abriu
+
+#### Scenario: Rolagem da página travada
+- **WHEN** o sheet está aberto
+- **THEN** o `body` não rola
+- **AND** a rolagem volta ao normal depois que ele fecha
+
+### Requirement: Toast
+O app SHALL exibir toasts flutuantes no topo, com fundo `noite`, texto branco, a classe `siena-toast`, região `role="status"` com `aria-live="polite"` e ação opcional (como "Alterar"). Cada toast MUST sumir sozinho depois de 2,4 segundos, a menos que tenha sido fechado antes.
+
+#### Scenario: Toast anunciado
+- **WHEN** a aplicação dispara um toast "Código PIX copiado"
+- **THEN** o texto aparece dentro de uma região `role="status"` com `aria-live="polite"`
+
+#### Scenario: Sumiço automático
+- **WHEN** um toast é exibido e passam 2,4 segundos
+- **THEN** o toast não está mais na tela
+
+#### Scenario: Ação do toast
+- **WHEN** um toast "Presença confirmada" com a ação "Alterar" é exibido e o usuário toca em "Alterar"
+- **THEN** o manipulador da ação é chamado uma vez
+- **AND** o toast fecha
+
+#### Scenario: Um toast por vez
+- **WHEN** um segundo toast é disparado enquanto o primeiro está na tela
+- **THEN** só o segundo fica visível
+
+### Requirement: Barra inferior
+A barra inferior SHALL ser um `nav` com nome "Navegação principal", fixa no fim da coluna (`sticky bottom-0`, fundo translúcido com `backdrop-blur`, borda superior `outline`), com 5 itens de ícone e rótulo, cada um com área de toque de pelo menos 44×44px. A variante `atleta` MUST ter Início, Agenda, Treino, Convocações e Cobranças; a variante `admin`, Painel, Agenda, Treinos, Convocações e Financeiro.
+
+#### Scenario: Itens do atleta
+- **WHEN** a barra é renderizada na variante `atleta`
+- **THEN** ela mostra, nesta ordem, os links Início, Agenda, Treino, Convocações e Cobranças
+
+#### Scenario: Itens do admin
+- **WHEN** a barra é renderizada na variante `admin`
+- **THEN** ela mostra, nesta ordem, os links Painel, Agenda, Treinos, Convocações e Financeiro
+
+#### Scenario: Item ativo
+- **WHEN** a rota atual corresponde ao item Agenda
+- **THEN** só o link Agenda tem `aria-current="page"` e a cor `text-carmim-600`
+
+#### Scenario: Indicador de pendência
+- **WHEN** a barra recebe pendência no item Cobranças
+- **THEN** o link Cobranças mostra o ponto `bg-carmim-600`
+- **AND** o nome acessível do link indica que há pendência
+
+### Requirement: Catálogo de componentes só em desenvolvimento
+O app SHALL ter uma página de catálogo que mostra cada componente base em todas as variantes e estados, acessível só em desenvolvimento. Em produção, a rota MUST responder 404.
+
+#### Scenario: Catálogo em produção
+- **WHEN** a rota do catálogo é acessada num build de produção
+- **THEN** a resposta é 404

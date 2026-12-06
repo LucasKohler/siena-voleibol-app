@@ -1,0 +1,68 @@
+# Dependências locais do siena-app: PostgreSQL 17 e SeaweedFS (S3 compatível).
+# A API e o web rodam nativos; suba as dependências com `docker compose up -d --wait postgres s3`
+# e crie o bucket com `docker compose run --rm s3-init` (veja o comentário do s3-init).
+# As credenciais abaixo são de desenvolvimento e podem vir de um .env na raiz (ignorado pelo git).
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-siena}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-siena}
+      POSTGRES_DB: ${POSTGRES_DB:-siena}
+    ports:
+      # POSTGRES_PORT permite conviver com um PostgreSQL nativo já usando a 5432.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  # S3 compatível via SeaweedFS: guarda os comprovantes em disco local.
+  # As credenciais vêm de variáveis de ambiente lidas pelo `aws-sdk` do SeaweedFS.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-siena}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-siena_dev}
+    ports:
+      - "${S3_PORT:-8333}:8333"   # API S3
+    volumes:
+      - s3data:/data
+    healthcheck:
+      # /healthz responde 200 quando o servidor S3 do SeaweedFS está pronto.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/healthz >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  # Serviço de execução única: cria o bucket dos comprovantes e termina.
+  # Use `docker compose up -d --wait postgres s3` e depois `docker compose run --rm s3-init`:
+  # um `up --wait` geral às vezes falha ao ver este job já encerrado (exited 0).
+  # `s3 mb` cria o bucket sem política anônima, então ele nasce privado (403 para anônimos).
+  # O `head-bucket` antes evita falha com BucketAlreadyOwnedByYou em reexecuções.
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-siena}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-siena_dev}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        aws --endpoint-url http://s3:8333 s3api head-bucket --bucket comprovantes 2>/dev/null || aws --endpoint-url http://s3:8333 s3 mb s3://comprovantes
+    restart: "no"
+
+volumes:
+  pgdata:
+  s3data:

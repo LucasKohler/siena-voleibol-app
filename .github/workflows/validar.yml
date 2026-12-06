@@ -1,0 +1,46 @@
+name: Validar
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: siena
+          POSTGRES_PASSWORD: siena
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U siena -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache: true
+          cache-dependency-path: api/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependências do web
+        working-directory: web
+        run: npm ci
+      - name: Rodar o validador
+        env:
+          SIENA_TEST_DATABASE_URL: postgres://siena:siena@localhost:5432/postgres?sslmode=disable
+          SIENA_EXIGIR_BANCO_TESTE: '1'
+        run: pwsh -NoProfile -File scripts/validar.ps1
+      - name: Compilar o web
+        working-directory: web
+        run: npm run build

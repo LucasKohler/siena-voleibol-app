@@ -1,0 +1,55 @@
+2026-12-06 | 1.1 dependências | pendente | falhou | go vet sem pacotes até a 2.1 | 1 | - | Claude
+2026-12-06 | 1.1 dependências | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
+2026-12-06 | 2.1 configuração por ambiente | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_9deaa62c64e6 | Claude
+2026-12-06 | 2.2 HTTP erros, roteador, healthz/readyz | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_f01911913940 | Claude
+2026-12-06 | 2.2 ajuste: 404/405 JSON do handler não reescrito | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | 3.1 testes de banco + stubs | aceita | ok (scripts/validar.ps1; testes de banco pulados até a 3.3) | - | 1 | ctx_de373ec7f177 | Claude
+2026-12-06 | 1.2 ambiente de dependências | rejeitada | não rodou (imagens minio/minio e minio/mc indisponíveis) | MinIO saiu do Docker Hub; Lucas escolheu SeaweedFS | 1 | ctx_a45d33463d52 | Claude
+2026-12-06 | 1.2 ambiente de dependências (SeaweedFS) | aceita | ok (scripts/validar.ps1; compose healthy, bucket 403 anônimo) | - | 2 | ctx_3b8f03faa445 | Claude
+2026-12-06 | 1.2 ajuste: comentário do caminho up+run do s3-init | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão lote 1 (Gemini, rodada 1, main...a9042c6) | revisão | - | 14 achados: 11 delegados, 1 corrigido por mim, 2 justificados | 1 | ctx_55d0772f331e | Claude
+2026-12-06 | revisão r1: comentário do compose | assumida | ok (docker compose config) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão r1: httpapi (recover, Unwrap, Content-Length, prazo 2s) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_d3c735559a4d | Claude
+2026-12-06 | revisão r1: config (senha em query/DSN, GoString) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_4e1e9ba79723 | Claude
+2026-12-06 | revisão r1: testes de banco (version 0, dump sem OID, status, gender, 2º up, cleanup) | aceita | ok (scripts/validar.ps1; testes de banco pulados até a 3.2/3.3) | - | 1 | ctx_0244eb1a1ad9 | Claude
+2026-12-06 | revisão lote 1 (Gemini, rodada 2, a9042c6..925428b) | revisão | - | 4 achados, 4 corrigidos | 2 | ctx_3e82197680b8 | Claude
+2026-12-06 | revisão r2: senha em query com escape inválido e DSN com \' ; Flush antes de pânico; status aplicado positivo | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | 4.3 CI no GitHub Actions | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_cf89f33b30ff | Claude
+2026-12-06 | 4.3 cache-dependency-path do setup-go | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | 2.3 binário da API com desligamento gracioso | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_b5c962dbc653 | Claude
+2026-12-06 | 4.1 npm ci no worktree do worker | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
+2026-12-06 | 4.1 ferramentas do web e tokens da raiz | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_695c56393de3 | Claude
+2026-12-06 | 3.2 banco, migração 0001 e migrate | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1, 10/10 cenários) | - | 1 | ctx_eac3d67f72a1 | Claude
+2026-12-06 | 3.1 db_test: cast c.contype::text no dump de constraints (PG17) | assumida | ok (validar.ps1 com banco) | correção pequena | 1 | - | Claude
+2026-12-06 | 4.2 layout raiz e página inicial | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_964ae23f5dfb | Claude
+2026-12-06 | 5.1 Icone, Botao e Card | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_55e96fa3f93c | Claude
+2026-12-06 | 5.3 ToastProvider e useToast | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_74ce445986cf | Claude
+2026-12-06 | 5.4 BarraInferior | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_99f16703a23b | Claude
+2026-12-06 | 6.1 gerador de ícones | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_238fbd99f896 | Claude
+2026-12-06 | 6.1 npm run icones e commit dos PNGs | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
+2026-12-06 | 5.2 BottomSheet | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_1c54bdd4c4e4 | Claude
+2026-12-06 | 3.3 verificação do banco de verdade | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1, 0 SKIP; migrate up 2x; readyz 200/503, healthz 200 sem PG) | - | 1 | - | Claude
+2026-12-06 | 5.5 catálogo de componentes | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_afc230eb87c4 | Claude
+2026-12-06 | 7.1 dev.ps1 e documentação | rejeitada | ok (scripts/validar.ps1) | porta do DATABASE_URL ignorava o .env do compose; Stop-Job não mata o filho do go run | 1 | ctx_9e19b7709891 | Claude
+2026-12-06 | 6.2 manifest e ícone do iOS | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_099074ff9241 | Claude
+2026-12-06 | 6.2 ícone 512 any + maskable; sem metadata.manifest duplicado | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | 6.3 service worker e página offline | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_3954754a8f3d | Claude
+2026-12-06 | 6.3 npm install -D globals (import do eslint.config) | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
+2026-12-06 | 7.1 dev.ps1 e documentação | aceita | ok (scripts/validar.ps1; dev.ps1 rodado: porta descoberta, migrate, API e web, rotas 200) | - | 2 | ctx_72361176696f | Claude
+2026-12-06 | 1.1 remove "type": "commonjs" do web/package.json (Turbopack dava 500) | assumida | ok (scripts/validar.ps1; rotas 200 no dev) | correção pequena | 1 | - | Claude
+2026-12-06 | 6.4 registro do service worker | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_a6be1eb42bae | Claude
+2026-12-06 | 4.4 build, proxy e CI | aceita | ok (npm run build; workflow validar verde, run 47664839214) | - | 1 | - | Claude
+2026-12-06 | 7.2a testes dos cenários de fonte | aceita | ok (scripts/validar.ps1 com banco) | - | 1 | ctx_b9795837a461 | Claude
+2026-12-06 | 7.2 verificação final do change | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1; npm run build; dev.ps1; npm start + Playwright; matriz 59/59) | - | 1 | - | Claude
+2026-12-06 | revisão Gemini rodada 1 (API e web) | revisão | - | 20 achados: 19 a corrigir (delegados), 1 justificado | 1 | ctx_3a50dc97edae, ctx_84c7f3873e71 | Claude
+2026-12-06 | revisão r1 web 2,4,7,8,9,10 (Toast e BottomSheet) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_a03775c35a0e | Claude
+2026-12-06 | revisão r1 API 1,2,3,4,6 (Abrir, Pronto só leitura, desligamento, argumentos, ReadHeaderTimeout) | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1) | - | 1 | ctx_41c79b6e9072 | Claude
+2026-12-06 | revisão r1 web 1,5,6 (precache da página offline, ícones do cache) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_de01bc1517ca | Claude
+2026-12-06 | revisão r1 sw.js: url() do CSS resolvida a partir do próprio CSS (o Next usa ../media) | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão r1 web 3,12,13 (ícones na camada base, register com catch, API_URL) | aceita | ok (scripts/validar.ps1; npm run build; ícones 18/20px no navegador) | - | 1 | ctx_3e26bd95464f | Claude
+2026-12-06 | revisão r1 API 5,7 (dev.ps1: credenciais do compose e exe por PID) | aceita | ok (scripts/validar.ps1; dev.ps1 rodado, rotas 200) | - | 1 | ctx_9dc3dfda10b2 | Claude
+2026-12-06 | revisão r2 API: WaitForExit antes do Remove-Item no dev.ps1 | assumida | ok (parse do dev.ps1; scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão Gemini rodada 2 API | revisão | - | 1 achado (baixa), corrigido | 2 | ctx_4d8d12df5c98 | Claude
+2026-12-06 | revisão r2 web: toast longo quebra em vez de vazar (min-w-0, shrink-0) e alça do sheet shrink-0 | assumida | ok (scripts/validar.ps1; toast curto e longo medidos a 360px) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão Gemini rodada 2 web | revisão | - | 2 achados (1 média, 1 baixa), corrigidos | 2 | ctx_7637e5c59d9c | Claude
+2026-12-06 | revisão Gemini encerrada (2 rodadas) | revisão | ok (CI run 47670941713) | 23 achados: 22 corrigidos, 1 justificado | 2 | ctx_3a50dc97edae, ctx_84c7f3873e71, ctx_4d8d12df5c98, ctx_7637e5c59d9c | Claude

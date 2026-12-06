@@ -24,8 +24,7 @@ Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 
 - 1.2 t1 (ctx_a45d33463d52): imagens MinIO indisponíveis. t2 aceita.
 
 ## Pendências e dúvidas abertas
-- 7.1 (dev.ps1): subir com `docker compose up -d --wait postgres s3` + `docker compose run --rm s3-init`; `up --wait` geral falha às vezes com o job já encerrado (exited 0). Pôr isso no briefing da 7.1.
-- Atualizar design D10 e tasks 1.2/7.1 (MinIO → SeaweedFS) antes de arquivar.
+- 7.1 (dev.ps1): subir com `docker compose up -d --wait postgres s3` + `docker compose run --rm s3-init`; `up --wait` geral falha às vezes com o job já encerrado (exited 0). Já está no design D10 e no tasks 7.1; o briefing t7.1 aponta para lá.
 - 3.3 vai rodar os testes de banco de verdade (até lá eles pulam).
 
 ## Workers em andamento (dispatch: tarefa)

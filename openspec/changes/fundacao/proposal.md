@@ -13,9 +13,9 @@ O repositório tem o planejamento (`PLANEJAMENTO.md`), o design system e as 30 t
 - **Banco:** PostgreSQL com migrações SQL versionadas e embutidas no binário da API, mais a primeira migração: a tabela `categories` com as 4 categorias do clube (`masc_comp`, `masc_base`, `fem_comp`, `fem_base`).
 - **Design system no Next:** `web/` consome direto o `tailwind.config.js` e o `styles/siena-motion.css` da raiz (fonte única), carrega Plus Jakarta Sans e Material Symbols hospedadas pelo próprio app e traz 5 componentes base testados: `Botao`, `Card`, `BottomSheet`, `Toast` e `BarraInferior` (variantes atleta e admin), mais uma página de catálogo só em desenvolvimento.
 - **Shell PWA:** layout raiz em pt-BR com a coluna mobile de 390px, manifest, ícones gerados a partir do escudo, service worker com página offline e sem cache de `/api/*`.
-- **Ambiente local:** `docker compose` sobe só as dependências (PostgreSQL e MinIO); `api/` e `web/` rodam nativos. `scripts/dev.ps1` sobe tudo, e arquivos `.env.example` documentam as variáveis sem segredos.
+- **Ambiente local:** `docker compose` sobe só as dependências (PostgreSQL e SeaweedFS, S3 compatível); `api/` e `web/` rodam nativos. `scripts/dev.ps1` sobe tudo, e arquivos `.env.example` documentam as variáveis sem segredos.
 - **CI:** um workflow do GitHub Actions roda `scripts/validar.ps1` em todo push e PR, com PostgreSQL de serviço para os testes de banco.
-- **Decisões registradas no design para os próximos changes** (sem implementação aqui): sessão em cookie com store no banco (`alexedwards/scs`) para a autenticação, storage S3 compatível (MinIO local) para os comprovantes, e proxy `/api/*` pelo Next para manter uma origem só.
+- **Decisões registradas no design para os próximos changes** (sem implementação aqui): sessão em cookie com store no banco (`alexedwards/scs`) para a autenticação, storage S3 compatível (SeaweedFS local) para os comprovantes, e proxy `/api/*` pelo Next para manter uma origem só.
 
 ## Capabilities
 
@@ -45,7 +45,7 @@ Este change não entrega nenhuma tela do inventário (`A01`–`A22`, `B01`–`B0
 - **Change 3 (`inicio-e-clube`):** `A07`, `A08`, `A18`, `A19`, `A21`, `A22`, `B01`, o seletor de categorias com badges e o filtro global por categoria. A `BarraInferior` sai daqui pronta, mas a navegação real entre abas entra no change 3.
 - **Change 4 (`treinos-e-presenca`):** `A13`, `A14`, `B03`, Web Push e os jobs de lembrete -24h e -3h. O service worker deste change não trata eventos `push`.
 - **Change 5 (`ligas-e-convocacao`):** `A15`–`A17`, `B04` e `B05`.
-- **Change 6 (`financeiro-pix`):** `A11`, `A12`, `B06`, `B07`, `ClubSettings.pixCopyPaste`, upload de comprovantes e o cliente S3 na API. Aqui só o MinIO sobe no ambiente local.
+- **Change 6 (`financeiro-pix`):** `A11`, `A12`, `B06`, `B07`, `ClubSettings.pixCopyPaste`, upload de comprovantes e o cliente S3 na API. Aqui só o SeaweedFS sobe no ambiente local.
 - **Change 7 (`agenda`):** `A09`, `A10` e `B08`.
 - Hospedagem, domínios, deploy e ambiente de produção.
 - Ícones do PWA a partir de escudo em alta resolução ou SVG: o arquivo ainda não existe, então os ícones saem provisórios do PNG de 150px.
@@ -56,5 +56,5 @@ Este change não entrega nenhuma tela do inventário (`A01`–`A22`, `B01`–`B0
 - **Código novo:** `web/`, `api/`, `docker-compose.yml`, `scripts/dev.ps1` e `.github/workflows/validar.yml`.
 - **Arquivos existentes:** `tailwind.config.js` e `styles/siena-motion.css` passam a ser importados pelo build do `web/` (sem mudar o conteúdo). `scripts/validar.ps1` não muda: ele já detecta `api/go.mod` e `web/package.json`. `.gitignore` ganha `node_modules/`, `.next/` e afins.
 - **Dependências novas:** Go: `pgx/v5` e `goose/v3`. Web: Next.js, React, Tailwind CSS v4, Vitest, Testing Library, ESLint e `material-symbols`.
-- **Ferramentas locais:** Docker (Compose) para PostgreSQL e MinIO; Go e Node já estão instalados.
+- **Ferramentas locais:** Docker (Compose) para PostgreSQL e SeaweedFS; Go e Node já estão instalados.
 - **Fluxo v10:** o shell dos workers DeepSeek só roda o validador, por isso a instalação de dependências (`npm install`, `go get`, `go mod tidy`) e o `docker compose` ficam com o orquestrador.

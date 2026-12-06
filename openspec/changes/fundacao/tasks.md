@@ -18,9 +18,9 @@ Convenções deste change:
   - ALVOS: `.gitignore`, `docker-compose.yml`, `.env.example`.
   - REF: design D10.
   - `.gitignore`: acrescentar `node_modules/`, `.next/`, `next-env.d.ts`, `*.tsbuildinfo` e `coverage/`, e a exceção `!.env.example`, porque a regra `.env.*` atual esconderia o exemplo.
-  - `docker-compose.yml`: `postgres:17-alpine` com healthcheck `pg_isready` e volume; `minio/minio` (9000/9001) com volume; job `minio/mc` que cria o bucket privado `comprovantes`. Credenciais por `${VAR:-padrão_dev}`.
-  - `.env.example`: `DATABASE_URL`, `API_ADDR`, `API_URL`, `SIENA_TEST_DATABASE_URL`, `POSTGRES_*` e `MINIO_*`, com valores só de desenvolvimento e um comentário por linha.
-  - Verificação: VALIDADOR; o orquestrador roda `docker compose up -d --wait`, confere os serviços `healthy` e o bucket `comprovantes` criado, e depois `git check-ignore .env.example` não retorna nada.
+  - `docker-compose.yml`: `postgres:17-alpine` com healthcheck `pg_isready` e volume; `chrislusf/seaweedfs` (S3 na 8333) com volume e healthcheck; job `s3-init` com `amazon/aws-cli` que cria o bucket privado `comprovantes` (`head-bucket || s3 mb`). O MinIO saiu: as imagens não são mais distribuídas (design D5/D10). Credenciais por `${VAR:-padrão_dev}`.
+  - `.env.example`: `DATABASE_URL`, `API_ADDR`, `API_URL`, `SIENA_TEST_DATABASE_URL`, `POSTGRES_*` (com `POSTGRES_PORT`) e `S3_*`, com valores só de desenvolvimento e um comentário por linha.
+  - Verificação: VALIDADOR; o orquestrador roda `docker compose up -d --wait postgres s3` e `docker compose run --rm s3-init`, confere os serviços `healthy` e o bucket `comprovantes` criado, e depois `git check-ignore .env.example` não retorna nada.
 
 ## 2. API base (spec `api-plataforma`)
 
@@ -177,7 +177,7 @@ Convenções deste change:
 
 - [ ] 7.1 [opencode] Script de desenvolvimento e documentação.
   - ALVOS: `scripts/dev.ps1`, `AGENTS.md` (seção curta "Ambiente local").
-  - REF: design D10, passos 1 a 5.
+  - REF: design D10, passos 1 a 5 (passo 1: `up -d --wait postgres s3` + `run --rm s3-init`, não `up --wait` geral).
   - O script usa `$PSScriptRoot` para achar a raiz. Define `DATABASE_URL` só se vazia. Para no primeiro erro, com mensagem em pt-BR. No `finally`, encerra o job da API.
   - `AGENTS.md`: como subir (`powershell -NoProfile -File scripts/dev.ps1`), as portas e como rodar os testes de banco (`SIENA_TEST_DATABASE_URL`).
   - Verificação: VALIDADOR; o orquestrador roda o `dev.ps1` numa máquina limpa de containers e confere 4.4 de novo, por esse caminho.

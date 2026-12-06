@@ -62,7 +62,7 @@ siena-voleibol-app/
 │   ├── public/icons/                 icon-180.png, icon-192.png, icon-512.png (gerados)
 │   ├── scripts/gerar-icones.mjs      gera os ícones a partir do escudo da raiz
 │   └── test/                         setup do Vitest e testes de tokens, SW e ícones
-├── docker-compose.yml                PostgreSQL 17 e MinIO (só dependências)
+├── docker-compose.yml                PostgreSQL 17 e SeaweedFS (só dependências)
 ├── .env.example                      variáveis locais documentadas, sem segredo real
 ├── scripts/dev.ps1                   sobe compose, migra, roda api e web
 ├── scripts/validar.ps1               (já existe, sem mudança)
@@ -113,7 +113,7 @@ Por quê: `api/` e `web/` são os nomes que o validador já detecta. Cada um tem
 
 ### D5. Storage dos comprovantes (decisão para o change 6, sem código aqui)
 - API S3 compatível: bucket privado `comprovantes`, upload passando pela API (validação de tipo e tamanho) e leitura por URL assinada de curta duração só para o admin e o dono.
-- Local: MinIO no compose, com o bucket criado por um job `minio/mc`. Produção: provedor S3 compatível escolhido junto com a hospedagem.
+- Local: SeaweedFS (S3 compatível) no compose, com o bucket criado por um job `amazon/aws-cli`. O MinIO foi a 1ª escolha, mas as imagens `minio/minio` e `minio/mc` deixaram de ser distribuídas (Docker Hub e quay.io); decisão do Lucas em 2026-12-06. Produção: provedor S3 compatível escolhido junto com a hospedagem.
 - A biblioteca cliente (minio-go ou aws-sdk-go-v2) é escolhida no change 6. Isso não muda nada aqui.
 
 ### D6. Uma origem só: o Next encaminha `/api/*`
@@ -157,16 +157,17 @@ Por quê: `api/` e `web/` são os nomes que o validador já detecta. Cada um tem
 ### D10. Ambiente local: compose só para dependências
 - `docker-compose.yml` na raiz:
   - `postgres:17-alpine` na porta 5432, com volume nomeado e healthcheck (`pg_isready`).
-  - `minio/minio` nas portas 9000 (API) e 9001 (console), com volume.
-  - Job `minio/mc` que cria o bucket `comprovantes` privado e termina.
+  - `chrislusf/seaweedfs` (`server -dir=/data -s3 -s3.port=8333`) na porta 8333 (API S3), com volume e healthcheck em `/healthz`. Credenciais por `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, vindas de `S3_ACCESS_KEY`/`S3_SECRET_KEY`.
+  - Job `s3-init` (`amazon/aws-cli`) que cria o bucket `comprovantes` privado e termina: `s3api head-bucket || s3 mb`, porque um segundo `mb` falha com `BucketAlreadyOwnedByYou`.
+  - `POSTGRES_PORT` (padrão 5432) permite conviver com um PostgreSQL nativo já na 5432.
   - Credenciais locais vêm de variáveis com padrão de desenvolvimento (`${POSTGRES_PASSWORD:-siena}`), documentadas em `.env.example`. Não são segredo de produção.
 - `scripts/dev.ps1`:
-  1. `docker compose up -d --wait`.
+  1. `docker compose up -d --wait postgres s3` e depois `docker compose run --rm s3-init`. Um `up --wait` geral falha às vezes por ver o job já encerrado (exited 0).
   2. Define `DATABASE_URL` (se vazia) apontando para o compose.
   3. `go run ./cmd/api migrate up`.
   4. Sobe a API (`go run ./cmd/api`) como job em segundo plano e o `npm run dev` em primeiro plano.
   5. No Ctrl+C, encerra o job da API.
-- Portas: web 3000, API 8080, PostgreSQL 5432, MinIO 9000/9001.
+- Portas: web 3000, API 8080, PostgreSQL 5432 (ou `POSTGRES_PORT`), S3 8333.
 - Para os testes de banco locais: `SIENA_TEST_DATABASE_URL=postgres://siena:siena@localhost:5432/postgres?sslmode=disable` (documentado no `.env.example`).
 
 ### D11. CI: GitHub Actions em Linux

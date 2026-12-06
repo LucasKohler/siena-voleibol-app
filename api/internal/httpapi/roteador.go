@@ -38,6 +38,10 @@ type interceptadorErros struct {
 	suprimir bool
 }
 
+func (i *interceptadorErros) Unwrap() http.ResponseWriter {
+	return i.ResponseWriter
+}
+
 func (i *interceptadorErros) WriteHeader(status int) {
 	if i.status != 0 {
 		return
@@ -66,5 +70,6 @@ func (i *interceptadorErros) Write(b []byte) (int, error) {
 func (i *interceptadorErros) reescrever(status int, code, message string) {
 	i.Header().Del("Content-Type")
 	i.Header().Del("X-Content-Type-Options")
+	i.Header().Del("Content-Length")
 	EscreverErro(i.ResponseWriter, status, code, message)
 }

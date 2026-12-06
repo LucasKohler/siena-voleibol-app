@@ -102,8 +102,37 @@ func TestProntidaoUsaTimeoutDeDoisSegundos(t *testing.T) {
 	rec := httptest.NewRecorder()
 	roteador.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/readyz", nil))
 
-	if prazo <= 0 || prazo > prazoDeProntidao {
-		t.Errorf("prazo do contexto = %v, quer até %v", prazo, prazoDeProntidao)
+	const (
+		prazoMinimo = 1900 * time.Millisecond
+		prazoMaximo = 2 * time.Second
+	)
+	if prazo < prazoMinimo || prazo > prazoMaximo {
+		t.Errorf("prazo do contexto = %v, quer entre %v e %v", prazo, prazoMinimo, prazoMaximo)
+	}
+}
+
+func TestProntidaoResponde503QuandoProntoEsperaOPrazo(t *testing.T) {
+	pronto := func(ctx context.Context) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	roteador := NovoRoteador(log, pronto)
+
+	// Contexto já cancelado evita esperar os 2s do prazo real; o teste acima
+	// cobre o valor padrão de produção.
+	ctx, cancelar := context.WithCancel(context.Background())
+	cancelar()
+	rec := httptest.NewRecorder()
+	roteador.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/readyz", nil).WithContext(ctx))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, quer %d", rec.Code, http.StatusServiceUnavailable)
+	}
+	erro := decodificarErro(t, rec.Body.Bytes())
+	if erro.Erro.Codigo != "not_ready" {
+		t.Errorf("error.code = %q, quer %q", erro.Erro.Codigo, "not_ready")
 	}
 }
 

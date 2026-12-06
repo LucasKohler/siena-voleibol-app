@@ -51,14 +51,47 @@ func comLog(next http.Handler, log *slog.Logger) http.Handler {
 
 func comRecover(next http.Handler, log *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		escrita := &registradorEscrita{ResponseWriter: w}
 		defer func() {
-			if panico := recover(); panico != nil {
-				log.ErrorContext(r.Context(), "pânico em handler", "panico", panico)
-				EscreverErro(w, http.StatusInternalServerError, "internal", "erro interno")
+			panico := recover()
+			if panico == nil {
+				return
 			}
+			// http.ErrAbortHandler é sinal de aborto proposital: o servidor
+			// cuida dele, então precisa continuar propagando.
+			if panico == http.ErrAbortHandler {
+				panic(http.ErrAbortHandler)
+			}
+			log.ErrorContext(r.Context(), "pânico em handler", "panico", panico)
+			// Se a resposta já começou, anexar o JSON de erro corromperia o corpo.
+			if escrita.escreveu {
+				return
+			}
+			EscreverErro(w, http.StatusInternalServerError, "internal", "erro interno")
 		}()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(escrita, r)
 	})
+}
+
+// registradorEscrita marca se o handler já começou a responder, para o
+// comRecover não anexar o JSON de erro a um corpo já iniciado.
+type registradorEscrita struct {
+	http.ResponseWriter
+	escreveu bool
+}
+
+func (r *registradorEscrita) WriteHeader(status int) {
+	r.escreveu = true
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *registradorEscrita) Write(b []byte) (int, error) {
+	r.escreveu = true
+	return r.ResponseWriter.Write(b)
+}
+
+func (r *registradorEscrita) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
 }
 
 type registradorStatus struct {
@@ -67,9 +100,10 @@ type registradorStatus struct {
 }
 
 func (r *registradorStatus) WriteHeader(status int) {
-	if r.status == 0 {
-		r.status = status
+	if r.status != 0 {
+		return
 	}
+	r.status = status
 	r.ResponseWriter.WriteHeader(status)
 }
 
@@ -78,6 +112,10 @@ func (r *registradorStatus) Write(b []byte) (int, error) {
 		r.status = http.StatusOK
 	}
 	return r.ResponseWriter.Write(b)
+}
+
+func (r *registradorStatus) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
 }
 
 func (r *registradorStatus) statusResposta() int {

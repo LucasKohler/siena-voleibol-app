@@ -34,4 +34,4 @@ Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 
 - Depois das correções: 2ª rodada Gemini só em a9042c6..HEAD.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_0244eb1a1ad9: revisão r1 db | ctx_4e1e9ba79723: revisão r1 config | ctx_d3c735559a4d: revisão r1 httpapi
+- ctx_0244eb1a1ad9: revisão r1 db | ctx_4e1e9ba79723: revisão r1 config

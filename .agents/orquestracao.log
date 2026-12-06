@@ -9,3 +9,4 @@
 2026-12-06 | 1.2 ajuste: comentário do caminho up+run do s3-init | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
 2026-12-06 | revisão lote 1 (Gemini, rodada 1, main...a9042c6) | revisão | - | 14 achados: 11 delegados, 1 corrigido por mim, 2 justificados | 1 | ctx_55d0772f331e | Claude
 2026-12-06 | revisão r1: comentário do compose | assumida | ok (docker compose config) | correção pequena | 1 | - | Claude
+2026-12-06 | revisão r1: httpapi (recover, Unwrap, Content-Length, prazo 2s) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_d3c735559a4d | Claude

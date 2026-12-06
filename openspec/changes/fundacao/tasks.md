@@ -158,7 +158,7 @@ Convenções deste change:
     - Cenário "Ícones servidos no tamanho declarado", lendo largura e altura do cabeçalho IHDR de cada PNG em `public/icons/`.
     - Cenário "Ícone para iOS", pelo `metadata.icons.apple`.
   - Verificação: VALIDADOR.
-- [ ] 6.3 [opencode] Service worker e página offline.
+- [x] 6.3 [opencode] Service worker e página offline.
   - ALVOS: `web/public/sw.js`, `web/app/offline/page.tsx`, `web/test/sw.test.ts`, `web/eslint.config.mjs` (só o bloco de globals `serviceworker` para `public/sw.js`).
   - REF: design D9 (`VERSAO`, `install`/`activate`/`fetch`, sem `push`). Página offline: escudo, "Sem conexão", texto curto em pt-BR e `Botao` "Tentar de novo" com `location.reload()`.
   - TESTES: `sw.test.ts` carrega `public/sw.js` com `node:vm` e `self`, `caches` e `fetch` falsos, e cobre:

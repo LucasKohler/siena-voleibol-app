@@ -167,7 +167,7 @@ Convenções deste change:
     - "Nova versão limpa caches antigos".
     - A página offline renderiza "Sem conexão" e "Tentar de novo".
   - Verificação: VALIDADOR.
-- [ ] 6.4 [opencode] Registro do service worker.
+- [x] 6.4 [opencode] Registro do service worker.
   - ALVOS: `web/components/pwa/registrar-sw.tsx`, `web/components/pwa/__tests__/registrar-sw.test.tsx`, `web/app/layout.tsx` (só montar `<RegistrarSW />` e o import).
   - Componente cliente que, num `useEffect`, registra `/sw.js` com `{ scope: '/' }` só se `process.env.NODE_ENV === 'production'` e `'serviceWorker' in navigator`.
   - TESTES: os 3 cenários de "Service worker registrado em produção", com `vi.stubEnv` e `navigator.serviceWorker` mockado.

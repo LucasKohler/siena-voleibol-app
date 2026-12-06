@@ -23,3 +23,4 @@
 2026-12-06 | 3.1 db_test: cast c.contype::text no dump de constraints (PG17) | assumida | ok (validar.ps1 com banco) | correção pequena | 1 | - | Claude
 2026-12-06 | 4.2 layout raiz e página inicial | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_964ae23f5dfb | Claude
 2026-12-06 | 5.1 Icone, Botao e Card | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_55e96fa3f93c | Claude
+2026-12-06 | 5.3 ToastProvider e useToast | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_74ce445986cf | Claude

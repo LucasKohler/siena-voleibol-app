@@ -126,7 +126,7 @@ Convenções deste change:
   - Props: `aberto`, `titulo`, `aoFechar`, `children`.
   - TESTES: os 4 cenários de "Bottom sheet" (abertura acessível, fechar por botão/scrim/Esc, foco preso e devolvido, rolagem travada) com `user-event`.
   - Verificação: VALIDADOR.
-- [ ] 5.3 [opencode] `ToastProvider` e `useToast`.
+- [x] 5.3 [opencode] `ToastProvider` e `useToast`.
   - ALVOS: `web/components/ui/toast.tsx`, `web/components/ui/__tests__/toast.test.tsx`.
   - REF: `#pix-toast` em `screens/a12-cobrancas-pix/CobrancasPix.html` (`siena-toast fixed top-4 left-1/2 -translate-x-1/2 rounded-full bg-noite text-on-primary shadow-sheet`) e o toast com "Alterar" em `screens/a13-treino-presenca/TreinoPresenca.html`.
   - API: `mostrar({ mensagem, acao?: { rotulo, aoAcionar } })`; duração de 2.400ms.

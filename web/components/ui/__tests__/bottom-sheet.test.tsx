@@ -100,4 +100,32 @@ describe('BottomSheet', () => {
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(document.body.style.overflow).toBe('');
   });
+
+  it('fecha com Esc quando o foco está no body', async () => {
+    const user = userEvent.setup();
+    const aoFechar = vi.fn();
+    render(<Exemplo aoFechar={aoFechar} />);
+
+    await abrir(user);
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.keyboard('{Escape}');
+
+    expect(aoFechar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Tab com foco no body vai para o primeiro focável do painel', async () => {
+    const user = userEvent.setup();
+    render(<Exemplo />);
+
+    await abrir(user);
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.tab();
+
+    expect(screen.getByRole('button', { name: 'Fechar' })).toHaveFocus();
+  });
 });

@@ -37,7 +37,6 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 ## Workers em andamento (dispatch: tarefa)
 - ctx_41c79b6e9072: correções API (achados API 1,2,3,4,6; worktree rv-api)
 - ctx_de01bc1517ca: correções SW e offline (web 1,5,6; rv-sw)
-- ctx_a03775c35a0e: correções Toast e BottomSheet (web 2,4,7,8,9,10; rv-ui)
 - ctx_3e26bd95464f: correções layout/registrar-sw/next.config (web 3,12,13; rv-webmisc)
 - A LANÇAR quando abrir vaga: fix-dev.md (achados API 5 e 7, dev.ps1)
 

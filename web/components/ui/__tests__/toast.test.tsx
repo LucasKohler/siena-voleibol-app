@@ -19,6 +19,12 @@ function montar(opcoes: OpcoesToast, rotulo = 'Disparar toast') {
   );
 }
 
+function toastVisual() {
+  const elemento = document.querySelector<HTMLElement>('.siena-toast');
+  if (!elemento) throw new Error('Toast não encontrado');
+  return elemento;
+}
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -31,7 +37,27 @@ describe('Toast', () => {
     const regiao = screen.getByRole('status');
     expect(regiao).toHaveAttribute('aria-live', 'polite');
     expect(regiao).toHaveTextContent('Código PIX copiado');
-    expect(regiao).toHaveClass('siena-toast', 'bg-noite', 'text-on-primary');
+    expect(toastVisual()).toHaveClass('bg-noite', 'text-on-primary');
+  });
+
+  it('Região de status montada antes de qualquer toast', () => {
+    montar({ mensagem: 'Código PIX copiado' });
+
+    const regiao = screen.getByRole('status');
+    expect(regiao).toBeEmptyDOMElement();
+    expect(document.querySelector('.siena-toast')).not.toBeInTheDocument();
+  });
+
+  it('Toast acima do sheet e sem quebra de linha', () => {
+    montar({
+      mensagem: 'Presença confirmada',
+      acao: { rotulo: 'Alterar', aoAcionar: vi.fn() },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Disparar toast' }));
+
+    expect(toastVisual()).toHaveClass('z-[60]', 'w-max', 'max-w-[calc(100vw-2rem)]');
+    expect(screen.getByText('Presença confirmada')).toHaveClass('whitespace-nowrap');
+    expect(screen.getByRole('button', { name: 'Alterar' })).toHaveClass('whitespace-nowrap');
   });
 
   it('Sumiço automático', () => {
@@ -47,7 +73,8 @@ describe('Toast', () => {
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Código PIX copiado')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('Ação do toast', () => {
@@ -61,7 +88,8 @@ describe('Toast', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Alterar' }));
 
     expect(aoAcionar).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Presença confirmada')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('Um toast por vez', () => {

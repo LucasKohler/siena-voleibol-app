@@ -120,7 +120,7 @@ Convenções deste change:
   - Props do `Botao`: `variante: 'primario'|'secundario'|'fantasma'`, `icone?`, `carregando?`, mais os atributos nativos de `button`. `Card`: `variante?: 'padrao'|'destaque'`, `as?`.
   - TESTES: todos os cenários de "Botão" e "Card".
   - Verificação: VALIDADOR.
-- [ ] 5.2 [opencode] `BottomSheet`.
+- [x] 5.2 [opencode] `BottomSheet`.
   - ALVOS: `web/components/ui/bottom-sheet.tsx`, `web/components/ui/__tests__/bottom-sheet.test.tsx`.
   - REF: `screens/a12-cobrancas-pix/CobrancasPix.html` (scrim, painel `rounded-t-xl bg-surface-container siena-sheet-panel`, alça, botão `×` 40px com `aria-label="Fechar"`); design D8 (portal próprio, sem `<dialog>`).
   - Props: `aberto`, `titulo`, `aoFechar`, `children`.

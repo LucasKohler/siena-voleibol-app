@@ -1,1 +1,3 @@
 2026-12-06 | 1.1 dependências | pendente | falhou | go vet sem pacotes até a 2.1 | 1 | - | Claude
+2026-12-06 | 1.1 dependências | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude
+2026-12-06 | 2.1 configuração por ambiente | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_9deaa62c64e6 | Claude

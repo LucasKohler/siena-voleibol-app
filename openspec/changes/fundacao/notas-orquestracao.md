@@ -13,6 +13,6 @@ Próxima tarefa: conferir 1.2, 2.1, 2.2, 3.1 (workers abaixo); depois 2.3 e 4.1
 ## Preferências e correções do Lucas
 ## Tentativas rejeitadas (tarefa: motivo)
 ## Pendências e dúvidas abertas
-- 1.1 aguardando validador verde (depende da 2.1).
+
 ## Workers em andamento (dispatch: tarefa)
-- ctx_a45d33463d52: 1.2 | ctx_9deaa62c64e6: 2.1 | ctx_f01911913940: 2.2 | ctx_de373ec7f177: 3.1
+- ctx_a45d33463d52: 1.2 | ctx_f01911913940: 2.2 | ctx_de373ec7f177: 3.1

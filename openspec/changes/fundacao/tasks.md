@@ -8,7 +8,7 @@ Convenções deste change:
 
 ## 1. Preparação
 
-- [ ] 1.1 [claude] (sem acesso) Instalar as dependências de uma vez (design D2, D3, D7 e D9).
+- [x] 1.1 [claude] (sem acesso) Instalar as dependências de uma vez (design D2, D3, D7 e D9).
   - Go: `go mod init github.com/LucasKohler/siena-voleibol-app/api` em `api/`, depois `go get github.com/jackc/pgx/v5 github.com/pressly/goose/v3`.
   - Web, em `web/`: `npm init -y`, com `"private": true` e sem o script `test` padrão.
   - Dependências: `next react react-dom @fontsource/plus-jakarta-sans material-symbols`.
@@ -24,7 +24,7 @@ Convenções deste change:
 
 ## 2. API base (spec `api-plataforma`)
 
-- [ ] 2.1 [opencode] Configuração por ambiente.
+- [x] 2.1 [opencode] Configuração por ambiente.
   - ALVOS: `api/internal/config/config.go`, `api/internal/config/config_test.go`.
   - Esqueleto: `type Config struct { Addr, DatabaseURL string }`; `func Load(getenv func(string) string) (Config, error)`. `Addr` vale `:8080` quando `API_ADDR` está vazia. Erro `"variável obrigatória ausente: DATABASE_URL"` sem o valor.
   - TESTES (table-driven): cenários "Variável obrigatória ausente", "Endereço de escuta padrão" e "Segredo não vaza no erro". O erro e o `String()`/`%v` da Config não contêm a senha da URL: implementar `LogValue()` (slog) mascarando a senha.

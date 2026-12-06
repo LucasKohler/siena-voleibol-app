@@ -150,7 +150,7 @@ Convenções deste change:
   - ALVOS: `web/scripts/gerar-icones.mjs`.
   - REF: design D9. Com `sharp`, lê `../assets/images/escudo_ae_siena.png` (relativo a `web/`) e grava `public/icons/icon-180.png`, `icon-192.png` e `icon-512.png`: fundo `#F7F3EF`, escudo centralizado com lado de 60% da tela.
   - Verificação: VALIDADOR. O orquestrador (sem acesso) roda `npm run icones` e confere os 3 PNGs com as dimensões certas, depois commita os arquivos gerados.
-- [ ] 6.2 [opencode] Manifest e ícone do iOS.
+- [x] 6.2 [opencode] Manifest e ícone do iOS.
   - ALVOS: `web/app/manifest.ts`, `web/app/layout.tsx` (só `metadata.icons.apple` = `/icons/icon-180.png` e `metadata.manifest`, se preciso), `web/test/manifest.test.ts`.
   - REF: valores exatos no requisito "Manifest do PWA".
   - TESTES:

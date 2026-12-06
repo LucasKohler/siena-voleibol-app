@@ -10,6 +10,9 @@ import { ToastProvider } from '../components/ui/toast';
 
 export const metadata: Metadata = {
   title: 'A.E. Siena Voleibol',
+  icons: {
+    apple: '/icons/icon-180.png',
+  },
 };
 
 export const viewport: Viewport = {

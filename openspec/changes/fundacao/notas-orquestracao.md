@@ -28,6 +28,7 @@ Próxima tarefa: lote 4 = 5.5, 6.3, 7.1 (workers) + 3.3 (eu); depois 6.2 (após 
 
 ## Tentativas rejeitadas (tarefa: motivo)
 - 1.2 t1 (ctx_a45d33463d52): imagens MinIO indisponíveis. t2 aceita.
+- 7.1 t1 (ctx_9e19b7709891): porta do DATABASE_URL vinha de $env:POSTGRES_PORT|5432 (o compose lê o .env, o PS não) -> usar `docker compose port postgres 5432`; Stop-Job não mata o filho do go run -> go build + Start-Process/Stop-Process.
 
 ## Pendências e dúvidas abertas
 - Pergunta ao Lucas sem resposta (não bloqueia: 3.3 usa o IP da máquina; dev.ps1 não depende disso): porta do Postgres local. (a) outra porta no compose, ex. POSTGRES_PORT=5434; ou (b) parar o Postgres do WSL.
@@ -36,5 +37,5 @@ Próxima tarefa: lote 4 = 5.5, 6.3, 7.1 (workers) + 3.3 (eu); depois 6.2 (após 
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_3954754a8f3d: 6.3 (t63-sw)
-- ctx_9e19b7709891: 7.1 (t71-dev)
+- ctx_72361176696f: 7.1 t2 (task_e1e361fb4e18, mesmo worktree t71-dev). Liberar também o ctx_9e19b7709891 (t1) ao fechar.
 (npm ci já rodado em todos)

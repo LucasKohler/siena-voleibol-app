@@ -30,3 +30,6 @@
 2026-12-06 | 5.2 BottomSheet | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_1c54bdd4c4e4 | Claude
 2026-12-06 | 3.3 verificação do banco de verdade | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1, 0 SKIP; migrate up 2x; readyz 200/503, healthz 200 sem PG) | - | 1 | - | Claude
 2026-12-06 | 5.5 catálogo de componentes | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_afc230eb87c4 | Claude
+2026-12-06 | 7.1 dev.ps1 e documentação | rejeitada | ok (scripts/validar.ps1) | porta do DATABASE_URL ignorava o .env do compose; Stop-Job não mata o filho do go run | 1 | ctx_9e19b7709891 | Claude
+2026-12-06 | 6.2 manifest e ícone do iOS | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_099074ff9241 | Claude
+2026-12-06 | 6.2 ícone 512 any + maskable; sem metadata.manifest duplicado | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude

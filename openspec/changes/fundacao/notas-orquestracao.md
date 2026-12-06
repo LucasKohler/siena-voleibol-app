@@ -29,4 +29,4 @@ Próxima tarefa: lote 2 = 2.3 (binário da API), 4.1 (ferramentas do web) e 4.3 
 - 3.3 vai rodar os testes de banco de verdade (até lá eles pulam).
 
 ## Workers em andamento (dispatch: tarefa)
-- nenhum
+- ctx_55d0772f331e: revisão Gemini (agy) do lote 1, rodada 1, intervalo main...a9042c6 (task_97274de9fd1e)

@@ -42,7 +42,7 @@ Convenções deste change:
     - Todos os de "Formato de erro padronizado". O pânico vem de um handler de teste registrado num mux auxiliar via função exportada para teste.
     - Os de "Identificador de requisição e log estruturado": o log é capturado num `bytes.Buffer`.
   - Verificação: VALIDADOR.
-- [ ] 2.3 [opencode] Binário da API com desligamento gracioso (sem banco ainda).
+- [x] 2.3 [opencode] Binário da API com desligamento gracioso (sem banco ainda).
   - ALVOS: `api/cmd/api/main.go`, `api/internal/servidor/servidor.go`, `api/internal/servidor/servidor_test.go`.
   - Esqueleto: `func Rodar(ctx context.Context, addr string, h http.Handler, log *slog.Logger) error`. Escuta, e no `ctx.Done()` faz `Shutdown` com prazo de 10s e retorna `nil`.
   - `main.go`: subcomando padrão = servidor. `config.Load(os.Getenv)`; em erro, mensagem em stderr e `os.Exit(1)`. `signal.NotifyContext` com SIGINT/SIGTERM. `pronto` provisório retorna erro `"banco não configurado"` (ligado ao banco em 3.2).

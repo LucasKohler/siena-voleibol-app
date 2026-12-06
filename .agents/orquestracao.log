@@ -16,3 +16,4 @@
 2026-12-06 | revisão r2: senha em query com escape inválido e DSN com \' ; Flush antes de pânico; status aplicado positivo | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
 2026-12-06 | 4.3 CI no GitHub Actions | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_cf89f33b30ff | Claude
 2026-12-06 | 4.3 cache-dependency-path do setup-go | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | 2.3 binário da API com desligamento gracioso | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_b5c962dbc653 | Claude

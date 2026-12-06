@@ -74,7 +74,7 @@ Convenções deste change:
   - REF: design D3 (SQL da migração, `RuntimeParams["timezone"]="UTC"`, goose com `embed.FS` e `stdlib.OpenDBFromPool`, numeração sequencial).
   - `main.go`: `api migrate up|down|status` usando a mesma config; `pronto` passa a ser `db.Pronto(ctx, pool)`. O servidor não migra ao subir.
   - Verificação: VALIDADOR; `git diff --stat` sem alteração nos arquivos de teste.
-- [ ] 3.3 [claude] Verificar o banco de verdade.
+- [x] 3.3 [claude] Verificar o banco de verdade.
   - Com o compose de pé, rodar `SIENA_TEST_DATABASE_URL=… SIENA_EXIGIR_BANCO_TESTE=1` + VALIDADOR, e `go test -v ./internal/db/...` sem nenhum `SKIP`.
   - Rodar `go run ./cmd/api migrate up` duas vezes e `migrate status`.
   - Subir a API e conferir `curl localhost:8080/api/readyz` = 200; com o Postgres parado, 503 `not_ready` e `healthz` 200.

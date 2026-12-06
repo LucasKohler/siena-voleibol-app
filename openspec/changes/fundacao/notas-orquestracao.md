@@ -35,4 +35,7 @@ Próxima tarefa: lote 4 = 5.5, 6.3, 7.1 (workers) + 3.3 (eu); depois 6.2 (após 
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- nenhum
+- ctx_afc230eb87c4: 5.5 (t55-catalogo)
+- ctx_3954754a8f3d: 6.3 (t63-sw)
+- ctx_9e19b7709891: 7.1 (t71-dev)
+(npm ci já rodado em todos)

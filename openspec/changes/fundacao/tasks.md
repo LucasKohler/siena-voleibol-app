@@ -69,7 +69,7 @@ Convenções deste change:
     - `Pronto` com erro antes de migrar e `nil` depois.
     - "Servidor não migra ao subir" = `Abrir` não cria tabelas.
   - Verificação: VALIDADOR verde (os testes pulam sem banco). O orquestrador confere que cada cenário tem um teste com assert explícito.
-- [ ] 3.2 [opencode] Implementar banco, migração 0001 e comando `migrate`, sem alterar `db_test.go` nem `dbtest.go`.
+- [x] 3.2 [opencode] Implementar banco, migração 0001 e comando `migrate`, sem alterar `db_test.go` nem `dbtest.go`.
   - ALVOS: `api/internal/db/db.go`, `api/internal/db/migrations/0001_categories.sql`, `api/cmd/api/main.go`.
   - REF: design D3 (SQL da migração, `RuntimeParams["timezone"]="UTC"`, goose com `embed.FS` e `stdlib.OpenDBFromPool`, numeração sequencial).
   - `main.go`: `api migrate up|down|status` usando a mesma config; `pronto` passa a ser `db.Pronto(ctx, pool)`. O servidor não migra ao subir.

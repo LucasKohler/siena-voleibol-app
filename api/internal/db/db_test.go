@@ -368,7 +368,7 @@ SELECT 'coluna ' || table_name || '.' || column_name || ' ' || data_type ||
 FROM information_schema.columns
 WHERE table_schema = 'public'
 UNION ALL
-SELECT 'constraint ' || c.contype || ' ' || c.conrelid::regclass::text || '.' || c.conname ||
+SELECT 'constraint ' || c.contype::text || ' ' || c.conrelid::regclass::text || '.' || c.conname ||
        ' ' || pg_get_constraintdef(c.oid)
 FROM pg_constraint c
 WHERE c.connamespace = 'public'::regnamespace

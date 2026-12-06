@@ -107,7 +107,7 @@ Convenções deste change:
   - REF: design D11. Gatilhos `push` e `pull_request`; `ubuntu-latest`; service `postgres:17` com healthcheck; `actions/setup-go` com `go-version-file: api/go.mod` e cache; `actions/setup-node` 26 com cache npm (`web/package-lock.json`).
   - Passos: `npm ci` em `web/`; `pwsh -NoProfile -File scripts/validar.ps1` com `SIENA_TEST_DATABASE_URL=postgres://siena:siena@localhost:5432/postgres?sslmode=disable` e `SIENA_EXIGIR_BANCO_TESTE=1`; `npm run build` em `web/`.
   - Verificação: VALIDADOR; YAML válido (o orquestrador confere a execução em 4.4).
-- [ ] 4.4 [claude] Verificar o build, o proxy e o CI.
+- [x] 4.4 [claude] Verificar o build, o proxy e o CI.
   - `npm run build` em `web/` passa.
   - Com a API de pé, `npm run dev` + `curl localhost:3000/api/healthz` = 200 `{"status":"ok"}` (cenário "Health pela origem do app").
   - Push da branch e workflow `validar` verde, com os testes de banco executados (log sem `SKIP` em `internal/db`).

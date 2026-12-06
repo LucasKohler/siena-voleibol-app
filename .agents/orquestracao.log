@@ -38,3 +38,4 @@
 2026-12-06 | 7.1 dev.ps1 e documentação | aceita | ok (scripts/validar.ps1; dev.ps1 rodado: porta descoberta, migrate, API e web, rotas 200) | - | 2 | ctx_72361176696f | Claude
 2026-12-06 | 1.1 remove "type": "commonjs" do web/package.json (Turbopack dava 500) | assumida | ok (scripts/validar.ps1; rotas 200 no dev) | correção pequena | 1 | - | Claude
 2026-12-06 | 6.4 registro do service worker | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_a6be1eb42bae | Claude
+2026-12-06 | 4.4 build, proxy e CI | aceita | ok (npm run build; workflow validar verde, run 47664839214) | - | 1 | - | Claude

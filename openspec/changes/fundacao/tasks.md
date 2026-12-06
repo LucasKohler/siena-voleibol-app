@@ -92,7 +92,7 @@ Convenções deste change:
     - `fonte-unica.test.ts` percorre `web/` (sem `node_modules`/`.next`) e garante o cenário "Nenhuma cópia dos arquivos da raiz".
     - Um teste de `next.config.ts` chama `rewrites()` e confere o destino com e sem `API_URL`.
   - Verificação: VALIDADOR.
-- [ ] 4.2 [opencode] Layout raiz e página inicial provisória.
+- [x] 4.2 [opencode] Layout raiz e página inicial provisória.
   - ALVOS: `web/app/layout.tsx`, `web/app/page.tsx`, `web/test/layout.test.tsx`, `web/test/pagina-inicial.test.tsx`.
   - REF: design D7; coluna de `screens/a07-inicio-competicao/InicioCompeticao.html` (`w-full max-w-[390px] mx-auto bg-surface`, `min-h-dvh`).
   - Layout: `<html lang="pt-BR">`; importa `@fontsource/plus-jakarta-sans/{500,600,700,800}.css`, `material-symbols/outlined.css` e `./globals.css`; `body` com `bg-surface text-on-surface font-body antialiased`. `export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#F7F3EF' }`; `metadata` com `title` "A.E. Siena Voleibol".

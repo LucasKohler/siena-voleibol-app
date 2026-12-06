@@ -5,3 +5,5 @@
 2026-12-06 | 2.2 ajuste: 404/405 JSON do handler não reescrito | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
 2026-12-06 | 3.1 testes de banco + stubs | aceita | ok (scripts/validar.ps1; testes de banco pulados até a 3.3) | - | 1 | ctx_de373ec7f177 | Claude
 2026-12-06 | 1.2 ambiente de dependências | rejeitada | não rodou (imagens minio/minio e minio/mc indisponíveis) | MinIO saiu do Docker Hub; Lucas escolheu SeaweedFS | 1 | ctx_a45d33463d52 | Claude
+2026-12-06 | 1.2 ambiente de dependências (SeaweedFS) | aceita | ok (scripts/validar.ps1; compose healthy, bucket 403 anônimo) | - | 2 | ctx_3b8f03faa445 | Claude
+2026-12-06 | 1.2 ajuste: comentário do caminho up+run do s3-init | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude

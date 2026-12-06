@@ -14,7 +14,7 @@ Convenções deste change:
   - Dependências: `next react react-dom @fontsource/plus-jakarta-sans material-symbols`.
   - Dependências de desenvolvimento: `typescript @types/node @types/react @types/react-dom tailwindcss @tailwindcss/postcss postcss eslint eslint-config-next vitest jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom @vitejs/plugin-react sharp`.
   - Verificação: `api/go.mod`, `api/go.sum`, `web/package.json` e `web/package-lock.json` existem; `npm ls --depth=0` sem erro; o VALIDADOR passa.
-- [ ] 1.2 [opencode] Ambiente de dependências locais.
+- [x] 1.2 [opencode] Ambiente de dependências locais.
   - ALVOS: `.gitignore`, `docker-compose.yml`, `.env.example`.
   - REF: design D10.
   - `.gitignore`: acrescentar `node_modules/`, `.next/`, `next-env.d.ts`, `*.tsbuildinfo` e `coverage/`, e a exceção `!.env.example`, porque a regra `.env.*` atual esconderia o exemplo.

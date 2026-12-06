@@ -21,6 +21,7 @@ Próxima tarefa: conferir 1.2, 2.1, 2.2, 3.1 (workers abaixo); depois 2.3 e 4.1
 ## Tentativas rejeitadas (tarefa: motivo)
 - 1.2 t1 (ctx_a45d33463d52): imagens MinIO indisponíveis. Postgres do compose ok (healthy na 5433) e .gitignore ok. t2 no mesmo worktree w12-compose: ctx_3b8f03faa445 (task_9ad6b7bc9593).
 ## Pendências e dúvidas abertas
+- 7.1 (dev.ps1): subir com `docker compose up -d --wait postgres s3` + `docker compose run --rm s3-init`; `up --wait` geral falha às vezes com o job já encerrado (exited 0).
+- Atualizar design D10 e tasks 1.2/7.1 (MinIO → SeaweedFS) antes de arquivar.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_3b8f03faa445: 1.2 t2 (SeaweedFS)

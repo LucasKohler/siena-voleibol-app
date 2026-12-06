@@ -114,7 +114,7 @@ Convenções deste change:
 
 ## 5. Componentes base (spec `design-system-web`)
 
-- [ ] 5.1 [opencode] `Icone`, `Botao` e `Card`.
+- [x] 5.1 [opencode] `Icone`, `Botao` e `Card`.
   - ALVOS: `web/components/ui/{icone.tsx,botao.tsx,card.tsx}`, `web/components/ui/__tests__/{botao,card}.test.tsx`.
   - REF: classes dos botões `Eu vou`/`Não vou` em `screens/a07-inicio-competicao/InicioCompeticao.html` e dos cards em `screens/a13-treino-presenca/TreinoPresenca.html`; design D8.
   - Props do `Botao`: `variante: 'primario'|'secundario'|'fantasma'`, `icone?`, `carregando?`, mais os atributos nativos de `button`. `Card`: `variante?: 'padrao'|'destaque'`, `as?`.

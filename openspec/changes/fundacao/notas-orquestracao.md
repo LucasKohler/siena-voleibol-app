@@ -1,6 +1,6 @@
 # Notas de orquestração: fundacao
-Sessão 2 (lote 2 fechado) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation
-Próxima tarefa: lote 3 = 5.1, 5.2, 5.3 e 5.4 (componentes, arquivos disjuntos, em paralelo) + 6.1; depois 3.3 (depende da decisão da porta, ver Pendências)
+Sessão 2 (lote 3 em andamento) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation
+Próxima tarefa: lote 3 = 5.1–5.4 em andamento; 6.1 quando abrir vaga; depois 3.3 (pelo IP da máquina)
 
 ## Decisões (com o porquê)
 - Aceitas no lote 1: 1.1 (assumida, sem acesso), 1.2, 2.1, 2.2, 3.1.
@@ -17,6 +17,7 @@ Próxima tarefa: lote 3 = 5.1, 5.2, 5.3 e 5.4 (componentes, arquivos disjuntos, 
 - httpapi: comErrosJSON só reescreve 404/405 que não sejam JSON.
 
 ## Preferências e correções do Lucas
+- 2026-12-06: seguir lote após lote até o fim do change sem pedir permissão de continuidade; revisão Gemini só no fim do change (não por lote).
 - 2026-12-06: S3 local = SeaweedFS (chrislusf/seaweedfs, porta 8333) + job amazon/aws-cli que cria `comprovantes`. Variáveis S3_* no lugar de MINIO_*.
 
 ## Ambiente desta máquina
@@ -28,10 +29,12 @@ Próxima tarefa: lote 3 = 5.1, 5.2, 5.3 e 5.4 (componentes, arquivos disjuntos, 
 - 1.2 t1 (ctx_a45d33463d52): imagens MinIO indisponíveis. t2 aceita.
 
 ## Pendências e dúvidas abertas
-- PERGUNTA AO LUCAS (bloqueia 3.3 e 7.1): porta do Postgres local. (a) outra porta no compose, ex. POSTGRES_PORT=5434; ou (b) parar o Postgres do WSL.
+- Pergunta ao Lucas sem resposta (não bloqueia: 3.3 usa o IP da máquina; dev.ps1 não depende disso): porta do Postgres local. (a) outra porta no compose, ex. POSTGRES_PORT=5434; ou (b) parar o Postgres do WSL.
 - 7.1 (dev.ps1): `docker compose up -d --wait postgres s3` + `docker compose run --rm s3-init` (design D10).
-- Revisão Gemini do lote 2 (commits 2c25689..HEAD) por `~/eng-home/REVIEW.md`, se o Lucas quiser por lote como no lote 1; senão, no fim do change.
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- nenhum
+- ctx_1c54bdd4c4e4: 5.2 (t52-sheet)
+- ctx_74ce445986cf: 5.3 (t53-toast)
+- ctx_99f16703a23b: 5.4 (t54-barra)
+(npm ci já rodado nos quatro)

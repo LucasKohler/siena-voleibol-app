@@ -1,6 +1,6 @@
 # Notas de orquestração: fundacao
 Sessão 2 (implementação concluída) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation (no origin)
-Próxima tarefa: revisão cruzada do Gemini pelo ~/eng-home/REVIEW.md (PR em rascunho com OK do Lucas); depois arquivar o change
+Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só dos commits novos; depois arquivar
 
 ## Decisões (com o porquê)
 - Aceitas no lote 1: 1.1 (assumida, sem acesso), 1.2, 2.1, 2.2, 3.1.
@@ -35,4 +35,8 @@ Próxima tarefa: revisão cruzada do Gemini pelo ~/eng-home/REVIEW.md (PR em ras
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- nenhum
+- ctx_3a50dc97edae: revisão Gemini API (rodada 1)
+- ctx_84c7f3873e71: revisão Gemini web (rodada 1)
+
+## Revisão Gemini do change (PR #1 em rascunho)
+- Rodada 1: intervalo 2c25689..3a35508 (o lote 1 já tinha 2 rodadas encerradas em 2c25689). Dividida em API+ambiente e web. Briefings em C:\Users\lucas\AppData\Local\Temp\claude\6f117091f092f3d6\3ce50b9e-f30f-4c25-800a-741f98486214\scratchpad\rev-{api,web}.md.

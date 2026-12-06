@@ -3,3 +3,4 @@
 2026-12-06 | 2.1 configuração por ambiente | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_9deaa62c64e6 | Claude
 2026-12-06 | 2.2 HTTP erros, roteador, healthz/readyz | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_f01911913940 | Claude
 2026-12-06 | 2.2 ajuste: 404/405 JSON do handler não reescrito | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude
+2026-12-06 | 3.1 testes de banco + stubs | aceita | ok (scripts/validar.ps1; testes de banco pulados até a 3.3) | - | 1 | ctx_de373ec7f177 | Claude

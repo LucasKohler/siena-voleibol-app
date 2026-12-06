@@ -51,7 +51,7 @@ Convenções deste change:
 
 ## 3. Banco e migrações (spec `banco-de-dados`; integridade de dados: testes primeiro)
 
-- [ ] 3.1 [opencode] Testes de banco a partir dos cenários, com stubs que compilam.
+- [x] 3.1 [opencode] Testes de banco a partir dos cenários, com stubs que compilam.
   - ALVOS: `api/internal/dbtest/dbtest.go`, `api/internal/db/db.go` (só stubs), `api/internal/db/db_test.go`, `api/internal/db/migrations/.gitkeep`.
   - REF: design D3.
   - `dbtest.New(t) string`: lê `SIENA_TEST_DATABASE_URL`. Sem ela, `t.Skip`; se `SIENA_EXIGIR_BANCO_TESTE=1`, `t.Fatal`. Cria `siena_test_<aleatório>` e devolve a URL; no `t.Cleanup`, `DROP DATABASE … WITH (FORCE)`.

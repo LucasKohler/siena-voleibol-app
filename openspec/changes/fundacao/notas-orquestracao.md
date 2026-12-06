@@ -13,8 +13,11 @@ Próxima tarefa: conferir 1.2, 2.1, 2.2, 3.1 (workers abaixo); depois 2.3 e 4.1
 - httpapi: comErrosJSON só reescreve 404/405 que não sejam JSON (handlers de domínio podem devolver 404 próprio).
 
 ## Preferências e correções do Lucas
+- go.mod já tem pgx/v5/pgxpool e pgx/v5/stdlib (pedido do worker 3.1). Não rodar go mod tidy antes da 3.2 importar goose.
+- 3.2: db_test.go e dbtest.go são intocáveis (área sensível). Gate 3 lê o diff inteiro.
+
 ## Tentativas rejeitadas (tarefa: motivo)
 ## Pendências e dúvidas abertas
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_a45d33463d52: 1.2 | ctx_de373ec7f177: 3.1
+- ctx_a45d33463d52: 1.2

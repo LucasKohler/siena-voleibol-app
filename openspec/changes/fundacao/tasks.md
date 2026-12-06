@@ -29,7 +29,7 @@ Convenções deste change:
   - Esqueleto: `type Config struct { Addr, DatabaseURL string }`; `func Load(getenv func(string) string) (Config, error)`. `Addr` vale `:8080` quando `API_ADDR` está vazia. Erro `"variável obrigatória ausente: DATABASE_URL"` sem o valor.
   - TESTES (table-driven): cenários "Variável obrigatória ausente", "Endereço de escuta padrão" e "Segredo não vaza no erro". O erro e o `String()`/`%v` da Config não contêm a senha da URL: implementar `LogValue()` (slog) mascarando a senha.
   - Verificação: VALIDADOR (`go test ./internal/config/...` verde).
-- [ ] 2.2 [opencode] HTTP: erros JSON, roteador, middlewares, `healthz` e `readyz`.
+- [x] 2.2 [opencode] HTTP: erros JSON, roteador, middlewares, `healthz` e `readyz`.
   - ALVOS: `api/internal/httpapi/{erros.go,roteador.go,middleware.go,saude.go}` e os `_test.go` correspondentes.
   - REF: design D2.
   - Esqueleto:

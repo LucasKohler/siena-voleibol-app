@@ -1,0 +1,101 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+type chaveContexto int
+
+const chaveRequestID chaveContexto = iota
+
+// ComMiddlewares encadeia request id, log e recover, nesta ordem.
+func ComMiddlewares(h http.Handler, log *slog.Logger) http.Handler {
+	if log == nil {
+		log = slog.Default()
+	}
+	return comRequestID(comLog(comRecover(h, log), log))
+}
+
+func comRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.Header.Get("X-Request-Id")
+		if id == "" {
+			id = novoRequestID()
+		}
+		w.Header().Set("X-Request-Id", id)
+		ctx := context.WithValue(r.Context(), chaveRequestID, id)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func comLog(next http.Handler, log *slog.Logger) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inicio := time.Now()
+		registro := &registradorStatus{ResponseWriter: w}
+		next.ServeHTTP(registro, r)
+		log.LogAttrs(r.Context(), slog.LevelInfo, "requisição",
+			slog.String("metodo", r.Method),
+			slog.String("caminho", r.URL.Path),
+			slog.Int("status", registro.statusResposta()),
+			slog.Duration("duracao", time.Since(inicio)),
+			slog.String("request_id", requestIDDoContexto(r.Context())),
+		)
+	})
+}
+
+func comRecover(next http.Handler, log *slog.Logger) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if panico := recover(); panico != nil {
+				log.ErrorContext(r.Context(), "pânico em handler", "panico", panico)
+				EscreverErro(w, http.StatusInternalServerError, "internal", "erro interno")
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+type registradorStatus struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *registradorStatus) WriteHeader(status int) {
+	if r.status == 0 {
+		r.status = status
+	}
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *registradorStatus) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+func (r *registradorStatus) statusResposta() int {
+	if r.status == 0 {
+		return http.StatusOK
+	}
+	return r.status
+}
+
+func requestIDDoContexto(ctx context.Context) string {
+	id, _ := ctx.Value(chaveRequestID).(string)
+	return id
+}
+
+func novoRequestID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return hex.EncodeToString(b[:])
+}

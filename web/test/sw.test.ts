@@ -20,6 +20,7 @@ type RespostaFalsa = {
   fonte: 'rede' | 'cache' | 'erro';
   ok: boolean;
   clone(): RespostaFalsa;
+  text(): Promise<string>;
 };
 
 type EventoFalso = {
@@ -28,8 +29,13 @@ type EventoFalso = {
   waitUntil: ReturnType<typeof vi.fn>;
 };
 
-function resposta(fonte: RespostaFalsa['fonte']): RespostaFalsa {
-  const nova: RespostaFalsa = { fonte, ok: fonte !== 'erro', clone: () => nova };
+function resposta(fonte: RespostaFalsa['fonte'], corpo = ''): RespostaFalsa {
+  const nova: RespostaFalsa = {
+    fonte,
+    ok: fonte !== 'erro',
+    clone: () => nova,
+    text: async () => corpo,
+  };
   return nova;
 }
 
@@ -41,7 +47,7 @@ function chave(request: RequisicaoFalsa | string): string {
   return typeof request === 'string' ? new URL(request, ORIGEM).href : request.url;
 }
 
-function criarServico() {
+function criarServico(conteudos: Record<string, string> = {}) {
   const ouvintes = new Map<string, (evento: EventoFalso) => void>();
   const armazenamento = new Map<string, Map<string, RespostaFalsa>>();
   const rede = vi.fn(async (): Promise<RespostaFalsa> => resposta('rede'));
@@ -54,7 +60,10 @@ function criarServico() {
       if (!existente) armazenamento.set(nome, entradas);
       return {
         async addAll(urls: string[]) {
-          for (const url of urls) entradas.set(new URL(url, ORIGEM).href, resposta('cache'));
+          for (const url of urls) {
+            const absoluta = new URL(url, ORIGEM).href;
+            entradas.set(absoluta, resposta('cache', conteudos[absoluta] ?? ''));
+          }
         },
         async put(request: RequisicaoFalsa, nova: RespostaFalsa) {
           entradas.set(request.url, nova);
@@ -139,6 +148,25 @@ describe('Service worker', () => {
     expect(servida.fonte).toBe('cache');
   });
 
+  it('Install guarda o JS, o CSS e as fontes referenciados pela página offline', async () => {
+    const servico = criarServico({
+      [`${ORIGEM}/offline`]:
+        '<script src="/_next/static/chunks/a.js"></script><link href="/_next/static/css/b.css" rel="stylesheet">',
+      [`${ORIGEM}/_next/static/css/b.css`]:
+        '@font-face { src: url(../media/f.woff2) format("woff2"); }',
+    });
+
+    await servico.disparar('install', servico.eventoExtensivel());
+
+    expect(servico.urlsArmazenadas()).toEqual(
+      expect.arrayContaining([
+        `${ORIGEM}/_next/static/chunks/a.js`,
+        `${ORIGEM}/_next/static/css/b.css`,
+        `${ORIGEM}/_next/static/media/f.woff2`,
+      ]),
+    );
+  });
+
   it('Navegação com rede responde com a da rede e não grava o HTML', async () => {
     const servico = criarServico();
     const daRede = resposta('rede');
@@ -150,6 +178,21 @@ describe('Service worker', () => {
     const servida = (await evento.respondWith.mock.calls[0][0]) as RespostaFalsa;
     expect(servida).toBe(daRede);
     expect(servico.urlsArmazenadas()).not.toContain(`${ORIGEM}/inicio`);
+  });
+
+  it('Ícone pré-armazenado é servido do cache sem consultar a rede', async () => {
+    const servico = criarServico();
+    await servico.disparar('install', servico.eventoExtensivel());
+    servico.rede.mockImplementationOnce(async () => {
+      throw new TypeError('Falha de rede');
+    });
+
+    const evento = servico.eventoFetch(requisicao('/icons/icon-192.png'));
+    await servico.disparar('fetch', evento);
+
+    const servida = (await evento.respondWith.mock.calls[0][0]) as RespostaFalsa;
+    expect(servida.fonte).toBe('cache');
+    expect(servico.rede).not.toHaveBeenCalled();
   });
 
   it('Requisição à API segue direto para a rede sem cache', async () => {

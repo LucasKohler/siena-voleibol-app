@@ -1,6 +1,6 @@
 // Service worker do A.E. Siena Voleibol, escrito à mão (design D9).
 // Trocar a VERSAO invalida o cache das versões anteriores no activate.
-const VERSAO = '1';
+const VERSAO = '2';
 const CACHE = `siena-v${VERSAO}`;
 const ESTATICOS = '/_next/static/';
 const PAGINA_OFFLINE = '/offline';
@@ -11,8 +11,57 @@ const PRECACHE = [
   '/icons/icon-512.png',
 ];
 
+// Resolve o valor de um atributo ou de um url(...) e devolve só o caminho
+// estático de mesma origem, que é o que o cache guarda.
+function caminhoEstatico(valor, base) {
+  const url = new URL(valor, base);
+  if (url.origin !== self.location.origin) return undefined;
+  if (!url.pathname.startsWith(ESTATICOS)) return undefined;
+  return url.pathname;
+}
+
+function extrairEstaticos(conteudo, padrao, base) {
+  const urls = new Set();
+  let encontrado;
+  while ((encontrado = padrao.exec(conteudo))) {
+    const caminho = caminhoEstatico(encontrado[1].trim(), base);
+    if (caminho) urls.add(caminho);
+  }
+  return [...urls];
+}
+
+function extrairEstaticosDoHtml(html) {
+  return extrairEstaticos(html, /(?:src|href)\s*=\s*["']([^"']+)["']/g, self.location.origin);
+}
+
+// O Next escreve url(../media/...) relativo ao próprio CSS.
+function extrairEstaticosDoCss(css, urlDoCss) {
+  return extrairEstaticos(css, /url\(\s*["']?([^"')]+)["']?\s*\)/g, new URL(urlDoCss, self.location.origin));
+}
+
 self.addEventListener('install', (evento) => {
-  evento.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+  evento.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(PRECACHE);
+
+      // O HTML de /offline referencia o JS e o CSS da própria página; sem rede,
+      // eles também precisam estar no cache para a página hidratar.
+      const html = await cache.match(PAGINA_OFFLINE);
+      if (!html) return;
+      const estaticos = extrairEstaticosDoHtml(await html.text());
+      await cache.addAll(estaticos);
+
+      // O CSS referencia as fontes .woff2 e as imagens; guarda também.
+      const midias = new Set();
+      for (const url of estaticos) {
+        if (!url.endsWith('.css')) continue;
+        const css = await cache.match(url);
+        if (!css) continue;
+        for (const midia of extrairEstaticosDoCss(await css.text(), url)) midias.add(midia);
+      }
+      await cache.addAll([...midias]);
+    }),
+  );
 });
 
 self.addEventListener('activate', (evento) => {
@@ -42,6 +91,12 @@ self.addEventListener('fetch', (evento) => {
         caches.match(PAGINA_OFFLINE).then((resposta) => resposta ?? Response.error()),
       ),
     );
+    return;
+  }
+
+  // Ícones pré-armazenados: cache-first; sem cópia no cache, rede.
+  if (url.pathname.startsWith('/icons/')) {
+    evento.respondWith(caches.match(request).then((cacheada) => cacheada ?? fetch(request)));
     return;
   }
 

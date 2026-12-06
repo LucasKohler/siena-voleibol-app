@@ -44,3 +44,5 @@
 2026-12-06 | revisão Gemini rodada 1 (API e web) | revisão | - | 20 achados: 19 a corrigir (delegados), 1 justificado | 1 | ctx_3a50dc97edae, ctx_84c7f3873e71 | Claude
 2026-12-06 | revisão r1 web 2,4,7,8,9,10 (Toast e BottomSheet) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_a03775c35a0e | Claude
 2026-12-06 | revisão r1 API 1,2,3,4,6 (Abrir, Pronto só leitura, desligamento, argumentos, ReadHeaderTimeout) | aceita | ok (validar.ps1 com SIENA_EXIGIR_BANCO_TESTE=1) | - | 1 | ctx_41c79b6e9072 | Claude
+2026-12-06 | revisão r1 web 1,5,6 (precache da página offline, ícones do cache) | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_de01bc1517ca | Claude
+2026-12-06 | revisão r1 sw.js: url() do CSS resolvida a partir do próprio CSS (o Next usa ../media) | assumida | ok (scripts/validar.ps1) | correção pequena | 1 | - | Claude

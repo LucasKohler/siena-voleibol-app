@@ -35,7 +35,6 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_de01bc1517ca: correções SW e offline (web 1,5,6; rv-sw)
 - ctx_3e26bd95464f: correções layout/registrar-sw/next.config (web 3,12,13; rv-webmisc)
 - A LANÇAR quando abrir vaga: fix-dev.md (achados API 5 e 7, dev.ps1)
 

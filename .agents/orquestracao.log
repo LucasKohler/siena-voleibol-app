@@ -25,3 +25,5 @@
 2026-12-06 | 5.1 Icone, Botao e Card | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_55e96fa3f93c | Claude
 2026-12-06 | 5.3 ToastProvider e useToast | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_74ce445986cf | Claude
 2026-12-06 | 5.4 BarraInferior | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_99f16703a23b | Claude
+2026-12-06 | 6.1 gerador de ícones | aceita | ok (scripts/validar.ps1) | - | 1 | ctx_238fbd99f896 | Claude
+2026-12-06 | 6.1 npm run icones e commit dos PNGs | assumida | ok (scripts/validar.ps1) | sem acesso | 1 | - | Claude

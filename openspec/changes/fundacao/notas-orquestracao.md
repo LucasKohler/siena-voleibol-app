@@ -5,6 +5,7 @@ Próxima tarefa: lote 3 = 5.1–5.4 em andamento; 6.1 quando abrir vaga; depois 
 ## Decisões (com o porquê)
 - Aceitas no lote 1: 1.1 (assumida, sem acesso), 1.2, 2.1, 2.2, 3.1.
 - Aceitas no lote 2: 2.3, 3.2, 4.1, 4.2, 4.3 (todas de worker, 1ª tentativa). Correções pequenas minhas: 4.3 `cache-dependency-path: api/go.sum` no setup-go; db_test.go `c.contype::text` (o PG17 recusa `text || "char"`).
+- Lote 3 até agora: 5.1, 5.3, 5.4, 6.1 aceitas (ícones 180/192/512 gerados e conferidos pelo IHDR e visualmente). 5.3: a A13 não tem toast com "Alterar" (só o CSS `.siena-toast`); o worker usou o `#pix-toast` da A12 com a ação em text-on-primary. Conferido.
 - 3.2 conferida com banco real: 10/10 cenários de internal/db passam com SIENA_EXIGIR_BANCO_TESTE=1, sem SKIP.
 - 4.2: `/// <reference types="next/image-types/global" />` em page.tsx é proposital: no CI o typecheck roda antes do `next build` gerar o next-env.d.ts (gitignored).
 - O CI fica vermelho até haver build do web completo e banco; conferir só na 4.4.
@@ -35,4 +36,4 @@ Próxima tarefa: lote 3 = 5.1–5.4 em andamento; 6.1 quando abrir vaga; depois 
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_1c54bdd4c4e4: 5.2 (t52-sheet)
-(npm ci já rodado nos quatro)
+(npm ci já rodado em todos)

@@ -35,8 +35,12 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_4d8d12df5c98: revisão Gemini API rodada 2
+- ctx_7637e5c59d9c: revisão Gemini web rodada 2
 
 ## Revisão Gemini do change (PR #1 em rascunho)
 - Rodada 1: intervalo 2c25689..3a35508 (o lote 1 já tinha 2 rodadas encerradas em 2c25689). Dividida em API+ambiente e web. Briefings em C:\Users\lucas\AppData\Local\Temp\claude\6f117091f092f3d6\3ce50b9e-f30f-4c25-800a-741f98486214\scratchpad\rev-{api,web}.md.
 - Rodada 1, API (ctx_3a50dc97edae, 7 achados): todos procedem. 1 alta Abrir vaza senha do ParseConfig; 2 Pronto via goose GetVersions cria goose_db_version (confirmado em provider.go:519, initialize -> ensureVersionTable); 3 Shutdown estourado não cancela requisições e trava pool.Close; 4 main ignora argumentos desconhecidos; 5 dev.ps1 ignora credenciais do .env e não codifica a senha (veio do meu briefing da 7.1); 6 sem ReadHeaderTimeout; 7 exe fixo em %TEMP%.
 - Rodada 1, web (ctx_84c7f3873e71, 13 achados): procedem 1-10, 12, 13 (inclui os 2 visuais que eu tinha anotado). Justificado 11 (barras sticky no /catalogo encostando nos rótulos): o catálogo é só de dev e o sticky é o comportamento pedido da BarraInferior.
+- Rodada 1 concluída: 19 correções aceitas (7b1bdbb, 8e1b084, 261ac9c, 05daf88, 56ab48e) + 1 correção pequena minha no sw.js (url() do CSS relativa ao próprio CSS). Verificado no navegador.
+- Rodada 2 (última): intervalo 3a35508..56ab48e, API e web em paralelo. O que sobrar depois dela vai para o Lucas decidir no PR.

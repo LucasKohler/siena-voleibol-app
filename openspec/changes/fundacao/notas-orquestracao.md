@@ -1,6 +1,6 @@
 # Notas de orquestração: fundacao
-Sessão 2 (implementação concluída) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation (no origin)
-Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só dos commits novos; depois arquivar
+Sessão 2 (implementação e revisão concluídas) | Claude (Opus 5.5) | 2026-12-06 | ADE: Orca run_ebd3769effaa | branch: LucasKohler/feat/foundation (no origin)
+Próxima tarefa: Lucas revisa o PR #1 (rascunho); com o OK dele, arquivar o change (skill openspec-archive-change) e tirar o PR do rascunho
 
 ## Decisões (com o porquê)
 - Aceitas no lote 1: 1.1 (assumida, sem acesso), 1.2, 2.1, 2.2, 3.1.
@@ -30,13 +30,11 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 
 ## Pendências e dúvidas abertas
 - Pergunta ao Lucas sem resposta (não bloqueia): porta do Postgres local nesta máquina. (a) fixar POSTGRES_PORT=5434 no .env; ou (b) parar o Postgres do WSL.
-- Para a revisão do Gemini (visual): o texto do toast quebra em 2 linhas na pílula ("Presença confirmada" + "Alterar"); a página offline sem rede mostra o corpo do texto na fonte de fallback (a fonte do corpo não fica em cache). Screenshots em C:\Users\lucas\AppData\Local\Temp\claude\6f117091f092f3d6\3ce50b9e-f30f-4c25-800a-741f98486214\scratchpad (catalogo*.png, inicio.png, offline.png).
 - O commit e969275 "chore(fundacao): notas da orquestração" saiu sem a linha Co-Authored-By (já está no origin; não reescrever).
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_4d8d12df5c98: revisão Gemini API rodada 2
-- ctx_7637e5c59d9c: revisão Gemini web rodada 2
+- nenhum
 
 ## Revisão Gemini do change (PR #1 em rascunho)
 - Rodada 1: intervalo 2c25689..3a35508 (o lote 1 já tinha 2 rodadas encerradas em 2c25689). Dividida em API+ambiente e web. Briefings em C:\Users\lucas\AppData\Local\Temp\claude\6f117091f092f3d6\3ce50b9e-f30f-4c25-800a-741f98486214\scratchpad\rev-{api,web}.md.
@@ -44,3 +42,4 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 - Rodada 1, web (ctx_84c7f3873e71, 13 achados): procedem 1-10, 12, 13 (inclui os 2 visuais que eu tinha anotado). Justificado 11 (barras sticky no /catalogo encostando nos rótulos): o catálogo é só de dev e o sticky é o comportamento pedido da BarraInferior.
 - Rodada 1 concluída: 19 correções aceitas (7b1bdbb, 8e1b084, 261ac9c, 05daf88, 56ab48e) + 1 correção pequena minha no sw.js (url() do CSS relativa ao próprio CSS). Verificado no navegador.
 - Rodada 2 (última): intervalo 3a35508..56ab48e, API e web em paralelo. O que sobrar depois dela vai para o Lucas decidir no PR.
+- Rodada 2 concluída: API 1 achado (baixa: dev.ps1 apagava o exe antes de a API sair) e web 2 (média: toast longo vazava da pílula; baixa: alça do sheet encolhia). Os 3 corrigidos por mim (correção pequena) em f4c6a93; toast curto e longo medidos a 360px. Revisão encerrada (2 rodadas); nada sobrou para o Lucas decidir.

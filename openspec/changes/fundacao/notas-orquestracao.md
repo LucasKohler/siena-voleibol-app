@@ -35,5 +35,4 @@ Próxima tarefa: lote 3 = 5.1–5.4 em andamento; 6.1 quando abrir vaga; depois 
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_1c54bdd4c4e4: 5.2 (t52-sheet)
-- ctx_99f16703a23b: 5.4 (t54-barra)
 (npm ci já rodado nos quatro)

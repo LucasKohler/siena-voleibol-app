@@ -132,7 +132,7 @@ Convenções deste change:
   - API: `mostrar({ mensagem, acao?: { rotulo, aoAcionar } })`; duração de 2.400ms.
   - TESTES: os 4 cenários de "Toast", com `vi.useFakeTimers()` para o sumiço automático.
   - Verificação: VALIDADOR.
-- [ ] 5.4 [opencode] `BarraInferior`.
+- [x] 5.4 [opencode] `BarraInferior`.
   - ALVOS: `web/components/ui/barra-inferior.tsx`, `web/components/ui/__tests__/barra-inferior.test.tsx`.
   - REF: `<nav>` de `screens/a07-inicio-competicao/InicioCompeticao.html` (atleta) e `screens/b01-admin-painel/AdminPainel.html` (admin); rotas, ícones e regra de item ativo no design D8. Usar `next/link` e `usePathname`.
   - Props: `variante: 'atleta'|'admin'`, `pendencias?: Partial<Record<string, boolean>>`. O link com pendência ganha o ponto `bg-carmim-600` e `aria-label` "<Rótulo>, com pendência".

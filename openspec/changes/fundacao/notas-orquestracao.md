@@ -13,11 +13,14 @@ Próxima tarefa: conferir 1.2, 2.1, 2.2, 3.1 (workers abaixo); depois 2.3 e 4.1
 - httpapi: comErrosJSON só reescreve 404/405 que não sejam JSON (handlers de domínio podem devolver 404 próprio).
 
 ## Preferências e correções do Lucas
+- 2026-12-06: S3 local = SeaweedFS (chrislusf/seaweedfs, porta 8333) + job amazon/aws-cli que cria `comprovantes` com head-bucket||mb. MinIO não baixa mais (Docker Hub e quay). Variáveis S3_* no lugar de MINIO_*. Atualizar o design D10 e o tasks 1.2 antes de arquivar (ou no fechamento).
+- Esta máquina tem um PostgreSQL nativo na 5432: verificar o compose com POSTGRES_PORT=5433. No Git Bash, usar MSYS_NO_PATHCONV=1 em docker run com caminhos.
 - go.mod já tem pgx/v5/pgxpool e pgx/v5/stdlib (pedido do worker 3.1). Não rodar go mod tidy antes da 3.2 importar goose.
 - 3.2: db_test.go e dbtest.go são intocáveis (área sensível). Gate 3 lê o diff inteiro.
 
 ## Tentativas rejeitadas (tarefa: motivo)
+- 1.2 t1 (ctx_a45d33463d52): imagens MinIO indisponíveis. Postgres do compose ok (healthy na 5433) e .gitignore ok. t2 no mesmo worktree w12-compose: ctx_3b8f03faa445 (task_9ad6b7bc9593).
 ## Pendências e dúvidas abertas
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_a45d33463d52: 1.2
+- ctx_3b8f03faa445: 1.2 t2 (SeaweedFS)

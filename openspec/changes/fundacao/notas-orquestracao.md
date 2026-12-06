@@ -35,8 +35,13 @@ Próxima tarefa: tratar os achados da revisão Gemini (rodada 1); 2ª rodada só
 - Revisão do lote 1 encerrada (2 rodadas; últimas correções em 5bc69d9).
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_3a50dc97edae: revisão Gemini API (rodada 1)
-- ctx_84c7f3873e71: revisão Gemini web (rodada 1)
+- ctx_41c79b6e9072: correções API (achados API 1,2,3,4,6; worktree rv-api)
+- ctx_de01bc1517ca: correções SW e offline (web 1,5,6; rv-sw)
+- ctx_a03775c35a0e: correções Toast e BottomSheet (web 2,4,7,8,9,10; rv-ui)
+- ctx_3e26bd95464f: correções layout/registrar-sw/next.config (web 3,12,13; rv-webmisc)
+- A LANÇAR quando abrir vaga: fix-dev.md (achados API 5 e 7, dev.ps1)
 
 ## Revisão Gemini do change (PR #1 em rascunho)
 - Rodada 1: intervalo 2c25689..3a35508 (o lote 1 já tinha 2 rodadas encerradas em 2c25689). Dividida em API+ambiente e web. Briefings em C:\Users\lucas\AppData\Local\Temp\claude\6f117091f092f3d6\3ce50b9e-f30f-4c25-800a-741f98486214\scratchpad\rev-{api,web}.md.
+- Rodada 1, API (ctx_3a50dc97edae, 7 achados): todos procedem. 1 alta Abrir vaza senha do ParseConfig; 2 Pronto via goose GetVersions cria goose_db_version (confirmado em provider.go:519, initialize -> ensureVersionTable); 3 Shutdown estourado não cancela requisições e trava pool.Close; 4 main ignora argumentos desconhecidos; 5 dev.ps1 ignora credenciais do .env e não codifica a senha (veio do meu briefing da 7.1); 6 sem ReadHeaderTimeout; 7 exe fixo em %TEMP%.
+- Rodada 1, web (ctx_84c7f3873e71, 13 achados): procedem 1-10, 12, 13 (inclui os 2 visuais que eu tinha anotado). Justificado 11 (barras sticky no /catalogo encostando nos rótulos): o catálogo é só de dev e o sticky é o comportamento pedido da BarraInferior.

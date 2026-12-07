@@ -55,3 +55,4 @@
 2026-12-06 | revisão Gemini encerrada (2 rodadas) | revisão | ok (CI run 47670941713) | 23 achados: 22 corrigidos, 1 justificado | 2 | ctx_3a50dc97edae, ctx_84c7f3873e71, ctx_4d8d12df5c98, ctx_7637e5c59d9c | Claude
 2026-12-07 | 1.1 testes de migrações | aceita | ok (scripts/validar.ps1 com PostgreSQL, falha esperada somente na lacuna) | - | 1 | ctx_880f95a300ea | Codex
 2026-12-07 | 1.2 esquema base e migrações por timestamp | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | ctx_e7f387c4aeda | Codex
+2026-12-07 | 2.1 testes de sessão, cookie e origem | aceita | ok (go test -overlay contra a base, falhas esperadas de status e cache) | - | 1 | ctx_207c1f402a3b | Codex

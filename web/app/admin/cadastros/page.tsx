@@ -14,9 +14,9 @@ import { Icone } from '@/components/ui/icone';
 // GET /api/admin/cadastros?status=pending_approval, de mesma origem e sem
 // cache, e o grupo /admin já garantiu que a sessão é de um admin ativo. A API
 // continua sendo a autoridade: 401 volta ao login, 403 apresenta o bloqueio
-// sem dados e a fila só mostra pendências. As operações de aprovação,
-// reclassificação e recusa entram nos pares 12 e 13; aqui os controles de
-// revisão apresentam a ficha sem alterar a solicitação.
+// sem dados e a fila só mostra pendências. As decisões de revisão confirmam a
+// revisão exibida na ficha e, em conflito, pedem a atualização antes de uma
+// nova tentativa. A recusa entra no par 13.
 
 const FILTRO_DA_FILA = 'pending_approval';
 
@@ -38,6 +38,18 @@ type RespostaDaFila = {
   filter?: string;
   total?: number;
   registrations?: CadastroDaFila[];
+};
+
+type Categoria = {
+  id: string;
+  name: string;
+  gender: string;
+  level: string;
+  sort_order: number;
+};
+
+type RespostaDoCatalogo = {
+  categories?: Categoria[];
 };
 
 type AcaoDeRevisao = 'aprovar' | 'alterar' | 'recusar';
@@ -128,6 +140,19 @@ export default function PaginaAdminCadastros() {
     cadastro: CadastroDaFila;
   } | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [carregandoCategorias, setCarregandoCategorias] = useState(false);
+  const [erroDoCatalogo, setErroDoCatalogo] = useState<string | null>(null);
+  const [tentativaDoCatalogo, setTentativaDoCatalogo] = useState(0);
+  const [categoriaEscolhida, setCategoriaEscolhida] = useState('');
+  const [decidindo, setDecidindo] = useState(false);
+  const [erroDaDecisao, setErroDaDecisao] = useState<string | null>(null);
+  const [conflitoDaFicha, setConflitoDaFicha] = useState<string | null>(null);
+  const [fichaDesatualizada, setFichaDesatualizada] = useState(false);
+  const [recarregando, setRecarregando] = useState(false);
+  const categoriaValida = categorias.some(
+    (categoria) => categoria.id === categoriaEscolhida,
+  );
 
   useEffect(() => {
     let ativo = true;
@@ -176,9 +201,14 @@ export default function PaginaAdminCadastros() {
 
         setCadastros(dados.registrations);
         setTela('fila');
+        setFichaDesatualizada(false);
       } catch {
         if (ativo) {
           setTela('erro');
+        }
+      } finally {
+        if (ativo) {
+          setRecarregando(false);
         }
       }
     }
@@ -187,23 +217,228 @@ export default function PaginaAdminCadastros() {
     return () => {
       ativo = false;
     };
-    // A releitura só acontece pelo botão "Tentar novamente"; o router não
-    // entra nas dependências para não repetir a consulta a cada render.
+    // A releitura acontece pelo botão "Tentar novamente" e depois de cada
+    // decisão confirmada; o router não entra nas dependências para não
+    // repetir a consulta a cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tentativa]);
+
+  // A alteração de categoria lê o catálogo real, a mesma fonte de A05. A
+  // consulta só acontece enquanto a revisão de alteração está aberta.
+  useEffect(() => {
+    if (acao?.tipo !== 'alterar') {
+      return;
+    }
+
+    let ativo = true;
+
+    async function carregarCategorias() {
+      try {
+        const resposta = await fetch('/api/cadastro/categorias', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!ativo) {
+          return;
+        }
+        if (!resposta.ok) {
+          setErroDoCatalogo('Não foi possível carregar o catálogo de categorias.');
+          return;
+        }
+        const dados = (await resposta.json().catch(() => null)) as
+          | RespostaDoCatalogo
+          | null;
+        if (!ativo) {
+          return;
+        }
+        if (dados === null || !Array.isArray(dados.categories)) {
+          setErroDoCatalogo('Não foi possível carregar o catálogo de categorias.');
+          return;
+        }
+        setCategorias(dados.categories);
+      } catch {
+        if (ativo) {
+          setErroDoCatalogo('Não foi possível carregar o catálogo de categorias.');
+        }
+      } finally {
+        if (ativo) {
+          setCarregandoCategorias(false);
+        }
+      }
+    }
+
+    void carregarCategorias();
+    return () => {
+      ativo = false;
+    };
+  }, [acao, tentativaDoCatalogo]);
 
   function tentarNovamente() {
     setCadastros([]);
     setTela('carregando');
+    setRecarregando(true);
     setTentativa((valor) => valor + 1);
   }
 
   function abrirRevisao(tipo: AcaoDeRevisao, cadastro: CadastroDaFila) {
+    if (recarregando || fichaDesatualizada) {
+      return;
+    }
+    setErroDaDecisao(null);
+    setConflitoDaFicha(null);
+    setFichaDesatualizada(false);
+    setErroDoCatalogo(null);
+    setCarregandoCategorias(tipo === 'alterar');
+    setCategorias([]);
+    setCategoriaEscolhida(cadastro.category_id);
     setAcao({ tipo, cadastro });
   }
 
   function fecharRevisao() {
     setAcao(null);
+  }
+
+  // Depois de um conflito a ficha é relida antes de uma nova decisão: nenhuma
+  // requisição de decisão é repetida automaticamente e a lista antiga fica
+  // bloqueada enquanto a leitura nova não chega.
+  function atualizarFicha() {
+    setAcao(null);
+    setConflitoDaFicha(null);
+    setErroDaDecisao(null);
+    setRecarregando(true);
+    setTentativa((valor) => valor + 1);
+  }
+
+  function tentarCarregarCategorias() {
+    setErroDoCatalogo(null);
+    setCarregandoCategorias(true);
+    setTentativaDoCatalogo((valor) => valor + 1);
+  }
+
+  async function confirmarDecisao() {
+    if (
+      acao === null ||
+      decidindo ||
+      recarregando ||
+      fichaDesatualizada ||
+      acao.tipo === 'recusar'
+    ) {
+      return;
+    }
+    if (acao.tipo === 'alterar' && !categoriaValida) {
+      return;
+    }
+
+    const { tipo, cadastro } = acao;
+    setDecidindo(true);
+    setErroDaDecisao(null);
+    setConflitoDaFicha(null);
+
+    try {
+      const resposta =
+        tipo === 'aprovar'
+          ? await fetch(`/api/admin/cadastros/${cadastro.user_id}/aprovar`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ revision: cadastro.revision }),
+              cache: 'no-store',
+              credentials: 'same-origin',
+            })
+          : await fetch(`/api/admin/cadastros/${cadastro.user_id}/categoria`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                category_id: categoriaEscolhida,
+                revision: cadastro.revision,
+              }),
+              cache: 'no-store',
+              credentials: 'same-origin',
+            });
+
+      if (resposta.ok) {
+        // A resposta da decisão já atualiza o cartão localmente; a releitura
+        // da fila em seguida confirma o estado autoritativo da API.
+        const resultado = (await resposta.json().catch(() => null)) as
+          | {
+              status?: string;
+              category_id?: string;
+              category_name?: string;
+              revision?: number;
+            }
+          | null;
+
+        if (tipo === 'aprovar') {
+          setCadastros((atuais) =>
+            atuais.filter((item) => item.user_id !== cadastro.user_id),
+          );
+        } else {
+          const categoriaID = resultado?.category_id;
+          const categoriaNome = resultado?.category_name;
+          const revisao = resultado?.revision;
+          const status = resultado?.status;
+          if (
+            typeof categoriaID === 'string' &&
+            typeof categoriaNome === 'string' &&
+            typeof revisao === 'number' &&
+            typeof status === 'string'
+          ) {
+            setCadastros((atuais) =>
+              atuais.map((item) =>
+                item.user_id === cadastro.user_id
+                  ? {
+                      ...item,
+                      category_id: categoriaID,
+                      category_name: categoriaNome,
+                      revision: revisao,
+                      status,
+                    }
+                  : item,
+              ),
+            );
+          }
+        }
+
+        setConflitoDaFicha(null);
+        setFichaDesatualizada(false);
+        setErroDaDecisao(null);
+        setAcao(null);
+        setTentativa((valor) => valor + 1);
+        return;
+      }
+
+      const corpo = (await resposta.json().catch(() => null)) as
+        | { error?: { code?: string } }
+        | null;
+
+      if (resposta.status === 401) {
+        setAcao(null);
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (resposta.status === 403) {
+        setAcao(null);
+        setTela('restrito');
+        return;
+      }
+      if (resposta.status === 409) {
+        setFichaDesatualizada(true);
+        setErroDaDecisao(null);
+        setConflitoDaFicha(
+          'A ficha do cadastro mudou desde a abertura. Atualize a ficha para ver a revisão atual antes de decidir de novo.',
+        );
+        return;
+      }
+      if (corpo?.error?.code === 'invalid_category') {
+        setErroDaDecisao('Escolha uma categoria válida do catálogo.');
+        return;
+      }
+      setErroDaDecisao('Não foi possível aplicar a decisão. Tente novamente.');
+    } catch {
+      setErroDaDecisao('Não foi possível aplicar a decisão. Tente novamente.');
+    } finally {
+      setDecidindo(false);
+    }
   }
 
   const pendentes = cadastros.length;
@@ -299,6 +534,35 @@ export default function PaginaAdminCadastros() {
               : `${pendentes} aguardando aprovação`}
           </h2>
 
+          {recarregando && (
+            <p
+              role="status"
+              className="font-body text-body-lg text-on-surface-variant"
+            >
+              Atualizando a ficha…
+            </p>
+          )}
+
+          {fichaDesatualizada && acao === null && !recarregando && (
+            <Card className="flex flex-col gap-space-3">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                A ficha do cadastro mudou desde a abertura. Atualize a ficha
+                antes de decidir de novo.
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                onClick={atualizarFicha}
+                className="rounded"
+              >
+                Atualizar ficha
+              </Botao>
+            </Card>
+          )}
+
           {pendentes === 0 ? (
             <Card className="flex flex-col items-center gap-space-3 text-center">
               <div className="w-14 h-14 rounded-full bg-sucesso-suave flex items-center justify-center">
@@ -350,8 +614,9 @@ export default function PaginaAdminCadastros() {
                     </span>
                     <button
                       type="button"
+                      disabled={recarregando || fichaDesatualizada}
                       onClick={() => abrirRevisao('alterar', cadastro)}
-                      className="siena-press min-h-[44px] px-space-2 font-label text-label-lg text-carmim-600"
+                      className="siena-press min-h-[44px] px-space-2 font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Alterar
                     </button>
@@ -360,15 +625,17 @@ export default function PaginaAdminCadastros() {
                   <div className="grid grid-cols-2 gap-space-3">
                     <button
                       type="button"
+                      disabled={recarregando || fichaDesatualizada}
                       onClick={() => abrirRevisao('recusar', cadastro)}
-                      className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-on-surface"
+                      className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Recusar
                     </button>
                     <button
                       type="button"
+                      disabled={recarregando || fichaDesatualizada}
                       onClick={() => abrirRevisao('aprovar', cadastro)}
-                      className="siena-press min-h-[44px] rounded-DEFAULT bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg"
+                      className="siena-press min-h-[44px] rounded-DEFAULT bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <Icone nome="check" className="text-[18px]" />
                       Aprovar
@@ -410,19 +677,187 @@ export default function PaginaAdminCadastros() {
                 Revisão {acao.cadastro.revision}
               </span>
             </div>
-            <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-              As ações de aprovação, alteração de categoria e recusa serão
-              habilitadas com as decisões de revisão. Nenhuma solicitação é
-              alterada nesta etapa.
-            </p>
-            <Botao
-              variante="secundario"
-              type="button"
-              onClick={fecharRevisao}
-              className="w-full rounded"
-            >
-              Fechar
-            </Botao>
+
+            {acao.tipo === 'aprovar' && (
+              <>
+                <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                  A conta passa a ativa na categoria revisada da ficha e sai da
+                  fila de pendências.
+                </p>
+                {conflitoDaFicha !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {conflitoDaFicha}
+                  </p>
+                ) : (
+                  erroDaDecisao !== null && (
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDaDecisao}
+                    </p>
+                  )
+                )}
+                <Botao
+                  variante="primario"
+                  type="button"
+                  onClick={confirmarDecisao}
+                  carregando={decidindo}
+                  disabled={fichaDesatualizada || conflitoDaFicha !== null}
+                  className="w-full rounded"
+                >
+                  Confirmar aprovação
+                </Botao>
+                {(fichaDesatualizada || conflitoDaFicha !== null) && (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={atualizarFicha}
+                    className="w-full rounded"
+                  >
+                    Atualizar ficha
+                  </Botao>
+                )}
+                <Botao
+                  variante="fantasma"
+                  type="button"
+                  onClick={fecharRevisao}
+                  className="w-full rounded"
+                >
+                  Fechar
+                </Botao>
+              </>
+            )}
+
+            {acao.tipo === 'alterar' && (
+              <>
+                <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                  A conta continua pendente e as sessões anteriores deixam de
+                  autorizar chamadas protegidas.
+                </p>
+                {carregandoCategorias && (
+                  <p
+                    role="status"
+                    className="font-body text-body-lg text-on-surface-variant"
+                  >
+                    Carregando categorias…
+                  </p>
+                )}
+                {erroDoCatalogo !== null && (
+                  <>
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDoCatalogo}
+                    </p>
+                    <Botao
+                      variante="secundario"
+                      type="button"
+                      onClick={tentarCarregarCategorias}
+                      className="w-full rounded"
+                    >
+                      Tentar carregar de novo
+                    </Botao>
+                  </>
+                )}
+                {!carregandoCategorias && erroDoCatalogo === null && (
+                  <div
+                    role="group"
+                    aria-label="Categorias"
+                    className="flex flex-col gap-space-2"
+                  >
+                    {categorias.map((categoria) => (
+                      <button
+                        key={categoria.id}
+                        type="button"
+                        aria-pressed={categoriaEscolhida === categoria.id}
+                        onClick={() => setCategoriaEscolhida(categoria.id)}
+                        className={`siena-press min-h-[44px] rounded-DEFAULT border px-space-3 text-left font-label text-label-lg ${
+                          categoriaEscolhida === categoria.id
+                            ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
+                            : 'border-outline bg-surface-container text-on-surface'
+                        }`}
+                      >
+                        {categoria.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {conflitoDaFicha !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {conflitoDaFicha}
+                  </p>
+                ) : (
+                  erroDaDecisao !== null && (
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDaDecisao}
+                    </p>
+                  )
+                )}
+                <Botao
+                  variante="primario"
+                  type="button"
+                  onClick={confirmarDecisao}
+                  carregando={decidindo}
+                  disabled={
+                    carregandoCategorias ||
+                    erroDoCatalogo !== null ||
+                    !categoriaValida ||
+                    fichaDesatualizada ||
+                    conflitoDaFicha !== null
+                  }
+                  className="w-full rounded"
+                >
+                  Confirmar alteração
+                </Botao>
+                {(fichaDesatualizada || conflitoDaFicha !== null) && (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={atualizarFicha}
+                    className="w-full rounded"
+                  >
+                    Atualizar ficha
+                  </Botao>
+                )}
+                <Botao
+                  variante="fantasma"
+                  type="button"
+                  onClick={fecharRevisao}
+                  className="w-full rounded"
+                >
+                  Fechar
+                </Botao>
+              </>
+            )}
+
+            {acao.tipo === 'recusar' && (
+              <>
+                <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                  A recusa e a liberação de conta serão habilitadas com as
+                  decisões de revisão do par 13. Nenhuma solicitação é alterada
+                  nesta etapa.
+                </p>
+                <Botao
+                  variante="secundario"
+                  type="button"
+                  onClick={fecharRevisao}
+                  className="w-full rounded"
+                >
+                  Fechar
+                </Botao>
+              </>
+            )}
           </>
         )}
       </BottomSheet>

@@ -90,3 +90,6 @@
 2026-12-07 | 11.1 testes da fila administrativa B02 | aceita | ok (quatro testes Go com PostgreSQL e cinco asserções web em falha esperada) | - | 1 | ctx_8c05c0293af0 | Codex
 2026-12-07 | 11.2 fila administrativa B02 | aceita | ok (PostgreSQL obrigatório, build Next e conferência da fila e permissões no navegador) | - | 1 | ctx_8bd5ea2348dd | Codex
 2026-12-07 | 12.1 testes de aprovação e reclassificação | aceita | ok (oito testes Go com PostgreSQL e três testes web em falha esperada) | - | 1 | ctx_d510ab19fab0 | Codex
+2026-12-07 | 12.2 aprovação e reclassificação | rejeitada | ok (scripts/validar.ps1 com PostgreSQL, 126 testes web) | revalidação do admin na transação, UUID inválido e atualização da ficha após conflito | 1 | ctx_f45a8a4b6ad9 | Codex
+2026-12-07 | 12.2 separadores do UUID em B02 | assumida | ok (404 na fachada e testes de decisão com PostgreSQL) | correção pequena de validação | 2 | - | Codex
+2026-12-07 | 12.2 aprovação e reclassificação | aceita | ok (PostgreSQL obrigatório, três execuções de decisão, build Next e jornada no navegador) | - | 2 | ctx_c6e7f473041c | Codex

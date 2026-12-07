@@ -60,7 +60,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 12. Aprovação e reclassificação
 
 - [x] 12.1 [opencode] **ALVOS** testes administrativos em `api/internal/` e `web/test/`. **REF** `gestao-de-cadastros` → Aprovação e reclassificação de cadastro pendente, D2 e D5. Cobrir aprovação, categoria alterada com pendência, revogação e conflito de versão, inclusive duas decisões concorrentes. **VALIDADOR** comprovar falhas nas decisões novas.
-- [ ] 12.2 [opencode] **ALVOS** persistência de cadastros, `api/internal/httpapi/` e `web/app/admin/cadastros/`. **REF** testes 12.1 e D5. Implementar as duas transições e confirmação de versão com retorno de conflito e atualização da ficha. **VALIDADOR** testes 12.1 verdes e categoria da revisão preservada na aprovação.
+- [x] 12.2 [opencode] **ALVOS** persistência de cadastros, `api/internal/httpapi/` e `web/app/admin/cadastros/`. **REF** testes 12.1 e D5. Implementar as duas transições e confirmação de versão com retorno de conflito e atualização da ficha. **VALIDADOR** testes 12.1 verdes e categoria da revisão preservada na aprovação.
 
 ## 13. Recusa e liberação
 

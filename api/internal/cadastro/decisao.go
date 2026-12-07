@@ -1,0 +1,238 @@
+package cadastro
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Ações registradas na trilha de auditoria de B02. A recusa e a liberação do
+// par 13 acrescentam as suas próprias.
+const (
+	AcaoAprovar       = "approve"
+	AcaoReclassificar = "reclassify"
+	StatusAtivo       = "active"
+)
+
+var (
+	// ErrRevisaoDesatualizada indica que a ficha mudou depois da leitura do
+	// admin (por exemplo, uma correção de categoria em A05). O chamador
+	// responde 409 sem sobrescrever a decisão existente.
+	ErrRevisaoDesatualizada = errors.New("revisão da ficha desatualizada")
+	// ErrCadastroNaoEncontrado indica que o identificador do caminho não é de
+	// um cadastro de atleta.
+	ErrCadastroNaoEncontrado = errors.New("cadastro não encontrado")
+	// ErrSessaoDoAdminRevogada indica que a conta do admin sumiu ou a versão
+	// da sessão avançou depois da autorização. O chamador responde 401.
+	ErrSessaoDoAdminRevogada = errors.New("sessão do administrador revogada")
+	// ErrAdminSemPermissao indica que a conta ainda existe, mas deixou de ser
+	// um admin ativo. O chamador responde 403.
+	ErrAdminSemPermissao = errors.New("administrador sem permissão ativa")
+)
+
+// DecisaoDoCadastro é o retorno de aprovar e de reclassificar: o estado e a
+// categoria resultantes da decisão, com a revisão nova que a próxima decisão
+// precisa confirmar.
+type DecisaoDoCadastro struct {
+	UsuarioID     string `json:"user_id"`
+	Status        string `json:"status"`
+	CategoriaID   string `json:"category_id"`
+	CategoriaNome string `json:"category_name"`
+	Revisao       int    `json:"revision"`
+}
+
+// Aprovar torna a conta pendente em ativa mantendo a categoria vigente da
+// ficha, inclusive a corrigida pelo atleta em A05. A sessão emitida durante a
+// análise continua válida: a aprovação libera o acesso e não revoga o nível
+// pendente. A decisão revalida o admin e confere status e revisão do alvo
+// dentro da transação que grava.
+func (s *Servico) Aprovar(ctx context.Context, adminID string, adminVersao int, usuarioID string, revisao int) (DecisaoDoCadastro, error) {
+	return s.decidir(ctx, adminID, adminVersao, usuarioID, "", revisao, AcaoAprovar)
+}
+
+// Reclassificar troca a categoria da ficha por uma do catálogo e mantém a
+// conta pendente. A versão de sessão avança na mesma transação, revogando as
+// sessões emitidas antes da decisão. A decisão revalida o admin e confere
+// status e revisão do alvo dentro da transação que grava.
+func (s *Servico) Reclassificar(ctx context.Context, adminID string, adminVersao int, usuarioID, categoriaID string, revisao int) (DecisaoDoCadastro, error) {
+	return s.decidir(ctx, adminID, adminVersao, usuarioID, strings.TrimSpace(categoriaID), revisao, AcaoReclassificar)
+}
+
+func (s *Servico) decidir(ctx context.Context, adminID string, adminVersao int, usuarioID, categoriaID string, revisao int, acao string) (DecisaoDoCadastro, error) {
+	adminID = strings.TrimSpace(adminID)
+	usuarioID = strings.TrimSpace(usuarioID)
+	if adminID == "" || adminVersao <= 0 {
+		return DecisaoDoCadastro{}, ErrSessaoDoAdminRevogada
+	}
+	// O caminho é validado antes de qualquer cast SQL: um identificador que
+	// não é UUID não pode virar erro 500 nem alcançar uma consulta.
+	var (
+		adminUUID pgtype.UUID
+		alvoUUID  pgtype.UUID
+	)
+	if err := adminUUID.Scan(adminID); err != nil || !adminUUID.Valid {
+		return DecisaoDoCadastro{}, ErrSessaoDoAdminRevogada
+	}
+	if err := alvoUUID.Scan(usuarioID); err != nil || !alvoUUID.Valid {
+		return DecisaoDoCadastro{}, ErrCadastroNaoEncontrado
+	}
+	if len(usuarioID) == 36 && !strings.EqualFold(usuarioID, alvoUUID.String()) {
+		return DecisaoDoCadastro{}, ErrCadastroNaoEncontrado
+	}
+	if revisao <= 0 {
+		return DecisaoDoCadastro{}, ErrDadosInvalidos
+	}
+
+	// Read Committed explícito: depois de esperar o bloqueio da conta, a
+	// leitura precisa enxergar o commit da decisão concorrente.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("abrir a transação da decisão do cadastro: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// O admin é bloqueado primeiro, na mesma ordem em todas as decisões. O
+	// FOR SHARE preserva papel, status e versão da sessão até o commit: uma
+	// revogação concorrente espera a decisão terminar, em vez de deixá-la
+	// gravar com uma autorização que já não existe.
+	var (
+		papelDoAdmin       string
+		statusDoAdmin      string
+		versaoAtualDoAdmin int
+	)
+	err = tx.QueryRow(ctx, `
+SELECT role, status, session_version
+FROM users
+WHERE id = $1::uuid
+FOR SHARE`, adminID).Scan(&papelDoAdmin, &statusDoAdmin, &versaoAtualDoAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DecisaoDoCadastro{}, ErrSessaoDoAdminRevogada
+	}
+	if err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("consultar o admin da decisão: %w", err)
+	}
+	if versaoAtualDoAdmin != adminVersao {
+		return DecisaoDoCadastro{}, ErrSessaoDoAdminRevogada
+	}
+	if papelDoAdmin != "admin" || statusDoAdmin != "active" {
+		return DecisaoDoCadastro{}, ErrAdminSemPermissao
+	}
+	if acao == AcaoReclassificar && categoriaID == "" {
+		return DecisaoDoCadastro{}, ErrCategoriaInvalida
+	}
+
+	// O alvo é distinto do admin: a seleção bloqueante só considera contas de
+	// atleta. Assim uma decisão nunca trava ou altera uma conta administrativa.
+	var (
+		status       string
+		revisaoAtual int
+	)
+	err = tx.QueryRow(ctx, `
+SELECT status, revision
+FROM users
+WHERE id = $1::uuid AND role = 'athlete'
+FOR UPDATE`, usuarioID).Scan(&status, &revisaoAtual)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DecisaoDoCadastro{}, ErrCadastroNaoEncontrado
+	}
+	if err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("consultar a conta da decisão: %w", err)
+	}
+	// O estado final vem antes da revisão: uma conta já aprovada ou recusada
+	// responde review_closed mesmo que a revisão também tenha avançado.
+	if status != StatusPendente {
+		return DecisaoDoCadastro{}, ErrAnaliseEncerrada
+	}
+	if revisaoAtual != revisao {
+		return DecisaoDoCadastro{}, ErrRevisaoDesatualizada
+	}
+
+	var categoriaAtual string
+	err = tx.QueryRow(ctx, `
+SELECT category_id
+FROM athlete_profiles
+WHERE user_id = $1::uuid
+FOR UPDATE`, usuarioID).Scan(&categoriaAtual)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DecisaoDoCadastro{}, fmt.Errorf("decidir o cadastro: ficha do atleta ausente")
+	}
+	if err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("consultar a ficha da decisão: %w", err)
+	}
+
+	novaCategoria := categoriaAtual
+	if acao == AcaoReclassificar {
+		var categoriaExiste bool
+		if err := tx.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)`, categoriaID).Scan(&categoriaExiste); err != nil {
+			return DecisaoDoCadastro{}, fmt.Errorf("consultar a categoria da decisão: %w", err)
+		}
+		if !categoriaExiste {
+			return DecisaoDoCadastro{}, ErrCategoriaInvalida
+		}
+
+		if _, err := tx.Exec(ctx, `
+UPDATE athlete_profiles
+SET category_id = $2, updated_at = now()
+WHERE user_id = $1::uuid`, usuarioID, categoriaID); err != nil {
+			return DecisaoDoCadastro{}, fmt.Errorf("reclassificar a ficha do atleta: %w", err)
+		}
+		novaCategoria = categoriaID
+	}
+
+	// A aprovação mantém a versão de sessão e ganha acesso sem novo login. A
+	// reclassificação mantém a conta pendente e incrementa a versão, o que
+	// invalida imediatamente as sessões emitidas antes da decisão.
+	if acao == AcaoAprovar {
+		if _, err := tx.Exec(ctx, `
+UPDATE users
+SET status = $2, revision = revision + 1, updated_at = now()
+WHERE id = $1::uuid`, usuarioID, StatusAtivo); err != nil {
+			return DecisaoDoCadastro{}, fmt.Errorf("aprovar a conta do cadastro: %w", err)
+		}
+	} else {
+		if _, err := tx.Exec(ctx, `
+UPDATE users
+SET revision = revision + 1, session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, usuarioID); err != nil {
+			return DecisaoDoCadastro{}, fmt.Errorf("manter a conta pendente na reclassificação: %w", err)
+		}
+	}
+
+	// A trilha e a mudança da conta/ficha compartilham a transação: uma
+	// decisão confirmada sempre tem o responsável e a categoria registrados.
+	if _, err := tx.Exec(ctx, `
+INSERT INTO cadastro_decisions (
+  user_id, admin_id, action, previous_category_id, category_id, revision
+)
+VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)`,
+		usuarioID, adminID, acao, categoriaAtual, novaCategoria, revisaoAtual+1,
+	); err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("registrar a decisão do cadastro: %w", err)
+	}
+
+	var decisao DecisaoDoCadastro
+	if err := tx.QueryRow(ctx, `
+SELECT u.id::text, u.status, p.category_id, c.name, u.revision
+FROM users u
+JOIN athlete_profiles p ON p.user_id = u.id
+JOIN categories c ON c.id = p.category_id
+WHERE u.id = $1::uuid`, usuarioID).Scan(
+		&decisao.UsuarioID,
+		&decisao.Status,
+		&decisao.CategoriaID,
+		&decisao.CategoriaNome,
+		&decisao.Revisao,
+	); err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("ler a decisão aplicada ao cadastro: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return DecisaoDoCadastro{}, fmt.Errorf("confirmar a decisão do cadastro: %w", err)
+	}
+	return decisao, nil
+}

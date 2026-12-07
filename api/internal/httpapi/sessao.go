@@ -48,10 +48,12 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDaEmAnalise, privada(sessoes.Carregar(consultarEmAnalise(sessoes, servicoDeCadastro))))
 	mux.Handle("PUT "+caminhoDoCadastroCategoria, privada(protegerOrigem(sessoes, sessoes.Carregar(corrigirCategoriaPendente(sessoes, servicoDeCadastro)))))
 
-	// B02: a fila administrativa de cadastros pendentes. A leitura reutiliza a
-	// autorização administrativa de 3.2 e permanece privada; as decisões de
-	// revisão entram nos pares 12 e 13.
+	// B02: a fila administrativa de cadastros pendentes e as decisões de
+	// revisão. Tudo reutiliza a autorização administrativa de 3.2; as mutações
+	// exigem a origem do app e o identificador do caminho é o do cadastro.
 	mux.Handle("GET "+caminhoDaFilaDeCadastros, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarFilaDeCadastros(servicoDeCadastro)))))
+	mux.Handle("POST "+caminhoDaAprovacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, aprovarCadastro(servicoDeCadastro))))))
+	mux.Handle("PUT "+caminhoDaReclassificacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, reclassificarCadastro(servicoDeCadastro))))))
 
 	return ComMiddlewares(comErrosJSON(mux), log)
 }

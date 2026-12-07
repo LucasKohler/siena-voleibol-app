@@ -1,0 +1,450 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Botao } from '@/components/ui/botao';
+import { Icone } from '@/components/ui/icone';
+
+// A05 · Qual é a sua categoria?, conforme
+// screens/a05-cadastro-categoria/CadastroCategoria.html e D1/D7. O catálogo
+// vem de GET /api/cadastro/categorias; os cartões de nível e o controle
+// segmentado de naipe escolhem o id real do banco. A confirmação cria a conta
+// pendente e segue para A06. A mesma tela serve à correção da categoria enquanto
+// pendente; a edição e A06 entram no par 10.
+
+type Categoria = {
+  id: string;
+  name: string;
+  gender: 'male' | 'female';
+  level: 'competition' | 'base';
+  sort_order: number;
+};
+
+type Rascunho = {
+  stage?: string;
+};
+
+type RespostaDeErro = {
+  error?: {
+    code?: string;
+    message?: string;
+  };
+};
+
+const ETAPAS_VALIDAS = new Set(['acesso', 'dados', 'categoria', 'concluido']);
+
+export default function PaginaCadastroCategoria() {
+  const router = useRouter();
+  const [carregando, setCarregando] = useState(true);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [etapa, setEtapa] = useState('categoria');
+  const [nivel, setNivel] = useState<'competition' | 'base'>('competition');
+  const [naipe, setNaipe] = useState<'male' | 'female'>('male');
+  const [erro, setErro] = useState<string | null>(null);
+  const [conflito, setConflito] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregar() {
+      try {
+        const [respostaCategorias, respostaRascunho] = await Promise.all([
+          fetch('/api/cadastro/categorias', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          }),
+          fetch('/api/cadastro/rascunho', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          }),
+        ]);
+        if (!respostaCategorias.ok || !respostaRascunho.ok) {
+          if (ativo) {
+            setEtapa('erro');
+            setCarregando(false);
+          }
+          return;
+        }
+
+        const catalogo = (await respostaCategorias.json().catch(() => null)) as
+          | { categories?: Categoria[] }
+          | null;
+        const rascunho = (await respostaRascunho.json().catch(() => null)) as
+          | Rascunho
+          | null;
+        if (!ativo) {
+          return;
+        }
+
+        const lista = Array.isArray(catalogo?.categories)
+          ? catalogo.categories
+          : [];
+        if (
+          lista.length === 0 ||
+          typeof rascunho?.stage !== 'string' ||
+          !ETAPAS_VALIDAS.has(rascunho.stage)
+        ) {
+          setEtapa('erro');
+          setCarregando(false);
+          return;
+        }
+
+        setCategorias(lista);
+        setEtapa(rascunho.stage);
+        setCarregando(false);
+      } catch {
+        if (ativo) {
+          setEtapa('erro');
+          setCarregando(false);
+        }
+      }
+    }
+
+    void carregar();
+    return () => {
+      ativo = false;
+    };
+  }, [tentativa]);
+
+  function tentarNovamente() {
+    setEtapa('categoria');
+    setErro(null);
+    setConflito(false);
+    setCategorias([]);
+    setCarregando(true);
+    setTentativa((valor) => valor + 1);
+  }
+
+  const selecionada = categorias.find(
+    (categoria) => categoria.level === nivel && categoria.gender === naipe,
+  );
+
+  async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enviando) {
+      return;
+    }
+    setErro(null);
+    setConflito(false);
+
+    if (!selecionada) {
+      setErro('Escolha o nível e o naipe da sua categoria.');
+      return;
+    }
+
+    setEnviando(true);
+    try {
+      const resposta = await fetch('/api/cadastro/categoria', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category_id: selecionada.id }),
+      });
+
+      if (resposta.ok) {
+        router.push('/cadastro/em-analise');
+        return;
+      }
+
+      const corpo = (await resposta.json().catch(() => null)) as
+        | RespostaDeErro
+        | null;
+      const codigo = corpo?.error?.code;
+
+      if (resposta.status === 422 && codigo === 'invalid_category') {
+        setErro('A categoria escolhida não está no catálogo do clube.');
+        return;
+      }
+      if (resposta.status === 409 && codigo === 'identifier_in_use') {
+        setConflito(true);
+        setErro(
+          'Este e-mail, telefone ou conta Google já está em uso. Entre na conta existente ou corrija o acesso.',
+        );
+        return;
+      }
+      if (resposta.status === 409 && codigo === 'incomplete_step') {
+        setErro(
+          'Conclua o acesso e os dados do atleta antes de enviar a categoria.',
+        );
+        return;
+      }
+      setErro('Não foi possível enviar a categoria agora. Tente novamente.');
+    } catch {
+      setErro('Não foi possível enviar a categoria agora. Tente novamente.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (carregando) {
+    return (
+      <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex items-center justify-center bg-surface">
+        <p role="status" className="font-body text-body-lg text-on-surface-variant">
+          Carregando as categorias…
+        </p>
+      </main>
+    );
+  }
+
+  if (etapa === 'erro') {
+    return (
+      <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col gap-space-5 bg-surface">
+        <h1 className="font-headline text-headline-lg text-on-surface">
+          Qual é a sua categoria?
+        </h1>
+        <p
+          role="alert"
+          className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+        >
+          Não foi possível carregar o cadastro agora.
+        </p>
+        <Botao
+          variante="secundario"
+          type="button"
+          onClick={tentarNovamente}
+          className="w-full rounded"
+        >
+          Tentar novamente
+        </Botao>
+        <Link
+          href="/cadastro/dados"
+          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+        >
+          Voltar aos dados
+        </Link>
+      </main>
+    );
+  }
+
+  const etapaIncompleta = etapa === 'acesso' || etapa === 'dados';
+
+  return (
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface">
+      <div className="flex flex-col gap-space-5">
+        <header className="flex flex-col gap-space-4">
+          <Link
+            href="/cadastro/dados"
+            aria-label="Voltar"
+            className="siena-press w-11 h-11 rounded-full bg-surface-container border border-outline flex items-center justify-center text-on-surface"
+          >
+            <Icone nome="chevron_left" className="text-[20px]" />
+          </Link>
+          <div className="flex flex-col gap-space-2">
+            <div className="grid grid-cols-4 gap-space-2" aria-hidden="true">
+              <div className="h-1 rounded-full bg-carmim-600" />
+              <div className="h-1 rounded-full bg-carmim-600" />
+              <div className="h-1 rounded-full bg-carmim-600" />
+              <div className="h-1 rounded-full bg-outline-variant" />
+            </div>
+            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+              Etapa 3 de 4
+            </span>
+          </div>
+        </header>
+
+        <div className="flex flex-col gap-space-1">
+          <h1 className="font-headline text-headline-lg text-on-surface">
+            Qual é a sua categoria?
+          </h1>
+          <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+            O app se adapta a ela: treinos, convocações, cobranças e agenda
+            mostram só o que é seu.
+          </p>
+        </div>
+
+        {etapaIncompleta ? (
+          <div className="flex flex-col gap-space-2">
+            <p
+              role="alert"
+              className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+            >
+              Conclua a etapa de acesso e os dados do atleta antes da categoria.
+            </p>
+            <Link
+              href={etapa === 'acesso' ? '/cadastro/acesso' : '/cadastro/dados'}
+              className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+            >
+              {etapa === 'acesso' ? 'Voltar ao acesso' : 'Voltar aos dados'}
+            </Link>
+          </div>
+        ) : null}
+
+        <form className="flex flex-col gap-space-5" onSubmit={aoEnviar} noValidate>
+          <fieldset className="flex flex-col gap-space-3">
+            <legend className="font-label text-label-lg text-on-surface">
+              Nível
+            </legend>
+            <button
+              type="button"
+              aria-label="Competição"
+              aria-pressed={nivel === 'competition'}
+              onClick={() => setNivel('competition')}
+              className={`siena-press text-left p-space-4 rounded-lg border-2 flex items-start gap-space-3 transition-colors ${
+                nivel === 'competition'
+                  ? 'bg-carmim-100 border-carmim-600'
+                  : 'bg-surface-container border-outline'
+              }`}
+            >
+              <span
+                className={`w-11 h-11 rounded-sm flex items-center justify-center shrink-0 ${
+                  nivel === 'competition'
+                    ? 'bg-carmim-600 text-on-primary'
+                    : 'bg-surface-container-low text-on-surface'
+                }`}
+                aria-hidden="true"
+              >
+                <Icone nome="emoji_events" className="text-[22px]" />
+              </span>
+              <span className="flex-1 flex flex-col gap-space-1">
+                <span className="font-title text-title-lg text-on-surface">
+                  Competição
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Disputa a Liga e etapas oficiais. Recebe convocações.
+                </span>
+              </span>
+              <Icone
+                nome={
+                  nivel === 'competition'
+                    ? 'check_circle'
+                    : 'radio_button_unchecked'
+                }
+                className={`text-[24px] shrink-0 ${
+                  nivel === 'competition'
+                    ? 'text-carmim-600'
+                    : 'text-outline-variant'
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              aria-label="Base"
+              aria-pressed={nivel === 'base'}
+              onClick={() => setNivel('base')}
+              className={`siena-press text-left p-space-4 rounded-lg border-2 flex items-start gap-space-3 transition-colors ${
+                nivel === 'base'
+                  ? 'bg-carmim-100 border-carmim-600'
+                  : 'bg-surface-container border-outline'
+              }`}
+            >
+              <span
+                className={`w-11 h-11 rounded-sm flex items-center justify-center shrink-0 ${
+                  nivel === 'base'
+                    ? 'bg-carmim-600 text-on-primary'
+                    : 'bg-surface-container-low text-on-surface'
+                }`}
+                aria-hidden="true"
+              >
+                <Icone nome="sports_volleyball" className="text-[22px]" />
+              </span>
+              <span className="flex-1 flex flex-col gap-space-1">
+                <span className="font-title text-title-lg text-on-surface">
+                  Base
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Formação e desenvolvimento. Treinos e festivais.
+                </span>
+              </span>
+              <Icone
+                nome={nivel === 'base' ? 'check_circle' : 'radio_button_unchecked'}
+                className={`text-[24px] shrink-0 ${
+                  nivel === 'base' ? 'text-carmim-600' : 'text-outline-variant'
+                }`}
+              />
+            </button>
+          </fieldset>
+
+          <div className="flex flex-col gap-space-2">
+            <span className="font-label text-label-lg text-on-surface">Naipe</span>
+            <div className="relative grid grid-cols-2 p-1 rounded-full bg-surface-container-low border border-outline">
+              <div
+                aria-hidden="true"
+                className={`siena-pill-thumb absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface-container border border-outline ${
+                  naipe === 'male' ? 'translate-x-full' : ''
+                }`}
+              />
+              <button
+                type="button"
+                aria-label="Feminino"
+                aria-pressed={naipe === 'female'}
+                onClick={() => setNaipe('female')}
+                className={`relative z-10 min-h-[40px] rounded-full font-label text-label-lg transition-colors ${
+                  naipe === 'female' ? 'text-on-surface' : 'text-on-surface-variant'
+                }`}
+              >
+                Feminino
+              </button>
+              <button
+                type="button"
+                aria-label="Masculino"
+                aria-pressed={naipe === 'male'}
+                onClick={() => setNaipe('male')}
+                className={`relative z-10 min-h-[40px] rounded-full font-label text-label-lg transition-colors ${
+                  naipe === 'male' ? 'text-on-surface' : 'text-on-surface-variant'
+                }`}
+              >
+                Masculino
+              </button>
+            </div>
+          </div>
+
+          {selecionada ? (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Categoria selecionada: {selecionada.name}
+            </p>
+          ) : null}
+
+          {erro ? (
+            <div className="flex flex-col gap-space-2">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erro}
+              </p>
+              <div className="flex flex-wrap gap-space-3">
+                {conflito ? (
+                  <Link
+                    href="/login"
+                    className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                  >
+                    Entrar
+                  </Link>
+                ) : null}
+                <Link
+                  href="/cadastro/acesso"
+                  className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                >
+                  Corrigir acesso
+                </Link>
+                {conflito ? null : (
+                  <Link
+                    href="/cadastro/dados"
+                    className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                  >
+                    Corrigir dados
+                  </Link>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          <Botao
+            variante="primario"
+            type="submit"
+            icone="send"
+            carregando={enviando}
+            disabled={!selecionada}
+            className="w-full min-h-[52px] rounded"
+          >
+            Enviar para aprovação
+          </Botao>
+        </form>
+      </div>
+    </main>
+  );
+}

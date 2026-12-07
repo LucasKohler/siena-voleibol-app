@@ -45,7 +45,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 9. Cadastro A03–A05 e criação da pendência
 
 - [x] 9.1 [opencode] **ALVOS** testes de cadastro em `api/internal/` e `web/test/`. **REF** `onboarding-atleta` → Cadastro do atleta em quatro etapas, D1 e telas A03–A05. Cobrir rascunho local e Google, etapa omitida, senha inválida, catálogo, reenvio e colisão de identificador. **VALIDADOR** comprovar falha na jornada até a criação da pendência.
-- [ ] 9.2 [opencode] **ALVOS** módulo de autenticação, persistência do atleta, `api/internal/httpapi/` e `web/app/cadastro/`. **REF** testes 9.1, D1 e D7. Implementar as etapas e a confirmação transacional do atleta pendente, com encaminhamento a A06. **VALIDADOR** testes 9.1 verdes e um único item de revisão criado.
+- [x] 9.2 [opencode] **ALVOS** módulo de autenticação, persistência do atleta, `api/internal/httpapi/` e `web/app/cadastro/`. **REF** testes 9.1, D1 e D7. Implementar as etapas e a confirmação transacional do atleta pendente, com encaminhamento a A06. **VALIDADOR** testes 9.1 verdes e um único item de revisão criado.
 
 ## 10. A06 e proteção do atleta pendente
 

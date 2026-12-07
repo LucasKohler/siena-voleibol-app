@@ -350,12 +350,14 @@ WHERE email = $1`, email).Scan(&existente)
 	}
 
 	// Primeiro acesso válido: a sessão passa a um token novo, sem identidade
-	// autenticada anterior, e só então recebe o rascunho de A04.
+	// autenticada anterior, e só então recebe o rascunho de A04. Um rascunho
+	// local anterior, inclusive já concluído, é substituído pelo fluxo Google.
 	if err := s.gerenciador.RenewToken(ctx); err != nil {
 		return ResultadoGoogle{}, fmt.Errorf("rotacionar a sessão do rascunho Google: %w", err)
 	}
 	s.gerenciador.Remove(ctx, chaveUsuario)
 	s.gerenciador.Remove(ctx, chaveVersao)
+	s.gerenciador.Remove(ctx, chaveCadastro)
 
 	rascunho := RascunhoGoogle{
 		Sub:   idToken.Subject,
@@ -383,6 +385,19 @@ func (s *Sessoes) RascunhoGoogle(ctx context.Context) (RascunhoGoogle, bool) {
 		return RascunhoGoogle{}, false
 	}
 	return rascunho, true
+}
+
+// descartarFluxoGoogle remove o vínculo da sessão e, quando existe, o registro
+// de uso único correspondente no PostgreSQL. É usado ao trocar de fluxo ou
+// promover a sessão. A remoção do banco é best-effort: o vínculo da sessão já
+// deixa o state inutilizável e o registro expira sozinho.
+func (s *Sessoes) descartarFluxoGoogle(ctx context.Context) {
+	fluxo, existe := s.fluxoGoogleAtual(ctx)
+	if existe {
+		resumo := sha256.Sum256([]byte(fluxo.State))
+		_, _ = s.pool.Exec(ctx, `DELETE FROM google_flows WHERE state_hash = $1`, resumo[:])
+	}
+	s.gerenciador.Remove(ctx, chaveFluxoGoogle)
 }
 
 // fluxoGoogleAtual decodifica o vínculo gravado na sessão. Um valor

@@ -28,6 +28,10 @@ const (
 	chaveUsuario = "usuario_id"
 	chaveVersao  = "sessao_versao"
 
+	// chaveCadastro guarda o rascunho de A03–A05 na mesma sessão opaca. O
+	// conteúdo é JSON montado pelo módulo de cadastro, sem senha em claro.
+	chaveCadastro = "cadastro_rascunho"
+
 	// duracaoDaSessao é a validade absoluta de uma sessão, renovada na rotação
 	// do token (login, mudança de nível e conclusão do cadastro).
 	duracaoDaSessao = 24 * time.Hour
@@ -122,7 +126,9 @@ func (s *Sessoes) Carregar(proximo http.Handler) http.Handler {
 // token, invalidando o anterior. É a mesma operação que o login e a conclusão
 // do cadastro usam para trocar o nível da sessão. A rotação vem primeiro: o
 // SCS pode persistir uma sessão marcada como Modified numa resposta de erro,
-// então uma falha na rotação não pode deixar a identidade gravada.
+// então uma falha na rotação não pode deixar a identidade gravada. Depois do
+// token novo, qualquer rascunho de cadastro ou vínculo OAuth anterior é
+// descartado; A05 regrava só o marcador mínimo de conclusão.
 func (s *Sessoes) Promover(ctx context.Context, usuarioID string, versao int) error {
 	if usuarioID == "" {
 		return errors.New("promover a sessão: identidade vazia")
@@ -133,9 +139,51 @@ func (s *Sessoes) Promover(ctx context.Context, usuarioID string, versao int) er
 	if err := s.gerenciador.RenewToken(ctx); err != nil {
 		return fmt.Errorf("promover a sessão: renovar o token: %w", err)
 	}
+	s.limparEstadoDeCadastro(ctx)
 	s.gerenciador.Put(ctx, chaveUsuario, usuarioID)
 	s.gerenciador.Put(ctx, chaveVersao, strconv.Itoa(versao))
 	return nil
+}
+
+// AbrirRascunhoLocal inicia A03 em uma sessão anônima: descarta o rascunho e o
+// fluxo Google anteriores, remove qualquer identidade não confirmada e rotaciona
+// o token antes de gravar o novo rascunho. A checagem de sessão autenticada é do
+// chamador, que deve recusar o cadastro antes de abrir o rascunho.
+func (s *Sessoes) AbrirRascunhoLocal(ctx context.Context, valor string) error {
+	if err := s.gerenciador.RenewToken(ctx); err != nil {
+		return fmt.Errorf("abrir o rascunho local: renovar o token: %w", err)
+	}
+	s.limparEstadoDeCadastro(ctx)
+	s.gerenciador.Remove(ctx, chaveUsuario)
+	s.gerenciador.Remove(ctx, chaveVersao)
+	s.gerenciador.Put(ctx, chaveCadastro, valor)
+	return nil
+}
+
+// limparEstadoDeCadastro descarta rascunhos de A03–A05 e o vínculo OAuth que
+// ainda não produziu sessão autenticada.
+func (s *Sessoes) limparEstadoDeCadastro(ctx context.Context) {
+	s.gerenciador.Remove(ctx, chaveCadastro)
+	s.gerenciador.Remove(ctx, chaveRascunhoGoogle)
+	s.descartarFluxoGoogle(ctx)
+}
+
+// RascunhoDeCadastro devolve o JSON do rascunho de A03–A05 gravado na sessão.
+// O módulo de cadastro decide o formato; a sessão só guarda o valor opaco.
+func (s *Sessoes) RascunhoDeCadastro(ctx context.Context) (string, bool) {
+	valor := s.gerenciador.GetString(ctx, chaveCadastro)
+	return valor, valor != ""
+}
+
+// GuardarRascunhoDeCadastro grava o rascunho de A03–A05 na sessão atual.
+func (s *Sessoes) GuardarRascunhoDeCadastro(ctx context.Context, valor string) {
+	s.gerenciador.Put(ctx, chaveCadastro, valor)
+}
+
+// Pool devolve o pool PostgreSQL compartilhado com os módulos de domínio que
+// são montados a partir das mesmas sessões, como o cadastro.
+func (s *Sessoes) Pool() *pgxpool.Pool {
+	return s.pool
 }
 
 // Autenticado informa se o pedido tem uma sessão com identidade gravada. A

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 )
 
 // Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
@@ -31,6 +32,16 @@ func NovoRoteadorComSessao(
 	// vínculo guardado na sessão.
 	mux.Handle("POST "+caminhoDoInicioGoogle, privada(protegerOrigem(sessoes, sessoes.Carregar(iniciarGoogle(sessoes)))))
 	mux.Handle("GET "+autenticacao.CaminhoGoogleRetorno, privada(sessoes.Carregar(retornarGoogle(sessoes))))
+
+	// Cadastro A03–A05: as mutações exigem a origem do app e as consultas
+	// mantêm o rascunho privado. O serviço usa o mesmo pool das sessões.
+	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
+	mux.Handle("POST "+caminhoDoCadastroAcesso, privada(protegerOrigem(sessoes, sessoes.Carregar(iniciarCadastroAcesso(sessoes, servicoDeCadastro)))))
+	mux.Handle("GET "+caminhoDoCadastroRascunho, privada(sessoes.Carregar(consultarRascunhoCadastro(sessoes))))
+	mux.Handle("POST "+caminhoDoCadastroDados, privada(protegerOrigem(sessoes, sessoes.Carregar(salvarDadosCadastro(sessoes)))))
+	mux.Handle("GET "+caminhoDoCadastroCategorias, privada(sessoes.Carregar(listarCategoriasCadastro(servicoDeCadastro))))
+	mux.Handle("POST "+caminhoDoCadastroCategoria, privada(protegerOrigem(sessoes, sessoes.Carregar(confirmarCadastroCategoria(sessoes, servicoDeCadastro)))))
+
 	return ComMiddlewares(comErrosJSON(mux), log)
 }
 

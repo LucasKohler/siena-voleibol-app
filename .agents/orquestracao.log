@@ -81,3 +81,6 @@
 2026-12-07 | 8.2 entrada A01 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | fundo desktop, guarda do status e falha de logout | 1 | ctx_c24423462da6 | Codex
 2026-12-07 | 8.2 entrada A01 | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e conferência visual) | - | 2 | ctx_b7aa1407cc78 | Codex
 2026-12-07 | 9.1 testes do cadastro A03-A05 | aceita | ok (10 cenários Go com PostgreSQL e 17 asserções web em falha esperada) | - | 1 | ctx_bb6fdd04e155 | Codex
+2026-12-07 | 9.2 cadastro A03-A05 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | isolamento de rascunho, idempotência e requisitos A03-A05 | 1 | ctx_f6ad157537bb | Codex
+2026-12-07 | 9.2 ajuda do Google e domínio da data de nascimento | assumida | ok (scripts/validar.ps1 com PostgreSQL) | correção pequena de texto e de limite sem requisito | 2 | - | Codex
+2026-12-07 | 9.2 cadastro A03-A05 | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e confirmação no navegador) | - | 2 | ctx_ed0e753c452d | Codex

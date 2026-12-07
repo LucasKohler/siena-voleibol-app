@@ -2,7 +2,7 @@
 
 Lote 6 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 15.2, destinos após autenticação e aprovação.
+Próxima tarefa: 16.1, validação integrada da jornada e capturas.
 
 ## Decisões
 
@@ -55,6 +55,8 @@ Próxima tarefa: 15.2, destinos após autenticação e aprovação.
 - 14.1 aceito. Com PostgreSQL obrigatório e Go vet verde, os oito testes Go reproduziram a falta das rotas de recuperação. Lint e typecheck passaram, os 132 testes web anteriores passaram e a A20 ausente e as duas ações de B02 falharam como esperado. Com página provisória, os quatro testes funcionais de A20 e os dois de B02 falharam nas asserções esperadas. Removi a página provisória antes de integrar.
 - 14.2 aceito na segunda tentativa com validador PostgreSQL obrigatório, 139 testes web e build Next. Em B02 o admin emitiu um acesso para dados sintéticos, e em A20 o fragmento saiu da URL após a captura e a senha foi redefinida com link de retorno a A02. Senha anterior 401 e nova 200. Busca por identificador normalizado e registro de emissão/consumo passaram, com hash no banco, admin responsável e validade de 30 minutos. Um teste temporário com transações enfileiradas no limite de login passou três vezes, com reset concluindo antes do login e a senha anterior sendo recusada. O teste temporário foi removido. O validador de senha web é compartilhado por A03 e A20.
 - 15.1 aceito. Lint e typecheck passaram. No Vitest, quatro testes de A02 mostraram a falta do destino /inicio, com 144 testes verdes, incluindo a atualização de A06 nas quatro categorias e a aprovação sem envio automático.
+
+- 15.2 aceito. A02 e A01 usam a mesma leitura de papel e status para o destino, e A06 encaminha a /inicio após confirmar a aprovação. O Google vinculado continua passando por A01. Com PostgreSQL obrigatório, as cinco checagens passaram e os 148 testes web ficaram verdes. O build Next também passou.
 
 ## Pendências
 

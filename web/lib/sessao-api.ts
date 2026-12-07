@@ -16,6 +16,40 @@ export type EstadoDaSessao = {
   status: StatusDaConta;
 };
 
+// Destino comum da área funcional do atleta ativo (D7). A entrada A01, a tela
+// A06 e o login A02 usam o mesmo caminho para não divergir quando a aprovação
+// chega por uma sessão já emitida.
+export const DESTINO_DO_INICIO = '/inicio';
+
+// destinoPosAutenticacao traduz o estado devolvido por uma autenticação
+// recém-concluída no caminho que a tela deve abrir (D7): o atleta ativo vai a
+// /inicio, o pendente a A06, o admin ativo a B02 e o coach a A01, onde
+// encontra a saída da conta. `null` mantém a tela atual, para estados sem
+// destino definido ou respostas sem identidade confirmada.
+export function destinoPosAutenticacao(
+  estado: Pick<EstadoDaSessao, 'role' | 'status'> | null,
+): string | null {
+  if (estado === null) {
+    return null;
+  }
+  if (estado.role === 'athlete') {
+    if (estado.status === 'active') {
+      return DESTINO_DO_INICIO;
+    }
+    if (estado.status === 'pending_approval') {
+      return '/cadastro/em-analise';
+    }
+    return null;
+  }
+  if (estado.role === 'admin') {
+    return estado.status === 'active' ? '/admin/cadastros' : null;
+  }
+  if (estado.role === 'coach') {
+    return estado.status === 'active' ? '/' : null;
+  }
+  return null;
+}
+
 // urlDaApi segue o destino interno de next.config.ts: API_URL sem barras
 // finais e http://localhost:8080 quando a variável não está definida.
 export function urlDaApi(): string {

@@ -7,6 +7,7 @@ import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { DESTINO_DO_INICIO } from '@/lib/sessao-api';
 
 // A06 · Cadastro em análise, conforme screens/a06-cadastro-analise/
 // CadastroAnalise.html e D2/D7. A página lê o resumo da própria conta em
@@ -84,9 +85,10 @@ export default function PaginaEmAnalise() {
         }
 
         // A aprovação é constatada no resumo e o atleta segue para a área
-        // funcional. O destino é o mesmo nas quatro categorias.
+        // funcional pelo mesmo destino do login. O caminho é o mesmo nas
+        // quatro categorias.
         if (dados.status === 'active') {
-          router.replace('/inicio');
+          router.replace(DESTINO_DO_INICIO);
           return;
         }
         if (dados.status !== 'pending_approval') {

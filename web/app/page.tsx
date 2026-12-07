@@ -6,6 +6,7 @@ import escudo from '../../assets/images/escudo_ae_siena.png';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Icone } from '@/components/ui/icone';
 import { consultarSessao } from '@/lib/sessao';
+import { destinoPosAutenticacao } from '@/lib/sessao-api';
 
 // A01 · Boas-vindas, conforme screens/a01-boas-vindas/BoasVindas.html e D7.
 // A proteção roda no servidor antes de renderizar a entrada: a API é a
@@ -15,19 +16,10 @@ import { consultarSessao } from '@/lib/sessao';
 
 export default async function PaginaInicial() {
   const estado = await consultarSessao();
+  const destino = destinoPosAutenticacao(estado);
 
-  if (estado?.role === 'athlete') {
-    // Somente os estados com destino definido saem de A01. Atleta recusado
-    // (sem área liberada) permanece na entrada com o controle de saída.
-    if (estado.status === 'pending_approval') {
-      redirect('/cadastro/em-analise');
-    }
-    if (estado.status === 'active') {
-      redirect('/inicio');
-    }
-  }
-  if (estado?.role === 'admin' && estado.status === 'active') {
-    redirect('/admin/cadastros');
+  if (destino !== null && destino !== '/') {
+    redirect(destino);
   }
 
   return (

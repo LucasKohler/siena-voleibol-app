@@ -7,6 +7,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
+import {
+  destinoPosAutenticacao,
+  type EstadoDaSessao,
+} from '@/lib/sessao-api';
 import escudo from '../../../assets/images/escudo_ae_siena.png';
 
 // A02 · Entrar no Siena, conforme screens/a02-login/Login.html. O envio é um
@@ -14,9 +18,9 @@ import escudo from '../../../assets/images/escudo_ae_siena.png';
 // identificador desconhecido e senha incorreta compartilham a mesma mensagem
 // genérica. O Google navega pelo formulário para /api/auth/google/start, sem
 // fetch entre origens, e o retorno em erro chega como /login?erro=google. A
-// resposta de sucesso já traz o estado da sessão: o atleta pendente é
-// encaminhado a A06, como na entrada A01. Os demais destinos por papel e
-// status completam no fluxo de sessão do web (15.2).
+// resposta de sucesso traz o estado da sessão e o fluxo de sessão do web (15.2)
+// decide o destino: o atleta ativo vai a /inicio, o pendente a A06, o admin
+// ativo a B02 e o coach a A01, como na entrada A01 e no retorno do Google.
 
 const mensagemGenerica = 'E-mail, telefone ou senha incorretos.';
 const mensagemDeIndisponibilidade = 'Não foi possível entrar agora. Tente novamente.';
@@ -114,23 +118,21 @@ function TelaDeLogin() {
       }
 
       // A sessão já foi emitida pelo cookie siena_sessao. A resposta de
-      // sucesso traz o estado da conta; o atleta pendente só tem A06 como
-      // destino permitido, então a entrada o encaminha para lá. Os demais
-      // destinos por papel e status completam no fluxo de sessão (15.2).
-      const estado = (await resposta.json().catch(() => null)) as {
-        role?: string;
-        status?: string;
-      } | null;
-      if (
-        estado?.role === 'athlete' &&
-        estado.status === 'pending_approval'
-      ) {
-        router.replace('/cadastro/em-analise');
+      // sucesso traz o estado da conta e o fluxo de sessão decide a etapa
+      // permitida: Início para o atleta ativo, A06 para o pendente, B02 para o
+      // admin ativo e A01 para o coach. Sem destino definido a tela apenas
+      // confirma a entrada.
+      const estado = (await resposta.json().catch(() => null)) as
+        | EstadoDaSessao
+        | null;
+      const destino = destinoPosAutenticacao(estado);
+      setSenha('');
+      if (destino !== null) {
+        router.replace(destino);
         return;
       }
 
       setSucesso(mensagemDeSucesso);
-      setSenha('');
     } catch {
       setErro(mensagemDeIndisponibilidade);
     } finally {

@@ -2,7 +2,7 @@
 
 Lote 6 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima etapa: concluir a segunda rodada de revisão cruzada.
+Aplicação e revisão cruzada concluídas. Achados residuais registrados para decisão no PR.
 
 ## Decisões
 
@@ -73,6 +73,8 @@ Próxima etapa: concluir a segunda rodada de revisão cruzada.
 
 - Segunda rodada web (6e9bcac..115eccc): seis tópicos resolvidos, dois parcialmente resolvidos. Pendentes para decisão no PR conforme REVIEW.md: POST normal de A05 com 401 apresenta erro genérico em vez de /login (web/app/cadastro/categoria/page.tsx:303) e entrada malformada de camisa com validity.badInput pode ser tratada como opcional vazio por A04 (web/app/cadastro/dados/page.tsx:140). Ambos de severidade baixa.
 
+- Segunda rodada API (6e9bcac..1e101af): os três achados iniciais foram corrigidos no fluxo principal. Restam dois para decisão no PR conforme REVIEW.md. Médio: uma nova autenticação na sessão que concluiu A05 pode perder o vínculo de logout com o recibo original, que continua devolvendo apenas o snapshot original até expirar, se a versão não mudar (api/internal/autenticacao/sessoes.go:177 e api/internal/autenticacao/google.go:358). Baixo: a releitura com FOR SHARE pode retornar 500 sob uma alteração concorrente em banco cujo isolamento padrão é Repeatable Read (api/internal/cadastro/servico.go:257).
+
 ## Tentativas rejeitadas
 
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
@@ -89,4 +91,4 @@ Próxima etapa: concluir a segunda rodada de revisão cruzada.
 
 ## Workers em andamento
 
-- ctx_732cf293cb54 · task_16155f8610c0 · rodada 2 da revisão Gemini de API e banco no intervalo 6e9bcac..1e101af.
+Nenhum.

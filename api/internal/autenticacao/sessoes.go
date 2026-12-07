@@ -32,6 +32,12 @@ const (
 	// conteúdo é JSON montado pelo módulo de cadastro, sem senha em claro.
 	chaveCadastro = "cadastro_rascunho"
 
+	// chaveRecibo guarda só o hash do recibo de A05 que esta sessão promoveu.
+	// O logout usa o valor para retirar exatamente esse recibo, sem afetar as
+	// outras sessões da mesma conta. Não é credencial: o banco já indexa o
+	// recibo por esse mesmo hash do token anterior.
+	chaveRecibo = "cadastro_recibo"
+
 	// duracaoDaSessao é a validade absoluta de uma sessão, renovada na rotação
 	// do token (login, mudança de nível e conclusão do cadastro).
 	duracaoDaSessao = 24 * time.Hour
@@ -105,9 +111,10 @@ func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool, opcoes ...O
 		escreverErroInterno(w)
 	}
 
-	// A origem é guardada como o navegador serializa o cabeçalho Origin. Uma
-	// configuração inválida não autoriza mutação nenhuma.
-	origem, _, err := normalizarOrigem(origemWeb)
+	// A origem é guardada como o navegador serializa o cabeçalho Origin. A
+	// mesma regra da inicialização vale aqui: configuração inválida, inclusive
+	// HTTP fora de loopback, não autoriza mutação nenhuma.
+	origem, _, err := InterpretarOrigemWeb(origemWeb)
 	if err != nil {
 		origem = ""
 	}
@@ -164,10 +171,12 @@ func (s *Sessoes) AbrirRascunhoLocal(ctx context.Context, valor string) error {
 	return nil
 }
 
-// limparEstadoDeCadastro descarta rascunhos de A03–A05 e o vínculo OAuth que
-// ainda não produziu sessão autenticada.
+// limparEstadoDeCadastro descarta rascunhos de A03–A05, o vínculo com o
+// recibo que a sessão promoveu e o vínculo OAuth que ainda não produziu sessão
+// autenticada.
 func (s *Sessoes) limparEstadoDeCadastro(ctx context.Context) {
 	s.gerenciador.Remove(ctx, chaveCadastro)
+	s.gerenciador.Remove(ctx, chaveRecibo)
 	s.gerenciador.Remove(ctx, chaveRascunhoGoogle)
 	s.descartarFluxoGoogle(ctx)
 }
@@ -184,6 +193,22 @@ func (s *Sessoes) GuardarRascunhoDeCadastro(ctx context.Context, valor string) {
 	s.gerenciador.Put(ctx, chaveCadastro, valor)
 }
 
+// GuardarReciboDeCadastro vincula à sessão promovida o hash do recibo que ela
+// acabou de criar. O logout só apaga esse recibo; o valor é privado e nunca sai
+// no corpo público da sessão.
+func (s *Sessoes) GuardarReciboDeCadastro(ctx context.Context, hashDoRecibo string) {
+	if hashDoRecibo == "" {
+		return
+	}
+	s.gerenciador.Put(ctx, chaveRecibo, hashDoRecibo)
+}
+
+// ReciboDeCadastro devolve o hash do recibo vinculado a esta sessão, se houver.
+func (s *Sessoes) ReciboDeCadastro(ctx context.Context) (string, bool) {
+	valor := s.gerenciador.GetString(ctx, chaveRecibo)
+	return valor, valor != ""
+}
+
 // Pool devolve o pool PostgreSQL compartilhado com os módulos de domínio que
 // são montados a partir das mesmas sessões, como o cadastro.
 func (s *Sessoes) Pool() *pgxpool.Pool {
@@ -194,6 +219,23 @@ func (s *Sessoes) Pool() *pgxpool.Pool {
 // validade da identidade (conta existente e versão atual) é do Estado.
 func (s *Sessoes) Autenticado(ctx context.Context) bool {
 	return s.gerenciador.GetString(ctx, chaveUsuario) != ""
+}
+
+// IdentidadeDaSessao devolve o usuário e a versão gravados na sessão atual, sem
+// consultar a conta. O logout usa o par para validar a retirada do recibo que
+// esta sessão promoveu antes de destruí-la; a validade continua sendo do Estado.
+// Uma sessão sem versão legível ainda tem identidade para o logout, mas não
+// retira recibo (versão zero).
+func (s *Sessoes) IdentidadeDaSessao(ctx context.Context) (string, int, bool) {
+	usuarioID := s.gerenciador.GetString(ctx, chaveUsuario)
+	if usuarioID == "" {
+		return "", 0, false
+	}
+	versao, err := strconv.Atoi(s.gerenciador.GetString(ctx, chaveVersao))
+	if err != nil || versao < 1 {
+		return usuarioID, 0, true
+	}
+	return usuarioID, versao, true
 }
 
 // Encerrar revoga a sessão atual no servidor e manda o navegador apagar o

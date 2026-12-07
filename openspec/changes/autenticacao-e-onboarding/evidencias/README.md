@@ -26,6 +26,12 @@ Validado em 7 de dezembro de 2026, no commit de implementação `9ed3bca`. A jor
 - Em uma viewport de 390 px, a barra de B02 ocupou toda a largura e os dois últimos rótulos ficaram separados. A saída do admin voltou a A01 e a consulta de sessão respondeu `401`.
 - Em A20, um acesso recebido com a página já aberta ativou o formulário e retirou o fragmento do endereço. A senha foi alterada com sucesso.
 
+## Validação das correções da API
+
+- O login independente e a sessão criada em A05 foram exercitados com PostgreSQL. Sair do login independente preservou o recibo. Sair da sessão que concluiu A05 retirou o recibo e manteve o outro login válido.
+- Os testes de confirmação concorrente e reenvio passaram em três execuções. A releitura do cadastro exige o identificador e a versão atual da sessão. A configuração da API rejeita HTTP fora de loopback.
+- O upgrade, a reversão e a reaplicação da migração dos recibos preservaram a conta sintética e descartaram os recibos transitórios nas duas direções.
+
 ## Capturas
 
 As capturas foram feitas no servidor local de desenvolvimento do Next, com viewport móvel de 390 × 844 no navegador Orca. O indicador no canto inferior esquerdo é do Next em desenvolvimento. A03–A05, A20 e B02 foram atualizadas após a revisão, em uma nova jornada com dados sintéticos. A06 mostra a categoria enviada na jornada original. A20 mostra o formulário após retirar o fragmento da URL.

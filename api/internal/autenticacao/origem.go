@@ -15,12 +15,16 @@ const origemWebPadrao = "http://localhost:3000"
 // SIENA_WEB_ORIGIN. Aceita só http(s) com host, sem caminho, consulta,
 // fragmento ou credenciais, e devolve a origem no formato canônico em que o
 // navegador envia o cabeçalho Origin: esquema e host minúsculos, porta padrão
-// do esquema omitida e sem barra final. O segundo retorno indica se o cookie de
-// sessão deve ser Secure, o que vale fora de localhost e de IP de loopback.
+// do esquema omitida e sem barra final. HTTP só vale em localhost ou IP de
+// loopback, onde o cookie de sessão pode trafegar sem Secure; qualquer outro
+// host exige HTTPS. O segundo retorno indica se o cookie deve ser Secure.
 func InterpretarOrigemWeb(valor string) (string, bool, error) {
-	normalizada, host, err := normalizarOrigem(valor)
+	normalizada, host, esquema, err := normalizarOrigem(valor)
 	if err != nil {
 		return "", false, err
+	}
+	if esquema == "http" && !ehLoopback(host) {
+		return "", false, errors.New("SIENA_WEB_ORIGIN inválida: use https fora de localhost")
 	}
 	return normalizada, !ehLoopback(host), nil
 }
@@ -28,8 +32,9 @@ func InterpretarOrigemWeb(valor string) (string, bool, error) {
 // normalizarOrigem serializa uma origem http(s) como o navegador faz: esquema e
 // host em minúsculas, porta numérica validada e omitida quando é a padrão do
 // esquema, e a barra final da configuração descartada. Devolve também o host
-// sem porta, usado na decisão do atributo Secure.
-func normalizarOrigem(valor string) (string, string, error) {
+// sem porta e o esquema, usados na decisão do atributo Secure e na exigência de
+// HTTPS fora de loopback.
+func normalizarOrigem(valor string) (string, string, string, error) {
 	valor = strings.TrimSpace(valor)
 	if valor == "" {
 		valor = origemWebPadrao
@@ -37,32 +42,32 @@ func normalizarOrigem(valor string) (string, string, error) {
 
 	origem, err := url.Parse(valor)
 	if err != nil {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida")
 	}
 
 	esquema := strings.ToLower(origem.Scheme)
 	if esquema != "http" && esquema != "https" {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida: use http ou https")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida: use http ou https")
 	}
 	if origem.Opaque != "" || origem.Host == "" || origem.Hostname() == "" {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida: informe só o esquema e o host")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida: informe só o esquema e o host")
 	}
 	if origem.User != nil {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua credenciais")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua credenciais")
 	}
 	if origem.Path != "" && origem.Path != "/" {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua caminho")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua caminho")
 	}
 	if origem.RawQuery != "" || origem.ForceQuery {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua consulta")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua consulta")
 	}
 	if origem.Fragment != "" || strings.Contains(valor, "#") {
-		return "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua fragmento")
+		return "", "", "", errors.New("SIENA_WEB_ORIGIN inválida: não inclua fragmento")
 	}
 
 	porta, err := portaDaOrigem(origem.Host, esquema)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 
 	host := strings.ToLower(origem.Hostname())
@@ -75,7 +80,7 @@ func normalizarOrigem(valor string) (string, string, error) {
 		autoridade += ":" + porta
 	}
 
-	return esquema + "://" + autoridade, host, nil
+	return esquema + "://" + autoridade, host, esquema, nil
 }
 
 // portaDaOrigem devolve a porta canônica de uma autoridade http(s): vazia

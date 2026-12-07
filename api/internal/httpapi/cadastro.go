@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 )
@@ -230,8 +232,8 @@ func confirmarCadastroCategoria(sessoes *autenticacao.Sessoes, servico *cadastro
 
 		if rascunho.Etapa == cadastro.EtapaConcluido && rascunho.UsuarioID != "" {
 			// O token autenticado guarda só o marcador mínimo. A sessão atual
-			// e a identidade são confirmadas por Sessoes.Estado; papel, status
-			// e versão guardados no rascunho nunca são usados.
+			// confirma a identidade e a versão; a conta é relida em uma única
+			// linha condicionada às duas, sem fundir o snapshot do rascunho.
 			estado, autenticado, err := sessoes.Estado(r.Context())
 			if err != nil {
 				EscreverErro(w, http.StatusInternalServerError, "internal", "consultar a sessão do cadastro")
@@ -241,13 +243,17 @@ func confirmarCadastroCategoria(sessoes *autenticacao.Sessoes, servico *cadastro
 				EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
 				return
 			}
-			confirmacao, err := servico.EstadoDaConta(r.Context(), estado.UsuarioID)
-			if err != nil {
+			confirmacao, err := servico.EstadoDaConta(r.Context(), estado.UsuarioID, estado.VersaoDaSessao)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				// A versão confirmada deixou de ser a atual: a sessão foi
+				// revogada por recusa, reclassificação ou troca de senha.
+				EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+				return
+			case err != nil:
 				EscreverErro(w, http.StatusInternalServerError, "internal", "consultar o cadastro concluído")
 				return
 			}
-			confirmacao.Papel = estado.Papel
-			confirmacao.Status = estado.Status
 			escreverJSON(w, http.StatusOK, confirmacao.Publico())
 			return
 		}
@@ -288,9 +294,12 @@ func confirmarCadastroCategoria(sessoes *autenticacao.Sessoes, servico *cadastro
 				EscreverErro(w, http.StatusInternalServerError, "internal", "emitir a sessão do cadastro")
 				return
 			}
+			// Só a sessão que promoveu guarda o vínculo com o recibo; o valor é
+			// o hash da chave primária, não o token em claro. Promover já
+			// descartou o rascunho, o recibo anterior e o estado OAuth.
+			sessoes.GuardarReciboDeCadastro(r.Context(), hashDoToken)
 			// Depois da promoção, o token autenticado retém apenas o
-			// marcador mínimo de conclusão vinculado ao ID. Promover já
-			// descartou o rascunho e o estado OAuth anterior.
+			// marcador mínimo de conclusão vinculado ao ID.
 			marcador := cadastro.Rascunho{
 				Etapa:     cadastro.EtapaConcluido,
 				UsuarioID: confirmacao.UsuarioID,

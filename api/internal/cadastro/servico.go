@@ -158,15 +158,23 @@ VALUES ($1::uuid, $2, $3::date, $4, NULLIF($5, '')::text, $6, $7)`,
 		return Confirmacao{}, fmt.Errorf("criar o perfil do cadastro: %w", err)
 	}
 
-	// O recibo é temporário e não é atualizado por reenvios; a chave já foi
-	// serializada acima. DO NOTHING preserva um recibo existente sem
+	// O recibo guarda a resposta original mínima — papel, status, revisão e
+	// versão de sessão — e a própria versão original: o reenvio pela credencial
+	// anterior devolve o mesmo resultado sem ler papel ou status vivos. A chave
+	// já foi serializada acima; DO NOTHING preserva um recibo existente sem
 	// sobrescrever o vínculo com a conta.
 	if _, err := tx.Exec(ctx, `
-INSERT INTO cadastro_receipts (token_hash, user_id, expires_at)
-VALUES ($1, $2::uuid, now() + $3::interval)
+INSERT INTO cadastro_receipts (
+  token_hash, user_id, session_version, role, status, revision, expires_at
+)
+VALUES ($1, $2::uuid, $3, $4, $5, $6, now() + $7::interval)
 ON CONFLICT (token_hash) DO NOTHING`,
 		hashDoToken,
 		confirmacao.UsuarioID,
+		confirmacao.VersaoDaSessao,
+		confirmacao.Papel,
+		confirmacao.Status,
+		confirmacao.Revisao,
 		validadeDoRecibo,
 	); err != nil {
 		return Confirmacao{}, fmt.Errorf("gravar o recibo do cadastro: %w", err)
@@ -209,49 +217,54 @@ SELECT pg_advisory_xact_lock(hashtextextended($1, 0::bigint))`, hashDoToken); er
 	return confirmacao, encontrado, nil
 }
 
-// lerReciboNaTransacao lê o recibo depois do bloqueio da chave do rascunho. O
-// recibo é somente de leitura: aponta para a conta já confirmada e nunca é
-// atualizado por um reenvio.
+// lerReciboNaTransacao lê o recibo depois do bloqueio da chave do rascunho. A
+// resposta vem do recibo original, não do estado vivo da conta: o vínculo com a
+// versão de sessão original é a única checagem viva, para que recusa,
+// reclassificação ou reset — que incrementam a versão — retirem o resultado
+// idempotente sem reescrever o recibo. FOR SHARE bloqueia o recibo e a conta
+// contra escrita concorrente durante a consulta (o logout exclui o recibo e a
+// decisão atualiza a conta); o lock vale até o commit desta transação, não até a
+// resposta HTTP, e não há ciclo porque nenhuma escrita segura as duas linhas.
 func lerReciboNaTransacao(ctx context.Context, tx pgx.Tx, hashDoToken string) (Confirmacao, bool, error) {
-	var usuarioID string
+	var confirmacao Confirmacao
 	err := tx.QueryRow(ctx, `
-SELECT user_id::text
-FROM cadastro_receipts
-WHERE token_hash = $1 AND expires_at > now()`, hashDoToken).Scan(&usuarioID)
+SELECT r.user_id::text, r.role, r.status, r.revision, r.session_version
+FROM cadastro_receipts r
+JOIN users u ON u.id = r.user_id AND u.session_version = r.session_version
+WHERE r.token_hash = $1 AND r.expires_at > now()
+FOR SHARE OF r, u`, hashDoToken).Scan(
+		&confirmacao.UsuarioID,
+		&confirmacao.Papel,
+		&confirmacao.Status,
+		&confirmacao.Revisao,
+		&confirmacao.VersaoDaSessao,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Confirmacao{}, false, nil
 	}
 	if err != nil {
 		return Confirmacao{}, false, fmt.Errorf("consultar o recibo do cadastro: %w", err)
 	}
-
-	confirmacao, err := estadoDaConta(ctx, tx, usuarioID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Confirmacao{}, false, nil
-	}
-	if err != nil {
-		return Confirmacao{}, false, fmt.Errorf("consultar a conta do recibo: %w", err)
-	}
 	return confirmacao, true, nil
 }
 
-// EstadoDaConta relê o estado atual da conta para o reenvio refletir uma
-// decisão administrativa posterior, sem alterar o cadastro.
-func (s *Servico) EstadoDaConta(ctx context.Context, usuarioID string) (Confirmacao, error) {
-	return estadoDaConta(ctx, s.pool, usuarioID)
-}
+// EstadoDaConta relê a conta em uma única linha, condicionada ao identificador e
+// à versão de sessão já confirmados. FOR SHARE bloqueia escrita concorrente na
+// linha durante a consulta, para a releitura não se misturar com uma decisão
+// administrativa; o lock vale até o fim da transação da consulta, não até a
+// resposta HTTP. Conta ausente ou versão que deixou de ser a atual devolve
+// pgx.ErrNoRows, que o fluxo HTTP traduz em 401.
+func (s *Servico) EstadoDaConta(ctx context.Context, usuarioID string, versaoDaSessao int) (Confirmacao, error) {
+	if usuarioID == "" || versaoDaSessao <= 0 {
+		return Confirmacao{}, pgx.ErrNoRows
+	}
 
-// consultadorDeLinha é satisfeito pelo pool e pela transação.
-type consultadorDeLinha interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-func estadoDaConta(ctx context.Context, consulta consultadorDeLinha, usuarioID string) (Confirmacao, error) {
 	var confirmacao Confirmacao
-	err := consulta.QueryRow(ctx, `
+	err := s.pool.QueryRow(ctx, `
 SELECT id::text, role, status, revision, session_version
 FROM users
-WHERE id = $1::uuid`, usuarioID).Scan(
+WHERE id = $1::uuid AND session_version = $2
+FOR SHARE`, usuarioID, versaoDaSessao).Scan(
 		&confirmacao.UsuarioID,
 		&confirmacao.Papel,
 		&confirmacao.Status,
@@ -262,6 +275,28 @@ WHERE id = $1::uuid`, usuarioID).Scan(
 		return Confirmacao{}, err
 	}
 	return confirmacao, nil
+}
+
+// consultadorDeLinha é satisfeito pelo pool e pela transação.
+type consultadorDeLinha interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// RetirarRecibo remove o recibo exato que a sessão promovida criou. A própria
+// deleção confere conta e versão pela chave primária: um hash de outra conta ou
+// versão não apaga nada, e um recibo já removido ou vencido também não é erro.
+// O logout chama este método apenas quando a sessão guarda o vínculo.
+func (s *Servico) RetirarRecibo(ctx context.Context, hashDoRecibo, usuarioID string, versaoDaSessao int) error {
+	if hashDoRecibo == "" || usuarioID == "" || versaoDaSessao <= 0 {
+		return nil
+	}
+	if _, err := s.pool.Exec(ctx, `
+DELETE FROM cadastro_receipts
+WHERE token_hash = $1 AND user_id = $2::uuid AND session_version = $3`,
+		hashDoRecibo, usuarioID, versaoDaSessao); err != nil {
+		return fmt.Errorf("retirar o recibo do cadastro: %w", err)
+	}
+	return nil
 }
 
 // limparRecibosVencidos remove uma quantidade limitada de recibos expirados.

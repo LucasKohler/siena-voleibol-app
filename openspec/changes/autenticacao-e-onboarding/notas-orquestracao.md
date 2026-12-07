@@ -2,7 +2,7 @@
 
 Lote 6 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima etapa: implementar as correções da revisão cruzada em web e API.
+Próxima etapa: concluir a segunda rodada de revisão cruzada.
 
 ## Decisões
 
@@ -69,6 +69,8 @@ Próxima etapa: implementar as correções da revisão cruzada em web e API.
 
 - Correções de web aceitas com 167 testes, lint, typecheck, build e jornada no navegador. A20 adotou o link na mesma aba e B02 encerrou a sessão. Atualizei as capturas de A03, A04, A05, A20 e B02.
 
+- Correções da API aceitas na segunda tentativa. Validador completo com PostgreSQL obrigatório, 167 testes web e build passaram. Reenvio e isolamento do logout confirmados em três execuções. Upgrade, down e reaplicação da migração preservaram a conta e descartaram recibos transitórios.
+
 ## Tentativas rejeitadas
 
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
@@ -85,4 +87,4 @@ Próxima etapa: implementar as correções da revisão cruzada em web e API.
 
 ## Workers em andamento
 
-- ctx_3a6f93380179 · task_3300009d5f87 · ajustes da revisão de API · mesmo DeepSeek V4.1 Flash, esforço máximo.
+- ctx_7c9916bbf986 · task_49077c547a7d · rodada 2 da revisão web Gemini no intervalo 6e9bcac..115eccc.

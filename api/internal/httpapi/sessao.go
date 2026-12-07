@@ -24,9 +24,13 @@ func NovoRoteadorComSessao(
 	sessoes *autenticacao.Sessoes,
 ) http.Handler {
 	mux := novoMux(pronto)
+	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
+	// rotas de A03–A05 quanto a retirada do recibo no logout.
+	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
+
 	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
 	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
-	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes)))))
+	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes, servicoDeCadastro)))))
 	// O início do Google é uma mutação e exige a origem do app antes de emitir
 	// o cookie do fluxo; o retorno é um GET de navegação do provedor e usa só o
 	// vínculo guardado na sessão.
@@ -34,8 +38,7 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+autenticacao.CaminhoGoogleRetorno, privada(sessoes.Carregar(retornarGoogle(sessoes))))
 
 	// Cadastro A03–A05: as mutações exigem a origem do app e as consultas
-	// mantêm o rascunho privado. O serviço usa o mesmo pool das sessões.
-	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
+	// mantêm o rascunho privado.
 	mux.Handle("POST "+caminhoDoCadastroAcesso, privada(protegerOrigem(sessoes, sessoes.Carregar(iniciarCadastroAcesso(sessoes, servicoDeCadastro)))))
 	mux.Handle("GET "+caminhoDoCadastroRascunho, privada(sessoes.Carregar(consultarRascunhoCadastro(sessoes))))
 	mux.Handle("POST "+caminhoDoCadastroDados, privada(protegerOrigem(sessoes, sessoes.Carregar(salvarDadosCadastro(sessoes)))))
@@ -105,12 +108,25 @@ func consultarSessao(sessoes *autenticacao.Sessoes) http.Handler {
 	})
 }
 
-// encerrarSessao revoga a sessão do pedido. Sem sessão, responde 401.
-func encerrarSessao(sessoes *autenticacao.Sessoes) http.Handler {
+// encerrarSessao revoga a sessão do pedido. Se esta sessão promoveu A05, ela
+// guarda o hash do recibo criado na promoção; antes de destruir a sessão, o
+// logout apaga só essa chave. As outras sessões da mesma conta continuam
+// válidas e um erro na retirada mantém a sessão para nova tentativa. Sessão sem
+// vínculo não consulta a tabela de recibos. Sem sessão, responde 401.
+func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !sessoes.Autenticado(r.Context()) {
+		usuarioID, versao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
+		if !autenticado {
 			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente")
 			return
+		}
+		if hashDoRecibo, vinculado := sessoes.ReciboDeCadastro(r.Context()); vinculado {
+			// A retirada vem antes da destruição: se falhar, o logout pode ser
+			// repetido com a mesma sessão e o vínculo ainda existe.
+			if err := servico.RetirarRecibo(r.Context(), hashDoRecibo, usuarioID, versao); err != nil {
+				EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
+				return
+			}
 		}
 		if err := sessoes.Encerrar(r.Context()); err != nil {
 			EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")

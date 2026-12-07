@@ -70,7 +70,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 14. Recuperação assistida A20
 
 - [x] 14.1 [opencode] **ALVOS** testes de recuperação em `api/internal/` e `web/test/`. **REF** `autenticacao` → Recuperação de senha assistida em A20, D4 e telas A20/B02. Cobrir emissão exclusiva do `admin`, expiração, reemissão, uso concorrente, critérios da nova senha, revogação e preservação do status. **VALIDADOR** comprovar falhas antes da implementação.
-- [ ] 14.2 [opencode] **ALVOS** `api/internal/db/migrations/`, módulo de autenticação, `api/internal/httpapi/`, `web/app/recuperar-senha/` e `web/app/admin/cadastros/`. **REF** testes 14.1 e D4. Implementar emissão, entrega manual pelo admin e redefinição pelo titular em A20. **VALIDADOR** testes 14.1 verdes, reset em transação e retorno a A02.
+- [x] 14.2 [opencode] **ALVOS** `api/internal/db/migrations/`, módulo de autenticação, `api/internal/httpapi/`, `web/app/recuperar-senha/` e `web/app/admin/cadastros/`. **REF** testes 14.1 e D4. Implementar emissão, entrega manual pelo admin e redefinição pelo titular em A20. **VALIDADOR** testes 14.1 verdes, reset em transação e retorno a A02.
 
 ## 15. Destino pós-aprovação
 

@@ -154,7 +154,10 @@ WHERE email = $1 OR phone = $1`, normalizado).Scan(
 		return ResultadoDeEntrada{}, err
 	}
 
-	tx, err := s.pool.Begin(ctx)
+	// Read Committed explícito: depois de esperar a linha do limite, a
+	// releitura da conta precisa enxergar o commit de uma troca de senha
+	// concorrente, mesmo que outra configuração de banco seja o padrão.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return ResultadoDeEntrada{}, fmt.Errorf("abrir a transação do limite: %w", err)
 	}
@@ -163,6 +166,18 @@ WHERE email = $1 OR phone = $1`, normalizado).Scan(
 	limite, err := travarEstadoDoLimite(ctx, tx, chave)
 	if err != nil {
 		return ResultadoDeEntrada{}, fmt.Errorf("consultar o limite do login: %w", err)
+	}
+
+	// A conta pode ter mudado enquanto a requisição esperava a linha do
+	// limite: uma redefinição de senha de A20 grava o hash novo e incrementa a
+	// versão antes de limpar o limite. Relemos o estado atual, sem bloquear a
+	// conta, para manter a ordem de bloqueios do reset (conta antes do limite)
+	// e ainda assim conferir a senha e emitir a sessão com a versão vigente.
+	if encontrada {
+		estado, versao, hash, encontrada, err = relerContaDoLogin(ctx, tx, estado.UsuarioID)
+		if err != nil {
+			return ResultadoDeEntrada{}, err
+		}
 	}
 
 	// O relógio é consultado depois do bloqueio. Até o prazo exato a pausa
@@ -228,4 +243,35 @@ WHERE email = $1 OR phone = $1`, normalizado).Scan(
 		return ResultadoDeEntrada{}, fmt.Errorf("confirmar a falha do limite: %w", err)
 	}
 	return ResultadoDeEntrada{Espera: espera}, nil
+}
+
+// relerContaDoLogin devolve papel, status, versão e hash atuais da conta depois
+// que a requisição adquiriu o bloqueio da linha do limite. A consulta é uma
+// leitura simples, sem bloqueio da conta: o reset de A20 segura a conta antes
+// de limpar o limite e a ordem inversa poderia formar um ciclo. Em Read
+// Committed, cada instrução enxerga o último commit, então uma troca de senha
+// concluída durante a espera já aparece aqui.
+func relerContaDoLogin(ctx context.Context, tx pgx.Tx, usuarioID string) (Estado, int, *string, bool, error) {
+	var (
+		estado Estado
+		versao int
+		hash   *string
+	)
+	err := tx.QueryRow(ctx, `
+SELECT role, status, session_version, password_hash
+FROM users
+WHERE id = $1::uuid`, usuarioID).Scan(
+		&estado.Papel,
+		&estado.Status,
+		&versao,
+		&hash,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Estado{}, 0, nil, false, nil
+	}
+	if err != nil {
+		return Estado{}, 0, nil, false, fmt.Errorf("reler a conta do login: %w", err)
+	}
+	estado.UsuarioID = usuarioID
+	return estado, versao, hash, true, nil
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BarraInferior } from '@/components/ui/barra-inferior';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
@@ -61,6 +61,20 @@ type Aba = 'pendentes' | 'recusadas';
 
 type Tela = 'carregando' | 'fila' | 'restrito' | 'sessao' | 'erro';
 
+// O atendimento de A20 localiza a conta por e-mail ou telefone e pode emitir o
+// link tanto para uma pendência quanto para uma conta recusada ou ativa.
+type AlvoDeRecuperacao = {
+  user_id: string;
+  name: string;
+  status: string;
+};
+
+type ContaLocalizada = {
+  user_id: string;
+  name: string;
+  status: string;
+};
+
 const CORES_DO_AVATAR = [
   'bg-avatar-roxo text-on-primary',
   'bg-atencao text-on-atencao',
@@ -73,6 +87,12 @@ const TITULOS_DA_ACAO: Record<AcaoDeRevisao, string> = {
   alterar: 'Alterar categoria',
   recusar: 'Recusar cadastro',
   liberar: 'Liberar conta',
+};
+
+const ROTULOS_DE_STATUS: Record<string, string> = {
+  active: 'Conta ativa',
+  pending_approval: 'Aguardando aprovação',
+  rejected: 'Conta recusada',
 };
 
 function iniciais(nome: string): string {
@@ -162,6 +182,24 @@ export default function PaginaAdminCadastros() {
   const [conflitoDaFicha, setConflitoDaFicha] = useState<string | null>(null);
   const [fichaDesatualizada, setFichaDesatualizada] = useState(false);
   const [recarregando, setRecarregando] = useState(false);
+  const [recuperacao, setRecuperacao] = useState<AlvoDeRecuperacao | null>(
+    null,
+  );
+  const [gerandoLink, setGerandoLink] = useState(false);
+  const [erroDaRecuperacao, setErroDaRecuperacao] = useState<string | null>(
+    null,
+  );
+  const [linkDeRecuperacao, setLinkDeRecuperacao] = useState('');
+  const [linkCopiado, setLinkCopiado] = useState<
+    'copiado' | 'manual' | null
+  >(null);
+  const linkDeRecuperacaoRef = useRef<HTMLInputElement>(null);
+  const pedidoDeRecuperacao = useRef(0);
+  const [identificadorDaBusca, setIdentificadorDaBusca] = useState('');
+  const [buscandoConta, setBuscandoConta] = useState(false);
+  const [resultadoDaBusca, setResultadoDaBusca] =
+    useState<ContaLocalizada | null>(null);
+  const [erroDaBusca, setErroDaBusca] = useState<string | null>(null);
   const categoriaValida = categorias.some(
     (categoria) => categoria.id === categoriaEscolhida,
   );
@@ -428,6 +466,189 @@ export default function PaginaAdminCadastros() {
     setTentativaDosRecusados((valor) => valor + 1);
   }
 
+  function limparRecuperacao() {
+    // Invalida uma emissão em andamento: uma resposta atrasada não reabre um
+    // link que o atendimento já fechou nem guarda o segredo na tela.
+    pedidoDeRecuperacao.current += 1;
+    setRecuperacao(null);
+    setErroDaRecuperacao(null);
+    setLinkDeRecuperacao('');
+    setLinkCopiado(null);
+    setGerandoLink(false);
+  }
+
+  function abrirRecuperacao(cadastro: AlvoDeRecuperacao) {
+    pedidoDeRecuperacao.current += 1;
+    setErroDaRecuperacao(null);
+    setLinkDeRecuperacao('');
+    setLinkCopiado(null);
+    setRecuperacao(cadastro);
+  }
+
+  function fecharRecuperacao() {
+    limparRecuperacao();
+  }
+
+  // A entrega é manual: a emissão só devolve a URL para o atendimento copiar e
+  // entregar ao titular. Nenhum envio automático de e-mail ou WhatsApp parte
+  // do app, como D4 exige.
+  async function gerarLinkDeRecuperacao() {
+    if (recuperacao === null || gerandoLink) {
+      return;
+    }
+
+    const pedido = pedidoDeRecuperacao.current;
+    setGerandoLink(true);
+    setErroDaRecuperacao(null);
+    // A reemissão invalida o link anterior no servidor; ele não pode continuar
+    // visível enquanto o substituto é gerado.
+    setLinkDeRecuperacao('');
+    setLinkCopiado(null);
+    try {
+      const resposta = await fetch(
+        `/api/admin/cadastros/${recuperacao.user_id}/recuperacao`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+      );
+
+      if (resposta.status === 401) {
+        limparRecuperacao();
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (resposta.status === 403) {
+        limparRecuperacao();
+        setTela('restrito');
+        return;
+      }
+      if (pedido !== pedidoDeRecuperacao.current) {
+        return;
+      }
+      if (!resposta.ok) {
+        setErroDaRecuperacao(
+          'Não foi possível gerar o link de recuperação. Tente novamente.',
+        );
+        return;
+      }
+
+      const dados = (await resposta.json().catch(() => null)) as {
+        url?: string;
+      } | null;
+      if (pedido !== pedidoDeRecuperacao.current) {
+        return;
+      }
+      if (dados === null || typeof dados.url !== 'string' || dados.url === '') {
+        setErroDaRecuperacao(
+          'Não foi possível gerar o link de recuperação. Tente novamente.',
+        );
+        return;
+      }
+      setLinkDeRecuperacao(dados.url);
+    } catch {
+      if (pedido === pedidoDeRecuperacao.current) {
+        setErroDaRecuperacao(
+          'Não foi possível gerar o link de recuperação. Tente novamente.',
+        );
+      }
+    } finally {
+      if (pedido === pedidoDeRecuperacao.current) {
+        setGerandoLink(false);
+      }
+    }
+  }
+
+  // Copia o link para a entrega manual. Sem a API de área de transferência, o
+  // campo somente leitura é selecionado para a cópia manual.
+  async function copiarLinkDeRecuperacao() {
+    if (linkDeRecuperacao === '') {
+      return;
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(linkDeRecuperacao);
+        setLinkCopiado('copiado');
+        return;
+      }
+    } catch {
+      // Segue para o fallback do campo somente leitura.
+    }
+    linkDeRecuperacaoRef.current?.focus();
+    linkDeRecuperacaoRef.current?.select();
+    setLinkCopiado('manual');
+  }
+
+  // A busca localiza a conta pelo identificador exato e normalizado, inclusive
+  // uma conta ativa, para o atendimento verificar a identidade do titular antes
+  // de emitir o acesso de A20.
+  async function buscarConta(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (buscandoConta || identificadorDaBusca.trim() === '') {
+      return;
+    }
+
+    setBuscandoConta(true);
+    setErroDaBusca(null);
+    setResultadoDaBusca(null);
+    try {
+      const resposta = await fetch('/api/admin/contas/buscar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identificadorDaBusca.trim() }),
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+
+      if (resposta.status === 401) {
+        limparRecuperacao();
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (resposta.status === 403) {
+        limparRecuperacao();
+        setTela('restrito');
+        return;
+      }
+      if (resposta.status === 422) {
+        // A API recusa um identificador fora do formato de e-mail ou telefone
+        // com 422; o atendimento deve conferir o dado antes de buscar de novo.
+        setErroDaBusca(
+          'Informe um e-mail ou telefone válido para localizar a conta.',
+        );
+        return;
+      }
+      if (resposta.status === 404) {
+        setErroDaBusca(
+          'Nenhuma conta de atleta encontrada com esse e-mail ou telefone.',
+        );
+        return;
+      }
+      if (!resposta.ok) {
+        setErroDaBusca('Não foi possível buscar a conta. Tente novamente.');
+        return;
+      }
+
+      const dados = (await resposta.json().catch(() => null)) as
+        | ContaLocalizada
+        | null;
+      if (dados === null || typeof dados.user_id !== 'string') {
+        setErroDaBusca('Não foi possível buscar a conta. Tente novamente.');
+        return;
+      }
+      setResultadoDaBusca(dados);
+    } catch {
+      setErroDaBusca('Não foi possível buscar a conta. Tente novamente.');
+    } finally {
+      setBuscandoConta(false);
+    }
+  }
+
   async function confirmarDecisao() {
     if (acao === null || decidindo || recarregando || fichaDesatualizada) {
       return;
@@ -548,12 +769,14 @@ export default function PaginaAdminCadastros() {
 
       if (resposta.status === 401) {
         setAcao(null);
+        limparRecuperacao();
         setTela('sessao');
         router.replace('/login');
         return;
       }
       if (resposta.status === 403) {
         setAcao(null);
+        limparRecuperacao();
         setTela('restrito');
         return;
       }
@@ -661,6 +884,72 @@ export default function PaginaAdminCadastros() {
 
       {tela === 'fila' && (
         <>
+          <Card className="flex flex-col gap-space-3">
+            <div className="flex items-center gap-space-2 text-on-surface">
+              <Icone nome="person_search" className="text-[22px] text-carmim-600" />
+              <h2 className="font-title text-title-lg">Buscar conta</h2>
+            </div>
+            <p className="font-body text-body-sm text-on-surface-variant text-pretty">
+              Localize pelo e-mail ou telefone cadastrado para atender a
+              recuperação de acesso de A20, inclusive de uma conta ativa.
+            </p>
+            <form className="flex flex-col gap-space-2" onSubmit={buscarConta}>
+              <label
+                htmlFor="busca-conta"
+                className="font-label text-label-lg text-on-surface"
+              >
+                E-mail ou telefone
+              </label>
+              <input
+                id="busca-conta"
+                name="identifier"
+                type="text"
+                autoComplete="off"
+                value={identificadorDaBusca}
+                onChange={(evento) =>
+                  setIdentificadorDaBusca(evento.target.value)
+                }
+                className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline px-space-3 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+              />
+              <Botao
+                variante="secundario"
+                type="submit"
+                carregando={buscandoConta}
+                className="w-full rounded"
+              >
+                Buscar
+              </Botao>
+            </form>
+            {erroDaBusca !== null && (
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDaBusca}
+              </p>
+            )}
+            {resultadoDaBusca !== null && (
+              <div className="rounded-lg border border-outline bg-surface-container-low p-space-3 flex flex-col gap-space-2">
+                <span className="font-title text-[16px] text-on-surface">
+                  {resultadoDaBusca.name === ''
+                    ? 'Titular sem ficha'
+                    : resultadoDaBusca.name}
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  {ROTULOS_DE_STATUS[resultadoDaBusca.status] ??
+                    resultadoDaBusca.status}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => abrirRecuperacao(resultadoDaBusca)}
+                  className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Recuperar acesso
+                </button>
+              </div>
+            )}
+          </Card>
+
           <div
             role="group"
             aria-label="Filtros da fila"
@@ -810,6 +1099,14 @@ export default function PaginaAdminCadastros() {
                       Aprovar
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => abrirRecuperacao(cadastro)}
+                    className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                  >
+                    Recuperar acesso
+                  </button>
                 </article>
               ))}
             </div>
@@ -949,6 +1246,14 @@ export default function PaginaAdminCadastros() {
                   >
                     <Icone nome="lock_open" className="text-[18px]" />
                     Liberar
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => abrirRecuperacao(cadastro)}
+                    className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                  >
+                    Recuperar acesso
                   </button>
                 </article>
               ))}
@@ -1230,6 +1535,106 @@ export default function PaginaAdminCadastros() {
                 </Botao>
               </>
             )}
+          </>
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        aberto={recuperacao !== null}
+        titulo="Recuperar acesso"
+        aoFechar={fecharRecuperacao}
+      >
+        {recuperacao !== null && (
+          <>
+            <div className="flex flex-col gap-space-2 rounded-DEFAULT bg-surface-container-low px-space-3 py-space-3">
+              <span className="font-title text-[16px] text-on-surface">
+                {recuperacao.name === ''
+                  ? 'Titular sem ficha'
+                  : recuperacao.name}
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                {ROTULOS_DE_STATUS[recuperacao.status] ?? recuperacao.status}
+              </span>
+            </div>
+
+            <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+              Antes de gerar, confirme a identidade do titular pelos meios que o
+              clube já usa. O link vale por <strong>30 minutos</strong>, é de
+              uso único e deve ser entregue <strong>manualmente</strong> ao
+              titular. O app não envia e-mail nem WhatsApp.
+            </p>
+
+            {erroDaRecuperacao !== null && (
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDaRecuperacao}
+              </p>
+            )}
+
+            <Botao
+              variante="primario"
+              type="button"
+              onClick={gerarLinkDeRecuperacao}
+              carregando={gerandoLink}
+              className="w-full rounded"
+            >
+              Gerar link de recuperação
+            </Botao>
+
+            {linkDeRecuperacao !== '' && (
+              <div className="flex flex-col gap-space-2">
+                <label
+                  htmlFor="link-de-recuperacao"
+                  className="font-label text-label-lg text-on-surface"
+                >
+                  Link de recuperação
+                </label>
+                <input
+                  id="link-de-recuperacao"
+                  ref={linkDeRecuperacaoRef}
+                  type="text"
+                  readOnly
+                  value={linkDeRecuperacao}
+                  onFocus={(evento) => evento.currentTarget.select()}
+                  className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline px-space-3 font-body text-body-sm text-on-surface"
+                />
+                <Botao
+                  variante="secundario"
+                  type="button"
+                  onClick={copiarLinkDeRecuperacao}
+                  icone="content_copy"
+                  className="w-full rounded"
+                >
+                  Copiar link
+                </Botao>
+                {linkCopiado !== null && (
+                  <p
+                    role="status"
+                    className="rounded-sm bg-sucesso-suave px-space-3 py-space-2 font-body text-body-sm text-sucesso"
+                  >
+                    {linkCopiado === 'copiado'
+                      ? 'Link copiado.'
+                      : 'Não foi possível copiar automaticamente. O campo está selecionado; copie manualmente.'}
+                  </p>
+                )}
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Entregue o link manualmente ao titular depois de conferir a
+                  identidade. Ele expira em 30 minutos, serve uma única vez e
+                  revoga qualquer link anterior da mesma conta.
+                </span>
+              </div>
+            )}
+
+            <Botao
+              variante="fantasma"
+              type="button"
+              onClick={fecharRecuperacao}
+              className="w-full rounded"
+            >
+              Fechar
+            </Botao>
           </>
         )}
       </BottomSheet>

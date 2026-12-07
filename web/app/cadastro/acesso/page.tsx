@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
+import { avaliarSenha, criteriosFaltando } from '@/lib/senha';
 
 // A03 · Crie seu acesso, conforme screens/a03-cadastro-acesso/CadastroAcesso.html
 // e D1/D7. A política aprovada exige nove caracteres, uma letra maiúscula, um
@@ -18,43 +19,6 @@ type RespostaDeErro = {
     message?: string;
   };
 };
-
-type CriterioDeSenha = {
-  rotulo: string;
-  falta: string;
-  atendido: boolean;
-};
-
-// A mesma política da API em Go: comprimento em runas e as categorias Unicode
-// Lu (maiúscula), Nd (número) e P/S (símbolo).
-function avaliarSenha(senha: string): CriterioDeSenha[] {
-  return [
-    {
-      rotulo: 'Pelo menos 9 caracteres',
-      falta: 'pelo menos 9 caracteres',
-      atendido: [...senha].length >= 9,
-    },
-    {
-      rotulo: 'Letra maiúscula',
-      falta: 'uma letra maiúscula',
-      atendido: /\p{Lu}/u.test(senha),
-    },
-    {
-      rotulo: 'Um número',
-      falta: 'um número',
-      atendido: /\p{Nd}/u.test(senha),
-    },
-    {
-      rotulo: 'Um símbolo',
-      falta: 'um símbolo',
-      atendido: /[\p{P}\p{S}]/u.test(senha),
-    },
-  ];
-}
-
-function criteriosFaltando(criterios: CriterioDeSenha[]): string[] {
-  return criterios.filter((criterio) => !criterio.atendido).map((criterio) => criterio.falta);
-}
 
 export default function PaginaCadastroAcesso() {
   const router = useRouter();

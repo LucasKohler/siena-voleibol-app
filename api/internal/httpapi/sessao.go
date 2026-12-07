@@ -57,6 +57,13 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDaRecusaDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarCadastro(servicoDeCadastro))))))
 	mux.Handle("POST "+caminhoDaLiberacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, liberarCadastro(servicoDeCadastro))))))
 
+	// A20: recuperação assistida. A busca e a emissão são administrativas e
+	// reutilizam a autorização de B02; o consumo é anônimo e recebe o segredo
+	// somente no corpo do POST, protegido pela origem do app.
+	mux.Handle("POST "+caminhoDaBuscaDeConta, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, buscarContaParaRecuperacao(sessoes))))))
+	mux.Handle("POST "+caminhoDaEmissaoDaRecuperacao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, emitirAcessoDaRecuperacao(sessoes))))))
+	mux.Handle("POST "+caminhoDoConsumoDaRecuperacao, privada(protegerOrigem(sessoes, concluirRecuperacao(sessoes))))
+
 	return ComMiddlewares(comErrosJSON(mux), log)
 }
 

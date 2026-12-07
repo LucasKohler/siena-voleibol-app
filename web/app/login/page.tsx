@@ -3,7 +3,8 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 import escudo from '../../../assets/images/escudo_ae_siena.png';
@@ -11,13 +12,29 @@ import escudo from '../../../assets/images/escudo_ae_siena.png';
 // A02 · Entrar no Siena, conforme screens/a02-login/Login.html. O envio é um
 // POST de mesma origem para /api/auth/login (o Next encaminha /api/* à API);
 // identificador desconhecido e senha incorreta compartilham a mesma mensagem
-// genérica. O destino por papel/status chega no fluxo de sessão do web.
+// genérica. O Google navega pelo formulário para /api/auth/google/start, sem
+// fetch entre origens, e o retorno em erro chega como /login?erro=google. O
+// destino por papel/status chega no fluxo de sessão do web.
 
 const mensagemGenerica = 'E-mail, telefone ou senha incorretos.';
 const mensagemDeIndisponibilidade = 'Não foi possível entrar agora. Tente novamente.';
 const mensagemDeSucesso = 'Entrada confirmada.';
+const mensagemErroGoogle =
+  'Não foi possível entrar com o Google. Volte ao login e tente novamente.';
 
 export default function PaginaLogin() {
+  return (
+    <Suspense fallback={null}>
+      <TelaDeLogin />
+    </Suspense>
+  );
+}
+
+function TelaDeLogin() {
+  const parametros = useSearchParams();
+  const [erroDoGoogle, setErroDoGoogle] = useState(
+    () => parametros.get('erro') === 'google',
+  );
   const [identificador, setIdentificador] = useState('');
   const [senha, setSenha] = useState('');
   const [senhaVisivel, setSenhaVisivel] = useState(false);
@@ -33,6 +50,9 @@ export default function PaginaLogin() {
 
     setErro(null);
     setSucesso(null);
+    // O alerta do retorno Google pertence à tentativa anterior; a submissão
+    // local não deve exibir erro junto de um sucesso.
+    setErroDoGoogle(false);
     setEnviando(true);
 
     try {
@@ -153,12 +173,12 @@ export default function PaginaLogin() {
           </div>
         </div>
 
-        {erro ? (
+        {erro || erroDoGoogle ? (
           <p
             role="alert"
             className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
           >
-            {erro}
+            {erro ?? mensagemErroGoogle}
           </p>
         ) : null}
 
@@ -198,27 +218,29 @@ export default function PaginaLogin() {
           <span className="h-px flex-1 bg-outline" aria-hidden="true" />
         </div>
 
-        <Botao variante="secundario" type="button" disabled className="w-full min-h-[52px]">
-          <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#EA4335"
-              d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"
-            />
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"
-            />
-          </svg>
-          Continuar com Google
-        </Botao>
+        <form action="/api/auth/google/start" method="post">
+          <Botao variante="secundario" type="submit" className="w-full min-h-[52px]">
+            <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#EA4335"
+                d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"
+              />
+              <path
+                fill="#4285F4"
+                d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"
+              />
+            </svg>
+            Continuar com Google
+          </Botao>
+        </form>
 
         <div className="flex items-center justify-center gap-space-1">
           <span className="font-body text-body-sm text-on-surface-variant">Não tem conta?</span>

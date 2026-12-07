@@ -49,6 +49,10 @@ type Sessoes struct {
 	pool        *pgxpool.Pool
 	origem      string
 	relogio     func() time.Time
+
+	// google é a configuração validada da entrada com Google; nil mantém o
+	// fluxo indisponível e preserva o login local.
+	google *googleConfigurado
 }
 
 // OpcaoDeSessao ajusta o gerenciador de sessões na construção. Os testes usam

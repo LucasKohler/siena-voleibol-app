@@ -2,7 +2,7 @@
 
 Lote 3 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 6.2, implementação do login Google.
+Próxima tarefa: 7.1, testes do seed do primeiro administrador.
 
 ## Decisões
 
@@ -37,10 +37,13 @@ Próxima tarefa: 6.2, implementação do login Google.
 - Os testes do par 6 devem usar exclusivamente provedor OIDC simulado em `httptest`, com chaves e respostas efêmeras. Fixe um contrato Go simples para `ConfigGoogle` e `ComGoogle(config ConfigGoogle) OpcaoDeSessao` com cliente, redirect e endpoints confiáveis injetados na construção. Declare no relatório os campos usados pelos testes. Use a opção no roteador real e deixe o fake assinar ID tokens para que a produção verifique de verdade. Para comprovar o rascunho, exponha `RascunhoGoogle(ctx context.Context) (RascunhoGoogle, bool)` em `Sessoes` com `Sub`, `Email` e `Nome`, somente pela fixture quando necessário. A04 e o formulário A03 reais chegam no par 9. O OAuth de produção usa `golang.org/x/oauth2` e um verificador OIDC consolidado, com configuração opcional no bootstrap para preservar o dev sem Google.
 - 6.1 aceito com `go vet -overlay` e `go test -overlay` usando PostgreSQL obrigatório. O rascunho vazio passou; os sete testes de API falharam com 404 na ausência das rotas. No Vitest houve três falhas esperadas no formulário e alerta de A02 e um cenário passou. O overlay temporário só fornece os símbolos ausentes; a suíte permanente compila com a implementação.
 - 6.2 deve seguir os testes de `ConfigGoogle`, `ComGoogle` e `RascunhoGoogle`, usando `golang.org/x/oauth2` e `github.com/coreos/go-oidc/v3/oidc` para validar o ID token. Em produção, use os endpoints oficiais e RS256. Vincule `state`, `nonce` e PKCE ao mesmo cookie antes de trocar o código, limite a validade do fluxo e consuma-o como acesso de uso único. Preserve ausência de sessão autenticada durante o rascunho. O bootstrap em `api/cmd/api/main.go` pode receber a configuração de `SIENA_GOOGLE_CLIENT_ID` e `SIENA_GOOGLE_CLIENT_SECRET` do ambiente, com redirect derivado de `SIENA_WEB_ORIGIN`. Sem configuração, mantenha o login local funcional. Não registre credenciais, códigos nem tokens. Em A02 garanta que a leitura de `?erro=google` funciona no build Next; use `Suspense` se optar por `useSearchParams`.
+- Dependências OAuth2 e OIDC preparadas no commit `3e11ca4` com `go mod verify` verde. `api/cmd/api/main.go` foi explicitado nos alvos de 6.2 para ligar a configuração ao ponto de entrada da API.
+- 6.2 aceito na segunda tentativa. O PostgreSQL reivindica o `state` de uso único, enquanto a sessão SCS guarda o vínculo. O fluxo expira após dez minutos, e o primeiro acesso rotaciona o cookie, retira a identidade anterior e guarda o rascunho de A04. Corrigi a precisão do horário e o consumo no cancelamento sem código. A suíte com PostgreSQL e o build Next passaram, com 70 testes web. As verificações temporárias confirmaram a reivindicação única e a remoção do fluxo cancelado em três repetições cada. Google validado com provedor simulado.
+- Para 7.1/7.2, o ponto de entrada é `api seed admin`. A operação lê `SIENA_ADMIN_IDENTIFIER` (e-mail ou telefone) e `SIENA_ADMIN_PASSWORD` do próprio ambiente. Use `NormalizarIdentificador`, `ValidarSenha` e `GerarHashDeSenha` em 7.2. Os testes devem chamar o binário da API em banco descartável e provar falha na base pelo comando ainda ausente. Cubra criação, login pela rota real, reexecução sem alteração, conflito com atleta existente, concorrência entre duas identidades e ausência de credenciais na saída. Um admin existente causa sucesso idempotente. Identidade ocupada sem admin prévio retorna erro genérico, preservando a conta. B02 real chega no par 11, mas o papel ativo pode ser verificado via sessão e `ExigirAdmin` em fixture de teste.
 
 ## Pendências
 
-- Despachar 6.2 e homologar os fluxos com provedor simulado, PostgreSQL obrigatório e build do Next.
+- Homologar a prova do seed 7.1 com o binário real e PostgreSQL obrigatório.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -48,7 +51,8 @@ Próxima tarefa: 6.2, implementação do login Google.
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
 - 4.2 tentativa 1 (`ctx_8703d5d00e58`): validador completo passou com PostgreSQL, porém o perfil Argon2id divergiu do briefing, a política tratou caracteres de controle e marcas como símbolos e a normalização aceitava telefone fora do formato armazenável. Corrigir os pontos antes de integrar e depois verificar A02 no navegador.
 - 5.2 tentativa 1 (`ctx_78f56d284774`): o primeiro check de pausa termina em transação separada. Uma credencial válida concorrente pode apagar a pausa recém-criada. A limpeza também adquire bloqueios de outras chaves dentro da transação principal. Corrigir a serialização por chave e o reset em exatamente 30 minutos antes de integrar.
+- 6.2 tentativa 1 (`ctx_bbc37ad3369e`): validador com PostgreSQL e build Next passaram. O consumo do fluxo só era gravado na resposta SCS e admitia concorrência. Um primeiro acesso também podia preservar a identidade local já presente no cookie. Foi incluído um alvo de migração para um registro temporário de consumo no PostgreSQL, preservando nonce e PKCE na sessão.
 
 ## Workers em andamento
 
-- 6.2 aguarda despacho na tarefa `task_a716843cfe9e`.
+- 7.1 aguarda despacho na tarefa `task_3f1616b7d94`.

@@ -70,7 +70,14 @@ func servir() error {
 	defer pool.Close()
 
 	pronto := func(ctx context.Context) error { return db.Pronto(ctx, pool) }
-	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro)
+
+	// A entrada com Google é opcional no bootstrap: sem as variáveis do
+	// cliente, o fluxo fica indisponível e o login local segue funcionando.
+	opcoes := make([]autenticacao.OpcaoDeSessao, 0, 1)
+	if google, ok := autenticacao.ConfigGoogleDoAmbiente(os.Getenv, origemWeb); ok {
+		opcoes = append(opcoes, autenticacao.ComGoogle(google))
+	}
+	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro, opcoes...)
 
 	return servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes), log)
 }

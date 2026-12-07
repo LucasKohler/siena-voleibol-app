@@ -26,6 +26,11 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
 	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
 	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes)))))
+	// O início do Google é uma mutação e exige a origem do app antes de emitir
+	// o cookie do fluxo; o retorno é um GET de navegação do provedor e usa só o
+	// vínculo guardado na sessão.
+	mux.Handle("POST "+caminhoDoInicioGoogle, privada(protegerOrigem(sessoes, sessoes.Carregar(iniciarGoogle(sessoes)))))
+	mux.Handle("GET "+autenticacao.CaminhoGoogleRetorno, privada(sessoes.Carregar(retornarGoogle(sessoes))))
 	return ComMiddlewares(comErrosJSON(mux), log)
 }
 

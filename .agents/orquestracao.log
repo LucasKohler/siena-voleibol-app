@@ -96,3 +96,4 @@
 2026-12-07 | 13.1 testes de recusa e liberação | aceita | ok (sete testes Go com PostgreSQL e cinco testes web em falha esperada) | - | 1 | ctx_6179368f2cfc | Codex
 2026-12-07 | 13.2 reversão da auditoria sem perda de histórico | assumida | ok (down e up com registros de recusa e liberação no PostgreSQL) | correção pequena na migração | 1 | - | Codex
 2026-12-07 | 13.2 recusa e liberação | aceita | ok (PostgreSQL obrigatório, 132 testes web, build Next e jornada no navegador) | - | 1 | ctx_b10062d75bfa | Codex
+2026-12-07 | 14.1 testes da recuperação assistida | aceita | ok (oito testes Go com PostgreSQL e seis testes web em falha esperada com página provisória) | - | 1 | ctx_42838cb52370 | Codex

@@ -2,7 +2,7 @@
 
 Lote 2 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 4.1, testes de credenciais locais e política de senha.
+Próxima tarefa: 4.2, login por senha e tela A02.
 
 ## Decisões
 
@@ -24,10 +24,13 @@ Próxima tarefa: 4.1, testes de credenciais locais e política de senha.
 - 3.2 deve manter `ExigirAdmin` reutilizável nas operações de B02, aplicar a regra no layout real e preservar 401/403 na futura fachada administrativa. Responder 500 no Go a falha de leitura do banco e falhar de forma fechada no Next diante de resposta inválida ou indisponível. Restringir a renderização administrativa a papel e status atestados pela API. As rotas funcionais de B02 serão ligadas na tarefa 11.2.
 - 3.2 aceito com as cinco checagens do validador, PostgreSQL obrigatório e 59 testes web. Verificação temporária com o middleware Go pelo rewrite real do Next confirmou 401 para visitante, 403 para atleta, coach e admin inativo e 200 para admin ativo. Corrigi o layout para recusar a resposta de sessão sem `user_id`; a asserção temporária passou após a correção.
 - Para o par 4, use `POST /api/auth/login` com JSON `identifier` e `password`; sucesso 200 com o estado de `GET /api/auth/session` e o cookie emitido por `Sessoes.Promover`. Os dois tipos de falha de credenciais recebem 401 com o mesmo corpo. Defina os testes da política e do hash em `autenticacao`, reutilizáveis para A03 e A20. Para conferir submissão direta da política antes dos endpoints de A03 e A20, use uma rota de fixture exclusivamente no harness que invoque o mesmo validador de senha do módulo. Os endpoints reais de A03/A20 serão testados nos pares 9 e 14. A02 usa fetch de mesma origem e a referência visual local. O teste de montagem do layout ou rota deve ficar separado das verificações contra a base quando faltarem arquivos novos.
+- 4.1 aceito. Um overlay temporário compilou as asserções na base com símbolos vazios. Verifiquei 12 respostas 404 no roteador real e os casos de política falharam no validador vazio. Os cinco casos de A02 ficaram vermelhos com uma página vazia temporária. Os quatro arquivos permanentes usam o contrato Go e a página que 4.2 devem prover.
+- Em 4.2 siga as assinaturas dos testes `ValidarSenha`, `GerarHashDeSenha` e `ConferirSenha`. Reutilize a política nos fluxos que criarem senhas em A03/A20 e preserve a entrada com hashes válidos de senhas antigas. Use Argon2id em PHC com `m=19456` KiB, `t=2`, `p=1`, salt aleatório de 16 bytes e saída de 32 bytes. Valide e limite os parâmetros de PHC antes de derivar, compare em tempo constante e execute trabalho comparável na verificação de conta desconhecida ou sem senha local. Preserve limite de leitura do JSON e não registre identidade, senha ou hash. Reuse `privada`, `protegerOrigem`, `Sessoes.Carregar`, `Sessoes.Promover` e os helpers JSON.
+- Em A02 siga `screens/a02-login/Login.html` e o design system existente. Use os rótulos dos testes e a mensagem genérica de 401. A etapa pode confirmar a entrada sem avançar para páginas de atleta ainda ausentes. O fluxo Google e os destinos definitivos são tratados nos pares 6 e 15.
 
 ## Pendências
 
-- Despachar 4.1 e conferir as asserções de credenciais, política de senha e A02.
+- Implementar 4.2, verificar o login e a política com PostgreSQL obrigatório e comparar A02 com a referência visual.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -36,4 +39,4 @@ Próxima tarefa: 4.1, testes de credenciais locais e política de senha.
 
 ## Workers em andamento
 
-- 4.1 aguarda despacho na tarefa `task_b35c35737e2a`.
+- 4.2 aguarda despacho na tarefa `task_66e1a8807327`.

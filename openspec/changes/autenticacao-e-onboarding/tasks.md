@@ -19,7 +19,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 4. Credenciais e login por senha
 
-- [ ] 4.1 [opencode] **ALVOS** testes de autenticação em `api/internal/` e testes de A02 em `web/test/`. **REF** `autenticacao` → Credenciais locais e política de senha, D1 e A02. Cobrir login com e-mail e telefone, falha genérica, persistência de hash e cada critério de senha, incluindo submissão direta à API. **VALIDADOR** comprovar falhas nos caminhos novos.
+- [x] 4.1 [opencode] **ALVOS** testes de autenticação em `api/internal/` e testes de A02 em `web/test/`. **REF** `autenticacao` → Credenciais locais e política de senha, D1 e A02. Cobrir login com e-mail e telefone, falha genérica, persistência de hash e cada critério de senha, incluindo submissão direta à API. **VALIDADOR** comprovar falhas nos caminhos novos.
 - [ ] 4.2 [opencode] **ALVOS** módulo de autenticação, `api/internal/httpapi/`, `api/go.mod`, `api/go.sum` e `web/app/login/`. **REF** testes 4.1 e D1. Implementar normalização, Argon2id, validação compartilhada pelas operações de senha e login A02 pela mesma origem. **VALIDADOR** testes 4.1 verdes e sessão emitida só após credenciais válidas.
 
 ## 5. Limite de tentativas

@@ -38,11 +38,15 @@ const (
 )
 
 // Estado é o que o Next precisa para decidir a etapa do usuário: identidade,
-// papel e status administrativo da conta.
+// papel e status administrativo da conta. A versão validada da sessão acompanha
+// o estado para as operações que precisam revalidá-la dentro da própria
+// transação, como a correção de categoria de A05 (D2); ela nunca sai no corpo
+// público da sessão.
 type Estado struct {
-	UsuarioID string `json:"user_id"`
-	Papel     string `json:"role"`
-	Status    string `json:"status"`
+	UsuarioID      string `json:"user_id"`
+	Papel          string `json:"role"`
+	Status         string `json:"status"`
+	VersaoDaSessao int    `json:"-"`
 }
 
 // Sessoes guarda o gerenciador de sessões do SCS ligado ao pool PostgreSQL e à
@@ -239,7 +243,12 @@ WHERE id = $1::uuid`, usuarioID).Scan(&papel, &status, &versaoAtual)
 		return Estado{}, false, nil
 	}
 
-	return Estado{UsuarioID: usuarioID, Papel: papel, Status: status}, true, nil
+	return Estado{
+		UsuarioID:      usuarioID,
+		Papel:          papel,
+		Status:         status,
+		VersaoDaSessao: versaoDaSessao,
+	}, true, nil
 }
 
 // OrigemPermitida exige exatamente um cabeçalho Origin com o valor completo da

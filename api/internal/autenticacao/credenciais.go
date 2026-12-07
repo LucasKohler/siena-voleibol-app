@@ -213,6 +213,7 @@ WHERE email = $1 OR phone = $1`, normalizado).Scan(
 		if err := s.Promover(ctx, estado.UsuarioID, versao); err != nil {
 			return ResultadoDeEntrada{}, fmt.Errorf("emitir a sessão do login: %w", err)
 		}
+		estado.VersaoDaSessao = versao
 		return ResultadoDeEntrada{Estado: estado, Autenticado: true}, nil
 	}
 

@@ -326,6 +326,7 @@ WHERE google_sub = $1`, idToken.Subject).Scan(
 		if err := s.Promover(ctx, estado.UsuarioID, versao); err != nil {
 			return ResultadoGoogle{}, fmt.Errorf("emitir a sessão do Google: %w", err)
 		}
+		estado.VersaoDaSessao = versao
 		return ResultadoGoogle{
 			Destino:     caminhoInicioGoogle,
 			Estado:      estado,

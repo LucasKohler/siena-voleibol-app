@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 
@@ -10,8 +10,10 @@ import { Icone } from '@/components/ui/icone';
 // screens/a05-cadastro-categoria/CadastroCategoria.html e D1/D7. O catálogo
 // vem de GET /api/cadastro/categorias; os cartões de nível e o controle
 // segmentado de naipe escolhem o id real do banco. A confirmação cria a conta
-// pendente e segue para A06. A mesma tela serve à correção da categoria enquanto
-// pendente; a edição e A06 entram no par 10.
+// pendente e segue para A06. A mesma tela atende /cadastro/categoria?editar=1
+// no modo de correção do atleta pendente (ver arquivo 10.2): lê o resumo de
+// A06, preseleciona a categoria vigente e envia por PUT, sem pedir as
+// credenciais de A03 e sem criar outra pendência.
 
 type Categoria = {
   id: string;
@@ -25,6 +27,11 @@ type Rascunho = {
   stage?: string;
 };
 
+type ResumoDaAnalise = {
+  category_id?: string;
+  status?: string;
+};
+
 type RespostaDeErro = {
   error?: {
     code?: string;
@@ -34,8 +41,30 @@ type RespostaDeErro = {
 
 const ETAPAS_VALIDAS = new Set(['acesso', 'dados', 'categoria', 'concluido']);
 
+function TelaCarregando() {
+  return (
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex items-center justify-center bg-surface">
+      <p role="status" className="font-body text-body-lg text-on-surface-variant">
+        Carregando as categorias…
+      </p>
+    </main>
+  );
+}
+
 export default function PaginaCadastroCategoria() {
+  // useSearchParams exige a fronteira de Suspense na renderização estática.
+  return (
+    <Suspense fallback={<TelaCarregando />}>
+      <TelaCadastroCategoria />
+    </Suspense>
+  );
+}
+
+function TelaCadastroCategoria() {
   const router = useRouter();
+  const parametros = useSearchParams();
+  const modoEdicao = parametros.get('editar') === '1';
+
   const [carregando, setCarregando] = useState(true);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [etapa, setEtapa] = useState('categoria');
@@ -51,6 +80,86 @@ export default function PaginaCadastroCategoria() {
 
     async function carregar() {
       try {
+        if (modoEdicao) {
+          // Correção de A06: a fonte da categoria vigente é o resumo da
+          // própria conta. O rascunho de A03–A05 já foi consumido na
+          // confirmação e não é necessário aqui.
+          const [respostaCategorias, respostaResumo] = await Promise.all([
+            fetch('/api/cadastro/categorias', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+            }),
+            fetch('/api/cadastro/em-analise', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+            }),
+          ]);
+          if (!ativo) {
+            return;
+          }
+
+          if (respostaResumo.status === 401) {
+            setEtapa('sessao');
+            setCarregando(false);
+            router.replace('/login');
+            return;
+          }
+          if (!respostaCategorias.ok || !respostaResumo.ok) {
+            setEtapa('erro');
+            setCarregando(false);
+            return;
+          }
+
+          const catalogo = (await respostaCategorias.json().catch(() => null)) as
+            | { categories?: Categoria[] }
+            | null;
+          const resumo = (await respostaResumo.json().catch(() => null)) as
+            | ResumoDaAnalise
+            | null;
+          if (!ativo) {
+            return;
+          }
+
+          const lista = Array.isArray(catalogo?.categories)
+            ? catalogo.categories
+            : [];
+          if (
+            lista.length === 0 ||
+            resumo === null ||
+            typeof resumo.category_id !== 'string'
+          ) {
+            setEtapa('erro');
+            setCarregando(false);
+            return;
+          }
+          if (resumo.status === 'active') {
+            // A análise terminou com aprovação: A05 não reabre a decisão e o
+            // atleta segue para a área funcional.
+            setEtapa('sessao');
+            setCarregando(false);
+            router.replace('/inicio');
+            return;
+          }
+          if (resumo.status !== 'pending_approval') {
+            setEtapa('sessao');
+            setCarregando(false);
+            router.replace('/login');
+            return;
+          }
+
+          const atual = lista.find(
+            (categoria) => categoria.id === resumo.category_id,
+          );
+          if (atual) {
+            setNivel(atual.level);
+            setNaipe(atual.gender);
+          }
+          setCategorias(lista);
+          setEtapa('categoria');
+          setCarregando(false);
+          return;
+        }
+
         const [respostaCategorias, respostaRascunho] = await Promise.all([
           fetch('/api/cadastro/categorias', {
             cache: 'no-store',
@@ -107,7 +216,10 @@ export default function PaginaCadastroCategoria() {
     return () => {
       ativo = false;
     };
-  }, [tentativa]);
+    // A releitura só acontece pelo botão "Tentar novamente"; o router não entra
+    // nas dependências para não repetir a consulta a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tentativa, modoEdicao]);
 
   function tentarNovamente() {
     setEtapa('categoria');
@@ -138,7 +250,7 @@ export default function PaginaCadastroCategoria() {
     setEnviando(true);
     try {
       const resposta = await fetch('/api/cadastro/categoria', {
-        method: 'POST',
+        method: modoEdicao ? 'PUT' : 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ category_id: selecionada.id }),
@@ -153,6 +265,28 @@ export default function PaginaCadastroCategoria() {
         | RespostaDeErro
         | null;
       const codigo = corpo?.error?.code;
+
+      if (modoEdicao) {
+        if (resposta.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 409 && codigo === 'review_closed') {
+          // A decisão administrativa já encerrou a análise: A05 não
+          // sobrescreve a ficha e A06 apresenta o estado resultante.
+          setErro(
+            'A análise do cadastro já foi decidida pela administração. Veja o estado atual em A06.',
+          );
+          router.push('/cadastro/em-analise');
+          return;
+        }
+        if (resposta.status === 422 && codigo === 'invalid_category') {
+          setErro('A categoria escolhida não está no catálogo do clube.');
+          return;
+        }
+        setErro('Não foi possível salvar a categoria agora. Tente novamente.');
+        return;
+      }
 
       if (resposta.status === 422 && codigo === 'invalid_category') {
         setErro('A categoria escolhida não está no catálogo do clube.');
@@ -173,18 +307,35 @@ export default function PaginaCadastroCategoria() {
       }
       setErro('Não foi possível enviar a categoria agora. Tente novamente.');
     } catch {
-      setErro('Não foi possível enviar a categoria agora. Tente novamente.');
+      setErro(
+        modoEdicao
+          ? 'Não foi possível salvar a categoria agora. Tente novamente.'
+          : 'Não foi possível enviar a categoria agora. Tente novamente.',
+      );
     } finally {
       setEnviando(false);
     }
   }
 
   if (carregando) {
+    return <TelaCarregando />;
+  }
+
+  if (etapa === 'sessao') {
     return (
-      <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex items-center justify-center bg-surface">
-        <p role="status" className="font-body text-body-lg text-on-surface-variant">
-          Carregando as categorias…
+      <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-8 flex flex-col items-center justify-center gap-space-4 bg-surface text-center">
+        <h1 className="font-headline text-headline-lg text-on-surface">
+          Sua sessão expirou
+        </h1>
+        <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+          Entre novamente para acompanhar a análise do seu cadastro.
         </p>
+        <Link
+          href="/login"
+          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+        >
+          Entrar
+        </Link>
       </main>
     );
   }
@@ -210,38 +361,47 @@ export default function PaginaCadastroCategoria() {
           Tentar novamente
         </Botao>
         <Link
-          href="/cadastro/dados"
+          href={modoEdicao ? '/cadastro/em-analise' : '/cadastro/dados'}
           className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
         >
-          Voltar aos dados
+          {modoEdicao ? 'Voltar à análise' : 'Voltar aos dados'}
         </Link>
       </main>
     );
   }
 
   const etapaIncompleta = etapa === 'acesso' || etapa === 'dados';
+  const destinoDeVolta = modoEdicao ? '/cadastro/em-analise' : '/cadastro/dados';
 
   return (
     <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface">
       <div className="flex flex-col gap-space-5">
         <header className="flex flex-col gap-space-4">
           <Link
-            href="/cadastro/dados"
-            aria-label="Voltar"
+            href={destinoDeVolta}
+            aria-label={modoEdicao ? 'Voltar à análise' : 'Voltar'}
             className="siena-press w-11 h-11 rounded-full bg-surface-container border border-outline flex items-center justify-center text-on-surface"
           >
             <Icone nome="chevron_left" className="text-[20px]" />
           </Link>
           <div className="flex flex-col gap-space-2">
-            <div className="grid grid-cols-4 gap-space-2" aria-hidden="true">
-              <div className="h-1 rounded-full bg-carmim-600" />
-              <div className="h-1 rounded-full bg-carmim-600" />
-              <div className="h-1 rounded-full bg-carmim-600" />
-              <div className="h-1 rounded-full bg-outline-variant" />
-            </div>
-            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-              Etapa 3 de 4
-            </span>
+            {modoEdicao ? (
+              <span className="font-label text-label-sm uppercase text-carmim-600 tracking-widest">
+                Correção da categoria
+              </span>
+            ) : (
+              <>
+                <div className="grid grid-cols-4 gap-space-2" aria-hidden="true">
+                  <div className="h-1 rounded-full bg-carmim-600" />
+                  <div className="h-1 rounded-full bg-carmim-600" />
+                  <div className="h-1 rounded-full bg-carmim-600" />
+                  <div className="h-1 rounded-full bg-outline-variant" />
+                </div>
+                <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                  Etapa 3 de 4
+                </span>
+              </>
+            )}
           </div>
         </header>
 
@@ -250,8 +410,9 @@ export default function PaginaCadastroCategoria() {
             Qual é a sua categoria?
           </h1>
           <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-            O app se adapta a ela: treinos, convocações, cobranças e agenda
-            mostram só o que é seu.
+            {modoEdicao
+              ? 'Corrija a categoria da sua solicitação. A análise continua com o clube e a fila mantém a mesma solicitação.'
+              : 'O app se adapta a ela: treinos, convocações, cobranças e agenda mostram só o que é seu.'}
           </p>
         </div>
 
@@ -407,27 +568,38 @@ export default function PaginaCadastroCategoria() {
                 {erro}
               </p>
               <div className="flex flex-wrap gap-space-3">
-                {conflito ? (
+                {modoEdicao ? (
                   <Link
-                    href="/login"
+                    href="/cadastro/em-analise"
                     className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
                   >
-                    Entrar
+                    Voltar à análise
                   </Link>
-                ) : null}
-                <Link
-                  href="/cadastro/acesso"
-                  className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
-                >
-                  Corrigir acesso
-                </Link>
-                {conflito ? null : (
-                  <Link
-                    href="/cadastro/dados"
-                    className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
-                  >
-                    Corrigir dados
-                  </Link>
+                ) : (
+                  <>
+                    {conflito ? (
+                      <Link
+                        href="/login"
+                        className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                      >
+                        Entrar
+                      </Link>
+                    ) : null}
+                    <Link
+                      href="/cadastro/acesso"
+                      className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                    >
+                      Corrigir acesso
+                    </Link>
+                    {conflito ? null : (
+                      <Link
+                        href="/cadastro/dados"
+                        className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                      >
+                        Corrigir dados
+                      </Link>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -436,12 +608,12 @@ export default function PaginaCadastroCategoria() {
           <Botao
             variante="primario"
             type="submit"
-            icone="send"
+            icone={modoEdicao ? 'check' : 'send'}
             carregando={enviando}
             disabled={!selecionada}
             className="w-full min-h-[52px] rounded"
           >
-            Enviar para aprovação
+            {modoEdicao ? 'Salvar correção' : 'Enviar para aprovação'}
           </Botao>
         </form>
       </div>

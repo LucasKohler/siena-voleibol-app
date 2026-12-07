@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
@@ -13,8 +13,10 @@ import escudo from '../../../assets/images/escudo_ae_siena.png';
 // POST de mesma origem para /api/auth/login (o Next encaminha /api/* à API);
 // identificador desconhecido e senha incorreta compartilham a mesma mensagem
 // genérica. O Google navega pelo formulário para /api/auth/google/start, sem
-// fetch entre origens, e o retorno em erro chega como /login?erro=google. O
-// destino por papel/status chega no fluxo de sessão do web.
+// fetch entre origens, e o retorno em erro chega como /login?erro=google. A
+// resposta de sucesso já traz o estado da sessão: o atleta pendente é
+// encaminhado a A06, como na entrada A01. Os demais destinos por papel e
+// status completam no fluxo de sessão do web (15.2).
 
 const mensagemGenerica = 'E-mail, telefone ou senha incorretos.';
 const mensagemDeIndisponibilidade = 'Não foi possível entrar agora. Tente novamente.';
@@ -31,6 +33,7 @@ export default function PaginaLogin() {
 }
 
 function TelaDeLogin() {
+  const router = useRouter();
   const parametros = useSearchParams();
   const [erroDoGoogle, setErroDoGoogle] = useState(
     () => parametros.get('erro') === 'google',
@@ -83,9 +86,22 @@ function TelaDeLogin() {
         return;
       }
 
-      // A sessão já foi emitida pelo cookie siena_sessao. O redirecionamento
-      // por papel e status faz parte do fluxo de sessão (15.2); até lá, A02
-      // confirma a entrada e limpa a senha sem navegar.
+      // A sessão já foi emitida pelo cookie siena_sessao. A resposta de
+      // sucesso traz o estado da conta; o atleta pendente só tem A06 como
+      // destino permitido, então a entrada o encaminha para lá. Os demais
+      // destinos por papel e status completam no fluxo de sessão (15.2).
+      const estado = (await resposta.json().catch(() => null)) as {
+        role?: string;
+        status?: string;
+      } | null;
+      if (
+        estado?.role === 'athlete' &&
+        estado.status === 'pending_approval'
+      ) {
+        router.replace('/cadastro/em-analise');
+        return;
+      }
+
       setSucesso(mensagemDeSucesso);
       setSenha('');
     } catch {

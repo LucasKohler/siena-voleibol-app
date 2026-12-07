@@ -42,6 +42,12 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDoCadastroCategorias, privada(sessoes.Carregar(listarCategoriasCadastro(servicoDeCadastro))))
 	mux.Handle("POST "+caminhoDoCadastroCategoria, privada(protegerOrigem(sessoes, sessoes.Carregar(confirmarCadastroCategoria(sessoes, servicoDeCadastro)))))
 
+	// A06 e a correção de categoria do atleta pendente. A leitura do resumo é
+	// privada; a correção é uma mutação e exige a origem do app. O POST de A05
+	// continua sendo o único caminho que cria a pendência.
+	mux.Handle("GET "+caminhoDaEmAnalise, privada(sessoes.Carregar(consultarEmAnalise(sessoes, servicoDeCadastro))))
+	mux.Handle("PUT "+caminhoDoCadastroCategoria, privada(protegerOrigem(sessoes, sessoes.Carregar(corrigirCategoriaPendente(sessoes, servicoDeCadastro)))))
+
 	return ComMiddlewares(comErrosJSON(mux), log)
 }
 

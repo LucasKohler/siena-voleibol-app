@@ -85,3 +85,5 @@
 2026-12-07 | 9.2 ajuda do Google e domínio da data de nascimento | assumida | ok (scripts/validar.ps1 com PostgreSQL) | correção pequena de texto e de limite sem requisito | 2 | - | Codex
 2026-12-07 | 9.2 cadastro A03-A05 | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e confirmação no navegador) | - | 2 | ctx_ed0e753c452d | Codex
 2026-12-07 | 10.1 testes de A06, edição de categoria e proteção do atleta | aceita | ok (seis testes Go com PostgreSQL e 23 asserções web em falha esperada) | - | 1 | ctx_eb1be893dfd1 | Codex
+2026-12-07 | 10.2 A06, edição e proteção do atleta | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | versão e papel precisam ser revalidados sob lock da conta e A06 promete aviso fora do escopo | 1 | ctx_f7ee334f1eb6 | Codex
+2026-12-07 | 10.2 A06, edição e proteção do atleta | aceita | ok (PostgreSQL obrigatório, teste de espera pelo lock, build Next e jornada no navegador) | - | 2 | ctx_2e43146adb95 | Codex

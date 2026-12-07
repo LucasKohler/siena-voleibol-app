@@ -59,3 +59,4 @@
 2026-12-07 | 2.2 preparação das dependências SCS e pgxstore | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
 2026-12-07 | 2.2 sessão revogável e proteção de origem | rejeitada | ok (go test ./internal/httpapi com PostgreSQL obrigatório) | validação parcial de Origin, exceção Secure e ordem da promoção | 1 | ctx_634e9903c51f | Codex
 2026-12-07 | 2.2 sessão revogável e proteção de origem | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e verificação de Origin) | - | 2 | ctx_9ed72ef521d0 | Codex
+2026-12-07 | 3.1 testes de acesso administrativo | aceita | ok (go test -overlay com PostgreSQL e Vitest com layout sem proteção, falhas esperadas) | - | 1 | ctx_01200d72532b | Codex

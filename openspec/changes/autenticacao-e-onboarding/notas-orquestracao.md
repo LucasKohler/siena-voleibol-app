@@ -1,8 +1,8 @@
 # Notas de orquestração de autenticacao-e-onboarding
 
-Sessão 1 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
+Lote 2 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 3.1, testes da fronteira administrativa.
+Próxima tarefa: 3.2, implementação da fronteira administrativa.
 
 ## Decisões
 
@@ -20,10 +20,12 @@ Próxima tarefa: 3.1, testes da fronteira administrativa.
 - Dependências do par 2 preparadas pelo orquestrador no commit `573d2df`, com `go mod verify` verde. Ajustar dependências diretas e hashes após o código de 2.2.
 - 2.2 aceito na segunda tentativa. Testes de 2.1 executaram com PostgreSQL obrigatório e o validador completo passou. A verificação temporária de origem confirmou a normalização de porta padrão e a rejeição de cabeçalho duplicado ou com caminho. `go mod tidy` e `go mod verify` concluídos.
 - Para 3.1 e 3.2: testar a proteção Go com `httpapi.ExigirAdmin(sessoes *autenticacao.Sessoes, proximo http.Handler) http.Handler` em mux exclusivo do teste, com `sessoes.Carregar` e o pool PostgreSQL. Reutilizar `sessoes.Estado` e a emissão sintética com `Promover`. Usar `pending_approval` como admin sem status ativo. A API responde 401 sem sessão válida e 403 para sessão válida sem papel `admin` ativo. O Next protege `web/app/admin/layout.tsx` no servidor, consultando o `GET /api/auth/session` com `cache: 'no-store'` e somente o cookie `siena_sessao`, usando `API_URL` de `next.config.ts` como destino interno. Redirecionar ausência de sessão para `/login` e sessão sem permissão para `/`. Para o red da tarefa de testes, conferir o comportamento possível com a base atual separadamente de eventuais símbolos e arquivos que só chegam em 3.2. A rota de teste fica fora do app de produção.
+- 3.1 aceito, encerrando o lote 1 com cinco tarefas aceitas. No teste temporário sem o middleware ainda ausente, PostgreSQL confirmou cinco falhas de autorização e o admin ativo passou. O Vitest executou as seis asserções com um layout temporário sem proteção, todas vermelhas como esperado. Os testes permanentes só compilam com o middleware e o layout de 3.2.
+- 3.2 deve manter `ExigirAdmin` reutilizável nas operações de B02, aplicar a regra no layout real e preservar 401/403 na futura fachada administrativa. Responder 500 no Go a falha de leitura do banco e falhar de forma fechada no Next diante de resposta inválida ou indisponível. Restringir a renderização administrativa a papel e status atestados pela API. As rotas funcionais de B02 serão ligadas na tarefa 11.2.
 
 ## Pendências
 
-- Despachar 3.1 e preparar as dependências do web na worktree do worker para a validação Vitest.
+- Despachar 3.2 com os dois arquivos de testes e homologar com `scripts/validar.ps1` e PostgreSQL obrigatório.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -32,4 +34,4 @@ Próxima tarefa: 3.1, testes da fronteira administrativa.
 
 ## Workers em andamento
 
-- 3.1 aguarda despacho na tarefa `task_139214b71b03`.
+- 3.2 aguarda despacho na tarefa `task_10f937c52ab3`.

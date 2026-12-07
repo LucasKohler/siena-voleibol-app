@@ -1,8 +1,8 @@
 # Notas de orquestração de autenticacao-e-onboarding
 
-Lote 3 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
+Lote 4 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 8.1, testes da entrada A01.
+Próxima tarefa: 8.2, implementação da entrada A01.
 
 ## Decisões
 
@@ -44,10 +44,12 @@ Próxima tarefa: 8.1, testes da entrada A01.
 - Em 7.2, faça a checagem de administrador existente e a inserção na mesma transação serializada. Use restrições de unicidade para tratar colisão de identidade sem mutar nenhuma conta. Preserve o fluxo explícito de migração e saúde. Na CLI, mantenha erros de banco e conflitos genéricos para que mensagens PG não exponham valores e documente as variáveis e a ordem `api migrate up`/`api seed admin` na ajuda ou na documentação do próprio comando. Mantenha as credenciais apenas no ambiente do processo.
 - 7.2 aceito com as cinco checagens e PostgreSQL obrigatório. O comando usa lock consultivo e `Read Committed` explícito para que a consulta posterior ao lock veja o commit de outro seed. Em três repetições, o teste concorrente com default do banco em `Repeatable Read` criou um único admin, e a CLI rejeitou senha curta sem gravar conta. `api seed help` documenta a operação.
 - Para 8.1/8.2, teste a página real `web/app/page.tsx` com mocks de `next/headers`, redirect e fetch, como a proteção do layout admin. `await PaginaInicial()` roda sobre a base síncrona e sobre o componente de servidor assíncrono a ser criado. Visitante vê o escudo com descrição e as ações de A01: Entrar abre `/login`, Criar conta abre `/cadastro/acesso` e Google faz POST nativo para `/api/auth/google/start`. Atleta pendente segue para `/cadastro/em-analise`; ativo, para `/inicio`. Use estado da API consultado no servidor com `cache: 'no-store'` e só o cookie da sessão. Preserve `start_url` em `/`. A referência visual está em `screens/a01-boas-vindas/BoasVindas.html`.
+- 8.1 aceito, encerrando o lote 3. O Vitest executou as sete asserções novas na página provisória e falhou nos destinos e controles esperados. O worker verificou lint, typecheck e os 69 casos anteriores.
+- Em 8.2, siga a referência de A01 com o escudo existente, fundo noite, tipografia e ações do design system. Compartilhe a consulta de sessão do servidor com o layout admin, mantendo a checagem de identidade e a decisão de papel atual. A01 permanece acessível a visitantes, a cookies recusados e a falha da API. A Home real `/inicio` permanece fora deste change. Confira a A01 renderizada e o design no navegador após o validador e o build.
 
 ## Pendências
 
-- Homologar os testes de navegação de 8.1 contra a página inicial provisória.
+- Despachar 8.2 e verificar o contrato, o manifest e a renderização de A01.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -59,4 +61,4 @@ Próxima tarefa: 8.1, testes da entrada A01.
 
 ## Workers em andamento
 
-- 8.1 aguarda despacho na tarefa `task_0ccef2ebda80`.
+- 8.2 aguarda despacho na tarefa `task_2d275ce3e857`.

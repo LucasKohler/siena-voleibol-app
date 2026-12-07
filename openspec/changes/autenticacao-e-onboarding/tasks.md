@@ -39,7 +39,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 8. Entrada A01
 
-- [ ] 8.1 [opencode] **ALVOS** `web/test/pagina-inicial.test.tsx` e testes de navegação em `web/test/`. **REF** `onboarding-atleta` → Boas-vindas A01, delta `app-shell-pwa` e tela A01. Substituir a expectativa provisória pelos cenários das ações e dos destinos de visitantes e atletas. **VALIDADOR** comprovar a falha nas novas ações de entrada.
+- [x] 8.1 [opencode] **ALVOS** `web/test/pagina-inicial.test.tsx` e testes de navegação em `web/test/`. **REF** `onboarding-atleta` → Boas-vindas A01, delta `app-shell-pwa` e tela A01. Substituir a expectativa provisória pelos cenários das ações e dos destinos de visitantes e atletas. **VALIDADOR** comprovar a falha nas novas ações de entrada.
 - [ ] 8.2 [opencode] **ALVOS** `web/app/page.tsx` e integração de sessão no web. **REF** testes 8.1 e D7. Implementar A01 e seus destinos preservando o escudo, a identidade do clube e as referências do design system. **VALIDADOR** testes 8.1 verdes e manifest com entrada em `/`.
 
 ## 9. Cadastro A03–A05 e criação da pendência

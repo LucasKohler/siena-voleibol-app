@@ -236,6 +236,9 @@ export default function PaginaCadastroAcesso() {
                   className="text-[18px]"
                 />
                 <span>{criterio.rotulo}</span>
+                <span className="sr-only">
+                  {criterio.atendido ? ' — Atendido' : ' — Não atendido'}
+                </span>
               </li>
             ))}
           </ul>

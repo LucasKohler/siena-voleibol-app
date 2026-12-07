@@ -1,14 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
@@ -47,66 +40,69 @@ function lerSegredoDoFragmento(): string {
   return (valores.get(PARAMETRO_DO_ACESSO) ?? '').trim();
 }
 
-// O fragmento é lido como estado externo do navegador: a renderização do
-// servidor usa o valor vazio e a hidratação adota o segredo sem divergir da
-// marcação inicial. Não há evento a observar; a captura é feita uma vez.
-function semInscricao(): () => void {
-  return () => undefined;
-}
-
-function segredoDoServidor(): string {
-  return '';
+// limparFragmentoDoAcesso remove o segredo do endereço sem descartar o estado
+// que o Next guarda em history.state, necessário para a navegação do app.
+function limparFragmentoDoAcesso(): void {
+  if (typeof window === 'undefined' || window.location.hash === '') {
+    return;
+  }
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${window.location.pathname}${window.location.search}`,
+  );
 }
 
 export default function PaginaRecuperarSenha() {
-  const segredoCapturado = useRef<string | null>(null);
-  const acessoDescartadoRef = useRef(false);
-  const lerSegredo = useCallback(() => {
-    if (acessoDescartadoRef.current) {
-      return '';
-    }
-    if (segredoCapturado.current === null) {
-      segredoCapturado.current = lerSegredoDoFragmento();
-    }
-    return segredoCapturado.current;
-  }, []);
-  const segredo = useSyncExternalStore(
-    semInscricao,
-    lerSegredo,
-    segredoDoServidor,
-  );
-  const [acessoDescartado, setAcessoDescartado] = useState(false);
+  // A renderização inicial (inclusive a do servidor) não conhece o fragmento:
+  // o segredo só entra depois da montagem, sem divergir da hidratação.
+  const [segredo, setSegredo] = useState('');
   const [senha, setSenha] = useState('');
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
-  const segredoDaTela = acessoDescartado ? '' : segredo;
-
-  // Depois do sucesso ou de um acesso inválido, o segredo e a senha digitada
-  // saem da memória do componente. O fragmento já foi limpo do endereço, então
-  // uma nova leitura não recupera o acesso.
-  function descartarAcesso() {
-    acessoDescartadoRef.current = true;
-    segredoCapturado.current = null;
-    setAcessoDescartado(true);
-  }
+  // Cada link adotado invalida as respostas da solicitação anterior. O
+  // controlador aborta o POST em voo quando um novo acesso chega na mesma aba.
+  const solicitacao = useRef(0);
+  const controlador = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || window.location.hash === '') {
-      return;
+    function adotarAcessoDoEndereco() {
+      const novo = lerSegredoDoFragmento();
+      if (novo === '') {
+        if (window.location.hash !== '') {
+          limparFragmentoDoAcesso();
+        }
+        return;
+      }
+
+      solicitacao.current += 1;
+      controlador.current?.abort();
+      controlador.current = null;
+
+      setSegredo(novo);
+      setSenha('');
+      setSenhaVisivel(false);
+      setEnviando(false);
+      setErro(null);
+      setSucesso(null);
+      // O segredo fica só em memória; o endereço registrado não o conserva.
+      limparFragmentoDoAcesso();
     }
-    // O segredo fica só em memória; o endereço registrado não o conserva.
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${window.location.search}`,
-    );
-  }, [segredo]);
+
+    adotarAcessoDoEndereco();
+    window.addEventListener('hashchange', adotarAcessoDoEndereco);
+    return () => {
+      window.removeEventListener('hashchange', adotarAcessoDoEndereco);
+      solicitacao.current += 1;
+      controlador.current?.abort();
+    };
+  }, []);
 
   async function aoSalvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando || segredoDaTela === '') {
+    if (enviando || segredo === '') {
       return;
     }
 
@@ -121,19 +117,33 @@ export default function PaginaRecuperarSenha() {
       return;
     }
 
+    const identificacao = solicitacao.current + 1;
+    solicitacao.current = identificacao;
+    controlador.current?.abort();
+    const pedido = new AbortController();
+    controlador.current = pedido;
+
     setEnviando(true);
     try {
       const resposta = await fetch(CAMINHO_DO_CONSUMO, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: segredoDaTela, password: senha }),
+        body: JSON.stringify({ token: segredo, password: senha }),
         cache: 'no-store',
         credentials: 'same-origin',
+        signal: pedido.signal,
       });
 
+      // Um link novo pode ter chegado durante a espera: a resposta do acesso
+      // anterior não pode alterar a senha exibida nem o token adotado.
+      if (identificacao !== solicitacao.current) {
+        return;
+      }
+
       if (resposta.ok) {
+        setSegredo('');
         setSenha('');
-        descartarAcesso();
+        setSenhaVisivel(false);
         setSucesso(
           'Senha alterada com sucesso. Entre novamente com a nova senha.',
         );
@@ -143,13 +153,17 @@ export default function PaginaRecuperarSenha() {
       const corpo = (await resposta.json().catch(() => null)) as {
         error?: { code?: string };
       } | null;
+      if (identificacao !== solicitacao.current) {
+        return;
+      }
 
       if (resposta.status === 410 || corpo?.error?.code === 'recovery_invalid') {
         // O acesso vencido, usado ou substituído não permite nova tentativa:
         // a senha e o segredo saem da memória e a tela volta à orientação de
         // contato com a administração.
+        setSegredo('');
         setSenha('');
-        descartarAcesso();
+        setSenhaVisivel(false);
         setErro(MENSAGEM_DE_ACESSO_INVALIDO);
         return;
       }
@@ -164,9 +178,16 @@ export default function PaginaRecuperarSenha() {
       }
       setErro(MENSAGEM_DE_INDISPONIBILIDADE);
     } catch {
-      setErro(MENSAGEM_DE_INDISPONIBILIDADE);
+      if (identificacao === solicitacao.current) {
+        setErro(MENSAGEM_DE_INDISPONIBILIDADE);
+      }
     } finally {
-      setEnviando(false);
+      if (controlador.current === pedido) {
+        controlador.current = null;
+      }
+      if (identificacao === solicitacao.current) {
+        setEnviando(false);
+      }
     }
   }
 
@@ -198,7 +219,7 @@ export default function PaginaRecuperarSenha() {
             </p>
           </div>
 
-          {segredoDaTela === '' && sucesso === null && erro !== null && (
+          {segredo === '' && sucesso === null && erro !== null && (
             <p
               role="alert"
               className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
@@ -207,7 +228,7 @@ export default function PaginaRecuperarSenha() {
             </p>
           )}
 
-          {segredoDaTela === '' && sucesso === null && (
+          {segredo === '' && sucesso === null && (
             <Card className="flex flex-col gap-space-3">
               <div className="flex items-center gap-space-2 text-on-surface">
                 <Icone
@@ -232,7 +253,7 @@ export default function PaginaRecuperarSenha() {
             </Card>
           )}
 
-          {segredoDaTela !== '' && sucesso === null && (
+          {segredo !== '' && sucesso === null && (
             <form className="flex flex-col gap-space-4" onSubmit={aoSalvar} noValidate>
               <div className="flex flex-col gap-space-1">
                 <h2 className="font-title text-title-lg text-on-surface">
@@ -243,7 +264,7 @@ export default function PaginaRecuperarSenha() {
                 </p>
               </div>
 
-              <ul className="grid grid-cols-2 gap-x-space-3 gap-y-space-2 rounded-DEFAULT bg-surface-container-low px-space-3 py-space-2 font-body text-body-sm">
+              <ul className="grid grid-cols-2 gap-x-space-3 gap-y-space-2 rounded bg-surface-container-low px-space-3 py-space-2 font-body text-body-sm">
                 {avaliarSenha(senha).map((criterio) => (
                   <li
                     key={criterio.rotulo}
@@ -262,6 +283,9 @@ export default function PaginaRecuperarSenha() {
                       className="text-[18px]"
                     />
                     <span>{criterio.rotulo}</span>
+                    <span className="sr-only">
+                      {criterio.atendido ? ' — Atendido' : ' — Não atendido'}
+                    </span>
                   </li>
                 ))}
               </ul>

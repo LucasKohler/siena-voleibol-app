@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 
@@ -98,10 +99,24 @@ function TelaCadastroCategoria() {
             return;
           }
 
-          if (respostaResumo.status === 401) {
+          if (
+            respostaResumo.status === 401 ||
+            respostaCategorias.status === 401
+          ) {
             setEtapa('sessao');
             setCarregando(false);
             router.replace('/login');
+            return;
+          }
+          // A correção só pertence ao atleta titular. Um 403 não expõe a
+          // ficha nem oferece retorno a A06: apresenta o retorno seguro a /
+          // e a saída da conta, como o bloco de acesso de A06.
+          if (
+            respostaResumo.status === 403 ||
+            respostaCategorias.status === 403
+          ) {
+            setEtapa('restrito');
+            setCarregando(false);
             return;
           }
           if (!respostaCategorias.ok || !respostaResumo.ok) {
@@ -170,6 +185,17 @@ function TelaCadastroCategoria() {
             credentials: 'same-origin',
           }),
         ]);
+        if (
+          respostaCategorias.status === 401 ||
+          respostaRascunho.status === 401
+        ) {
+          if (ativo) {
+            setEtapa('sessao');
+            setCarregando(false);
+            router.replace('/login');
+          }
+          return;
+        }
         if (!respostaCategorias.ok || !respostaRascunho.ok) {
           if (ativo) {
             setEtapa('erro');
@@ -202,6 +228,14 @@ function TelaCadastroCategoria() {
         }
 
         setCategorias(lista);
+        if (rascunho.stage === 'concluido') {
+          // A etapa já foi confirmada: A05 não reabre o envio nem cria outra
+          // pendência. O atleta segue para o resumo de A06.
+          setEtapa('concluido');
+          setCarregando(false);
+          router.replace('/cadastro/em-analise');
+          return;
+        }
         setEtapa(rascunho.stage);
         setCarregando(false);
       } catch {
@@ -268,7 +302,14 @@ function TelaCadastroCategoria() {
 
       if (modoEdicao) {
         if (resposta.status === 401) {
+          setEtapa('sessao');
           router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          // A sessão perdeu o direito de corrigir esta ficha: encerra o
+          // formulário sem oferecer A06 e deixa a saída segura em /.
+          setEtapa('restrito');
           return;
         }
         if (resposta.status === 409 && codigo === 'review_closed') {
@@ -319,6 +360,32 @@ function TelaCadastroCategoria() {
 
   if (carregando) {
     return <TelaCarregando />;
+  }
+
+  if (etapa === 'concluido') {
+    return <TelaCarregando />;
+  }
+
+  if (etapa === 'restrito') {
+    return (
+      <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-8 flex flex-col items-center justify-center gap-space-4 bg-surface text-center">
+        <h1 className="font-headline text-headline-lg text-on-surface">
+          Área do atleta em análise
+        </h1>
+        <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+          Esta correção só pode ser feita pelo atleta titular da solicitação. A
+          sua sessão pertence a outro papel, então não há categoria para
+          corrigir aqui.
+        </p>
+        <Link
+          href="/"
+          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+        >
+          Voltar à entrada
+        </Link>
+        <BotaoSair className="w-full rounded" />
+      </main>
+    );
   }
 
   if (etapa === 'sessao') {
@@ -441,9 +508,10 @@ function TelaCadastroCategoria() {
             <button
               type="button"
               aria-label="Competição"
+              aria-describedby="descricao-nivel-competicao"
               aria-pressed={nivel === 'competition'}
               onClick={() => setNivel('competition')}
-              className={`siena-press text-left p-space-4 rounded-lg border-2 flex items-start gap-space-3 transition-colors ${
+              className={`siena-press min-h-[44px] text-left p-space-4 rounded-lg border-2 flex items-start gap-space-3 transition-colors ${
                 nivel === 'competition'
                   ? 'bg-carmim-100 border-carmim-600'
                   : 'bg-surface-container border-outline'
@@ -463,7 +531,10 @@ function TelaCadastroCategoria() {
                 <span className="font-title text-title-lg text-on-surface">
                   Competição
                 </span>
-                <span className="font-body text-body-sm text-on-surface-variant">
+                <span
+                  id="descricao-nivel-competicao"
+                  className="font-body text-body-sm text-on-surface-variant"
+                >
                   Disputa a Liga e etapas oficiais. Recebe convocações.
                 </span>
               </span>
@@ -484,9 +555,10 @@ function TelaCadastroCategoria() {
             <button
               type="button"
               aria-label="Base"
+              aria-describedby="descricao-nivel-base"
               aria-pressed={nivel === 'base'}
               onClick={() => setNivel('base')}
-              className={`siena-press text-left p-space-4 rounded-lg border-2 flex items-start gap-space-3 transition-colors ${
+              className={`siena-press min-h-[44px] text-left p-space-4 rounded-lg border-2 flex items-start gap-space-3 transition-colors ${
                 nivel === 'base'
                   ? 'bg-carmim-100 border-carmim-600'
                   : 'bg-surface-container border-outline'
@@ -506,7 +578,10 @@ function TelaCadastroCategoria() {
                 <span className="font-title text-title-lg text-on-surface">
                   Base
                 </span>
-                <span className="font-body text-body-sm text-on-surface-variant">
+                <span
+                  id="descricao-nivel-base"
+                  className="font-body text-body-sm text-on-surface-variant"
+                >
                   Formação e desenvolvimento. Treinos e festivais.
                 </span>
               </span>
@@ -519,8 +594,10 @@ function TelaCadastroCategoria() {
             </button>
           </fieldset>
 
-          <div className="flex flex-col gap-space-2">
-            <span className="font-label text-label-lg text-on-surface">Naipe</span>
+          <fieldset className="flex min-w-0 flex-col gap-space-2 border-0 p-0 m-0">
+            <legend className="font-label text-label-lg text-on-surface">
+              Naipe
+            </legend>
             <div className="relative grid grid-cols-2 p-1 rounded-full bg-surface-container-low border border-outline">
               <div
                 aria-hidden="true"
@@ -533,7 +610,7 @@ function TelaCadastroCategoria() {
                 aria-label="Feminino"
                 aria-pressed={naipe === 'female'}
                 onClick={() => setNaipe('female')}
-                className={`relative z-10 min-h-[40px] rounded-full font-label text-label-lg transition-colors ${
+                className={`relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors ${
                   naipe === 'female' ? 'text-on-surface' : 'text-on-surface-variant'
                 }`}
               >
@@ -544,14 +621,14 @@ function TelaCadastroCategoria() {
                 aria-label="Masculino"
                 aria-pressed={naipe === 'male'}
                 onClick={() => setNaipe('male')}
-                className={`relative z-10 min-h-[40px] rounded-full font-label text-label-lg transition-colors ${
+                className={`relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors ${
                   naipe === 'male' ? 'text-on-surface' : 'text-on-surface-variant'
                 }`}
               >
                 Masculino
               </button>
             </div>
-          </div>
+          </fieldset>
 
           {selecionada ? (
             <p className="font-body text-body-sm text-on-surface-variant">

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { BotaoSair } from '@/components/sessao/botao-sair';
 import { BarraInferior } from '@/components/ui/barra-inferior';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
@@ -163,6 +164,7 @@ export default function PaginaAdminCadastros() {
   const [aba, setAba] = useState<Aba>('pendentes');
   const [cadastros, setCadastros] = useState<CadastroDaFila[]>([]);
   const [recusados, setRecusados] = useState<CadastroDaFila[]>([]);
+  const [recusadosCarregados, setRecusadosCarregados] = useState(false);
   const [recarregandoRecusados, setRecarregandoRecusados] = useState(false);
   const [erroDosRecusados, setErroDosRecusados] = useState<string | null>(null);
   const [tentativaDosRecusados, setTentativaDosRecusados] = useState(0);
@@ -180,7 +182,12 @@ export default function PaginaAdminCadastros() {
   const [decidindo, setDecidindo] = useState(false);
   const [erroDaDecisao, setErroDaDecisao] = useState<string | null>(null);
   const [conflitoDaFicha, setConflitoDaFicha] = useState<string | null>(null);
+  // A revisão desatualizada pertence à aba em que o conflito aconteceu. Cada
+  // aba só é liberada pela própria releitura bem-sucedida; a outra continua
+  // utilizável com os dados que já carregou.
   const [fichaDesatualizada, setFichaDesatualizada] = useState(false);
+  const [fichaRecusadaDesatualizada, setFichaRecusadaDesatualizada] =
+    useState(false);
   const [recarregando, setRecarregando] = useState(false);
   const [recuperacao, setRecuperacao] = useState<AlvoDeRecuperacao | null>(
     null,
@@ -203,6 +210,10 @@ export default function PaginaAdminCadastros() {
   const categoriaValida = categorias.some(
     (categoria) => categoria.id === categoriaEscolhida,
   );
+  const desatualizadaDaAba =
+    aba === 'pendentes' ? fichaDesatualizada : fichaRecusadaDesatualizada;
+  const recarregandoDaAba =
+    aba === 'pendentes' ? recarregando : recarregandoRecusados;
 
   useEffect(() => {
     let ativo = true;
@@ -326,6 +337,9 @@ export default function PaginaAdminCadastros() {
         }
         setRecusados(dados.registrations);
         setErroDosRecusados(null);
+        // Só uma leitura bem-sucedida libera a aba e autoriza o vazio.
+        setRecusadosCarregados(true);
+        setFichaRecusadaDesatualizada(false);
       } catch {
         if (ativo) {
           setErroDosRecusados(
@@ -407,12 +421,13 @@ export default function PaginaAdminCadastros() {
   }
 
   function abrirRevisao(tipo: AcaoDeRevisao, cadastro: CadastroDaFila) {
-    if (recarregando || fichaDesatualizada) {
+    // O bloqueio é da aba ativa. Um conflito em recusadas não impede abrir a
+    // ficha de pendentes, e vice-versa.
+    if (recarregandoDaAba || desatualizadaDaAba) {
       return;
     }
     setErroDaDecisao(null);
     setConflitoDaFicha(null);
-    setFichaDesatualizada(false);
     setErroDoCatalogo(null);
     setCarregandoCategorias(tipo === 'alterar' || tipo === 'liberar');
     setCategorias([]);
@@ -434,7 +449,7 @@ export default function PaginaAdminCadastros() {
     setConflitoDaFicha(null);
     setErroDaDecisao(null);
     if (nova === 'recusadas') {
-      setRecarregandoRecusados(recusados.length === 0);
+      setRecarregandoRecusados(true);
       setErroDosRecusados(null);
     }
   }
@@ -446,9 +461,11 @@ export default function PaginaAdminCadastros() {
     setAcao(null);
     setConflitoDaFicha(null);
     setErroDaDecisao(null);
-    setRecarregando(true);
-    setTentativa((valor) => valor + 1);
-    if (aba === 'recusadas') {
+    // Relê só a aba afetada; o bloqueio continua até a resposta bem-sucedida.
+    if (aba === 'pendentes') {
+      setRecarregando(true);
+      setTentativa((valor) => valor + 1);
+    } else {
       setRecarregandoRecusados(true);
       setTentativaDosRecusados((valor) => valor + 1);
     }
@@ -650,7 +667,12 @@ export default function PaginaAdminCadastros() {
   }
 
   async function confirmarDecisao() {
-    if (acao === null || decidindo || recarregando || fichaDesatualizada) {
+    if (
+      acao === null ||
+      decidindo ||
+      recarregandoDaAba ||
+      desatualizadaDaAba
+    ) {
       return;
     }
     if (
@@ -661,6 +683,7 @@ export default function PaginaAdminCadastros() {
     }
 
     const { tipo, cadastro } = acao;
+    const abaDaAcao: Aba = tipo === 'liberar' ? 'recusadas' : 'pendentes';
     setDecidindo(true);
     setErroDaDecisao(null);
     setConflitoDaFicha(null);
@@ -751,7 +774,11 @@ export default function PaginaAdminCadastros() {
         }
 
         setConflitoDaFicha(null);
-        setFichaDesatualizada(false);
+        if (abaDaAcao === 'pendentes') {
+          setFichaDesatualizada(false);
+        } else {
+          setFichaRecusadaDesatualizada(false);
+        }
         setErroDaDecisao(null);
         setAcao(null);
         if (tipo === 'liberar') {
@@ -781,7 +808,11 @@ export default function PaginaAdminCadastros() {
         return;
       }
       if (resposta.status === 409) {
-        setFichaDesatualizada(true);
+        if (abaDaAcao === 'pendentes') {
+          setFichaDesatualizada(true);
+        } else {
+          setFichaRecusadaDesatualizada(true);
+        }
         setErroDaDecisao(null);
         setConflitoDaFicha(
           'A ficha do cadastro mudou desde a abertura. Atualize a ficha para ver a revisão atual antes de decidir de novo.',
@@ -803,8 +834,9 @@ export default function PaginaAdminCadastros() {
   const pendentes = cadastros.length;
 
   return (
-    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 pt-space-5 pb-space-5 flex flex-col gap-space-4 bg-surface">
-      <header className="flex flex-col gap-space-1">
+    <div className="min-h-dvh w-full max-w-[390px] mx-auto bg-surface flex flex-col">
+      <main className="w-full flex-1 px-space-5 pt-space-5 pb-space-5 flex flex-col gap-space-4">
+        <header className="flex flex-col gap-space-1">
         <span className="font-label text-label-sm uppercase text-carmim-600">
           Gestão · Atletas
         </span>
@@ -909,7 +941,7 @@ export default function PaginaAdminCadastros() {
                 onChange={(evento) =>
                   setIdentificadorDaBusca(evento.target.value)
                 }
-                className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline px-space-3 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+                className="w-full min-h-[44px] rounded bg-surface-container border border-outline px-space-3 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
               />
               <Botao
                 variante="secundario"
@@ -942,7 +974,7 @@ export default function PaginaAdminCadastros() {
                 <button
                   type="button"
                   onClick={() => abrirRecuperacao(resultadoDaBusca)}
-                  className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   Recuperar acesso
                 </button>
@@ -959,7 +991,7 @@ export default function PaginaAdminCadastros() {
               type="button"
               aria-pressed={aba === 'pendentes'}
               onClick={() => trocarAba('pendentes')}
-              className={`siena-press min-h-[44px] rounded-DEFAULT border px-space-3 font-label text-label-lg ${
+              className={`siena-press min-h-[44px] rounded border px-space-3 font-label text-label-lg ${
                 aba === 'pendentes'
                   ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
                   : 'border-outline bg-surface-container text-on-surface'
@@ -971,7 +1003,7 @@ export default function PaginaAdminCadastros() {
               type="button"
               aria-pressed={aba === 'recusadas'}
               onClick={() => trocarAba('recusadas')}
-              className={`siena-press min-h-[44px] rounded-DEFAULT border px-space-3 font-label text-label-lg ${
+              className={`siena-press min-h-[44px] rounded border px-space-3 font-label text-label-lg ${
                 aba === 'recusadas'
                   ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
                   : 'border-outline bg-surface-container text-on-surface'
@@ -1063,7 +1095,7 @@ export default function PaginaAdminCadastros() {
                     </span>
                   </div>
 
-                  <div className="rounded-DEFAULT bg-surface-container-low px-space-3 py-space-2 flex items-center justify-between gap-space-2">
+                  <div className="rounded bg-surface-container-low px-space-3 py-space-2 flex items-center justify-between gap-space-2">
                     <span className="font-body text-body-sm text-on-surface-variant">
                       Declarou:{' '}
                       <strong className="text-on-surface">
@@ -1085,7 +1117,7 @@ export default function PaginaAdminCadastros() {
                       type="button"
                       disabled={recarregando || fichaDesatualizada}
                       onClick={() => abrirRevisao('recusar', cadastro)}
-                      className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Recusar
                     </button>
@@ -1093,7 +1125,7 @@ export default function PaginaAdminCadastros() {
                       type="button"
                       disabled={recarregando || fichaDesatualizada}
                       onClick={() => abrirRevisao('aprovar', cadastro)}
-                      className="siena-press min-h-[44px] rounded-DEFAULT bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <Icone nome="check" className="text-[18px]" />
                       Aprovar
@@ -1103,7 +1135,7 @@ export default function PaginaAdminCadastros() {
                   <button
                     type="button"
                     onClick={() => abrirRecuperacao(cadastro)}
-                    className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                    className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
                   >
                     Recuperar acesso
                   </button>
@@ -1121,7 +1153,11 @@ export default function PaginaAdminCadastros() {
             className="font-title text-title-lg text-on-surface tabular-nums"
           >
             {recusados.length === 0
-              ? 'Nenhuma conta recusada'
+              ? recusadosCarregados &&
+                !recarregandoRecusados &&
+                erroDosRecusados === null
+                ? 'Nenhuma conta recusada'
+                : 'Contas recusadas'
               : recusados.length === 1
                 ? '1 conta recusada'
                 : `${recusados.length} contas recusadas`}
@@ -1136,7 +1172,9 @@ export default function PaginaAdminCadastros() {
             </p>
           )}
 
-          {fichaDesatualizada && acao === null && !recarregandoRecusados && (
+          {fichaRecusadaDesatualizada &&
+            acao === null &&
+            !recarregandoRecusados && (
             <Card className="flex flex-col gap-space-3">
               <p
                 role="alert"
@@ -1175,7 +1213,10 @@ export default function PaginaAdminCadastros() {
             </Card>
           )}
 
-          {recusados.length === 0 ? (
+          {recusadosCarregados &&
+          !recarregandoRecusados &&
+          erroDosRecusados === null &&
+          recusados.length === 0 ? (
             <Card className="flex flex-col items-center gap-space-3 text-center">
               <div className="w-14 h-14 rounded-full bg-sucesso-suave flex items-center justify-center">
                 <Icone nome="check" className="text-[26px] text-sucesso" />
@@ -1217,7 +1258,7 @@ export default function PaginaAdminCadastros() {
                     </span>
                   </div>
 
-                  <div className="rounded-DEFAULT bg-surface-container-low px-space-3 py-space-2 flex flex-col gap-space-1">
+                  <div className="rounded bg-surface-container-low px-space-3 py-space-2 flex flex-col gap-space-1">
                     <span className="font-body text-body-sm text-on-surface-variant">
                       Categoria:{' '}
                       <strong className="text-on-surface">
@@ -1240,9 +1281,11 @@ export default function PaginaAdminCadastros() {
 
                   <button
                     type="button"
-                    disabled={recarregandoRecusados || fichaDesatualizada}
+                    disabled={
+                      recarregandoRecusados || fichaRecusadaDesatualizada
+                    }
                     onClick={() => abrirRevisao('liberar', cadastro)}
-                    className="siena-press min-h-[44px] rounded-DEFAULT bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <Icone nome="lock_open" className="text-[18px]" />
                     Liberar
@@ -1251,7 +1294,7 @@ export default function PaginaAdminCadastros() {
                   <button
                     type="button"
                     onClick={() => abrirRecuperacao(cadastro)}
-                    className="siena-press min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                    className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
                   >
                     Recuperar acesso
                   </button>
@@ -1271,7 +1314,7 @@ export default function PaginaAdminCadastros() {
       >
         {acao !== null && (
           <>
-            <div className="flex flex-col gap-space-2 rounded-DEFAULT bg-surface-container-low px-space-3 py-space-3">
+            <div className="flex flex-col gap-space-2 rounded bg-surface-container-low px-space-3 py-space-3">
               <span className="font-title text-[16px] text-on-surface">
                 {acao.cadastro.name}
               </span>
@@ -1322,12 +1365,12 @@ export default function PaginaAdminCadastros() {
                   type="button"
                   onClick={confirmarDecisao}
                   carregando={decidindo}
-                  disabled={fichaDesatualizada || conflitoDaFicha !== null}
+                  disabled={desatualizadaDaAba || conflitoDaFicha !== null}
                   className="w-full rounded"
                 >
                   Confirmar aprovação
                 </Botao>
-                {(fichaDesatualizada || conflitoDaFicha !== null) && (
+                {(desatualizadaDaAba || conflitoDaFicha !== null) && (
                   <Botao
                     variante="secundario"
                     type="button"
@@ -1393,7 +1436,7 @@ export default function PaginaAdminCadastros() {
                         type="button"
                         aria-pressed={categoriaEscolhida === categoria.id}
                         onClick={() => setCategoriaEscolhida(categoria.id)}
-                        className={`siena-press min-h-[44px] rounded-DEFAULT border px-space-3 text-left font-label text-label-lg ${
+                        className={`siena-press min-h-[44px] rounded border px-space-3 text-left font-label text-label-lg ${
                           categoriaEscolhida === categoria.id
                             ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
                             : 'border-outline bg-surface-container text-on-surface'
@@ -1430,7 +1473,7 @@ export default function PaginaAdminCadastros() {
                     carregandoCategorias ||
                     erroDoCatalogo !== null ||
                     !categoriaValida ||
-                    fichaDesatualizada ||
+                    desatualizadaDaAba ||
                     conflitoDaFicha !== null
                   }
                   className="w-full rounded"
@@ -1439,7 +1482,7 @@ export default function PaginaAdminCadastros() {
                     ? 'Confirmar liberação'
                     : 'Confirmar alteração'}
                 </Botao>
-                {(fichaDesatualizada || conflitoDaFicha !== null) && (
+                {(desatualizadaDaAba || conflitoDaFicha !== null) && (
                   <Botao
                     variante="secundario"
                     type="button"
@@ -1510,12 +1553,12 @@ export default function PaginaAdminCadastros() {
                   type="button"
                   onClick={confirmarDecisao}
                   carregando={decidindo}
-                  disabled={fichaDesatualizada || conflitoDaFicha !== null}
+                  disabled={desatualizadaDaAba || conflitoDaFicha !== null}
                   className="w-full rounded"
                 >
                   Confirmar recusa
                 </Botao>
-                {(fichaDesatualizada || conflitoDaFicha !== null) && (
+                {(desatualizadaDaAba || conflitoDaFicha !== null) && (
                   <Botao
                     variante="secundario"
                     type="button"
@@ -1546,7 +1589,7 @@ export default function PaginaAdminCadastros() {
       >
         {recuperacao !== null && (
           <>
-            <div className="flex flex-col gap-space-2 rounded-DEFAULT bg-surface-container-low px-space-3 py-space-3">
+            <div className="flex flex-col gap-space-2 rounded bg-surface-container-low px-space-3 py-space-3">
               <span className="font-title text-[16px] text-on-surface">
                 {recuperacao.name === ''
                   ? 'Titular sem ficha'
@@ -1598,7 +1641,7 @@ export default function PaginaAdminCadastros() {
                   readOnly
                   value={linkDeRecuperacao}
                   onFocus={(evento) => evento.currentTarget.select()}
-                  className="w-full min-h-[44px] rounded-DEFAULT bg-surface-container border border-outline px-space-3 font-body text-body-sm text-on-surface"
+                  className="w-full min-h-[44px] rounded bg-surface-container border border-outline px-space-3 font-body text-body-sm text-on-surface"
                 />
                 <Botao
                   variante="secundario"
@@ -1639,7 +1682,10 @@ export default function PaginaAdminCadastros() {
         )}
       </BottomSheet>
 
+        <BotaoSair className="w-full rounded" />
+      </main>
+
       <BarraInferior variante="admin" />
-    </main>
+    </div>
   );
 }

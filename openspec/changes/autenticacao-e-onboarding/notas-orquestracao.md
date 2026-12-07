@@ -67,6 +67,8 @@ Próxima etapa: implementar as correções da revisão cruzada em web e API.
 
 - Testes de regressão integrados antes da produção. A web teve 18 falhas esperadas e 149 testes verdes. Com PostgreSQL obrigatório, a API confirmou três grupos vermelhos: HTTP externo, falta de conferência de versão na releitura e recibo válido após logout.
 
+- Correções de web aceitas com 167 testes, lint, typecheck, build e jornada no navegador. A20 adotou o link na mesma aba e B02 encerrou a sessão. Atualizei as capturas de A03, A04, A05, A20 e B02.
+
 ## Tentativas rejeitadas
 
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
@@ -79,4 +81,8 @@ Próxima etapa: implementar as correções da revisão cruzada em web e API.
 - 12.2 tentativa 1 (`ctx_f45a8a4b6ad9`): validador completo com PostgreSQL e 126 testes web passou. A transação recebeu só o ID do admin, sem revalidar a sessão ou o papel. O identificador inválido caía em erro SQL e B02 aceitava nova tentativa na ficha após 409 e confirmação sem catálogo carregado. Devolver ao mesmo worker para correção.
 - 14.2 tentativa 1 (`ctx_c63ec5899299`): validador completo com PostgreSQL e 139 testes web e build passaram. A20 divergia da política Unicode de A03, a emissão cronometrou antes de esperar a conta e B02 não oferecia ação de copiar o link. Corrigir e conferir login simultâneo com redefinição.
 
+- Revisão API tentativa 1 (ctx_50f38871f21a): a retirada do recibo por conta e versão atingia sessões independentes. A segunda tentativa vincula o recibo à sessão que concluiu A05.
+
 ## Workers em andamento
+
+- ctx_3a6f93380179 · task_3300009d5f87 · ajustes da revisão de API · mesmo DeepSeek V4.1 Flash, esforço máximo.

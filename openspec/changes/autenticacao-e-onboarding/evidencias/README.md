@@ -19,9 +19,16 @@ Validado em 7 de dezembro de 2026, no commit de implementação `9ed3bca`. A jor
 | Limite de login | Um identificador sintético recebeu nove respostas `401` e `429` na décima tentativa, com `Retry-After: 60`. A02 exibiu a espera e manteve o link para A20. |
 | Destino após aprovação | O login do atleta ativo por A02 e a atualização de A06 chegaram a `/inicio`. O navegador exibiu o 404 do Next nesse caminho. A tela Início pertence ao change seguinte. Os testes Vitest cobrem os dois destinos nas quatro categorias, e a aprovação sem envio automático. |
 
+## Validação das correções de interface
+
+- ESLint, TypeScript, build e os 167 testes web passaram após a revisão.
+- A04 destacou o campo da camisa ao receber `12.5` e manteve o formulário aberto. A05 agrupou o Naipe com alvos de 44 px.
+- Em uma viewport de 390 px, a barra de B02 ocupou toda a largura e os dois últimos rótulos ficaram separados. A saída do admin voltou a A01 e a consulta de sessão respondeu `401`.
+- Em A20, um acesso recebido com a página já aberta ativou o formulário e retirou o fragmento do endereço. A senha foi alterada com sucesso.
+
 ## Capturas
 
-As capturas foram feitas no servidor local de desenvolvimento do Next, com viewport móvel de 390 × 844 no navegador Orca. O indicador no canto inferior esquerdo é do Next em desenvolvimento. A06 mostra a categoria enviada inicialmente e B02 mostra a ficha após a correção. A20 mostra o formulário após retirar o fragmento da URL.
+As capturas foram feitas no servidor local de desenvolvimento do Next, com viewport móvel de 390 × 844 no navegador Orca. O indicador no canto inferior esquerdo é do Next em desenvolvimento. A03–A05, A20 e B02 foram atualizadas após a revisão, em uma nova jornada com dados sintéticos. A06 mostra a categoria enviada na jornada original. A20 mostra o formulário após retirar o fragmento da URL.
 
 | Tela | Captura | Referência no repositório |
 | --- | --- | --- |

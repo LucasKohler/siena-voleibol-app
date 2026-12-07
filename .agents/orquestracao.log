@@ -106,3 +106,6 @@
 2026-12-07 | revisão cruzada API em 457ab64...6e9bcac | revisão | ok (revisão estática) | três achados, um médio e dois baixos, correções em andamento | 1 | ctx_ac1f739fb05f | Codex
 2026-12-07 | testes da revisão web | aceita | ok (lint, types e 18 falhas funcionais esperadas, 149 testes verdes) | - | 1 | ctx_85e367f42504 | Codex
 2026-12-07 | testes da revisão API | aceita | ok (Go com PostgreSQL obrigatório e três grupos de falhas esperadas) | - | 1 | ctx_0234185b77ae | Codex
+2026-12-07 | correções da revisão web | aceita | ok (lint, typecheck, 167 testes, build e navegador) | - | 1 | ctx_367457bd28fc | Codex
+2026-12-07 | revisão web · ajustes de integração | assumida | ok (167 testes e navegador) | correções pequenas na captura de fragmento, recarga da fila e validação redundante | 1 | - | Codex
+2026-12-07 | correções da revisão API | rejeitada | ok (Go com PostgreSQL relatado pelo worker) | retirada do recibo não distingue sessões da mesma conta | 1 | ctx_50f38871f21a | Codex

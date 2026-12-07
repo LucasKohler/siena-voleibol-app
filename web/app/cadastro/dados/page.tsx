@@ -41,6 +41,7 @@ export default function PaginaCadastroDados() {
   const [posicaoSecundaria, setPosicaoSecundaria] = useState('');
   const [numeroDaCamisa, setNumeroDaCamisa] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [erroDaCamisa, setErroDaCamisa] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [tentativa, setTentativa] = useState(0);
 
@@ -53,6 +54,16 @@ export default function PaginaCadastroDados() {
           cache: 'no-store',
           credentials: 'same-origin',
         });
+        if (resposta.status === 401) {
+          // Sem sessão não há rascunho: o formulário não aparece e o atleta
+          // volta ao login para autenticar de novo.
+          if (ativo) {
+            setEtapa('sessao');
+            setCarregando(false);
+            router.replace('/login');
+          }
+          return;
+        }
         if (!resposta.ok) {
           if (ativo) {
             setEtapa('erro');
@@ -100,11 +111,15 @@ export default function PaginaCadastroDados() {
     return () => {
       ativo = false;
     };
+    // A releitura só acontece pelo botão "Tentar novamente"; o router não
+    // entra nas dependências para não repetir a consulta a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tentativa]);
 
   function tentarNovamente() {
     setEtapa('dados');
     setErro(null);
+    setErroDaCamisa(null);
     setCarregando(true);
     setTentativa((valor) => valor + 1);
   }
@@ -116,12 +131,23 @@ export default function PaginaCadastroDados() {
     }
 
     setErro(null);
+    setErroDaCamisa(null);
     if (nome.trim() === '' || nascimento === '' || posicaoPrincipal === '') {
       setErro('Preencha nome, data de nascimento e posição principal.');
       return;
     }
 
     const numero = numeroDaCamisa.trim();
+    if (numero !== '' && !/^\d{1,2}$/.test(numero)) {
+      // O campo só aceita um inteiro de 0 a 99; decimal, negativo, expoente
+      // ou valor acima de 99 é barrado aqui, antes de qualquer POST.
+      setErroDaCamisa(
+        'O número da camisa deve ser um número inteiro de 0 a 99.',
+      );
+      return;
+    }
+    const numeroDaCamisaValidado = numero === '' ? null : Number(numero);
+
     const dados = {
       name: nome.trim(),
       birth_date: nascimento,
@@ -129,7 +155,9 @@ export default function PaginaCadastroDados() {
       ...(posicaoSecundaria !== ''
         ? { secondary_position: posicaoSecundaria }
         : {}),
-      ...(numero !== '' ? { jersey_number: Number(numero) } : {}),
+      ...(numeroDaCamisaValidado !== null
+        ? { jersey_number: numeroDaCamisaValidado }
+        : {}),
     };
 
     setEnviando(true);
@@ -155,7 +183,7 @@ export default function PaginaCadastroDados() {
         );
         return;
       }
-      if (resposta.status === 422) {
+      if (resposta.status === 400 || resposta.status === 422) {
         setErro('Confira os dados informados do atleta.');
         return;
       }
@@ -173,6 +201,25 @@ export default function PaginaCadastroDados() {
         <p role="status" className="font-body text-body-lg text-on-surface-variant">
           Carregando o cadastro…
         </p>
+      </main>
+    );
+  }
+
+  if (etapa === 'sessao') {
+    return (
+      <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-8 flex flex-col items-center justify-center gap-space-4 bg-surface text-center">
+        <h1 className="font-headline text-headline-lg text-on-surface">
+          Sua sessão expirou
+        </h1>
+        <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+          Entre novamente para continuar o cadastro do atleta.
+        </p>
+        <Link
+          href="/login"
+          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+        >
+          Entrar
+        </Link>
       </main>
     );
   }
@@ -376,11 +423,32 @@ export default function PaginaCadastroDados() {
               type="number"
               min={0}
               max={99}
+              step={1}
               inputMode="numeric"
               value={numeroDaCamisa}
-              onChange={(evento) => setNumeroDaCamisa(evento.target.value)}
-              className="min-h-[52px] px-space-4 rounded bg-surface-container border border-outline font-body text-body-lg font-semibold text-on-surface tabular-nums focus:border-carmim-600 focus:outline-none"
+              aria-invalid={erroDaCamisa !== null || undefined}
+              aria-describedby={
+                erroDaCamisa !== null ? 'erro-numero-camisa' : undefined
+              }
+              onChange={(evento) => {
+                setNumeroDaCamisa(evento.target.value);
+                setErroDaCamisa(null);
+              }}
+              className={`min-h-[52px] px-space-4 rounded bg-surface-container border font-body text-body-lg font-semibold text-on-surface tabular-nums focus:outline-none ${
+                erroDaCamisa !== null
+                  ? 'border-carmim-600'
+                  : 'border-outline focus:border-carmim-600'
+              }`}
             />
+            {erroDaCamisa !== null && (
+              <p
+                id="erro-numero-camisa"
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDaCamisa}
+              </p>
+            )}
           </div>
 
           {erro ? (

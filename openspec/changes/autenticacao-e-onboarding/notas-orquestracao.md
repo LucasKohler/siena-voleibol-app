@@ -71,6 +71,8 @@ Próxima etapa: concluir a segunda rodada de revisão cruzada.
 
 - Correções da API aceitas na segunda tentativa. Validador completo com PostgreSQL obrigatório, 167 testes web e build passaram. Reenvio e isolamento do logout confirmados em três execuções. Upgrade, down e reaplicação da migração preservaram a conta e descartaram recibos transitórios.
 
+- Segunda rodada web (6e9bcac..115eccc): seis tópicos resolvidos, dois parcialmente resolvidos. Pendentes para decisão no PR conforme REVIEW.md: POST normal de A05 com 401 apresenta erro genérico em vez de /login (web/app/cadastro/categoria/page.tsx:303) e entrada malformada de camisa com validity.badInput pode ser tratada como opcional vazio por A04 (web/app/cadastro/dados/page.tsx:140). Ambos de severidade baixa.
+
 ## Tentativas rejeitadas
 
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
@@ -87,4 +89,4 @@ Próxima etapa: concluir a segunda rodada de revisão cruzada.
 
 ## Workers em andamento
 
-- ctx_7c9916bbf986 · task_49077c547a7d · rodada 2 da revisão web Gemini no intervalo 6e9bcac..115eccc.
+- ctx_732cf293cb54 · task_16155f8610c0 · rodada 2 da revisão Gemini de API e banco no intervalo 6e9bcac..1e101af.

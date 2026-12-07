@@ -111,3 +111,4 @@
 2026-12-07 | correções da revisão API | rejeitada | ok (Go com PostgreSQL relatado pelo worker) | retirada do recibo não distingue sessões da mesma conta | 1 | ctx_50f38871f21a | Codex
 2026-12-07 | revisão API · teste de isolamento no logout | assumida | ok (PostgreSQL obrigatório, três execuções) | correção pequena de cobertura para logout de sessão independente | 1 | - | Codex
 2026-12-07 | correções da revisão API | aceita | ok (PostgreSQL obrigatório, concorrência e reversão, 167 testes web, build e OpenSpec) | - | 2 | ctx_3a6f93380179 | Codex
+2026-12-07 | revisão cruzada web em 6e9bcac..115eccc | revisão | ok (revisão estática, 167 testes e capturas) | seis tópicos resolvidos, dois residuais de baixa severidade para decisão no PR | 2 | ctx_7c9916bbf986 | Codex

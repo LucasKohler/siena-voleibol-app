@@ -78,3 +78,5 @@
 2026-12-07 | 7.2 isolamento do seed e saída mínima da CLI | assumida | ok (go test com PostgreSQL e default Repeatable Read) | correção pequena | 1 | - | Codex
 2026-12-07 | 7.2 seed do primeiro administrador | aceita | ok (scripts/validar.ps1 com PostgreSQL e testes adicionais da CLI) | - | 1 | ctx_4daad2103d50 | Codex
 2026-12-07 | 8.1 testes da entrada A01 | aceita | ok (Vitest na página provisória, sete falhas esperadas) | - | 1 | ctx_872685dc8b87 | Codex
+2026-12-07 | 8.2 entrada A01 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | fundo desktop, guarda do status e falha de logout | 1 | ctx_c24423462da6 | Codex
+2026-12-07 | 8.2 entrada A01 | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e conferência visual) | - | 2 | ctx_b7aa1407cc78 | Codex

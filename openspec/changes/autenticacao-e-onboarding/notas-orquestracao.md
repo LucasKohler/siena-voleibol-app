@@ -2,7 +2,7 @@
 
 Lote 4 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 8.2, implementação da entrada A01.
+Próxima tarefa: 9.1, testes do cadastro A03–A05.
 
 ## Decisões
 
@@ -47,9 +47,12 @@ Próxima tarefa: 8.2, implementação da entrada A01.
 - 8.1 aceito, encerrando o lote 3. O Vitest executou as sete asserções novas na página provisória e falhou nos destinos e controles esperados. O worker verificou lint, typecheck e os 69 casos anteriores.
 - Em 8.2, siga a referência de A01 com o escudo existente, fundo noite, tipografia e ações do design system. Compartilhe a consulta de sessão do servidor com o layout admin, mantendo a checagem de identidade e a decisão de papel atual. A01 permanece acessível a visitantes, a cookies recusados e a falha da API. A Home real `/inicio` permanece fora deste change. Confira a A01 renderizada e o design no navegador após o validador e o build.
 
+- 8.2 aceito na segunda tentativa. Validador com PostgreSQL obrigatório e 76 testes web, build Next e manifest com `start_url` igual a `/`. A comparação desktop em 1889 px confirmou fundo noite até as bordas, coluna de 390 px com 884 px de altura e posição do escudo equivalente à referência. Atleta com status diferente de ativo ou pendente mantém a opção de sair na entrada. Falha no logout mantém a tela e permite tentar de novo.
+- Contrato 9.1/9.2: `POST /api/cadastro/acesso` com `identifier`, `secondary_identifier` opcional e `password`; `GET /api/cadastro/rascunho` para consultar campos permitidos e o estágio; `POST /api/cadastro/dados` com `name`, `birth_date`, `primary_position`, `secondary_position` e `jersey_number` opcionais; `GET /api/cadastro/categorias` para ler o catálogo persistido; `POST /api/cadastro/categoria` com `category_id` para concluir. A primeira confirmação retorna 201 e o reenvio do mesmo rascunho retorna 200 com o mesmo atleta pendente. Use 409 para etapa incompleta ou colisão, com erros distinguíveis para orientar a interface, e 422 para valor inválido. Mutações exigem Origin e respostas de cadastro usam no-store.
+- Em 9.1 use a API real e PostgreSQL descartável. Cubra e-mail ou telefone, segundo identificador, política da senha na API, dados opcionais, catálogo real de quatro categorias, rascunho Google sem senha, autenticação só após a confirmação, rejeição de etapas omitidas, repetição inclusive concorrente e colisão que preserva a conta. Comprove a falha funcional sobre o roteador atual e exercite a interface contra as referências A03–A05. Reutilize o provedor OIDC simulado do par 6. Registre o formato mínimo dos corpos de resposta e como reproduzir as falhas esperadas para passagem a 9.2. O resumo e a edição de atleta pendente seguem no par 10.
+
 ## Pendências
 
-- Despachar 8.2 e verificar o contrato, o manifest e a renderização de A01.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -58,7 +61,4 @@ Próxima tarefa: 8.2, implementação da entrada A01.
 - 4.2 tentativa 1 (`ctx_8703d5d00e58`): validador completo passou com PostgreSQL, porém o perfil Argon2id divergiu do briefing, a política tratou caracteres de controle e marcas como símbolos e a normalização aceitava telefone fora do formato armazenável. Corrigir os pontos antes de integrar e depois verificar A02 no navegador.
 - 5.2 tentativa 1 (`ctx_78f56d284774`): o primeiro check de pausa termina em transação separada. Uma credencial válida concorrente pode apagar a pausa recém-criada. A limpeza também adquire bloqueios de outras chaves dentro da transação principal. Corrigir a serialização por chave e o reset em exatamente 30 minutos antes de integrar.
 - 6.2 tentativa 1 (`ctx_bbc37ad3369e`): validador com PostgreSQL e build Next passaram. O consumo do fluxo só era gravado na resposta SCS e admitia concorrência. Um primeiro acesso também podia preservar a identidade local já presente no cookie. Foi incluído um alvo de migração para um registro temporário de consumo no PostgreSQL, preservando nonce e PKCE na sessão.
-
-## Workers em andamento
-
-- 8.2 aguarda despacho na tarefa `task_2d275ce3e857`.
+- 8.2 tentativa 1 (`ctx_c24423462da6`): validador e build passaram. A comparação no navegador revelou fundo claro fora da coluna de 390 px e posicionamento vertical muito abaixo da referência no desktop. A guarda também enviava atleta recusado a `/inicio`, e a saída bloqueava o botão após erro de rede. Devolver ao worker para corrigir antes do aceite.

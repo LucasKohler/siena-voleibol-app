@@ -15,13 +15,17 @@ import (
 const (
 	caminhoDaAprovacaoDoCadastro       = "/api/admin/cadastros/{user_id}/aprovar"
 	caminhoDaReclassificacaoDoCadastro = "/api/admin/cadastros/{user_id}/categoria"
+	caminhoDaRecusaDoCadastro          = "/api/admin/cadastros/{user_id}/recusar"
+	caminhoDaLiberacaoDoCadastro       = "/api/admin/cadastros/{user_id}/liberar"
 )
 
-// pedidoDeDecisao é o corpo comum das duas decisões. A aprovação usa só a
-// revisão; a reclassificação acrescenta a categoria escolhida no catálogo.
+// pedidoDeDecisao é o corpo comum das decisões. A aprovação usa só a revisão;
+// a reclassificação e a liberação acrescentam a categoria escolhida no
+// catálogo e a recusa acrescenta o motivo opcional.
 type pedidoDeDecisao struct {
 	CategoriaID string `json:"category_id"`
 	Revisao     int    `json:"revision"`
+	Motivo      string `json:"reason"`
 }
 
 // aprovarCadastro aplica a transição pending_approval -> active mantendo a
@@ -41,6 +45,24 @@ func aprovarCadastro(servico *cadastro.Servico) http.Handler {
 func reclassificarCadastro(servico *cadastro.Servico) http.Handler {
 	return decidirCadastro(func(ctx context.Context, adminID string, adminVersao int, usuarioID string, pedido pedidoDeDecisao) (cadastro.DecisaoDoCadastro, error) {
 		return servico.Reclassificar(ctx, adminID, adminVersao, usuarioID, pedido.CategoriaID, pedido.Revisao)
+	})
+}
+
+// recusarCadastro move a pendência para rejected com o motivo opcional. A
+// decisão preserva a ficha e a senha, revoga as sessões anteriores na mesma
+// transação e mantém a conta bloqueada até uma liberação explícita.
+func recusarCadastro(servico *cadastro.Servico) http.Handler {
+	return decidirCadastro(func(ctx context.Context, adminID string, adminVersao int, usuarioID string, pedido pedidoDeDecisao) (cadastro.DecisaoDoCadastro, error) {
+		return servico.Recusar(ctx, adminID, adminVersao, usuarioID, pedido.Revisao, pedido.Motivo)
+	})
+}
+
+// liberarCadastro aprova uma conta recusada na categoria confirmada pelo
+// admin. A conta passa a ativa, a ficha ganha a categoria revisada e o titular
+// entra em uma sessão nova.
+func liberarCadastro(servico *cadastro.Servico) http.Handler {
+	return decidirCadastro(func(ctx context.Context, adminID string, adminVersao int, usuarioID string, pedido pedidoDeDecisao) (cadastro.DecisaoDoCadastro, error) {
+		return servico.Liberar(ctx, adminID, adminVersao, usuarioID, pedido.CategoriaID, pedido.Revisao)
 	})
 }
 

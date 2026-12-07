@@ -65,7 +65,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 13. Recusa e liberação
 
 - [x] 13.1 [opencode] **ALVOS** testes administrativos e de autenticação em `api/internal/` e `web/test/`. **REF** `gestao-de-cadastros` → Recusa e liberação de conta, D2 e D5. Cobrir motivo opcional, sessão revogada, bloqueio por senha e Google, tentativa de recadastro e retorno após liberação por `admin`. **VALIDADOR** comprovar a falha no bloqueio e na liberação ainda ausentes.
-- [ ] 13.2 [opencode] **ALVOS** persistência de cadastros, módulo de autenticação, `api/internal/httpapi/`, `web/app/login/` e `web/app/admin/cadastros/`. **REF** testes 13.1 e D5. Implementar recusa e liberação, orientação ao titular e área para localizar a conta recusada. **VALIDADOR** testes 13.1 verdes e a conta liberada entra em sessão nova.
+- [x] 13.2 [opencode] **ALVOS** persistência de cadastros, módulo de autenticação, `api/internal/httpapi/`, `web/app/login/` e `web/app/admin/cadastros/`. **REF** testes 13.1 e D5. Implementar recusa e liberação, orientação ao titular e área para localizar a conta recusada. **VALIDADOR** testes 13.1 verdes e a conta liberada entra em sessão nova.
 
 ## 14. Recuperação assistida A20
 

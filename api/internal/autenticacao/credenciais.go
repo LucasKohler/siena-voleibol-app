@@ -89,11 +89,13 @@ func normalizarTelefone(valor string) string {
 }
 
 // ResultadoDeEntrada reúne a decisão do login: a conta autenticada, a falha
-// genérica ou a espera da pausa de D3. Espera maior que zero responde 429 com
-// Retry-After e nunca emite sessão.
+// genérica, a conta recusada ou a espera da pausa de D3. Espera maior que zero
+// responde 429 com Retry-After e nunca emite sessão; Recusada responde 403 com
+// a orientação específica e também não emite sessão.
 type ResultadoDeEntrada struct {
 	Estado      Estado
 	Autenticado bool
+	Recusada    bool
 	Espera      time.Duration
 }
 
@@ -194,12 +196,13 @@ WHERE email = $1 OR phone = $1`, normalizado).Scan(
 
 	if encontrada && credenciaisValidas {
 		// Conta recusada nunca recebe sessão. A orientação específica para a
-		// recusa chega em 13.2; o limite não é zerado pelo acesso barrado.
+		// recusa volta ao chamador; o acesso barrado não zera o limite de
+		// tentativas.
 		if estado.Status == "rejected" {
 			if err := tx.Commit(ctx); err != nil {
 				return ResultadoDeEntrada{}, fmt.Errorf("confirmar a recusa do login: %w", err)
 			}
-			return ResultadoDeEntrada{}, nil
+			return ResultadoDeEntrada{Recusada: true}, nil
 		}
 
 		// O reset do limite e a confirmação da transação acontecem antes de

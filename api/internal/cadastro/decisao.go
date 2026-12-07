@@ -10,12 +10,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Ações registradas na trilha de auditoria de B02. A recusa e a liberação do
-// par 13 acrescentam as suas próprias.
+// Ações registradas na trilha de auditoria de B02.
 const (
 	AcaoAprovar       = "approve"
 	AcaoReclassificar = "reclassify"
-	StatusAtivo       = "active"
+	AcaoRecusar       = "reject"
+	AcaoLiberar       = "release"
+
+	StatusAtivo    = "active"
+	StatusRecusado = "rejected"
 )
 
 var (
@@ -34,9 +37,8 @@ var (
 	ErrAdminSemPermissao = errors.New("administrador sem permissão ativa")
 )
 
-// DecisaoDoCadastro é o retorno de aprovar e de reclassificar: o estado e a
-// categoria resultantes da decisão, com a revisão nova que a próxima decisão
-// precisa confirmar.
+// DecisaoDoCadastro é o retorno das decisões de B02: o estado e a categoria
+// resultantes, com a revisão nova que a próxima decisão precisa confirmar.
 type DecisaoDoCadastro struct {
 	UsuarioID     string `json:"user_id"`
 	Status        string `json:"status"`
@@ -51,7 +53,7 @@ type DecisaoDoCadastro struct {
 // pendente. A decisão revalida o admin e confere status e revisão do alvo
 // dentro da transação que grava.
 func (s *Servico) Aprovar(ctx context.Context, adminID string, adminVersao int, usuarioID string, revisao int) (DecisaoDoCadastro, error) {
-	return s.decidir(ctx, adminID, adminVersao, usuarioID, "", revisao, AcaoAprovar)
+	return s.decidir(ctx, adminID, adminVersao, usuarioID, "", "", revisao, AcaoAprovar)
 }
 
 // Reclassificar troca a categoria da ficha por uma do catálogo e mantém a
@@ -59,10 +61,32 @@ func (s *Servico) Aprovar(ctx context.Context, adminID string, adminVersao int, 
 // sessões emitidas antes da decisão. A decisão revalida o admin e confere
 // status e revisão do alvo dentro da transação que grava.
 func (s *Servico) Reclassificar(ctx context.Context, adminID string, adminVersao int, usuarioID, categoriaID string, revisao int) (DecisaoDoCadastro, error) {
-	return s.decidir(ctx, adminID, adminVersao, usuarioID, strings.TrimSpace(categoriaID), revisao, AcaoReclassificar)
+	return s.decidir(ctx, adminID, adminVersao, usuarioID, strings.TrimSpace(categoriaID), "", revisao, AcaoReclassificar)
 }
 
-func (s *Servico) decidir(ctx context.Context, adminID string, adminVersao int, usuarioID, categoriaID string, revisao int, acao string) (DecisaoDoCadastro, error) {
+// Recusar move a conta pendente para "rejected" com o motivo opcional. A
+// versão de sessão avança na mesma transação, revogando imediatamente as
+// sessões emitidas antes da decisão, e a ficha e a senha são preservadas. A
+// conta fica bloqueada até uma liberação explícita do admin.
+func (s *Servico) Recusar(ctx context.Context, adminID string, adminVersao int, usuarioID string, revisao int, motivo string) (DecisaoDoCadastro, error) {
+	return s.decidir(ctx, adminID, adminVersao, usuarioID, "", strings.TrimSpace(motivo), revisao, AcaoRecusar)
+}
+
+// Liberar aprova uma conta recusada na categoria confirmada pelo admin. A
+// conta passa a "active", a versão de sessão avança (o titular entra em uma
+// sessão nova) e a ficha ganha a categoria revisada. A decisão revalida o
+// admin e confere status e revisão do alvo dentro da transação que grava.
+func (s *Servico) Liberar(ctx context.Context, adminID string, adminVersao int, usuarioID, categoriaID string, revisao int) (DecisaoDoCadastro, error) {
+	return s.decidir(ctx, adminID, adminVersao, usuarioID, strings.TrimSpace(categoriaID), "", revisao, AcaoLiberar)
+}
+
+// decidir aplica uma decisão de B02 na mesma ordem de bloqueios: o admin é
+// revalidado, o alvo (somente conta de atleta) é bloqueado, o status exigido
+// pela ação é conferido antes da revisão e a ficha é travada antes de qualquer
+// gravação. Cada ação define o estado novo, a revogação de sessões e se a
+// categoria da ficha muda; a linha de auditoria e a mudança compartilham a
+// transação.
+func (s *Servico) decidir(ctx context.Context, adminID string, adminVersao int, usuarioID, categoriaID, motivo string, revisao int, acao string) (DecisaoDoCadastro, error) {
 	adminID = strings.TrimSpace(adminID)
 	usuarioID = strings.TrimSpace(usuarioID)
 	if adminID == "" || adminVersao <= 0 {
@@ -86,6 +110,14 @@ func (s *Servico) decidir(ctx context.Context, adminID string, adminVersao int, 
 	if revisao <= 0 {
 		return DecisaoDoCadastro{}, ErrDadosInvalidos
 	}
+
+	// A recusa só decide sobre pendências e a liberação só sobre contas
+	// recusadas; a aprovação e a reclassificação só sobre pendências.
+	statusExigido := StatusPendente
+	if acao == AcaoLiberar {
+		statusExigido = StatusRecusado
+	}
+	mudaCategoria := acao == AcaoReclassificar || acao == AcaoLiberar
 
 	// Read Committed explícito: depois de esperar o bloqueio da conta, a
 	// leitura precisa enxergar o commit da decisão concorrente.
@@ -121,7 +153,7 @@ FOR SHARE`, adminID).Scan(&papelDoAdmin, &statusDoAdmin, &versaoAtualDoAdmin)
 	if papelDoAdmin != "admin" || statusDoAdmin != "active" {
 		return DecisaoDoCadastro{}, ErrAdminSemPermissao
 	}
-	if acao == AcaoReclassificar && categoriaID == "" {
+	if mudaCategoria && categoriaID == "" {
 		return DecisaoDoCadastro{}, ErrCategoriaInvalida
 	}
 
@@ -142,9 +174,10 @@ FOR UPDATE`, usuarioID).Scan(&status, &revisaoAtual)
 	if err != nil {
 		return DecisaoDoCadastro{}, fmt.Errorf("consultar a conta da decisão: %w", err)
 	}
-	// O estado final vem antes da revisão: uma conta já aprovada ou recusada
-	// responde review_closed mesmo que a revisão também tenha avançado.
-	if status != StatusPendente {
+	// O estado exigido pela ação vem antes da revisão: uma conta já aprovada,
+	// recusada ou pendente responde review_closed mesmo que a revisão também
+	// tenha avançado.
+	if status != statusExigido {
 		return DecisaoDoCadastro{}, ErrAnaliseEncerrada
 	}
 	if revisaoAtual != revisao {
@@ -165,7 +198,7 @@ FOR UPDATE`, usuarioID).Scan(&categoriaAtual)
 	}
 
 	novaCategoria := categoriaAtual
-	if acao == AcaoReclassificar {
+	if mudaCategoria {
 		var categoriaExiste bool
 		if err := tx.QueryRow(ctx, `
 SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)`, categoriaID).Scan(&categoriaExiste); err != nil {
@@ -184,17 +217,35 @@ WHERE user_id = $1::uuid`, usuarioID, categoriaID); err != nil {
 		novaCategoria = categoriaID
 	}
 
-	// A aprovação mantém a versão de sessão e ganha acesso sem novo login. A
-	// reclassificação mantém a conta pendente e incrementa a versão, o que
-	// invalida imediatamente as sessões emitidas antes da decisão.
-	if acao == AcaoAprovar {
+	// A aprovação mantém a versão de sessão e ganha acesso sem novo login. As
+	// demais decisões incrementam a versão na mesma transação: a recusa e a
+	// liberação invalidam imediatamente as sessões emitidas antes da decisão
+	// e a reclassificação mantém a conta pendente.
+	switch acao {
+	case AcaoAprovar:
 		if _, err := tx.Exec(ctx, `
 UPDATE users
 SET status = $2, revision = revision + 1, updated_at = now()
 WHERE id = $1::uuid`, usuarioID, StatusAtivo); err != nil {
 			return DecisaoDoCadastro{}, fmt.Errorf("aprovar a conta do cadastro: %w", err)
 		}
-	} else {
+	case AcaoRecusar:
+		if _, err := tx.Exec(ctx, `
+UPDATE users
+SET status = $2, rejection_reason = NULLIF($3, ''),
+    revision = revision + 1, session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, usuarioID, StatusRecusado, motivo); err != nil {
+			return DecisaoDoCadastro{}, fmt.Errorf("recusar a conta do cadastro: %w", err)
+		}
+	case AcaoLiberar:
+		if _, err := tx.Exec(ctx, `
+UPDATE users
+SET status = $2, revision = revision + 1,
+    session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, usuarioID, StatusAtivo); err != nil {
+			return DecisaoDoCadastro{}, fmt.Errorf("liberar a conta do cadastro: %w", err)
+		}
+	default:
 		if _, err := tx.Exec(ctx, `
 UPDATE users
 SET revision = revision + 1, session_version = session_version + 1, updated_at = now()

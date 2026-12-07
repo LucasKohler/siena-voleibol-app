@@ -46,8 +46,10 @@ const (
 	limpezaDosFluxosGoogle = 50
 
 	// Destinos decididos em D1. A Home recebe a conta vinculada até 15.2 e o
-	// primeiro acesso segue para A04 com o rascunho em andamento.
+	// primeiro acesso segue para A04 com o rascunho em andamento. A conta
+	// recusada volta ao login com a orientação própria da recusa.
 	caminhoLoginComErroGoogle  = "/login?erro=google"
+	caminhoLoginContaRecusada  = "/login?erro=recusado"
 	caminhoInicioGoogle        = "/"
 	caminhoCadastroDadosGoogle = "/cadastro/dados"
 )
@@ -315,10 +317,10 @@ WHERE google_sub = $1`, idToken.Subject).Scan(
 	)
 	switch {
 	case err == nil:
-		// Conta recusada nunca recebe sessão; a orientação específica de
-		// liberação chega em 13.2.
+		// Conta recusada nunca recebe sessão; o retorno volta ao login com a
+		// orientação de procurar a administração, sem alterar o vínculo.
 		if estado.Status == "rejected" {
-			return resultadoErroGoogle(), nil
+			return resultadoContaRecusadaGoogle(), nil
 		}
 		// Sub vinculado só promove depois da verificação, substituindo a
 		// identidade da sessão e limpando um rascunho anterior.
@@ -457,6 +459,13 @@ WHERE state_hash IN (
 // login sem detalhes e sem sessão autenticada.
 func resultadoErroGoogle() ResultadoGoogle {
 	return ResultadoGoogle{Destino: caminhoLoginComErroGoogle}
+}
+
+// resultadoContaRecusadaGoogle separa a conta recusada da falha genérica do
+// provedor: o login apresenta a orientação de procurar a administração, sem
+// sessão autenticada e sem alterar o vínculo da identidade.
+func resultadoContaRecusadaGoogle() ResultadoGoogle {
+	return ResultadoGoogle{Destino: caminhoLoginContaRecusada}
 }
 
 // segredoDoFluxoGoogle gera um valor aleatório de 32 bytes em base64url, usado

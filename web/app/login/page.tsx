@@ -23,6 +23,19 @@ const mensagemDeIndisponibilidade = 'Não foi possível entrar agora. Tente nova
 const mensagemDeSucesso = 'Entrada confirmada.';
 const mensagemErroGoogle =
   'Não foi possível entrar com o Google. Volte ao login e tente novamente.';
+const mensagemContaRecusada =
+  'Sua conta foi recusada. Procure a administração do clube para revisar a situação.';
+
+function motivoDoRetorno(parametros: URLSearchParams): 'google' | 'recusado' | null {
+  const erro = parametros.get('erro');
+  if (erro === 'recusado') {
+    return 'recusado';
+  }
+  if (erro === 'google') {
+    return 'google';
+  }
+  return null;
+}
 
 export default function PaginaLogin() {
   return (
@@ -35,8 +48,8 @@ export default function PaginaLogin() {
 function TelaDeLogin() {
   const router = useRouter();
   const parametros = useSearchParams();
-  const [erroDoGoogle, setErroDoGoogle] = useState(
-    () => parametros.get('erro') === 'google',
+  const [erroDoRetorno, setErroDoRetorno] = useState<'google' | 'recusado' | null>(
+    () => motivoDoRetorno(parametros),
   );
   const [identificador, setIdentificador] = useState('');
   const [senha, setSenha] = useState('');
@@ -55,7 +68,7 @@ function TelaDeLogin() {
     setSucesso(null);
     // O alerta do retorno Google pertence à tentativa anterior; a submissão
     // local não deve exibir erro junto de um sucesso.
-    setErroDoGoogle(false);
+    setErroDoRetorno(null);
     setEnviando(true);
 
     try {
@@ -67,6 +80,20 @@ function TelaDeLogin() {
 
       if (resposta.status === 401) {
         setErro(mensagemGenerica);
+        return;
+      }
+      if (resposta.status === 403) {
+        // A API distingue a conta recusada da falha genérica: credenciais
+        // válidas de uma conta recusada não emitem sessão e pedem contato com
+        // a administração do clube.
+        const corpo = (await resposta.json().catch(() => null)) as {
+          error?: { code?: string };
+        } | null;
+        setErro(
+          corpo?.error?.code === 'account_rejected'
+            ? mensagemContaRecusada
+            : mensagemDeIndisponibilidade,
+        );
         return;
       }
       if (resposta.status === 429) {
@@ -189,12 +216,15 @@ function TelaDeLogin() {
           </div>
         </div>
 
-        {erro || erroDoGoogle ? (
+        {erro || erroDoRetorno ? (
           <p
             role="alert"
             className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
           >
-            {erro ?? mensagemErroGoogle}
+            {erro ??
+              (erroDoRetorno === 'recusado'
+                ? mensagemContaRecusada
+                : mensagemErroGoogle)}
           </p>
         ) : null}
 

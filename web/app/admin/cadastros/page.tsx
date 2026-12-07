@@ -16,9 +16,11 @@ import { Icone } from '@/components/ui/icone';
 // continua sendo a autoridade: 401 volta ao login, 403 apresenta o bloqueio
 // sem dados e a fila só mostra pendências. As decisões de revisão confirmam a
 // revisão exibida na ficha e, em conflito, pedem a atualização antes de uma
-// nova tentativa. A recusa entra no par 13.
+// nova tentativa. A área de gestão de contas recusadas usa o mesmo caminho
+// com ?status=rejected e permite liberar a conta na categoria confirmada.
 
 const FILTRO_DA_FILA = 'pending_approval';
+const FILTRO_DOS_RECUSADOS = 'rejected';
 
 type CadastroDaFila = {
   user_id: string;
@@ -32,6 +34,7 @@ type CadastroDaFila = {
   status: string;
   revision: number;
   submitted_at: string;
+  rejection_reason?: string | null;
 };
 
 type RespostaDaFila = {
@@ -52,7 +55,9 @@ type RespostaDoCatalogo = {
   categories?: Categoria[];
 };
 
-type AcaoDeRevisao = 'aprovar' | 'alterar' | 'recusar';
+type AcaoDeRevisao = 'aprovar' | 'alterar' | 'recusar' | 'liberar';
+
+type Aba = 'pendentes' | 'recusadas';
 
 type Tela = 'carregando' | 'fila' | 'restrito' | 'sessao' | 'erro';
 
@@ -67,6 +72,7 @@ const TITULOS_DA_ACAO: Record<AcaoDeRevisao, string> = {
   aprovar: 'Aprovar cadastro',
   alterar: 'Alterar categoria',
   recusar: 'Recusar cadastro',
+  liberar: 'Liberar conta',
 };
 
 function iniciais(nome: string): string {
@@ -134,7 +140,12 @@ function resumoDoAtleta(cadastro: CadastroDaFila): string {
 export default function PaginaAdminCadastros() {
   const router = useRouter();
   const [tela, setTela] = useState<Tela>('carregando');
+  const [aba, setAba] = useState<Aba>('pendentes');
   const [cadastros, setCadastros] = useState<CadastroDaFila[]>([]);
+  const [recusados, setRecusados] = useState<CadastroDaFila[]>([]);
+  const [recarregandoRecusados, setRecarregandoRecusados] = useState(false);
+  const [erroDosRecusados, setErroDosRecusados] = useState<string | null>(null);
+  const [tentativaDosRecusados, setTentativaDosRecusados] = useState(0);
   const [acao, setAcao] = useState<{
     tipo: AcaoDeRevisao;
     cadastro: CadastroDaFila;
@@ -145,6 +156,7 @@ export default function PaginaAdminCadastros() {
   const [erroDoCatalogo, setErroDoCatalogo] = useState<string | null>(null);
   const [tentativaDoCatalogo, setTentativaDoCatalogo] = useState(0);
   const [categoriaEscolhida, setCategoriaEscolhida] = useState('');
+  const [motivoDaRecusa, setMotivoDaRecusa] = useState('');
   const [decidindo, setDecidindo] = useState(false);
   const [erroDaDecisao, setErroDaDecisao] = useState<string | null>(null);
   const [conflitoDaFicha, setConflitoDaFicha] = useState<string | null>(null);
@@ -223,10 +235,86 @@ export default function PaginaAdminCadastros() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tentativa]);
 
-  // A alteração de categoria lê o catálogo real, a mesma fonte de A05. A
-  // consulta só acontece enquanto a revisão de alteração está aberta.
+  // A área de contas recusadas usa o mesmo caminho da fila com o filtro
+  // "rejected". A consulta só acontece na aba correspondente e é refeita
+  // depois de uma liberação confirmada. As respostas de sessão e permissão
+  // seguem a mesma autoridade da fila de pendências.
   useEffect(() => {
-    if (acao?.tipo !== 'alterar') {
+    if (aba !== 'recusadas') {
+      return;
+    }
+
+    let ativo = true;
+
+    async function carregarRecusados() {
+      try {
+        const resposta = await fetch(
+          `/api/admin/cadastros?status=${FILTRO_DOS_RECUSADOS}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          },
+        );
+        if (!ativo) {
+          return;
+        }
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (!resposta.ok) {
+          setErroDosRecusados(
+            'Não foi possível carregar as contas recusadas.',
+          );
+          return;
+        }
+
+        const dados = (await resposta.json().catch(() => null)) as
+          | RespostaDaFila
+          | null;
+        if (!ativo) {
+          return;
+        }
+        if (dados === null || !Array.isArray(dados.registrations)) {
+          setErroDosRecusados(
+            'Não foi possível carregar as contas recusadas.',
+          );
+          return;
+        }
+        setRecusados(dados.registrations);
+        setErroDosRecusados(null);
+      } catch {
+        if (ativo) {
+          setErroDosRecusados(
+            'Não foi possível carregar as contas recusadas.',
+          );
+        }
+      } finally {
+        if (ativo) {
+          setRecarregandoRecusados(false);
+        }
+      }
+    }
+
+    void carregarRecusados();
+    return () => {
+      ativo = false;
+    };
+    // A releitura acontece ao abrir a aba, pelo botão de nova tentativa e
+    // depois de cada liberação confirmada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba, tentativaDosRecusados]);
+
+  // A alteração de categoria e a liberação de conta leem o catálogo real, a
+  // mesma fonte de A05. A consulta só acontece enquanto a revisão
+  // correspondente está aberta.
+  useEffect(() => {
+    if (acao?.tipo !== 'alterar' && acao?.tipo !== 'liberar') {
       return;
     }
 
@@ -288,14 +376,29 @@ export default function PaginaAdminCadastros() {
     setConflitoDaFicha(null);
     setFichaDesatualizada(false);
     setErroDoCatalogo(null);
-    setCarregandoCategorias(tipo === 'alterar');
+    setCarregandoCategorias(tipo === 'alterar' || tipo === 'liberar');
     setCategorias([]);
     setCategoriaEscolhida(cadastro.category_id);
+    setMotivoDaRecusa('');
     setAcao({ tipo, cadastro });
   }
 
   function fecharRevisao() {
     setAcao(null);
+  }
+
+  function trocarAba(nova: Aba) {
+    if (nova === aba) {
+      return;
+    }
+    setAba(nova);
+    setAcao(null);
+    setConflitoDaFicha(null);
+    setErroDaDecisao(null);
+    if (nova === 'recusadas') {
+      setRecarregandoRecusados(recusados.length === 0);
+      setErroDosRecusados(null);
+    }
   }
 
   // Depois de um conflito a ficha é relida antes de uma nova decisão: nenhuma
@@ -307,6 +410,10 @@ export default function PaginaAdminCadastros() {
     setErroDaDecisao(null);
     setRecarregando(true);
     setTentativa((valor) => valor + 1);
+    if (aba === 'recusadas') {
+      setRecarregandoRecusados(true);
+      setTentativaDosRecusados((valor) => valor + 1);
+    }
   }
 
   function tentarCarregarCategorias() {
@@ -315,17 +422,20 @@ export default function PaginaAdminCadastros() {
     setTentativaDoCatalogo((valor) => valor + 1);
   }
 
+  function tentarNovamenteRecusados() {
+    setErroDosRecusados(null);
+    setRecarregandoRecusados(true);
+    setTentativaDosRecusados((valor) => valor + 1);
+  }
+
   async function confirmarDecisao() {
-    if (
-      acao === null ||
-      decidindo ||
-      recarregando ||
-      fichaDesatualizada ||
-      acao.tipo === 'recusar'
-    ) {
+    if (acao === null || decidindo || recarregando || fichaDesatualizada) {
       return;
     }
-    if (acao.tipo === 'alterar' && !categoriaValida) {
+    if (
+      (acao.tipo === 'alterar' || acao.tipo === 'liberar') &&
+      !categoriaValida
+    ) {
       return;
     }
 
@@ -334,30 +444,44 @@ export default function PaginaAdminCadastros() {
     setErroDaDecisao(null);
     setConflitoDaFicha(null);
 
+    // A recusa envia o motivo só quando há texto; a liberação confirma a
+    // categoria escolhida no catálogo. As duas mantêm a revisão exibida na
+    // ficha como precondição.
+    const corpoDoPedido =
+      tipo === 'recusar'
+        ? {
+            revision: cadastro.revision,
+            ...(motivoDaRecusa.trim() === ''
+              ? {}
+              : { reason: motivoDaRecusa.trim() }),
+          }
+        : tipo === 'aprovar'
+          ? { revision: cadastro.revision }
+          : { category_id: categoriaEscolhida, revision: cadastro.revision };
+    const caminho =
+      tipo === 'aprovar'
+        ? 'aprovar'
+        : tipo === 'alterar'
+          ? 'categoria'
+          : tipo === 'recusar'
+            ? 'recusar'
+            : 'liberar';
+
     try {
-      const resposta =
-        tipo === 'aprovar'
-          ? await fetch(`/api/admin/cadastros/${cadastro.user_id}/aprovar`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ revision: cadastro.revision }),
-              cache: 'no-store',
-              credentials: 'same-origin',
-            })
-          : await fetch(`/api/admin/cadastros/${cadastro.user_id}/categoria`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                category_id: categoriaEscolhida,
-                revision: cadastro.revision,
-              }),
-              cache: 'no-store',
-              credentials: 'same-origin',
-            });
+      const resposta = await fetch(
+        `/api/admin/cadastros/${cadastro.user_id}/${caminho}`,
+        {
+          method: tipo === 'alterar' ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(corpoDoPedido),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+      );
 
       if (resposta.ok) {
         // A resposta da decisão já atualiza o cartão localmente; a releitura
-        // da fila em seguida confirma o estado autoritativo da API.
+        // da lista em seguida confirma o estado autoritativo da API.
         const resultado = (await resposta.json().catch(() => null)) as
           | {
               status?: string;
@@ -367,8 +491,15 @@ export default function PaginaAdminCadastros() {
             }
           | null;
 
-        if (tipo === 'aprovar') {
+        if (tipo === 'aprovar' || tipo === 'recusar') {
           setCadastros((atuais) =>
+            atuais.filter((item) => item.user_id !== cadastro.user_id),
+          );
+          if (tipo === 'recusar') {
+            setMotivoDaRecusa('');
+          }
+        } else if (tipo === 'liberar') {
+          setRecusados((atuais) =>
             atuais.filter((item) => item.user_id !== cadastro.user_id),
           );
         } else {
@@ -402,7 +533,12 @@ export default function PaginaAdminCadastros() {
         setFichaDesatualizada(false);
         setErroDaDecisao(null);
         setAcao(null);
-        setTentativa((valor) => valor + 1);
+        if (tipo === 'liberar') {
+          setRecarregandoRecusados(true);
+          setTentativaDosRecusados((valor) => valor + 1);
+        } else {
+          setTentativa((valor) => valor + 1);
+        }
         return;
       }
 
@@ -525,6 +661,39 @@ export default function PaginaAdminCadastros() {
 
       {tela === 'fila' && (
         <>
+          <div
+            role="group"
+            aria-label="Filtros da fila"
+            className="grid grid-cols-2 gap-space-2"
+          >
+            <button
+              type="button"
+              aria-pressed={aba === 'pendentes'}
+              onClick={() => trocarAba('pendentes')}
+              className={`siena-press min-h-[44px] rounded-DEFAULT border px-space-3 font-label text-label-lg ${
+                aba === 'pendentes'
+                  ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
+                  : 'border-outline bg-surface-container text-on-surface'
+              }`}
+            >
+              Pendentes
+            </button>
+            <button
+              type="button"
+              aria-pressed={aba === 'recusadas'}
+              onClick={() => trocarAba('recusadas')}
+              className={`siena-press min-h-[44px] rounded-DEFAULT border px-space-3 font-label text-label-lg ${
+                aba === 'recusadas'
+                  ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
+                  : 'border-outline bg-surface-container text-on-surface'
+              }`}
+            >
+              Contas recusadas
+            </button>
+          </div>
+
+          {aba === 'pendentes' && (
+            <>
           <h2
             id="pending-title"
             className="font-title text-title-lg text-on-surface tabular-nums"
@@ -645,6 +814,148 @@ export default function PaginaAdminCadastros() {
               ))}
             </div>
           )}
+            </>
+          )}
+
+          {aba === 'recusadas' && (
+            <>
+          <h2
+            id="rejected-title"
+            className="font-title text-title-lg text-on-surface tabular-nums"
+          >
+            {recusados.length === 0
+              ? 'Nenhuma conta recusada'
+              : recusados.length === 1
+                ? '1 conta recusada'
+                : `${recusados.length} contas recusadas`}
+          </h2>
+
+          {recarregandoRecusados && (
+            <p
+              role="status"
+              className="font-body text-body-lg text-on-surface-variant"
+            >
+              Carregando as contas recusadas…
+            </p>
+          )}
+
+          {fichaDesatualizada && acao === null && !recarregandoRecusados && (
+            <Card className="flex flex-col gap-space-3">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                A ficha da conta mudou desde a abertura. Atualize a ficha antes
+                de decidir de novo.
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                onClick={atualizarFicha}
+                className="rounded"
+              >
+                Atualizar ficha
+              </Botao>
+            </Card>
+          )}
+
+          {erroDosRecusados !== null && (
+            <Card className="flex flex-col gap-space-3">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDosRecusados}
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                onClick={tentarNovamenteRecusados}
+                className="rounded"
+              >
+                Tentar novamente
+              </Botao>
+            </Card>
+          )}
+
+          {recusados.length === 0 ? (
+            <Card className="flex flex-col items-center gap-space-3 text-center">
+              <div className="w-14 h-14 rounded-full bg-sucesso-suave flex items-center justify-center">
+                <Icone nome="check" className="text-[26px] text-sucesso" />
+              </div>
+              <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                Nenhuma conta recusada. Contas recusadas aparecem aqui para a
+                liberação do acesso.
+              </p>
+            </Card>
+          ) : (
+            <div
+              className="flex flex-col gap-space-3"
+              aria-labelledby="rejected-title"
+            >
+              {recusados.map((cadastro) => (
+                <article
+                  key={cadastro.user_id}
+                  className="siena-fade-slide rounded-lg bg-surface-container border border-outline p-space-4 flex flex-col gap-space-3"
+                >
+                  <div className="flex items-center justify-between gap-space-3">
+                    <div className="flex items-center gap-space-3 min-w-0">
+                      <div
+                        aria-hidden="true"
+                        className={`w-12 h-12 rounded-full flex items-center justify-center font-label text-label-lg shrink-0 ${corDoAvatar(cadastro.name)}`}
+                      >
+                        {iniciais(cadastro.name)}
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-title text-[16px] text-on-surface truncate">
+                          {cadastro.name}
+                        </span>
+                        <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                          {resumoDoAtleta(cadastro)}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="font-body text-[12px] text-on-surface-variant shrink-0">
+                      {tempoDesdeEnvio(cadastro.submitted_at)}
+                    </span>
+                  </div>
+
+                  <div className="rounded-DEFAULT bg-surface-container-low px-space-3 py-space-2 flex flex-col gap-space-1">
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      Categoria:{' '}
+                      <strong className="text-on-surface">
+                        {cadastro.category_name}
+                      </strong>
+                    </span>
+                    {cadastro.rejection_reason ? (
+                      <span className="font-body text-body-sm text-on-surface-variant">
+                        Motivo:{' '}
+                        <strong className="text-on-surface">
+                          {cadastro.rejection_reason}
+                        </strong>
+                      </span>
+                    ) : (
+                      <span className="font-body text-body-sm text-on-surface-variant">
+                        Recusada sem motivo informado.
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={recarregandoRecusados || fichaDesatualizada}
+                    onClick={() => abrirRevisao('liberar', cadastro)}
+                    className="siena-press min-h-[44px] rounded-DEFAULT bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <Icone nome="lock_open" className="text-[18px]" />
+                    Liberar
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+            </>
+          )}
         </>
       )}
 
@@ -732,11 +1043,12 @@ export default function PaginaAdminCadastros() {
               </>
             )}
 
-            {acao.tipo === 'alterar' && (
+            {(acao.tipo === 'alterar' || acao.tipo === 'liberar') && (
               <>
                 <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-                  A conta continua pendente e as sessões anteriores deixam de
-                  autorizar chamadas protegidas.
+                  {acao.tipo === 'alterar'
+                    ? 'A conta continua pendente e as sessões anteriores deixam de autorizar chamadas protegidas.'
+                    : 'A conta passa a ativa na categoria confirmada e as sessões anteriores são revogadas. O titular entra em uma nova sessão.'}
                 </p>
                 {carregandoCategorias && (
                   <p
@@ -818,7 +1130,9 @@ export default function PaginaAdminCadastros() {
                   }
                   className="w-full rounded"
                 >
-                  Confirmar alteração
+                  {acao.tipo === 'liberar'
+                    ? 'Confirmar liberação'
+                    : 'Confirmar alteração'}
                 </Botao>
                 {(fichaDesatualizada || conflitoDaFicha !== null) && (
                   <Botao
@@ -844,12 +1158,70 @@ export default function PaginaAdminCadastros() {
             {acao.tipo === 'recusar' && (
               <>
                 <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-                  A recusa e a liberação de conta serão habilitadas com as
-                  decisões de revisão do par 13. Nenhuma solicitação é alterada
-                  nesta etapa.
+                  A conta fica bloqueada e sai da fila de pendências. O titular
+                  só volta a entrar depois de uma liberação explícita da
+                  administração.
                 </p>
+                <div className="flex flex-col gap-space-2">
+                  <label
+                    htmlFor="motivo-da-recusa"
+                    className="font-label text-label-lg text-on-surface"
+                  >
+                    Motivo (opcional)
+                  </label>
+                  <textarea
+                    id="motivo-da-recusa"
+                    value={motivoDaRecusa}
+                    onChange={(evento) =>
+                      setMotivoDaRecusa(evento.target.value)
+                    }
+                    rows={3}
+                    className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+                  />
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    O motivo aparece na área de contas recusadas; deixe em
+                    branco quando não houver justificativa.
+                  </span>
+                </div>
+                {conflitoDaFicha !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {conflitoDaFicha}
+                  </p>
+                ) : (
+                  erroDaDecisao !== null && (
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDaDecisao}
+                    </p>
+                  )
+                )}
                 <Botao
-                  variante="secundario"
+                  variante="primario"
+                  type="button"
+                  onClick={confirmarDecisao}
+                  carregando={decidindo}
+                  disabled={fichaDesatualizada || conflitoDaFicha !== null}
+                  className="w-full rounded"
+                >
+                  Confirmar recusa
+                </Botao>
+                {(fichaDesatualizada || conflitoDaFicha !== null) && (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={atualizarFicha}
+                    className="w-full rounded"
+                  >
+                    Atualizar ficha
+                  </Botao>
+                )}
+                <Botao
+                  variante="fantasma"
                   type="button"
                   onClick={fecharRevisao}
                   className="w-full rounded"

@@ -42,6 +42,13 @@ func entrarPorSenha(sessoes *autenticacao.Sessoes) http.Handler {
 			EscreverErro(w, http.StatusTooManyRequests, "too_many_attempts", "muitas tentativas. Aguarde para tentar novamente")
 			return
 		}
+		// Credenciais válidas de uma conta recusada não emitem sessão: a
+		// resposta é distinta da falha genérica para o app orientar o titular a
+		// procurar a administração do clube.
+		if resultado.Recusada {
+			EscreverErro(w, http.StatusForbidden, "account_rejected", "Sua conta foi recusada. Procure a administração do clube.")
+			return
+		}
 		if !resultado.Autenticado {
 			EscreverErro(w, http.StatusUnauthorized, "invalid_credentials", "e-mail, telefone ou senha incorretos")
 			return

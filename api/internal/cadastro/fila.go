@@ -7,14 +7,17 @@ import (
 	"time"
 )
 
-// FiltroDaFilaPendente é o recorte padrão de B02: somente solicitações de
-// atleta que ainda aguardam a decisão administrativa. Estados finais
-// (active e rejected) nunca entram na fila.
-const FiltroDaFilaPendente = StatusPendente
+// Filtros de B02. A fila padrão só apresenta pendências; a área de gestão de
+// contas recusadas usa o mesmo caminho de leitura com o recorte "rejected".
+const (
+	FiltroDaFilaPendente = StatusPendente
+	FiltroDaFilaRecusada = StatusRecusado
+)
 
-// CadastroDaFila é uma pendência como B02 a apresenta ao admin: os dados da
+// CadastroDaFila é uma solicitação como B02 a apresenta ao admin: os dados da
 // ficha revisada, a categoria declarada e a revisão que a decisão precisa
-// confirmar.
+// confirmar. A área de contas recusadas acrescenta o motivo gravado na recusa,
+// nulo quando o admin não informou justificativa.
 type CadastroDaFila struct {
 	UsuarioID         string    `json:"user_id"`
 	Nome              string    `json:"name"`
@@ -26,6 +29,7 @@ type CadastroDaFila struct {
 	CategoriaNome     string    `json:"category_name"`
 	Status            string    `json:"status"`
 	Revisao           int       `json:"revision"`
+	MotivoDaRecusa    *string   `json:"rejection_reason"`
 	EnviadoEm         time.Time `json:"submitted_at"`
 }
 
@@ -41,6 +45,19 @@ type FilaDeCadastros struct {
 // contas de atleta em pending_approval e junta a ficha e a categoria
 // declarada; nenhum estado final e nenhuma conta administrativa é devolvida.
 func (s *Servico) ListarPendentes(ctx context.Context) (FilaDeCadastros, error) {
+	return s.listarPorStatus(ctx, FiltroDaFilaPendente)
+}
+
+// ListarRecusados lê a área de gestão de contas recusadas: as contas de atleta
+// em "rejected", da mais antiga para a mais recente, com o motivo opcional
+// gravado pela decisão. Contas ativas, pendentes e administrativas ficam fora.
+func (s *Servico) ListarRecusados(ctx context.Context) (FilaDeCadastros, error) {
+	return s.listarPorStatus(ctx, FiltroDaFilaRecusada)
+}
+
+// listarPorStatus concentra a leitura de B02: o filtro é sempre um estado de
+// atleta, e a ordem é a da análise (mais antiga primeiro, ID como desempate).
+func (s *Servico) listarPorStatus(ctx context.Context, filtro string) (FilaDeCadastros, error) {
 	linhas, err := s.pool.Query(ctx, `
 SELECT u.id::text,
        p.name,
@@ -52,19 +69,20 @@ SELECT u.id::text,
        c.name,
        u.status,
        u.revision,
+       u.rejection_reason,
        u.created_at
 FROM users u
 JOIN athlete_profiles p ON p.user_id = u.id
 JOIN categories c ON c.id = p.category_id
 WHERE u.role = 'athlete' AND u.status = $1
-ORDER BY u.created_at ASC, u.id ASC`, FiltroDaFilaPendente)
+ORDER BY u.created_at ASC, u.id ASC`, filtro)
 	if err != nil {
 		return FilaDeCadastros{}, fmt.Errorf("consultar a fila de cadastros: %w", err)
 	}
 	defer linhas.Close()
 
 	fila := FilaDeCadastros{
-		Filtro:    FiltroDaFilaPendente,
+		Filtro:    filtro,
 		Cadastros: make([]CadastroDaFila, 0),
 	}
 	for linhas.Next() {
@@ -72,6 +90,7 @@ ORDER BY u.created_at ASC, u.id ASC`, FiltroDaFilaPendente)
 			cadastro       CadastroDaFila
 			secundaria     sql.NullString
 			numeroDaCamisa sql.NullInt32
+			motivo         sql.NullString
 		)
 		if err := linhas.Scan(
 			&cadastro.UsuarioID,
@@ -84,6 +103,7 @@ ORDER BY u.created_at ASC, u.id ASC`, FiltroDaFilaPendente)
 			&cadastro.CategoriaNome,
 			&cadastro.Status,
 			&cadastro.Revisao,
+			&motivo,
 			&cadastro.EnviadoEm,
 		); err != nil {
 			return FilaDeCadastros{}, fmt.Errorf("ler o cadastro da fila: %w", err)
@@ -95,6 +115,10 @@ ORDER BY u.created_at ASC, u.id ASC`, FiltroDaFilaPendente)
 		if numeroDaCamisa.Valid {
 			valor := int(numeroDaCamisa.Int32)
 			cadastro.NumeroDaCamisa = &valor
+		}
+		if motivo.Valid {
+			valor := motivo.String
+			cadastro.MotivoDaRecusa = &valor
 		}
 		fila.Cadastros = append(fila.Cadastros, cadastro)
 	}

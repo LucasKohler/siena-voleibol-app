@@ -54,6 +54,8 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDaFilaDeCadastros, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarFilaDeCadastros(servicoDeCadastro)))))
 	mux.Handle("POST "+caminhoDaAprovacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, aprovarCadastro(servicoDeCadastro))))))
 	mux.Handle("PUT "+caminhoDaReclassificacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, reclassificarCadastro(servicoDeCadastro))))))
+	mux.Handle("POST "+caminhoDaRecusaDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarCadastro(servicoDeCadastro))))))
+	mux.Handle("POST "+caminhoDaLiberacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, liberarCadastro(servicoDeCadastro))))))
 
 	return ComMiddlewares(comErrosJSON(mux), log)
 }

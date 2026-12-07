@@ -53,3 +53,4 @@
 2026-12-06 | revisão r2 web: toast longo quebra em vez de vazar (min-w-0, shrink-0) e alça do sheet shrink-0 | assumida | ok (scripts/validar.ps1; toast curto e longo medidos a 360px) | correção pequena | 1 | - | Claude
 2026-12-06 | revisão Gemini rodada 2 web | revisão | - | 2 achados (1 média, 1 baixa), corrigidos | 2 | ctx_7637e5c59d9c | Claude
 2026-12-06 | revisão Gemini encerrada (2 rodadas) | revisão | ok (CI run 47670941713) | 23 achados: 22 corrigidos, 1 justificado | 2 | ctx_3a50dc97edae, ctx_84c7f3873e71, ctx_4d8d12df5c98, ctx_7637e5c59d9c | Claude
+2026-12-07 | 1.1 testes de migrações | aceita | ok (scripts/validar.ps1 com PostgreSQL, falha esperada somente na lacuna) | - | 1 | ctx_880f95a300ea | Codex

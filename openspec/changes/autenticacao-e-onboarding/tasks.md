@@ -29,7 +29,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 6. Login Google
 
-- [ ] 6.1 [opencode] **ALVOS** testes em `api/internal/httpapi/`, módulo de autenticação e `web/test/`. **REF** `autenticacao` → Entrada com Google e D1. Simular código e ID token válidos, retorno inválido, sessão de fluxo ausente e colisão com conta existente. **VALIDADOR** comprovar falhas nos caminhos novos sem credenciais reais.
+- [x] 6.1 [opencode] **ALVOS** testes em `api/internal/httpapi/`, módulo de autenticação e `web/test/`. **REF** `autenticacao` → Entrada com Google e D1. Simular código e ID token válidos, retorno inválido, sessão de fluxo ausente e colisão com conta existente. **VALIDADOR** comprovar falhas nos caminhos novos sem credenciais reais.
 - [ ] 6.2 [opencode] **ALVOS** módulo de autenticação, `api/internal/httpapi/`, `api/go.mod`, `api/go.sum` e `web/app/login/`. **REF** testes 6.1 e D1. Implementar início e retorno do fluxo, verificação de vínculo e ID token, autenticação por `sub` e encaminhamento de rascunho a A04. **VALIDADOR** testes 6.1 verdes com provedor simulado.
 
 ## 7. Seed do primeiro admin

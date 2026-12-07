@@ -2,7 +2,7 @@
 
 Lote 3 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 6.1, testes do login Google.
+Próxima tarefa: 6.2, implementação do login Google.
 
 ## Decisões
 
@@ -35,10 +35,12 @@ Próxima tarefa: 6.1, testes do login Google.
 - 5.2 aceito na segunda tentativa e lote 2 encerrado com cinco tarefas aceitas. O validador completo passou com PostgreSQL obrigatório e 66 testes web. Um teste temporário determinístico verificou três vezes cada ordem concorrente. A décima falha primeiro levou ambos a 429, sem cookie. O login válido primeiro retornou 200, e a falha seguinte retornou 401 com uma única falha na nova janela. A limpeza transitória roda separada da decisão por chave.
 - Para 6.1/6.2, use `POST /api/auth/google/start` pela mesma origem e 303 para o provedor. O formulário de A02 deve navegar por POST, sem fetch que siga redirect entre origens. `GET /api/auth/google/callback` responde 303 para `/cadastro/dados` no primeiro acesso válido, para `/` na entrada de conta já vinculada enquanto os destinos definitivos seguem em 15.2, ou para `/login?erro=google` em erro ou conflito. A autoridade vem de `sub`, e-mail verificado, `state`, PKCE, `nonce`, assinatura, emissor, audiência e expiração, sem vínculo automático por e-mail. Teste também a repetição do retorno e a ausência de cookie do fluxo.
 - Os testes do par 6 devem usar exclusivamente provedor OIDC simulado em `httptest`, com chaves e respostas efêmeras. Fixe um contrato Go simples para `ConfigGoogle` e `ComGoogle(config ConfigGoogle) OpcaoDeSessao` com cliente, redirect e endpoints confiáveis injetados na construção. Declare no relatório os campos usados pelos testes. Use a opção no roteador real e deixe o fake assinar ID tokens para que a produção verifique de verdade. Para comprovar o rascunho, exponha `RascunhoGoogle(ctx context.Context) (RascunhoGoogle, bool)` em `Sessoes` com `Sub`, `Email` e `Nome`, somente pela fixture quando necessário. A04 e o formulário A03 reais chegam no par 9. O OAuth de produção usa `golang.org/x/oauth2` e um verificador OIDC consolidado, com configuração opcional no bootstrap para preservar o dev sem Google.
+- 6.1 aceito com `go vet -overlay` e `go test -overlay` usando PostgreSQL obrigatório. O rascunho vazio passou; os sete testes de API falharam com 404 na ausência das rotas. No Vitest houve três falhas esperadas no formulário e alerta de A02 e um cenário passou. O overlay temporário só fornece os símbolos ausentes; a suíte permanente compila com a implementação.
+- 6.2 deve seguir os testes de `ConfigGoogle`, `ComGoogle` e `RascunhoGoogle`, usando `golang.org/x/oauth2` e `github.com/coreos/go-oidc/v3/oidc` para validar o ID token. Em produção, use os endpoints oficiais e RS256. Vincule `state`, `nonce` e PKCE ao mesmo cookie antes de trocar o código, limite a validade do fluxo e consuma-o como acesso de uso único. Preserve ausência de sessão autenticada durante o rascunho. O bootstrap em `api/cmd/api/main.go` pode receber a configuração de `SIENA_GOOGLE_CLIENT_ID` e `SIENA_GOOGLE_CLIENT_SECRET` do ambiente, com redirect derivado de `SIENA_WEB_ORIGIN`. Sem configuração, mantenha o login local funcional. Não registre credenciais, códigos nem tokens. Em A02 garanta que a leitura de `?erro=google` funciona no build Next; use `Suspense` se optar por `useSearchParams`.
 
 ## Pendências
 
-- Despachar 6.1 e verificar o contrato com provedor simulado antes de implementar o Google.
+- Despachar 6.2 e homologar os fluxos com provedor simulado, PostgreSQL obrigatório e build do Next.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -49,4 +51,4 @@ Próxima tarefa: 6.1, testes do login Google.
 
 ## Workers em andamento
 
-- 6.1 aguarda despacho na tarefa `task_7a0bd6faf396`.
+- 6.2 aguarda despacho na tarefa `task_a716843cfe9e`.

@@ -5,7 +5,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 1. Migrações e esquema inicial
 
 - [x] 1.1 [opencode] **ALVOS** `api/internal/db/*_test.go` e fixtures de migração de teste. **REF** `banco-de-dados` → Migrações versionadas e embutidas, D6. Testar banco vazio, caminho a partir de `0001`, repetição de `up`, reversão e lacuna em que a versão mais alta já foi aplicada. **VALIDADOR** comprovar a falha no cenário da lacuna.
-- [ ] 1.2 [opencode] **ALVOS** `api/internal/db/db.go` e `api/internal/db/migrations/`. **REF** testes 1.1, D1, D2 e D6. Implementar a convenção por timestamp, a aplicação fora de ordem para migrações independentes e o readiness de todas as versões. Criar o esquema base de contas, perfis e sessões com migrações reversíveis. **VALIDADOR** testes 1.1 verdes e `0001_categories.sql` preservada.
+- [x] 1.2 [opencode] **ALVOS** `api/internal/db/db.go` e `api/internal/db/migrations/`. **REF** testes 1.1, D1, D2 e D6. Implementar a convenção por timestamp, a aplicação fora de ordem para migrações independentes e o readiness de todas as versões. Criar o esquema base de contas, perfis e sessões com migrações reversíveis. **VALIDADOR** testes 1.1 verdes e `0001_categories.sql` preservada.
 
 ## 2. Sessão e proteção de origem
 

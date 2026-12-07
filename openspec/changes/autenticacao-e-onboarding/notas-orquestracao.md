@@ -2,7 +2,7 @@
 
 Sessão 1 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 1.2, implementação do readiness e do esquema inicial.
+Próxima tarefa: 2.1, testes de sessão revogável e proteção de origem.
 
 ## Decisões
 
@@ -12,12 +12,14 @@ Próxima tarefa: 1.2, implementação do readiness e do esquema inicial.
 - O validador da base passou nas cinco checagens, com PostgreSQL obrigatório e 53 testes no web.
 - Na fase de testes, o gate confirma compilação e falha no comportamento esperado. Na fase de implementação, exige a suíte verde e os testes do par preservados.
 - 1.1 aceito com PostgreSQL 17. Banco vazio, upgrade, repetição e reversão passaram. A lacuna falhou em `db.Pronto`, que aceitou a base com uma versão anterior pendente, como previsto antes da implementação.
+- 1.2 aceito com o validador completo e PostgreSQL obrigatório. A lacuna passou após a implementação. `0001_categories.sql` preservada. Novas migrações criam `users`, `athlete_profiles` e `sessions`.
+- Para o par 2, use `GET /api/auth/session` para consultar a sessão e `POST /api/auth/logout` para sair. Teste a rotação com uma rota disponível apenas no harness, usando a mesma operação de promoção de sessão que o login e o cadastro usarão. A ausência de sessão retorna 401 e a origem ausente ou inválida em mutações retorna 403. O checkout inicial ainda não oferece essas rotas. Aproveite o roteador real para comprovar ao menos uma falha observável na API antes de 2.2 e anote no relatório o contrato Go mínimo esperado pelo teste de promoção. Todos os dados devem ser de teste.
 
 ## Pendências
 
-- Despachar 1.2 a partir da branch com os testes de 1.1 e confirmar que a suíte completa fica verde.
+- Despachar 2.1 para cobrir os atributos do cookie, rotação, logout, versão obsoleta, cache privado e proteção de origem.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Workers em andamento
 
-- 1.2 aguarda despacho na tarefa `task_88896cee49a3`.
+- 2.1 aguarda despacho na tarefa `task_8f95c9c98c4b`.

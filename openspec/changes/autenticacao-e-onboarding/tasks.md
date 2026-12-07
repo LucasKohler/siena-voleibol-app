@@ -74,7 +74,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 15. Destino pós-aprovação
 
-- [ ] 15.1 [opencode] **ALVOS** testes de navegação em `web/test/`. **REF** `onboarding-atleta` → Destino após a aprovação, D7. Cobrir login e atualização de A06 nas quatro categorias e ausência de mecanismo de envio automático no fluxo de aprovação. **VALIDADOR** comprovar falha do destino ainda ausente.
+- [x] 15.1 [opencode] **ALVOS** testes de navegação em `web/test/`. **REF** `onboarding-atleta` → Destino após a aprovação, D7. Cobrir login e atualização de A06 nas quatro categorias e ausência de mecanismo de envio automático no fluxo de aprovação. **VALIDADOR** comprovar falha do destino ainda ausente.
 - [ ] 15.2 [opencode] **ALVOS** fluxo de sessão web, `web/app/login/`, `web/app/cadastro/em-analise/` e retorno do Google. **REF** testes 15.1 e D7. Conectar a aprovação ao redirecionamento para `/inicio` e os retornos de autenticação a seus destinos. **VALIDADOR** testes 15.1 verdes com destino `/inicio` nas quatro categorias.
 
 ## 16. Verificação integrada

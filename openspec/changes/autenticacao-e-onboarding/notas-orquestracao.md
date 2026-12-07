@@ -2,7 +2,7 @@
 
 Lote 6 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 15.1, testes dos destinos após autenticação e aprovação.
+Próxima tarefa: 15.2, destinos após autenticação e aprovação.
 
 ## Decisões
 
@@ -54,7 +54,7 @@ Próxima tarefa: 15.1, testes dos destinos após autenticação e aprovação.
 - 13.2 aceito com PostgreSQL obrigatório, 132 testes web e build Next. B02 recusou, mostrou o motivo na aba separada e liberou a mesma conta em Feminino Base. A02 orientou procurar a administração e o login local mudou de 403 para 200 após a liberação. O provedor Google simulado cobriu a mesma transição. A auditoria registrou `reject` e `release`. Ajustei a migração para preservar as duas linhas no `down`, com a regra anterior aplicada a novas gravações. Confirmei que o `up` valida a tabela preservada.
 - 14.1 aceito. Com PostgreSQL obrigatório e Go vet verde, os oito testes Go reproduziram a falta das rotas de recuperação. Lint e typecheck passaram, os 132 testes web anteriores passaram e a A20 ausente e as duas ações de B02 falharam como esperado. Com página provisória, os quatro testes funcionais de A20 e os dois de B02 falharam nas asserções esperadas. Removi a página provisória antes de integrar.
 - 14.2 aceito na segunda tentativa com validador PostgreSQL obrigatório, 139 testes web e build Next. Em B02 o admin emitiu um acesso para dados sintéticos, e em A20 o fragmento saiu da URL após a captura e a senha foi redefinida com link de retorno a A02. Senha anterior 401 e nova 200. Busca por identificador normalizado e registro de emissão/consumo passaram, com hash no banco, admin responsável e validade de 30 minutos. Um teste temporário com transações enfileiradas no limite de login passou três vezes, com reset concluindo antes do login e a senha anterior sendo recusada. O teste temporário foi removido. O validador de senha web é compartilhado por A03 e A20.
-- Em 15.1 cubra o login local que leva o atleta ativo a `/inicio` e a releitura de A06 que leva ao mesmo destino após aprovação, nas quatro categorias. Inclua destinos do atleta pendente, admin ativo e coach e a ausência de envio automático na aprovação. Use A01 e A02 reais e as respostas de API existentes nas fixtures. O Google vinculado já passa por A01, que resolve o destino autorizado pela sessão. Preserve o contrato de 303 para `/` dos testes existentes do callback e comprove a chegada ao destino via A01. O primeiro Google segue para A04 e recusado segue para A02. A Home de atleta continua fora deste change. Registre as falhas esperadas e os casos que já passam antes de 15.2.
+- 15.1 aceito. Lint e typecheck passaram. No Vitest, quatro testes de A02 mostraram a falta do destino /inicio, com 144 testes verdes, incluindo a atualização de A06 nas quatro categorias e a aprovação sem envio automático.
 
 ## Pendências
 
@@ -71,3 +71,5 @@ Próxima tarefa: 15.1, testes dos destinos após autenticação e aprovação.
 - 10.2 tentativa 1 (`ctx_f7ee334f1eb6`): validador com PostgreSQL, 116 testes web e build passaram. O PUT consultava somente o status após o bloqueio, sem revalidar a versão de sessão e o papel conforme D2. Corrigir a leitura transacional e retirar de A06 a promessa de aviso automático. A conferência visual e da fachada fica para a segunda tentativa.
 - 12.2 tentativa 1 (`ctx_f45a8a4b6ad9`): validador completo com PostgreSQL e 126 testes web passou. A transação recebeu só o ID do admin, sem revalidar a sessão ou o papel. O identificador inválido caía em erro SQL e B02 aceitava nova tentativa na ficha após 409 e confirmação sem catálogo carregado. Devolver ao mesmo worker para correção.
 - 14.2 tentativa 1 (`ctx_c63ec5899299`): validador completo com PostgreSQL e 139 testes web e build passaram. A20 divergia da política Unicode de A03, a emissão cronometrou antes de esperar a conta e B02 não oferecia ação de copiar o link. Corrigir e conferir login simultâneo com redefinição.
+
+## Workers em andamento

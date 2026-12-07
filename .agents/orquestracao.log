@@ -99,3 +99,4 @@
 2026-12-07 | 14.1 testes da recuperação assistida | aceita | ok (oito testes Go com PostgreSQL e seis testes web em falha esperada com página provisória) | - | 1 | ctx_42838cb52370 | Codex
 2026-12-07 | 14.2 recuperação assistida | rejeitada | ok (scripts/validar.ps1 com PostgreSQL, 139 testes web e build Next) | política Unicode, início da validade do link e ação de copiar | 1 | ctx_c63ec5899299 | Codex
 2026-12-07 | 14.2 recuperação assistida | aceita | ok (PostgreSQL obrigatório, 139 testes web, build, concorrência de login e jornada A20) | - | 2 | ctx_9766133b2e34 | Codex
+2026-12-07 | 15.1 testes dos destinos após aprovação | aceita | ok (quatro falhas esperadas em A02, cinco casos novos já verdes) | - | 1 | ctx_de524c8c8d83 | Codex

@@ -1,8 +1,8 @@
 # Notas de orquestração de autenticacao-e-onboarding
 
-Lote 2 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
+Lote 3 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 5.2, limite de tentativas de login persistido.
+Próxima tarefa: 6.1, testes do login Google.
 
 ## Decisões
 
@@ -32,17 +32,21 @@ Próxima tarefa: 5.2, limite de tentativas de login persistido.
 - Para 5.1 e 5.2, preserve o endpoint de login e permita relógio injetável por `autenticacao.ComRelogio(agora func() time.Time) OpcaoDeSessao` e `opcoes ...OpcaoDeSessao` em `NovasSessoes`. O padrão continua `time.Now`. Reuse a conta sintética e o roteador dos testes de 4.1. Exercite os limites do D3 com PostgreSQL, sem esperar em tempo real. No Vitest, use a página real de A02 para comprovar que o 429 com `Retry-After` ainda não exibe a espera. Preserve A20 acessível. A resposta durante a pausa mantém o prazo e `Retry-After` é inteiro em segundos, arredondado para cima quando necessário.
 - 5.1 aceito. Com PostgreSQL obrigatório, `go test -overlay` rodou os sete testes contra a API sem limitador. A décima falha retornou 401, inclusive no cenário concorrente que deveria produzir 401 e 429. O Vitest da A02 registrou as duas falhas esperadas por não mostrar o tempo. Os testes permanentes Go compilam com a opção de relógio de 5.2.
 - Em 5.2, grave um estado de limite por chave no PostgreSQL, com timestamps das falhas recentes, última falha, prazo e duração da pausa. Compartilhe a chave pelo UUID de conta e use uma chave derivada (SHA-256 com namespace próprio) para identificadores normalizados desconhecidos. Serialize leitura, decisão e gravação do estado na mesma transação por chave, por exemplo com `INSERT ON CONFLICT DO NOTHING` seguido de `SELECT FOR UPDATE`. Confira o prazo antes de derivar o hash e obtenha a hora após adquirir o bloqueio. Fora da pausa, retenha falhas em janela de 15 minutos; se há progressão vigente, uma nova falha dobra a pausa até 15 minutos. Sem nova falha por 30 minutos, encerre a progressão. Limpe entradas transitórias expiradas de forma limitada e sem bloquear chaves concorrentes. Zere após credenciais aceitas e confirme a transação antes de `Sessoes.Promover` para não segurar uma conexão da transação enquanto o store da sessão usa o pool. Preserve 401 genérico fora da pausa e nunca emita cookie em 429. Use migração timestamp reversível. Exiba a espera retornada pela API em A02 sem bloquear A20.
+- 5.2 aceito na segunda tentativa e lote 2 encerrado com cinco tarefas aceitas. O validador completo passou com PostgreSQL obrigatório e 66 testes web. Um teste temporário determinístico verificou três vezes cada ordem concorrente. A décima falha primeiro levou ambos a 429, sem cookie. O login válido primeiro retornou 200, e a falha seguinte retornou 401 com uma única falha na nova janela. A limpeza transitória roda separada da decisão por chave.
+- Para 6.1/6.2, use `POST /api/auth/google/start` pela mesma origem e 303 para o provedor. O formulário de A02 deve navegar por POST, sem fetch que siga redirect entre origens. `GET /api/auth/google/callback` responde 303 para `/cadastro/dados` no primeiro acesso válido, para `/` na entrada de conta já vinculada enquanto os destinos definitivos seguem em 15.2, ou para `/login?erro=google` em erro ou conflito. A autoridade vem de `sub`, e-mail verificado, `state`, PKCE, `nonce`, assinatura, emissor, audiência e expiração, sem vínculo automático por e-mail. Teste também a repetição do retorno e a ausência de cookie do fluxo.
+- Os testes do par 6 devem usar exclusivamente provedor OIDC simulado em `httptest`, com chaves e respostas efêmeras. Fixe um contrato Go simples para `ConfigGoogle` e `ComGoogle(config ConfigGoogle) OpcaoDeSessao` com cliente, redirect e endpoints confiáveis injetados na construção. Declare no relatório os campos usados pelos testes. Use a opção no roteador real e deixe o fake assinar ID tokens para que a produção verifique de verdade. Para comprovar o rascunho, exponha `RascunhoGoogle(ctx context.Context) (RascunhoGoogle, bool)` em `Sessoes` com `Sub`, `Email` e `Nome`, somente pela fixture quando necessário. A04 e o formulário A03 reais chegam no par 9. O OAuth de produção usa `golang.org/x/oauth2` e um verificador OIDC consolidado, com configuração opcional no bootstrap para preservar o dev sem Google.
 
 ## Pendências
 
-- Homologar a implementação 5.2 com os sete cenários de API e os dois de A02, usando PostgreSQL obrigatório.
+- Despachar 6.1 e verificar o contrato com provedor simulado antes de implementar o Google.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
 
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
 - 4.2 tentativa 1 (`ctx_8703d5d00e58`): validador completo passou com PostgreSQL, porém o perfil Argon2id divergiu do briefing, a política tratou caracteres de controle e marcas como símbolos e a normalização aceitava telefone fora do formato armazenável. Corrigir os pontos antes de integrar e depois verificar A02 no navegador.
+- 5.2 tentativa 1 (`ctx_78f56d284774`): o primeiro check de pausa termina em transação separada. Uma credencial válida concorrente pode apagar a pausa recém-criada. A limpeza também adquire bloqueios de outras chaves dentro da transação principal. Corrigir a serialização por chave e o reset em exatamente 30 minutos antes de integrar.
 
 ## Workers em andamento
 
-- 5.2 aguarda despacho na tarefa `task_65ac63e15f65`.
+- 6.1 aguarda despacho na tarefa `task_7a0bd6faf396`.

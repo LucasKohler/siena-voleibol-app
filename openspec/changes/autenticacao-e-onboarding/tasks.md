@@ -25,7 +25,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 5. Limite de tentativas
 
 - [x] 5.1 [opencode] **ALVOS** testes de autenticação em `api/internal/` e testes de A02 em `web/test/`. **REF** `autenticacao` → Limite de tentativas com recuperação automática e D3. Usar relógio controlado e PostgreSQL de teste para janela móvel, alternância de identificador, concorrência, `Retry-After`, progressão, teto e reset. **VALIDADOR** comprovar a falha no limite e na progressão.
-- [ ] 5.2 [opencode] **ALVOS** módulo de autenticação, `api/internal/db/migrations/`, `api/internal/httpapi/` e `web/app/login/`. **REF** testes 5.1 e D3. Implementar persistência e decisão atômica do limite e mostrar a espera em A02. **VALIDADOR** testes 5.1 verdes, com prazo inalterado durante a pausa.
+- [x] 5.2 [opencode] **ALVOS** módulo de autenticação, `api/internal/db/migrations/`, `api/internal/httpapi/` e `web/app/login/`. **REF** testes 5.1 e D3. Implementar persistência e decisão atômica do limite e mostrar a espera em A02. **VALIDADOR** testes 5.1 verdes, com prazo inalterado durante a pausa.
 
 ## 6. Login Google
 

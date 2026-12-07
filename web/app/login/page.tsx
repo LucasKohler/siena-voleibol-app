@@ -46,6 +46,18 @@ export default function PaginaLogin() {
         setErro(mensagemGenerica);
         return;
       }
+      if (resposta.status === 429) {
+        // A API pausa o login por senha e informa o tempo restante inteiro em
+        // segundos. A20 continua acessível durante a espera.
+        const espera = Number(resposta.headers.get('Retry-After'));
+        const segundos = Number.isFinite(espera) && espera > 0 ? Math.ceil(espera) : 60;
+        setErro(
+          `Muitas tentativas. Aguarde ${segundos} ${
+            segundos === 1 ? 'segundo' : 'segundos'
+          } para tentar novamente.`,
+        );
+        return;
+      }
       if (!resposta.ok) {
         setErro(mensagemDeIndisponibilidade);
         return;

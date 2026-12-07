@@ -42,17 +42,33 @@ type Estado struct {
 }
 
 // Sessoes guarda o gerenciador de sessões do SCS ligado ao pool PostgreSQL e à
-// origem do app web, já no formato canônico do cabeçalho Origin.
+// origem do app web, já no formato canônico do cabeçalho Origin. O relógio
+// governa a janela e a pausa do limite de tentativas, com time.Now por padrão.
 type Sessoes struct {
 	gerenciador *scs.SessionManager
 	pool        *pgxpool.Pool
 	origem      string
+	relogio     func() time.Time
+}
+
+// OpcaoDeSessao ajusta o gerenciador de sessões na construção. Os testes usam
+// o relógio controlável para exercitar o limite sem espera real.
+type OpcaoDeSessao func(*Sessoes)
+
+// ComRelogio troca a fonte de tempo do limite de tentativas. Serve aos testes
+// determinísticos; em produção o padrão é time.Now.
+func ComRelogio(agora func() time.Time) OpcaoDeSessao {
+	return func(s *Sessoes) {
+		if agora != nil {
+			s.relogio = agora
+		}
+	}
 }
 
 // NovasSessoes monta o gerenciador de sessões sobre o pool e configura o cookie
 // siena_sessao conforme D2/D4. origemWeb é a origem pública do app (ex.:
 // "https://app.exemplo"); seguro liga o atributo Secure do cookie.
-func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool) *Sessoes {
+func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool, opcoes ...OpcaoDeSessao) *Sessoes {
 	gerenciador := scs.New()
 	gerenciador.Store = pgxstore.New(pool)
 	gerenciador.Lifetime = duracaoDaSessao
@@ -83,7 +99,13 @@ func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool) *Sessoes {
 	if err != nil {
 		origem = ""
 	}
-	return &Sessoes{gerenciador: gerenciador, pool: pool, origem: origem}
+	sessoes := &Sessoes{gerenciador: gerenciador, pool: pool, origem: origem, relogio: time.Now}
+	for _, opcao := range opcoes {
+		if opcao != nil {
+			opcao(sessoes)
+		}
+	}
+	return sessoes
 }
 
 // Carregar carrega e salva a sessão do pedido (o LoadAndSave do SCS), inclusive

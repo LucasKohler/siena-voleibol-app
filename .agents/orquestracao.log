@@ -67,3 +67,5 @@
 2026-12-07 | 4.2 credenciais locais e A02 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | perfil Argon2id, política de símbolo e normalização divergentes | 1 | ctx_8703d5d00e58 | Codex
 2026-12-07 | 4.2 credenciais locais e A02 | aceita | ok (scripts/validar.ps1 com PostgreSQL e comparação visual A02 no Orca) | - | 2 | ctx_8aae1fe9b996 | Codex
 2026-12-07 | 5.1 testes do limite de login | aceita | ok (go test -overlay com PostgreSQL e Vitest, falhas esperadas) | - | 1 | ctx_756a3a8f9e5a | Codex
+2026-12-07 | 5.2 persistência do limite de login | rejeitada | ok (cenários de API com PostgreSQL passaram) | conferência e reset em transações separadas, limpeza cruza bloqueios | 1 | ctx_78f56d284774 | Codex
+2026-12-07 | 5.2 persistência do limite de login | aceita | ok (scripts/validar.ps1 com PostgreSQL e duas ordens de concorrência repetidas 3 vezes) | - | 2 | ctx_09bca17b6f27 | Codex

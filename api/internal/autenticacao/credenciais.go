@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -87,23 +88,40 @@ func normalizarTelefone(valor string) string {
 	return ""
 }
 
-// Entrar confere o identificador normalizado e a senha contra a conta local e,
-// somente quando as credenciais são válidas e a conta não está recusada, grava
-// a identidade na sessão atual e renova o token. Identificador desconhecido,
-// conta sem hash local, hash ilegível e senha incorreta devolvem o mesmo
-// resultado, com uma derivação Argon2id do mesmo perfil, sem permitir enumerar
-// contas.
-func (s *Sessoes) Entrar(ctx context.Context, identificador, senha string) (Estado, bool, error) {
+// ResultadoDeEntrada reúne a decisão do login: a conta autenticada, a falha
+// genérica ou a espera da pausa de D3. Espera maior que zero responde 429 com
+// Retry-After e nunca emite sessão.
+type ResultadoDeEntrada struct {
+	Estado      Estado
+	Autenticado bool
+	Espera      time.Duration
+}
+
+// Entrar confere o identificador normalizado e a senha contra a conta local,
+// aplica o limite de tentativas por conta e, somente quando as credenciais são
+// válidas e a conta não está recusada, grava a identidade na sessão atual e
+// renova o token. Identificador desconhecido, conta sem hash local, hash
+// ilegível e senha incorreta devolvem o mesmo resultado, com uma derivação
+// Argon2id do mesmo perfil, sem permitir enumerar contas.
+//
+// A decisão inteira acontece em uma única transação com a linha da chave
+// bloqueada: pausa, derivação da senha e atualização ou reset. Assim um login
+// válido concorrente com a décima falha não apaga uma pausa recém-gravada e
+// vice-versa. Durante a pausa a senha não é derivada nem o prazo é reescrito.
+// A transação é confirmada antes de Sessoes.Promover para não segurar uma
+// conexão do pool enquanto o armazenamento da sessão usa o pool.
+func (s *Sessoes) Entrar(ctx context.Context, identificador, senha string) (ResultadoDeEntrada, error) {
 	normalizado := NormalizarIdentificador(identificador)
 	if normalizado == "" {
 		conferirSenhaDeReferencia(senha)
-		return Estado{}, false, nil
+		return ResultadoDeEntrada{}, nil
 	}
 
 	var (
-		estado Estado
-		versao int
-		hash   *string
+		estado     Estado
+		versao     int
+		hash       *string
+		encontrada = true
 	)
 	err := s.pool.QueryRow(ctx, `
 SELECT id::text, role, status, session_version, password_hash
@@ -116,43 +134,94 @@ WHERE email = $1 OR phone = $1`, normalizado).Scan(
 		&hash,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		conferirSenhaDeReferencia(senha)
-		return Estado{}, false, nil
+		encontrada = false
+	} else if err != nil {
+		return ResultadoDeEntrada{}, fmt.Errorf("consultar a conta do login: %w", err)
 	}
+
+	// A chave é a conta para identificadores cadastrados; para os desconhecidos,
+	// a forma derivada compartilha a contagem entre grafias do mesmo valor.
+	chave := chaveTransitoria(normalizado)
+	if encontrada {
+		chave = chaveDaConta(estado.UsuarioID)
+	}
+
+	// A limpeza das entradas transitórias expiradas usa a própria conexão, em
+	// instrução separada da transação que segura a chave do pedido.
+	if err := s.limparLimitesTransitorios(ctx); err != nil {
+		return ResultadoDeEntrada{}, err
+	}
+
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return Estado{}, false, fmt.Errorf("consultar a conta do login: %w", err)
+		return ResultadoDeEntrada{}, fmt.Errorf("abrir a transação do limite: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	limite, err := travarEstadoDoLimite(ctx, tx, chave)
+	if err != nil {
+		return ResultadoDeEntrada{}, fmt.Errorf("consultar o limite do login: %w", err)
+	}
+
+	// O relógio é consultado depois do bloqueio. Até o prazo exato a pausa
+	// ainda vale; durante ela nada é escrito e a senha não é derivada.
+	agora := s.relogio()
+	if limite.pausaAte != nil && limite.pausaAte.After(agora) {
+		espera := limite.pausaAte.Sub(agora)
+		if err := tx.Commit(ctx); err != nil {
+			return ResultadoDeEntrada{}, fmt.Errorf("confirmar a pausa do login: %w", err)
+		}
+		return ResultadoDeEntrada{Espera: espera}, nil
 	}
 
 	// Contas só com Google não têm senha local; um hash ilegível ou fora do
-	// perfil também não autoriza nada. Os dois caminhos gastam a mesma
+	// perfil também não autoriza nada. Os caminhos de falha gastam a mesma
 	// derivação de referência para não revelar o estado da conta.
-	if hash == nil || *hash == "" {
+	credenciaisValidas := false
+	switch {
+	case !encontrada || hash == nil || *hash == "":
 		conferirSenhaDeReferencia(senha)
-		return Estado{}, false, nil
-	}
-	analisado, legivel := analisarHashDeSenha(*hash)
-	if !legivel {
+	case senha == "":
 		conferirSenhaDeReferencia(senha)
-		return Estado{}, false, nil
-	}
-	// Senha vazia nunca autentica, mas ainda consome a derivação para manter o
-	// caminho de falha comparável ao de credenciais inválidas.
-	if senha == "" {
-		_ = senhaConfere(senha, analisado)
-		return Estado{}, false, nil
-	}
-	if !senhaConfere(senha, analisado) {
-		return Estado{}, false, nil
+	default:
+		analisado, legivel := analisarHashDeSenha(*hash)
+		if !legivel {
+			conferirSenhaDeReferencia(senha)
+			break
+		}
+		credenciaisValidas = senhaConfere(senha, analisado)
 	}
 
-	// Conta recusada nunca recebe sessão. A orientação específica para a
-	// recusa chega em 13.2; por ora a resposta é a mesma falha genérica.
-	if estado.Status == "rejected" {
-		return Estado{}, false, nil
+	if encontrada && credenciaisValidas {
+		// Conta recusada nunca recebe sessão. A orientação específica para a
+		// recusa chega em 13.2; o limite não é zerado pelo acesso barrado.
+		if estado.Status == "rejected" {
+			if err := tx.Commit(ctx); err != nil {
+				return ResultadoDeEntrada{}, fmt.Errorf("confirmar a recusa do login: %w", err)
+			}
+			return ResultadoDeEntrada{}, nil
+		}
+
+		// O reset do limite e a confirmação da transação acontecem antes de
+		// Sessoes.Promover, que usa o pool pelo armazenamento da sessão.
+		if _, err := tx.Exec(ctx, `DELETE FROM login_limits WHERE subject = $1`, chave); err != nil {
+			return ResultadoDeEntrada{}, fmt.Errorf("zerar o limite do login: %w", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return ResultadoDeEntrada{}, fmt.Errorf("confirmar o login: %w", err)
+		}
+		if err := s.Promover(ctx, estado.UsuarioID, versao); err != nil {
+			return ResultadoDeEntrada{}, fmt.Errorf("emitir a sessão do login: %w", err)
+		}
+		return ResultadoDeEntrada{Estado: estado, Autenticado: true}, nil
 	}
 
-	if err := s.Promover(ctx, estado.UsuarioID, versao); err != nil {
-		return Estado{}, false, fmt.Errorf("emitir a sessão do login: %w", err)
+	espera, err := atualizarFalha(ctx, tx, chave, limite, agora)
+	if err != nil {
+		return ResultadoDeEntrada{}, err
 	}
-	return estado, true, nil
+	if err := tx.Commit(ctx); err != nil {
+		return ResultadoDeEntrada{}, fmt.Errorf("confirmar a falha do limite: %w", err)
+	}
+	return ResultadoDeEntrada{Espera: espera}, nil
 }

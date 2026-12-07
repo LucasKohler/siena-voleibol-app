@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 )
@@ -19,7 +20,8 @@ type pedidoDeLogin struct {
 // entrarPorSenha autentica a conta local e, só depois de as credenciais
 // conferirem, promove a sessão pela mesma operação do cadastro. A resposta de
 // sucesso é o estado que o Next usa em GET /api/auth/session; a falha é a mesma
-// para identificador desconhecido e senha incorreta, sem cookie.
+// para identificador desconhecido e senha incorreta, sem cookie. Durante a
+// pausa do limite de D3, responde 429 com Retry-After inteiro em segundos.
 func entrarPorSenha(sessoes *autenticacao.Sessoes) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
@@ -30,16 +32,21 @@ func entrarPorSenha(sessoes *autenticacao.Sessoes) http.Handler {
 			return
 		}
 
-		estado, autenticado, err := sessoes.Entrar(r.Context(), pedido.Identificador, pedido.Senha)
+		resultado, err := sessoes.Entrar(r.Context(), pedido.Identificador, pedido.Senha)
 		if err != nil {
 			EscreverErro(w, http.StatusInternalServerError, "internal", "entrar")
 			return
 		}
-		if !autenticado {
+		if resultado.Espera > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(autenticacao.SegundosDeEspera(resultado.Espera)))
+			EscreverErro(w, http.StatusTooManyRequests, "too_many_attempts", "muitas tentativas. Aguarde para tentar novamente")
+			return
+		}
+		if !resultado.Autenticado {
 			EscreverErro(w, http.StatusUnauthorized, "invalid_credentials", "e-mail, telefone ou senha incorretos")
 			return
 		}
 
-		escreverJSON(w, http.StatusOK, estado)
+		escreverJSON(w, http.StatusOK, resultado.Estado)
 	})
 }

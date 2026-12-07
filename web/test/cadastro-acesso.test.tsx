@@ -2,6 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaCadastroAcesso from '../app/cadastro/acesso/page';
+import {
+  esperarCriterioAtendido,
+  esperarCriterioPendente,
+} from './ajuda-senha';
 
 // Testes da tela A03 (spec onboarding-atleta → "Cadastro do atleta em quatro
 // etapas", design D1/D7 e screens/a03-cadastro-acesso/CadastroAcesso.html) e do
@@ -21,10 +25,19 @@ import PaginaCadastroAcesso from '../app/cadastro/acesso/page';
 //   - senhas divergentes ou fora da política são barradas no cliente, com
 //     orientação em role="alert", sem chamar a API;
 //   - 422 da API mantém A03 utilizável com a orientação; 409 de identificador
-//     já registrado orienta a entrar em /login sem navegar automaticamente.
+//     já registrado orienta a entrar em /login sem navegar automaticamente;
+//   - cada critério de senha anuncia por texto se está atendido ou não, sem
+//     depender da cor.
 //
 // A conta, a sessão e as respostas abaixo são sintéticas; a API não é chamada
 // de verdade.
+
+const CRITERIOS_DA_SENHA = [
+  'Pelo menos 9 caracteres',
+  'Letra maiúscula',
+  'Um número',
+  'Um símbolo',
+];
 
 const cenario = vi.hoisted(() => ({
   empurrar: vi.fn(),
@@ -128,6 +141,29 @@ describe('Cadastro A03 · acesso', () => {
     expect(formulario).toHaveAttribute('method', 'post');
     expect(formulario.querySelector('input[name="password"]')).toBeNull();
     expect(formulario.querySelector('input[name="identifier"]')).toBeNull();
+  });
+
+  it('anuncia por texto cada critério de senha atendido ou pendente', async () => {
+    render(<PaginaCadastroAcesso />);
+
+    for (const criterio of CRITERIOS_DA_SENHA) {
+      esperarCriterioPendente(criterio);
+    }
+
+    const usuario = userEvent.setup();
+    const senha = screen.getByLabelText('Criar senha');
+    await usuario.type(senha, 'Siena');
+
+    esperarCriterioPendente('Pelo menos 9 caracteres');
+    esperarCriterioAtendido('Letra maiúscula');
+    esperarCriterioPendente('Um número');
+    esperarCriterioPendente('Um símbolo');
+
+    await usuario.type(senha, '@2026');
+
+    for (const criterio of CRITERIOS_DA_SENHA) {
+      esperarCriterioAtendido(criterio);
+    }
   });
 
   it('envia o acesso local pela mesma origem e segue para A04', async () => {

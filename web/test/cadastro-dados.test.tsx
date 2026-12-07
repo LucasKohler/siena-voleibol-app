@@ -18,7 +18,9 @@ import PaginaCadastroDados from '../app/cadastro/dados/page';
 //     "jersey_number"}, omitindo ou enviando null nos opcionais vazios, e segue
 //     para /cadastro/categoria;
 //   - rascunho no estágio "acesso" e 409 de etapa omitida mostram a orientação
-//     para voltar ao início do cadastro, sem avançar.
+//     para voltar ao início do cadastro, sem avançar;
+//   - camisa decimal, negativa ou acima de 99 é barrada no campo antes do POST;
+//   - 401 ao ler o rascunho encaminha ao login, sem apresentar o formulário.
 //
 // A conta, a sessão e as respostas abaixo são sintéticas; a API não é chamada
 // de verdade.
@@ -29,6 +31,7 @@ const cenario = vi.hoisted(() => ({
   empurrar: vi.fn(),
   substituir: vi.fn(),
   rascunho: {} as Record<string, unknown>,
+  statusDoRascunho: 200,
   respostaDoPost: { status: 200, corpo: { stage: 'categoria' } } as {
     status: number;
     corpo?: unknown;
@@ -81,6 +84,7 @@ beforeEach(() => {
   cenario.empurrar.mockReset();
   cenario.substituir.mockReset();
   cenario.rascunho = { ...rascunhoGoogle };
+  cenario.statusDoRascunho = 200;
   cenario.respostaDoPost = { status: 200, corpo: { stage: 'categoria' } };
   cenario.chamadas.length = 0;
 
@@ -91,10 +95,15 @@ beforeEach(() => {
       const caminho = urlDaChamada({ url: String(entrada), init }).pathname;
 
       if (caminho === '/api/cadastro/rascunho') {
-        return new Response(JSON.stringify(cenario.rascunho), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          cenario.statusDoRascunho === 200
+            ? JSON.stringify(cenario.rascunho)
+            : null,
+          {
+            status: cenario.statusDoRascunho,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
       }
       if (caminho === '/api/cadastro/dados' && init?.method === 'POST') {
         return new Response(
@@ -233,6 +242,47 @@ describe('Cadastro A04 · dados', () => {
     expect(corpo.primary_position).toBe('Líbero');
     expect(corpo.secondary_position ?? '').toBe('');
     expect(corpo.jersey_number ?? null).toBeNull();
+  });
+
+  it.each([
+    { caso: 'decimal', valor: '12.5' },
+    { caso: 'acima de 99', valor: '100' },
+    { caso: 'negativo', valor: '-1' },
+  ])(
+    'recusa a camisa $caso no campo antes de enviar',
+    async ({ valor }) => {
+      render(<PaginaCadastroDados />);
+      const usuario = userEvent.setup();
+      await screen.findByLabelText('Nome completo');
+
+      fireEvent.change(screen.getByLabelText('Data de nascimento'), {
+        target: { value: '1998-03-14' },
+      });
+      await usuario.selectOptions(
+        screen.getByLabelText('Posição principal'),
+        'Levantador',
+      );
+      fireEvent.change(
+        screen.getByLabelText('Número da camisa (opcional)'),
+        { target: { value: valor } },
+      );
+      await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
+
+      const alerta = await screen.findByRole('alert');
+      expect(alerta).toHaveTextContent(/camisa/i);
+      expect(chamadasDoPost()).toHaveLength(0);
+      expect(cenario.empurrar).not.toHaveBeenCalled();
+    },
+  );
+
+  it('encaminha rascunho sem sessão para o login', async () => {
+    cenario.statusDoRascunho = 401;
+
+    render(<PaginaCadastroDados />);
+
+    await waitFor(() => expect(orientouPara('/login')).toBe(true));
+    expect(chamadasDoPost()).toHaveLength(0);
+    expect(cenario.empurrar).not.toHaveBeenCalled();
   });
 
   it('orienta a começar pelo acesso quando o rascunho está no início', async () => {

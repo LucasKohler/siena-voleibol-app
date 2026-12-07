@@ -102,3 +102,7 @@
 2026-12-07 | 15.1 testes dos destinos após aprovação | aceita | ok (quatro falhas esperadas em A02, cinco casos novos já verdes) | - | 1 | ctx_de524c8c8d83 | Codex
 2026-12-07 | 15.2 destinos após autenticação e aprovação | aceita | ok (PostgreSQL obrigatório, 148 testes Vitest e build Next) | - | 1 | ctx_72209d175544 | Codex
 2026-12-07 | 16.1 validação integrada | aceita | ok (PostgreSQL obrigatório, 148 testes web, build, validação estrita, oito capturas e jornada no Next) | - | 1 | run_2299950635a5 | Codex
+2026-12-07 | revisão cruzada web em 457ab64...6e9bcac | revisão | ok (revisão estática e oito capturas) | oito achados, cinco médios e três baixos, correções em andamento | 1 | ctx_88fe03beccf4 | Codex
+2026-12-07 | revisão cruzada API em 457ab64...6e9bcac | revisão | ok (revisão estática) | três achados, um médio e dois baixos, correções em andamento | 1 | ctx_ac1f739fb05f | Codex
+2026-12-07 | testes da revisão web | aceita | ok (lint, types e 18 falhas funcionais esperadas, 149 testes verdes) | - | 1 | ctx_85e367f42504 | Codex
+2026-12-07 | testes da revisão API | aceita | ok (Go com PostgreSQL obrigatório e três grupos de falhas esperadas) | - | 1 | ctx_0234185b77ae | Codex

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaCadastroCategoria from '../app/cadastro/categoria/page';
@@ -17,7 +17,11 @@ import PaginaCadastroCategoria from '../app/cadastro/categoria/page';
 //     {"category_id"} e, tanto no 201 da primeira confirmação quanto no 200 do
 //     reenvio, segue para /cadastro/em-analise;
 //   - 422 de categoria fora do catálogo e 409 de etapa omitida mostram a
-//     orientação em role="alert" e não avançam.
+//     orientação em role="alert" e não avançam;
+//   - rascunho já concluído segue a A06 sem reabrir o envio, e 401 do rascunho
+//     encaminha ao login;
+//   - "Competição" e "Base" preservam o nome acessível e anunciam a descrição,
+//     e o controle de naipe é um grupo "Naipe".
 //
 // A conta, a sessão e as respostas abaixo são sintéticas; a API não é chamada
 // de verdade.
@@ -28,6 +32,7 @@ const cenario = vi.hoisted(() => ({
   empurrar: vi.fn(),
   substituir: vi.fn(),
   rascunho: { stage: 'categoria' } as Record<string, unknown>,
+  statusDoRascunho: 200,
   respostaDoPost: {
     status: 201,
     corpo: {
@@ -96,6 +101,7 @@ beforeEach(() => {
   cenario.empurrar.mockReset();
   cenario.substituir.mockReset();
   cenario.rascunho = { stage: 'categoria' };
+  cenario.statusDoRascunho = 200;
   cenario.respostaDoPost = {
     status: 201,
     corpo: {
@@ -121,10 +127,15 @@ beforeEach(() => {
         });
       }
       if (caminho === '/api/cadastro/rascunho') {
-        return new Response(JSON.stringify(cenario.rascunho), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          cenario.statusDoRascunho === 200
+            ? JSON.stringify(cenario.rascunho)
+            : null,
+          {
+            status: cenario.statusDoRascunho,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
       }
       if (caminho === '/api/cadastro/categoria' && init?.method === 'POST') {
         return new Response(
@@ -175,6 +186,31 @@ describe('Cadastro A05 · categoria', () => {
     ).toBe(true);
   });
 
+  it('mantém os nomes acessíveis e anuncia descrições e o grupo Naipe', async () => {
+    render(<PaginaCadastroCategoria />);
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Competição',
+        description: /Disputa a Liga e etapas oficiais/i,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Base',
+        description: /Formação e desenvolvimento/i,
+      }),
+    ).toBeInTheDocument();
+
+    const grupoDoNaipe = screen.getByRole('group', { name: 'Naipe' });
+    expect(
+      within(grupoDoNaipe).getByRole('button', { name: 'Feminino' }),
+    ).toBeInTheDocument();
+    expect(
+      within(grupoDoNaipe).getByRole('button', { name: 'Masculino' }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     { nome: 'primeira confirmação', status: 201 },
     { nome: 'reenvio do mesmo rascunho', status: 200 },
@@ -200,6 +236,29 @@ describe('Cadastro A05 · categoria', () => {
     expect(corpo.category_id).toBe('fem_base');
 
     expect(cenario.empurrar).toHaveBeenCalledWith('/cadastro/em-analise');
+  });
+
+  it('não reabre o envio quando o rascunho já foi concluído', async () => {
+    cenario.rascunho = { stage: 'concluido' };
+
+    render(<PaginaCadastroCategoria />);
+
+    await waitFor(() =>
+      expect(orientouPara('/cadastro/em-analise')).toBe(true),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Enviar para aprovação' }),
+    ).not.toBeInTheDocument();
+    expect(chamadasDoPost()).toHaveLength(0);
+  });
+
+  it('encaminha rascunho sem sessão para o login', async () => {
+    cenario.statusDoRascunho = 401;
+
+    render(<PaginaCadastroCategoria />);
+
+    await waitFor(() => expect(orientouPara('/login')).toBe(true));
+    expect(chamadasDoPost()).toHaveLength(0);
   });
 
   it('mantém A05 utilizável quando a categoria não está no catálogo', async () => {

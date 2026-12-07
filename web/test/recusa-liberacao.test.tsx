@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaAdminCadastros from '../app/admin/cadastros/page';
@@ -26,7 +26,11 @@ import { ToastProvider } from '../components/ui/toast';
 //     GET /api/admin/cadastros?status=rejected e lista a conta com o motivo
 //     gravado; "Liberar" abre a confirmação da categoria pelo catálogo real e
 //     "Confirmar liberação" envia POST /api/admin/cadastros/{user_id}/liberar
-//     com {"category_id","revision"}. Em 200 a conta sai da lista de recusadas.
+//     com {"category_id","revision"}. Em 200 a conta sai da lista de recusadas;
+//   - o vazio de recusadas só aparece depois de GET 200 sem contas, nunca
+//     durante o carregamento ou o erro;
+//   - um 409 em uma aba não desabilita as ações nem reutiliza o aviso de
+//     conflito da outra aba recém-carregada.
 //
 // A API e as contas abaixo são sintéticas; a API não é chamada de verdade.
 
@@ -71,6 +75,10 @@ const cenario = vi.hoisted(() => ({
   codigoDoLogin: 'account_rejected',
   pendentes: [] as CadastroNaFila[],
   recusados: [] as CadastroNaFila[],
+  statusDaDecisao: 200,
+  codigoDaDecisao: 'revision_conflict',
+  statusDosRecusados: 200,
+  esperaDosRecusados: null as Promise<void> | null,
   chamadas: [] as Chamada[],
   substituidoPor: undefined as string | undefined,
 }));
@@ -132,6 +140,14 @@ function resposta(corpo: unknown, status = 200): Response {
   });
 }
 
+function criarEspera(): { promise: Promise<void>; liberar: () => void } {
+  let liberar: () => void = () => undefined;
+  const promise = new Promise<void>((resolver) => {
+    liberar = () => resolver();
+  });
+  return { promise, liberar };
+}
+
 function chamadasDaFila(filtro: 'pending_approval' | 'rejected'): Chamada[] {
   return cenario.chamadas.filter(
     (chamada) =>
@@ -172,6 +188,10 @@ beforeEach(() => {
   cenario.codigoDoLogin = 'account_rejected';
   cenario.pendentes = [];
   cenario.recusados = [];
+  cenario.statusDaDecisao = 200;
+  cenario.codigoDaDecisao = 'revision_conflict';
+  cenario.statusDosRecusados = 200;
+  cenario.esperaDosRecusados = null;
   cenario.chamadas.length = 0;
   cenario.substituidoPor = undefined;
 
@@ -204,6 +224,20 @@ beforeEach(() => {
 
       if (url.pathname === '/api/admin/cadastros' && metodo === 'GET') {
         const filtro = url.searchParams.get('status') ?? 'pending_approval';
+        if (filtro === 'rejected' && cenario.esperaDosRecusados !== null) {
+          await cenario.esperaDosRecusados;
+        }
+        if (filtro === 'rejected' && cenario.statusDosRecusados !== 200) {
+          return resposta(
+            {
+              error: {
+                code: 'internal',
+                message: 'não foi possível carregar as contas recusadas',
+              },
+            },
+            cenario.statusDosRecusados,
+          );
+        }
         const lista = filtro === 'rejected' ? cenario.recusados : cenario.pendentes;
         return resposta({
           filter: filtro === 'rejected' ? 'rejected' : 'pending_approval',
@@ -220,6 +254,17 @@ beforeEach(() => {
         /^\/api\/admin\/cadastros\/([^/]+)\/recusar$/,
       );
       if (recusa !== null && metodo === 'POST') {
+        if (cenario.statusDaDecisao !== 200) {
+          return resposta(
+            {
+              error: {
+                code: cenario.codigoDaDecisao,
+                message: 'A ficha do cadastro mudou desde a abertura.',
+              },
+            },
+            cenario.statusDaDecisao,
+          );
+        }
         const [, usuarioID] = recusa;
         const corpo = JSON.parse(String(init?.body ?? '{}')) as {
           revision?: number;
@@ -261,6 +306,17 @@ beforeEach(() => {
         /^\/api\/admin\/cadastros\/([^/]+)\/liberar$/,
       );
       if (liberacao !== null && metodo === 'POST') {
+        if (cenario.statusDaDecisao !== 200) {
+          return resposta(
+            {
+              error: {
+                code: cenario.codigoDaDecisao,
+                message: 'A ficha da conta mudou desde a abertura.',
+              },
+            },
+            cenario.statusDaDecisao,
+          );
+        }
         const [, usuarioID] = liberacao;
         const corpo = JSON.parse(String(init?.body ?? '{}')) as {
           revision?: number;
@@ -513,5 +569,157 @@ describe('B02 · recusa e liberação', () => {
     await waitFor(() => {
       expect(screen.queryByText('Atleta Recusado')).toBeNull();
     });
+  });
+
+  it('esconde o vazio de recusadas durante o carregamento e o erro', async () => {
+    cenario.statusDosRecusados = 500;
+    const espera = criarEspera();
+    cenario.esperaDosRecusados = espera.promise;
+
+    render(
+      <ToastProvider>
+        <PaginaAdminCadastros />
+      </ToastProvider>,
+    );
+    expect(
+      await screen.findByText(/nenhum cadastro aguardando aprovação/i),
+    ).toBeInTheDocument();
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole('button', { name: /contas recusadas/i }),
+    );
+
+    expect(
+      await screen.findByText(/carregando as contas recusadas/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/contas recusadas aparecem aqui/i),
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      espera.liberar();
+    });
+
+    expect(
+      await screen.findByText(/não foi possível carregar as contas recusadas/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/contas recusadas aparecem aqui/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it('mostra o vazio de recusadas depois de GET 200 sem contas', async () => {
+    render(
+      <ToastProvider>
+        <PaginaAdminCadastros />
+      </ToastProvider>,
+    );
+    expect(
+      await screen.findByText(/nenhum cadastro aguardando aprovação/i),
+    ).toBeInTheDocument();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /contas recusadas/i }));
+
+    expect(
+      await screen.findByText(/contas recusadas aparecem aqui/i),
+    ).toBeInTheDocument();
+    expect(chamadasDaFila('rejected')).toHaveLength(1);
+  });
+
+  it('conflito em pendentes não trava a aba recusadas recém-carregada', async () => {
+    cenario.pendentes = [cadastro()];
+    cenario.recusados = [recusado()];
+    cenario.statusDaDecisao = 409;
+
+    render(
+      <ToastProvider>
+        <PaginaAdminCadastros />
+      </ToastProvider>,
+    );
+    expect(
+      await screen.findByText(/1 aguardando aprovação/i),
+    ).toBeInTheDocument();
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Recém-Enviado')).getByRole('button', {
+        name: /recusar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    await usuario.click(
+      within(revisao).getByRole('button', { name: /confirmar recusa/i }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /atualiz|mudou desde a abertura/i,
+    );
+
+    await usuario.click(
+      screen.getByRole('button', { name: /contas recusadas/i }),
+    );
+    expect(await screen.findByText('Atleta Recusado')).toBeInTheDocument();
+
+    expect(
+      screen.queryByText(/A ficha .* mudou desde a abertura/i),
+    ).not.toBeInTheDocument();
+    expect(
+      within(cartaoDoAtleta('Atleta Recusado')).getByRole('button', {
+        name: /liberar/i,
+      }),
+    ).toBeEnabled();
+  });
+
+  it('conflito em recusadas não trava a aba de pendentes', async () => {
+    cenario.pendentes = [cadastro()];
+    cenario.recusados = [recusado()];
+
+    render(
+      <ToastProvider>
+        <PaginaAdminCadastros />
+      </ToastProvider>,
+    );
+    expect(
+      await screen.findByText(/1 aguardando aprovação/i),
+    ).toBeInTheDocument();
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole('button', { name: /contas recusadas/i }),
+    );
+    expect(await screen.findByText('Atleta Recusado')).toBeInTheDocument();
+
+    cenario.statusDaDecisao = 409;
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Recusado')).getByRole('button', {
+        name: /liberar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    await usuario.click(
+      await within(revisao).findByRole('button', { name: /feminino base/i }),
+    );
+    await usuario.click(
+      within(revisao).getByRole('button', { name: /confirmar liberação/i }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /atualiz|mudou desde a abertura/i,
+    );
+
+    await usuario.click(screen.getByRole('button', { name: /pendentes/i }));
+    expect(
+      await screen.findByText('Atleta Recém-Enviado'),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByText(/A ficha .* mudou desde a abertura/i),
+    ).not.toBeInTheDocument();
+    expect(
+      within(cartaoDoAtleta('Atleta Recém-Enviado')).getByRole('button', {
+        name: /aprovar/i,
+      }),
+    ).toBeEnabled();
   });
 });

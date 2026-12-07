@@ -2,7 +2,7 @@
 
 Lote 6 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima etapa: revisão cruzada com Gemini.
+Próxima etapa: implementar as correções da revisão cruzada em web e API.
 
 ## Decisões
 
@@ -61,7 +61,11 @@ Próxima etapa: revisão cruzada com Gemini.
 ## Pendências
 
 - 16.1 concluída com PostgreSQL obrigatório, build, validação estrita e jornada na origem do Next. A02 e A06 chegaram a /inicio. Capturas e resultados em evidencias/README.md.
-- Revisão cruzada Gemini pendente, com base 457ab64.
+- Revisão cruzada Gemini no intervalo 457ab64...6e9bcac. Na web, 8 achados em 5 grupos: barra e saída em B02, isolamento do estado de recusadas, abertura de links de A20 na mesma aba, tratamento de rascunho/401/403 e número da camisa em A04/A05, e acessibilidade/raio de borda. Testes primeiro.
+
+- A revisão de API encontrou 3 pontos: recibo de A05 deve respeitar a versão original e a saída da sessão promovida, releitura após confirmação deve condicionar à versão e usar um estado coerente, e a API deve rejeitar HTTP fora de loopback na inicialização. Preservar idempotência, sessões independentes e migrações existentes.
+
+- Testes de regressão integrados antes da produção. A web teve 18 falhas esperadas e 149 testes verdes. Com PostgreSQL obrigatório, a API confirmou três grupos vermelhos: HTTP externo, falta de conferência de versão na releitura e recibo válido após logout.
 
 ## Tentativas rejeitadas
 

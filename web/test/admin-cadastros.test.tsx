@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,9 @@ import PaginaAdminCadastros from '../app/admin/cadastros/page';
 //   - o coach não vê a fila: o grupo /admin redireciona ao entrar e a página
 //     apresenta "acesso restrito à administração" quando a API recusa com 403,
 //     sem dados de conta;
-//   - sessão recusada (401) volta ao login sem renderizar a fila.
+//   - sessão recusada (401) volta ao login sem renderizar a fila;
+//   - "Sair da conta" encerra a sessão pela mesma origem e volta a A01, e a
+//     barra inferior é irmã do main, não filha dele.
 //
 // A API não é chamada de verdade: as respostas abaixo são sintéticas, como o
 // banco descartável dos testes de API.
@@ -46,6 +49,7 @@ const cenario = vi.hoisted(() => ({
   substituidoPor: undefined as string | undefined,
   statusDaFila: 200,
   statusDaSessao: 200,
+  statusDoLogout: 204,
   fila: {
     filter: 'pending_approval',
     total: 0,
@@ -150,6 +154,7 @@ beforeEach(() => {
   cenario.substituidoPor = undefined;
   cenario.statusDaFila = 200;
   cenario.statusDaSessao = 200;
+  cenario.statusDoLogout = 204;
   cenario.sessao = undefined;
   cenario.chamadas.length = 0;
   responderFila([]);
@@ -178,6 +183,9 @@ beforeEach(() => {
             headers: { 'Content-Type': 'application/json' },
           },
         );
+      }
+      if (url.pathname === '/api/auth/logout' && metodo === 'POST') {
+        return new Response(null, { status: cenario.statusDoLogout });
       }
       throw new Error(`chamada inesperada em B02: ${metodo} ${url.pathname}`);
     }),
@@ -291,6 +299,48 @@ describe('B02 · fila de cadastros', () => {
       expect(orientouPara('/login')).toBe(true);
     });
     expect(screen.queryByText('Atleta Recém-Enviado')).toBeNull();
+  });
+
+  it('oferece sair da conta pela mesma origem e volta a A01', async () => {
+    render(<PaginaAdminCadastros />);
+    await screen.findByText(/nenhum cadastro aguardando aprovação/i);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Sair da conta' }));
+
+    await waitFor(() => {
+      const saida = cenario.chamadas.find(
+        (chamada) =>
+          urlDaChamada(chamada).pathname === '/api/auth/logout' &&
+          (chamada.init?.method ?? '').toUpperCase() === 'POST',
+      );
+      expect(saida).toBeDefined();
+    });
+
+    const saida = cenario.chamadas.find(
+      (chamada) =>
+        urlDaChamada(chamada).pathname === '/api/auth/logout' &&
+        (chamada.init?.method ?? '').toUpperCase() === 'POST',
+    );
+    if (saida === undefined) {
+      throw new Error('B02 não enviou a saída da conta');
+    }
+    expect(urlDaChamada(saida).origin).toBe(window.location.origin);
+    await waitFor(() => expect(cenario.substituidoPor).toBe('/'));
+  });
+
+  it('mantém a barra inferior como irmã do main', async () => {
+    render(<PaginaAdminCadastros />);
+    await screen.findByText(/nenhum cadastro aguardando aprovação/i);
+
+    const principal = screen.getByRole('main');
+    const barra = screen.getByRole('navigation', {
+      name: 'Navegação principal',
+    });
+
+    expect(principal.contains(barra)).toBe(false);
+    expect(barra.parentElement).toBe(principal.parentElement);
   });
 });
 

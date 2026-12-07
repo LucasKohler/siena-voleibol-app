@@ -47,6 +47,8 @@ package httpapi_test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -61,6 +63,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/dbtest"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
@@ -1195,4 +1198,272 @@ func TestCadastroExigeOrigemECachePrivado(t *testing.T) {
 	// Pela origem do app, a mesma confirmação conclui.
 	resp := postJSONComSessao(t, a.servidor, caminhoApiCategoria, pedidoDeCategoria{CategoriaID: "masc_comp"}, origemDaWeb, sessao)
 	exigirConfirmacaoDoCadastro(t, resp, http.StatusCreated)
+}
+
+// hashDoSessaoSintetica reproduz o hash usado pelo SCS no recibo. O valor do
+// cookie nunca é exibido: o teste só compara o hash guardado no banco.
+func hashDoSessaoSintetica(cookie *http.Cookie) string {
+	resumo := sha256.Sum256([]byte(cookie.Value))
+	return base64.RawURLEncoding.EncodeToString(resumo[:])
+}
+
+// TestCadastroLogoutInvalidaReciboEPreservaOutrasSessoes cobre o achado de API
+// 2 da revisão de autenticacao-e-onboarding. A confirmação concorrente já
+// coberta mantém {201,200}, uma conta, um perfil e uma única sessão promovida.
+// Depois do logout normal dessa sessão, o recibo temporário do rascunho perde
+// validade ou é removido e as outras sessões da mesma conta continuam válidas.
+//
+// O vínculo do recibo à conta e à versão original é conferido pelo estado
+// persistido e pelo serviço de domínio, sem reapresentar o cookie anterior em
+// HTTP. Todos os dados são sintéticos e isolados no banco descartável.
+func TestCadastroLogoutInvalidaReciboEPreservaOutrasSessoes(t *testing.T) {
+	a := novoAmbienteDeCadastro(t, false)
+
+	const email = "atleta.recibo.logout@siena.invalid"
+	sessaoDoRascunho := a.prepararCadastroLocalAteCategoria(t, email)
+	hashDoRascunho := hashDoSessaoSintetica(sessaoDoRascunho)
+
+	type resultadoDaConfirmacao struct {
+		status int
+		corpo  []byte
+		cookie *http.Cookie
+		erro   error
+	}
+
+	pedido, err := json.Marshal(pedidoDeCategoria{CategoriaID: "masc_comp"})
+	if err != nil {
+		t.Fatalf("montar o corpo da confirmação: %v", err)
+	}
+
+	resultados := make([]resultadoDaConfirmacao, 2)
+	partida := make(chan struct{})
+	var espera sync.WaitGroup
+	for i := range resultados {
+		espera.Add(1)
+		go func(i int) {
+			defer espera.Done()
+			<-partida
+
+			req := httptest.NewRequest(http.MethodPost, caminhoApiCategoria, bytes.NewReader(pedido))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Origin", origemDaWeb)
+			req.AddCookie(sessaoDoRascunho)
+
+			rec := httptest.NewRecorder()
+			a.servidor.ServeHTTP(rec, req)
+			resp := rec.Result()
+			corpo, erroLeitura := io.ReadAll(resp.Body)
+			resp.Body.Close()
+
+			var renovado *http.Cookie
+			for _, cookie := range resp.Cookies() {
+				if cookie.Name == nomeDoCookie {
+					renovado = cookie
+					break
+				}
+			}
+			resultados[i] = resultadoDaConfirmacao{status: resp.StatusCode, corpo: corpo, cookie: renovado, erro: erroLeitura}
+		}(i)
+	}
+	close(partida)
+	espera.Wait()
+
+	status := []int{resultados[0].status, resultados[1].status}
+	criou := (status[0] == http.StatusCreated && status[1] == http.StatusOK) ||
+		(status[0] == http.StatusOK && status[1] == http.StatusCreated)
+	if !criou {
+		t.Fatalf("status da confirmação concorrente = %v, quer {201, 200} (corpos: %s | %s)",
+			status, resultados[0].corpo, resultados[1].corpo)
+	}
+
+	var confirmacao confirmacaoDeCadastro
+	var sessaoPromovida *http.Cookie
+	for i, resultado := range resultados {
+		if resultado.erro != nil {
+			t.Fatalf("ler a resposta %d da confirmação: %v", i, resultado.erro)
+		}
+		atual := decodificarCorpo[confirmacaoDeCadastro](t, resultado.corpo)
+		if atual.UsuarioID == "" {
+			t.Fatalf("resposta %d da confirmação veio sem user_id: %s", i, resultado.corpo)
+		}
+		if confirmacao.UsuarioID == "" {
+			confirmacao = atual
+		} else if atual.UsuarioID != confirmacao.UsuarioID {
+			t.Fatalf("a confirmação concorrente devolveu atletas diferentes: %q != %q",
+				atual.UsuarioID, confirmacao.UsuarioID)
+		}
+		if resultado.status == http.StatusCreated {
+			sessaoPromovida = resultado.cookie
+		}
+	}
+	if sessaoPromovida == nil {
+		t.Fatalf("a confirmação que criou a conta não emitiu o cookie %q", nomeDoCookie)
+	}
+
+	// A concorrência terminou com uma conta, um perfil e só a sessão promovida.
+	if total := a.contarUsuarios(t); total != 1 {
+		t.Errorf("total de contas depois da confirmação = %d, quer 1", total)
+	}
+	if total := a.contarPerfis(t); total != 1 {
+		t.Errorf("total de perfis depois da confirmação = %d, quer 1", total)
+	}
+	var sessoesDaConta int
+	if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM sessions`).Scan(&sessoesDaConta); err != nil {
+		t.Fatalf("contar as sessões promovidas: %v", err)
+	}
+	if sessoesDaConta != 1 {
+		t.Errorf("total de sessões depois da confirmação = %d, quer 1", sessoesDaConta)
+	}
+
+	// O recibo existe, aponta para a conta criada e para a versão original
+	// dela. A consulta persistida é a fonte do vínculo; nenhum cookie é
+	// reapresentado.
+	var (
+		reciboUsuario string
+		reciboVersao  int
+		reciboValido  bool
+	)
+	err = a.pool.QueryRow(t.Context(), `
+SELECT r.user_id::text, u.session_version, r.expires_at > now()
+FROM cadastro_receipts r
+JOIN users u ON u.id = r.user_id
+WHERE r.token_hash = $1`, hashDoRascunho).Scan(&reciboUsuario, &reciboVersao, &reciboValido)
+	if err != nil {
+		t.Fatalf("consultar o recibo sintético da confirmação: %v", err)
+	}
+	if !reciboValido {
+		t.Error("o recibo nasceu vencido antes do logout")
+	}
+	if reciboUsuario != confirmacao.UsuarioID {
+		t.Errorf("user_id do recibo = %q, quer %q", reciboUsuario, confirmacao.UsuarioID)
+	}
+	contaOriginal := a.conta(t, confirmacao.UsuarioID)
+	if reciboVersao != contaOriginal.Versao {
+		t.Errorf("versão do recibo = %d, quer a versão original da conta %d", reciboVersao, contaOriginal.Versao)
+	}
+
+	servicoDeCadastro := cadastro.NovoServico(a.pool)
+	recuperada, encontrado, err := servicoDeCadastro.Recibo(t.Context(), hashDoRascunho)
+	if err != nil {
+		t.Fatalf("ler o recibo pelo serviço antes do logout: %v", err)
+	}
+	if !encontrado {
+		t.Fatal("o serviço não reconheceu o recibo válido antes do logout")
+	}
+	if recuperada.UsuarioID != confirmacao.UsuarioID || recuperada.VersaoDaSessao != contaOriginal.Versao {
+		t.Errorf("recibo do serviço = %+v, quer a conta %q na versão %d",
+			recuperada, confirmacao.UsuarioID, contaOriginal.Versao)
+	}
+
+	// Uma segunda sessão da mesma conta, pela rota real de login, serve de
+	// testemunha de que o logout não revoga as demais sessões.
+	respLogin := postJSONComSessao(t, a.servidor, caminhoDoLogin, pedidoDeLogin{
+		Identificador: email,
+		Senha:         senhaDeTeste,
+	}, origemDaWeb, nil)
+	exigirStatus(t, respLogin, http.StatusOK)
+	exigirSemCache(t, respLogin)
+	outraSessao := cookieDaResposta(t, respLogin, nomeDoCookie)
+	if outraSessao == nil {
+		t.Fatalf("o login não emitiu o cookie %q", nomeDoCookie)
+	}
+
+	exigirStatus(t, buscar(t, a.servidor, caminhoDaSessao, sessaoPromovida), http.StatusOK)
+	exigirStatus(t, buscar(t, a.servidor, caminhoDaSessao, outraSessao), http.StatusOK)
+
+	// O logout normal da sessão promovida encerra só ela.
+	respLogout := enviar(t, a.servidor, caminhoDoLogout, nil, origemDaWeb, sessaoPromovida)
+	exigirStatus(t, respLogout, http.StatusNoContent)
+	exigirSemCache(t, respLogout)
+
+	exigirStatus(t, buscar(t, a.servidor, caminhoDaSessao, sessaoPromovida), http.StatusUnauthorized)
+	respOutra := buscar(t, a.servidor, caminhoDaSessao, outraSessao)
+	exigirStatus(t, respOutra, http.StatusOK)
+	estadoOutra := decodificarEstado(t, respOutra)
+	if estadoOutra.UsuarioID != confirmacao.UsuarioID {
+		t.Errorf("user_id da outra sessão = %q, quer %q", estadoOutra.UsuarioID, confirmacao.UsuarioID)
+	}
+
+	if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM sessions`).Scan(&sessoesDaConta); err != nil {
+		t.Fatalf("contar as sessões depois do logout: %v", err)
+	}
+	if sessoesDaConta != 1 {
+		t.Errorf("total de sessões depois do logout = %d, quer a outra sessão preservada", sessoesDaConta)
+	}
+	if contaDepois := a.conta(t, confirmacao.UsuarioID); contaDepois.Versao != contaOriginal.Versao {
+		t.Errorf("logout avançou a versão da conta de %d para %d; as outras sessões devem seguir válidas",
+			contaOriginal.Versao, contaDepois.Versao)
+	}
+
+	// Pós-condição do achado: o recibo temporário não pode continuar válido
+	// depois do logout. Removido ou vencido, os dois estados satisfazem.
+	var recibosValidos int
+	err = a.pool.QueryRow(t.Context(), `
+SELECT count(*)
+FROM cadastro_receipts
+WHERE token_hash = $1 AND expires_at > now()`, hashDoRascunho).Scan(&recibosValidos)
+	if err != nil {
+		t.Fatalf("consultar o recibo depois do logout: %v", err)
+	}
+	if recibosValidos != 0 {
+		t.Errorf("o recibo temporário continua válido depois do logout")
+	}
+
+	recuperada, encontrado, err = servicoDeCadastro.Recibo(t.Context(), hashDoRascunho)
+	if err != nil {
+		t.Fatalf("ler o recibo pelo serviço depois do logout: %v", err)
+	}
+	if encontrado {
+		t.Errorf("o serviço ainda reconhece o recibo depois do logout: %+v", recuperada)
+	}
+
+	if total := a.contarUsuarios(t); total != 1 {
+		t.Errorf("total de contas depois do logout = %d, quer 1", total)
+	}
+	if total := a.contarPerfis(t); total != 1 {
+		t.Errorf("total de perfis depois do logout = %d, quer 1", total)
+	}
+}
+
+// TestCadastroReenvioConcluidoComVersaoObsoletaRespondeUnauthorized cobre o
+// contrato HTTP do achado de API 3: quando a conta ou a versão confirmados já
+// não existem, a releitura autenticada do reenvio traduz a ausência em 401, e
+// não em 500. A sessão obsoleta é revogada pela mesma versão de sessão, sem
+// reapresentar cookie anterior nem expor token.
+func TestCadastroReenvioConcluidoComVersaoObsoletaRespondeUnauthorized(t *testing.T) {
+	a := novoAmbienteDeCadastro(t, false)
+	sessao := a.prepararCadastroLocalAteCategoria(t, "atleta.reenvio.obsoleto@siena.invalid")
+
+	resp := postJSONComSessao(t, a.servidor, caminhoApiCategoria, pedidoDeCategoria{
+		CategoriaID: "fem_comp",
+	}, origemDaWeb, sessao)
+	confirmacao, _, _ := exigirConfirmacaoDoCadastro(t, resp, http.StatusCreated)
+	sessao = cookieDeContinuacao(t, resp, sessao)
+
+	// Com a versão confirmada, o reenvio concluído responde 200.
+	resp = postJSONComSessao(t, a.servidor, caminhoApiCategoria, pedidoDeCategoria{
+		CategoriaID: "fem_comp",
+	}, origemDaWeb, sessao)
+	repetida, _, _ := exigirConfirmacaoDoCadastro(t, resp, http.StatusOK)
+	if repetida.UsuarioID != confirmacao.UsuarioID {
+		t.Errorf("user_id do reenvio = %q, quer %q", repetida.UsuarioID, confirmacao.UsuarioID)
+	}
+
+	// Uma revogação da versão de sessão também torna a releitura autenticada
+	// impossível; o handler responde 401, como para sessão ausente.
+	if _, err := a.pool.Exec(t.Context(), `
+UPDATE users
+SET session_version = session_version + 1
+WHERE id = $1::uuid`, confirmacao.UsuarioID); err != nil {
+		t.Fatalf("revogar a versão sintética da sessão: %v", err)
+	}
+
+	resp = postJSONComSessao(t, a.servidor, caminhoApiCategoria, pedidoDeCategoria{
+		CategoriaID: "fem_comp",
+	}, origemDaWeb, sessao)
+	exigirErroDoCadastro(t, resp, http.StatusUnauthorized, "unauthorized")
+
+	if total := a.contarUsuarios(t); total != 1 {
+		t.Errorf("total de contas depois da releitura recusada = %d, quer 1", total)
+	}
 }

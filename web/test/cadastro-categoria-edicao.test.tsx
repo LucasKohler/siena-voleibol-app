@@ -17,7 +17,9 @@ import PaginaCadastroCategoria from '../app/cadastro/categoria/page';
 //     solicitação;
 //   - 409 "review_closed" mostra o conflito com a decisão administrativa e
 //     oferece A06 sem sobrescrever a categoria; 401 pede nova autenticação e
-//     encaminha ao login.
+//     encaminha ao login;
+//   - 403 ao abrir ou ao salvar a correção não oferece retorno a A06: apresenta
+//     o retorno seguro a / e a saída da conta.
 //
 // A conta, a sessão e as respostas abaixo são sintéticas; a API não é chamada
 // de verdade.
@@ -35,6 +37,7 @@ const cenario = vi.hoisted(() => ({
     category_name: 'Feminino Competição',
     revision: 4,
   } as Record<string, unknown>,
+  statusDoResumo: 200,
   respostaDoPut: {
     status: 200,
     corpo: {
@@ -117,6 +120,20 @@ function orientouPara(destino: string): boolean {
     .some((link) => link.getAttribute('href') === destino);
 }
 
+function linksParaAnalise(): HTMLElement[] {
+  return screen
+    .queryAllByRole('link')
+    .filter((link) => link.getAttribute('href') === '/cadastro/em-analise');
+}
+
+function chamadasDeLogout(): Chamada[] {
+  return cenario.chamadas.filter(
+    (chamada) =>
+      (chamada.init?.method ?? 'GET').toUpperCase() === 'POST' &&
+      urlDaChamada(chamada).pathname === '/api/auth/logout',
+  );
+}
+
 function responderJson(status: number, corpo?: unknown): Response {
   return new Response(corpo === undefined ? null : JSON.stringify(corpo), {
     status,
@@ -135,6 +152,7 @@ beforeEach(() => {
     category_name: 'Feminino Competição',
     revision: 4,
   };
+  cenario.statusDoResumo = 200;
   cenario.respostaDoPut = {
     status: 200,
     corpo: {
@@ -159,7 +177,10 @@ beforeEach(() => {
         return responderJson(200, categorias);
       }
       if (url.pathname === '/api/cadastro/em-analise' && metodo === 'GET') {
-        return responderJson(200, cenario.resumo);
+        return responderJson(
+          cenario.statusDoResumo,
+          cenario.statusDoResumo === 200 ? cenario.resumo : null,
+        );
       }
       if (url.pathname === '/api/cadastro/rascunho' && metodo === 'GET') {
         // O rascunho de A03–A05 já foi consumido na confirmação; a correção
@@ -182,6 +203,9 @@ beforeEach(() => {
             message: 'a correção de A06 não cria outra pendência',
           },
         });
+      }
+      if (url.pathname === '/api/auth/logout' && metodo === 'POST') {
+        return new Response(null, { status: 204 });
       }
       throw new Error(`chamada inesperada em A05 edição: ${metodo} ${url.pathname}`);
     }),
@@ -293,6 +317,51 @@ describe('A05 · correção da categoria durante a análise', () => {
     await usuario.click(botaoDeEnvio());
 
     await waitFor(() => expect(orientouPara('/login')).toBe(true));
+    expect(chamadasComMetodo('POST')).toHaveLength(0);
+  });
+
+  it('403 ao abrir a correção oferece retorno seguro e saída sem A06', async () => {
+    cenario.statusDoResumo = 403;
+
+    render(<PaginaCadastroCategoria />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Sair da conta' }),
+    ).toBeInTheDocument();
+    expect(orientouPara('/')).toBe(true);
+    expect(linksParaAnalise()).toHaveLength(0);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Sair da conta' }));
+
+    await waitFor(() => {
+      expect(chamadasDeLogout()).toHaveLength(1);
+      expect(cenario.substituir).toHaveBeenCalledWith('/');
+    });
+    expect(chamadasComMetodo('POST')).toHaveLength(1);
+  });
+
+  it('403 ao salvar a correção também oferece retorno seguro e saída', async () => {
+    cenario.respostaDoPut = {
+      status: 403,
+      corpo: {
+        error: {
+          code: 'forbidden',
+          message: 'correção restrita ao atleta',
+        },
+      },
+    };
+
+    const usuario = userEvent.setup();
+    await abrirEdicao();
+    await usuario.click(botaoDeEnvio());
+
+    expect(
+      await screen.findByRole('button', { name: 'Sair da conta' }),
+    ).toBeInTheDocument();
+    expect(orientouPara('/')).toBe(true);
+    expect(linksParaAnalise()).toHaveLength(0);
     expect(chamadasComMetodo('POST')).toHaveLength(0);
   });
 });

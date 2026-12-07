@@ -1,8 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/ui/toast';
+import {
+  esperarCriterioAtendido,
+  esperarCriterioPendente,
+} from './ajuda-senha';
 
 // Testes do requisito "Recuperação de senha assistida em A20" (spec
 // autenticacao → "Recuperação de senha assistida em A20"; design D4 e tela
@@ -19,7 +23,11 @@ import { ToastProvider } from '../components/ui/toast';
 //   - senha que não atende à política é apontada no cliente, sem POST;
 //   - em 200, A20 confirma a troca e oferece "Voltar ao login" para A02;
 //   - em 410 "recovery_invalid" (acesso vencido, usado ou substituído), A20
-//     orienta a contatar a administração e não apresenta sucesso.
+//     orienta a contatar a administração e não apresenta sucesso;
+//   - um #acesso recebido por hashchange depois da montagem abre o formulário e
+//     sai da URL, e um novo link na mesma aba após 410 troca o segredo sem
+//     reutilizar a senha ou o token anterior;
+//   - cada critério de senha anuncia por texto se está atendido ou não.
 //
 // A página muda de estado conforme o fragmento, então o teste ajusta
 // window.location antes de renderizar. A API é sintética e não é chamada de
@@ -30,6 +38,13 @@ import { ToastProvider } from '../components/ui/toast';
 const CAMINHO_DA_PAGINA_A20 = ['..', 'app', 'recuperar-senha', 'page'].join('/');
 const CAMINHO_DO_CONSUMO = '/api/auth/recuperacao';
 const TOKEN_SINTETICO = 'segredo-de-recuperacao-sintetico';
+const TOKEN_NOVO = 'segredo-de-recuperacao-sintetico-novo';
+const CRITERIOS_DA_SENHA = [
+  'Pelo menos 9 caracteres',
+  'Letra maiúscula',
+  'Um número',
+  'Um símbolo',
+];
 
 let PaginaA20: ComponentType | null = null;
 try {
@@ -267,5 +282,95 @@ describe.skipIf(PaginaA20 === null)('A20 · Recuperar senha', () => {
       .getAllByRole('link', { name: /voltar ao login/i })
       .map((link) => link.getAttribute('href'));
     expect(voltar).toContain('/login');
+  });
+
+  it('anuncia por texto cada critério de senha atendido ou pendente', async () => {
+    abrirComSegredo();
+    renderA20();
+
+    const campo = await screen.findByLabelText('Nova senha');
+    for (const criterio of CRITERIOS_DA_SENHA) {
+      esperarCriterioPendente(criterio);
+    }
+
+    const usuario = userEvent.setup();
+    await usuario.type(campo, 'Siena');
+
+    esperarCriterioPendente('Pelo menos 9 caracteres');
+    esperarCriterioAtendido('Letra maiúscula');
+    esperarCriterioPendente('Um número');
+    esperarCriterioPendente('Um símbolo');
+
+    await usuario.type(campo, '@2027');
+
+    for (const criterio of CRITERIOS_DA_SENHA) {
+      esperarCriterioAtendido(criterio);
+    }
+  });
+
+  it('recebe um acesso por hashchange já montada e limpa o fragmento', async () => {
+    renderA20();
+
+    expect(screen.queryByLabelText('Nova senha')).not.toBeInTheDocument();
+
+    await act(async () => {
+      window.history.replaceState(
+        null,
+        '',
+        `/recuperar-senha#acesso=${TOKEN_SINTETICO}`,
+      );
+      window.dispatchEvent(new Event('hashchange'));
+    });
+
+    expect(await screen.findByLabelText('Nova senha')).toBeInTheDocument();
+    await waitFor(() => expect(window.location.hash).toBe(''));
+  });
+
+  it('aceita outro link depois de 410 sem reutilizar senha ou token', async () => {
+    abrirComSegredo(TOKEN_SINTETICO);
+    renderA20();
+
+    const usuario = userEvent.setup();
+    const campo = await screen.findByLabelText('Nova senha');
+    await usuario.type(campo, 'Siena@2027');
+
+    cenario.statusDoConsumo = 410;
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar nova senha/i }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /administração|admin/i,
+    );
+
+    cenario.statusDoConsumo = 200;
+    await act(async () => {
+      window.history.replaceState(
+        null,
+        '',
+        `/recuperar-senha#acesso=${TOKEN_NOVO}`,
+      );
+      window.dispatchEvent(new Event('hashchange'));
+    });
+
+    const campoNovo = await screen.findByLabelText('Nova senha');
+    expect(campoNovo).toHaveValue('');
+
+    await usuario.type(campoNovo, 'Siena@2028');
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar nova senha/i }),
+    );
+
+    await waitFor(() => expect(chamadasDeConsumo()).toHaveLength(2));
+    const segunda = chamadasDeConsumo()[1];
+    const corpo = JSON.parse(String(segunda.init?.body)) as {
+      token: string;
+      password: string;
+    };
+    expect(corpo).toEqual({
+      token: TOKEN_NOVO,
+      password: 'Siena@2028',
+    });
+    expect(corpo.token).not.toBe(TOKEN_SINTETICO);
+    await waitFor(() => expect(window.location.hash).toBe(''));
   });
 });

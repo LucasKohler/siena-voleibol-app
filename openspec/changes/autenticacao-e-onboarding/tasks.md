@@ -34,7 +34,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 7. Seed do primeiro admin
 
-- [ ] 7.1 [opencode] **ALVOS** testes em `api/cmd/api/` e no módulo de autenticação. **REF** `gestao-de-cadastros` → Seed do primeiro administrador, D5. Cobrir criação, login da conta criada, reexecução, conflito de identidade e execução concorrente com dados efêmeros. **VALIDADOR** comprovar falha na criação pelo comando ainda ausente.
+- [x] 7.1 [opencode] **ALVOS** testes em `api/cmd/api/` e no módulo de autenticação. **REF** `gestao-de-cadastros` → Seed do primeiro administrador, D5. Cobrir criação, login da conta criada, reexecução, conflito de identidade e execução concorrente com dados efêmeros. **VALIDADOR** comprovar falha na criação pelo comando ainda ausente.
 - [ ] 7.2 [opencode] **ALVOS** `api/cmd/api/` e módulo de autenticação. **REF** testes 7.1 e D5. Implementar e documentar o uso de `api seed admin` com o mesmo hash do login e sem redefinir contas existentes. **VALIDADOR** testes 7.1 verdes e execução sem exposição das credenciais.
 
 ## 8. Entrada A01

@@ -49,7 +49,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 10. A06 e proteção do atleta pendente
 
-- [ ] 10.1 [opencode] **ALVOS** testes de autorização e cadastro em `api/internal/` e `web/test/`. **REF** `onboarding-atleta` → Acesso durante a análise e saída de A06, D2 e tela A06. Cobrir redirecionamento de rota protegida, API em 403, edição de categoria, conflito com decisão concorrente e logout. **VALIDADOR** comprovar falhas nos caminhos novos a partir de A06.
+- [x] 10.1 [opencode] **ALVOS** testes de autorização e cadastro em `api/internal/` e `web/test/`. **REF** `onboarding-atleta` → Acesso durante a análise e saída de A06, D2 e tela A06. Cobrir redirecionamento de rota protegida, API em 403, edição de categoria, conflito com decisão concorrente e logout. **VALIDADOR** comprovar falhas nos caminhos novos a partir de A06.
 - [ ] 10.2 [opencode] **ALVOS** `web/app/cadastro/`, proteção compartilhada das rotas de atleta, módulo de cadastro e `api/internal/httpapi/`. **REF** testes 10.1 e D2/D7. Implementar A06, correção em A05, saída a A01 e bloqueio de páginas e API fora das ações permitidas ao pendente. **VALIDADOR** testes 10.1 verdes e cadastro editado conserva o mesmo identificador.
 
 ## 11. Fila B02

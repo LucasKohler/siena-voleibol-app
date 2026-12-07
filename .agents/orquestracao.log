@@ -70,3 +70,4 @@
 2026-12-07 | 5.2 persistência do limite de login | rejeitada | ok (cenários de API com PostgreSQL passaram) | conferência e reset em transações separadas, limpeza cruza bloqueios | 1 | ctx_78f56d284774 | Codex
 2026-12-07 | 5.2 persistência do limite de login | aceita | ok (scripts/validar.ps1 com PostgreSQL e duas ordens de concorrência repetidas 3 vezes) | - | 2 | ctx_09bca17b6f27 | Codex
 2026-12-07 | 6.1 testes do login Google | aceita | ok (go vet e go test -overlay com PostgreSQL, Vitest, falhas esperadas) | - | 1 | ctx_6230a46e3af0 | Codex
+2026-12-07 | 6.2 preparação de OAuth2 e verificador OIDC | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex

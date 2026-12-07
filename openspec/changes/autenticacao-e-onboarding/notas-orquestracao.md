@@ -2,7 +2,7 @@
 
 Lote 2 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 3.2, implementação da fronteira administrativa.
+Próxima tarefa: 4.1, testes de credenciais locais e política de senha.
 
 ## Decisões
 
@@ -22,10 +22,12 @@ Próxima tarefa: 3.2, implementação da fronteira administrativa.
 - Para 3.1 e 3.2: testar a proteção Go com `httpapi.ExigirAdmin(sessoes *autenticacao.Sessoes, proximo http.Handler) http.Handler` em mux exclusivo do teste, com `sessoes.Carregar` e o pool PostgreSQL. Reutilizar `sessoes.Estado` e a emissão sintética com `Promover`. Usar `pending_approval` como admin sem status ativo. A API responde 401 sem sessão válida e 403 para sessão válida sem papel `admin` ativo. O Next protege `web/app/admin/layout.tsx` no servidor, consultando o `GET /api/auth/session` com `cache: 'no-store'` e somente o cookie `siena_sessao`, usando `API_URL` de `next.config.ts` como destino interno. Redirecionar ausência de sessão para `/login` e sessão sem permissão para `/`. Para o red da tarefa de testes, conferir o comportamento possível com a base atual separadamente de eventuais símbolos e arquivos que só chegam em 3.2. A rota de teste fica fora do app de produção.
 - 3.1 aceito, encerrando o lote 1 com cinco tarefas aceitas. No teste temporário sem o middleware ainda ausente, PostgreSQL confirmou cinco falhas de autorização e o admin ativo passou. O Vitest executou as seis asserções com um layout temporário sem proteção, todas vermelhas como esperado. Os testes permanentes só compilam com o middleware e o layout de 3.2.
 - 3.2 deve manter `ExigirAdmin` reutilizável nas operações de B02, aplicar a regra no layout real e preservar 401/403 na futura fachada administrativa. Responder 500 no Go a falha de leitura do banco e falhar de forma fechada no Next diante de resposta inválida ou indisponível. Restringir a renderização administrativa a papel e status atestados pela API. As rotas funcionais de B02 serão ligadas na tarefa 11.2.
+- 3.2 aceito com as cinco checagens do validador, PostgreSQL obrigatório e 59 testes web. Verificação temporária com o middleware Go pelo rewrite real do Next confirmou 401 para visitante, 403 para atleta, coach e admin inativo e 200 para admin ativo. Corrigi o layout para recusar a resposta de sessão sem `user_id`; a asserção temporária passou após a correção.
+- Para o par 4, use `POST /api/auth/login` com JSON `identifier` e `password`; sucesso 200 com o estado de `GET /api/auth/session` e o cookie emitido por `Sessoes.Promover`. Os dois tipos de falha de credenciais recebem 401 com o mesmo corpo. Defina os testes da política e do hash em `autenticacao`, reutilizáveis para A03 e A20. Para conferir submissão direta da política antes dos endpoints de A03 e A20, use uma rota de fixture exclusivamente no harness que invoque o mesmo validador de senha do módulo. Os endpoints reais de A03/A20 serão testados nos pares 9 e 14. A02 usa fetch de mesma origem e a referência visual local. O teste de montagem do layout ou rota deve ficar separado das verificações contra a base quando faltarem arquivos novos.
 
 ## Pendências
 
-- Despachar 3.2 com os dois arquivos de testes e homologar com `scripts/validar.ps1` e PostgreSQL obrigatório.
+- Despachar 4.1 e conferir as asserções de credenciais, política de senha e A02.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -34,4 +36,4 @@ Próxima tarefa: 3.2, implementação da fronteira administrativa.
 
 ## Workers em andamento
 
-- 3.2 aguarda despacho na tarefa `task_10f937c52ab3`.
+- 4.1 aguarda despacho na tarefa `task_b35c35737e2a`.

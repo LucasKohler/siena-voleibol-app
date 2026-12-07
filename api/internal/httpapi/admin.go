@@ -1,0 +1,36 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+)
+
+// ExigirAdmin protege os caminhos administrativos: só um admin ativo alcança o
+// handler. A decisão reutiliza a consulta de sessão (Estado), que lê papel,
+// status e versão da conta no banco a cada requisição; uma conta removida ou
+// com a versão avançada por recusa, reclassificação ou troca de senha deixa de
+// autorizar na hora. Sem sessão válida a resposta é 401 e, com sessão válida
+// sem permissão, 403. As duas são privadas, como as demais respostas de
+// identidade.
+func ExigirAdmin(sessoes *autenticacao.Sessoes, proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+
+		estado, autenticado, err := sessoes.Estado(r.Context())
+		if err != nil {
+			EscreverErro(w, http.StatusInternalServerError, "internal", "consultar a sessão")
+			return
+		}
+		if !autenticado {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+			return
+		}
+		if estado.Papel != "admin" || estado.Status != "active" {
+			EscreverErro(w, http.StatusForbidden, "forbidden", "acesso restrito à administração")
+			return
+		}
+
+		proximo.ServeHTTP(w, r)
+	})
+}

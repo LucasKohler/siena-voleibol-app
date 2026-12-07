@@ -15,7 +15,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 3. Papéis e fronteira administrativa
 
 - [x] 3.1 [opencode] **ALVOS** testes HTTP em `api/internal/httpapi/` e `web/test/`. **REF** `autenticacao` → Acesso administrativo por papel, D2 e D5. Testar a matriz sem sessão, `athlete`, `coach`, `admin` inativo e `admin` ativo em uma rota administrativa de teste e na proteção do grupo Next. **VALIDADOR** comprovar falhas nos casos de autorização ainda ausentes.
-- [ ] 3.2 [opencode] **ALVOS** `api/internal/httpapi/`, módulo de autenticação e `web/app/admin/`. **REF** testes 3.1 e D2. Implementar a proteção administrativa no Go e no Next, reutilizando a consulta de sessão. **VALIDADOR** testes 3.1 verdes e 401/403 preservados pela fachada `/api/*`.
+- [x] 3.2 [opencode] **ALVOS** `api/internal/httpapi/`, módulo de autenticação e `web/app/admin/`. **REF** testes 3.1 e D2. Implementar a proteção administrativa no Go e no Next, reutilizando a consulta de sessão. **VALIDADOR** testes 3.1 verdes e 401/403 preservados pela fachada `/api/*`.
 
 ## 4. Credenciais e login por senha
 

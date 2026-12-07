@@ -1371,6 +1371,15 @@ WHERE r.token_hash = $1`, hashDoRascunho).Scan(&reciboUsuario, &reciboVersao, &r
 	exigirStatus(t, buscar(t, a.servidor, caminhoDaSessao, sessaoPromovida), http.StatusOK)
 	exigirStatus(t, buscar(t, a.servidor, caminhoDaSessao, outraSessao), http.StatusOK)
 
+	// Sair de um login independente preserva o recibo da promoção de A05.
+	exigirStatus(t, enviar(t, a.servidor, caminhoDoLogout, nil, origemDaWeb, outraSessao), http.StatusNoContent)
+	if _, encontrado, err := servicoDeCadastro.Recibo(t.Context(), hashDoRascunho); err != nil || !encontrado {
+		t.Fatalf("recibo da promoção após logout de outra sessão: encontrado=%t, erro=%v", encontrado, err)
+	}
+	respLogin = postJSONComSessao(t, a.servidor, caminhoDoLogin, pedidoDeLogin{Identificador: email, Senha: senhaDeTeste}, origemDaWeb, nil)
+	exigirStatus(t, respLogin, http.StatusOK)
+	outraSessao = cookieDaResposta(t, respLogin, nomeDoCookie)
+
 	// O logout normal da sessão promovida encerra só ela.
 	respLogout := enviar(t, a.servidor, caminhoDoLogout, nil, origemDaWeb, sessaoPromovida)
 	exigirStatus(t, respLogout, http.StatusNoContent)

@@ -1,0 +1,82 @@
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+)
+
+// Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
+// usuário e o logout encerra só a sessão do pedido.
+const (
+	caminhoDaSessao = "/api/auth/session"
+	caminhoDoLogout = "/api/auth/logout"
+)
+
+// NovoRoteadorComSessao monta as rotas da API com as rotas de sessão do SCS
+// ligadas ao roteador real, preservando a saúde e o formato de erro.
+func NovoRoteadorComSessao(
+	log *slog.Logger,
+	pronto func(context.Context) error,
+	sessoes *autenticacao.Sessoes,
+) http.Handler {
+	mux := novoMux(pronto)
+	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
+	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes)))))
+	return ComMiddlewares(comErrosJSON(mux), log)
+}
+
+// privada mantém identidade e sessão fora de cache compartilhado, inclusive nas
+// respostas de erro.
+func privada(proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		proximo.ServeHTTP(w, r)
+	})
+}
+
+// protegerOrigem recusa as mutações cujo Origin não é o do app web, sem tocar
+// na sessão.
+func protegerOrigem(sessoes *autenticacao.Sessoes, proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sessoes.OrigemPermitida(r) {
+			proximo.ServeHTTP(w, r)
+			return
+		}
+		EscreverErro(w, http.StatusForbidden, "forbidden", "origem não permitida")
+	})
+}
+
+// consultarSessao devolve identidade, papel e status da sessão atual. O Next usa
+// a resposta para decidir a etapa do usuário.
+func consultarSessao(sessoes *autenticacao.Sessoes) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		estado, autenticado, err := sessoes.Estado(r.Context())
+		if err != nil {
+			EscreverErro(w, http.StatusInternalServerError, "internal", "consultar a sessão")
+			return
+		}
+		if !autenticado {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+			return
+		}
+		escreverJSON(w, http.StatusOK, estado)
+	})
+}
+
+// encerrarSessao revoga a sessão do pedido. Sem sessão, responde 401.
+func encerrarSessao(sessoes *autenticacao.Sessoes) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !sessoes.Autenticado(r.Context()) {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente")
+			return
+		}
+		if err := sessoes.Encerrar(r.Context()); err != nil {
+			EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}

@@ -10,7 +10,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 2. Sessão e proteção de origem
 
 - [x] 2.1 [opencode] **ALVOS** `api/internal/httpapi/*_test.go` e testes de sessão em `api/internal/`. **REF** `autenticacao` → Sessão revogável e proteção de origem, D2. Cobrir atributos do cookie, rotação, logout, versão obsoleta, cache privado e cheque de `Origin`, usando contas de teste. **VALIDADOR** comprovar falhas nos cenários novos de sessão.
-- [ ] 2.2 [opencode] **ALVOS** `api/cmd/api/main.go`, `api/go.mod`, `api/go.sum`, `api/internal/httpapi/` e módulo de autenticação. **REF** testes 2.1 e D2. Ligar SCS e pgxstore às rotas de sessão, CSRF e logout e expor a consulta do estado da sessão ao Next. **VALIDADOR** testes 2.1 verdes e rotas de saúde preservadas.
+- [x] 2.2 [opencode] **ALVOS** `api/cmd/api/main.go`, `api/go.mod`, `api/go.sum`, `api/internal/httpapi/` e módulo de autenticação. **REF** testes 2.1 e D2. Ligar SCS e pgxstore às rotas de sessão, CSRF e logout e expor a consulta do estado da sessão ao Next. **VALIDADOR** testes 2.1 verdes e rotas de saúde preservadas.
 
 ## 3. Papéis e fronteira administrativa
 

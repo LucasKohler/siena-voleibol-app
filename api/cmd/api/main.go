@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
@@ -52,6 +53,13 @@ func servir() error {
 		return err
 	}
 
+	// A origem do Next é a única aceita nas mutações e decide o Secure do
+	// cookie: fora de localhost o cookie só trafega por https.
+	origemWeb, seguro, err := autenticacao.InterpretarOrigemWeb(os.Getenv("SIENA_WEB_ORIGIN"))
+	if err != nil {
+		return err
+	}
+
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
 
@@ -62,8 +70,9 @@ func servir() error {
 	defer pool.Close()
 
 	pronto := func(ctx context.Context) error { return db.Pronto(ctx, pool) }
+	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro)
 
-	return servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteador(log, pronto), log)
+	return servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes), log)
 }
 
 // migrar roda o subcomando de migração com a mesma configuração do servidor.

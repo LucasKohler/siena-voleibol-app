@@ -57,3 +57,5 @@
 2026-12-07 | 1.2 esquema base e migrações por timestamp | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | ctx_e7f387c4aeda | Codex
 2026-12-07 | 2.1 testes de sessão, cookie e origem | aceita | ok (go test -overlay contra a base, falhas esperadas de status e cache) | - | 1 | ctx_207c1f402a3b | Codex
 2026-12-07 | 2.2 preparação das dependências SCS e pgxstore | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
+2026-12-07 | 2.2 sessão revogável e proteção de origem | rejeitada | ok (go test ./internal/httpapi com PostgreSQL obrigatório) | validação parcial de Origin, exceção Secure e ordem da promoção | 1 | ctx_634e9903c51f | Codex
+2026-12-07 | 2.2 sessão revogável e proteção de origem | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e verificação de Origin) | - | 2 | ctx_9ed72ef521d0 | Codex

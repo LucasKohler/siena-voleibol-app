@@ -101,3 +101,4 @@
 2026-12-07 | 14.2 recuperação assistida | aceita | ok (PostgreSQL obrigatório, 139 testes web, build, concorrência de login e jornada A20) | - | 2 | ctx_9766133b2e34 | Codex
 2026-12-07 | 15.1 testes dos destinos após aprovação | aceita | ok (quatro falhas esperadas em A02, cinco casos novos já verdes) | - | 1 | ctx_de524c8c8d83 | Codex
 2026-12-07 | 15.2 destinos após autenticação e aprovação | aceita | ok (PostgreSQL obrigatório, 148 testes Vitest e build Next) | - | 1 | ctx_72209d175544 | Codex
+2026-12-07 | 16.1 validação integrada | aceita | ok (PostgreSQL obrigatório, 148 testes web, build, validação estrita, oito capturas e jornada no Next) | - | 1 | run_2299950635a5 | Codex

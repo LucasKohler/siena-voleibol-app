@@ -2,7 +2,7 @@
 
 Lote 6 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 16.1, validação integrada da jornada e capturas.
+Próxima etapa: revisão cruzada com Gemini.
 
 ## Decisões
 
@@ -60,7 +60,8 @@ Próxima tarefa: 16.1, validação integrada da jornada e capturas.
 
 ## Pendências
 
-- Verificação integrada 16.1 e revisão Gemini após a implementação.
+- 16.1 concluída com PostgreSQL obrigatório, build, validação estrita e jornada na origem do Next. A02 e A06 chegaram a /inicio. Capturas e resultados em evidencias/README.md.
+- Revisão cruzada Gemini pendente, com base 457ab64.
 
 ## Tentativas rejeitadas
 

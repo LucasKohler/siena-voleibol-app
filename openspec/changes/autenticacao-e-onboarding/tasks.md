@@ -79,7 +79,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 
 ## 16. Verificação integrada
 
-- [ ] 16.1 [codex] Executar o validador com PostgreSQL de teste, confirmar que os cenários de banco executaram e rodar `openspec validate autenticacao-e-onboarding --strict`. Conferir no app pela origem do Next o cadastro, a edição e a saída por A06, a decisão de B02, o limite de login e a recuperação por A20. Registrar a evidência do redirecionamento para `/inicio` e capturas das oito telas de referência.
+- [x] 16.1 [codex] Executar o validador com PostgreSQL de teste, confirmar que os cenários de banco executaram e rodar `openspec validate autenticacao-e-onboarding --strict`. Conferir no app pela origem do Next o cadastro, a edição e a saída por A06, a decisão de B02, o limite de login e a recuperação por A20. Registrar a evidência do redirecionamento para `/inicio` e capturas das oito telas de referência.
 
 ## Workflow follow-up
 

@@ -2,7 +2,7 @@
 
 Lote 5 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 12.1, testes de aprovação e reclassificação.
+Próxima tarefa: 12.2, aprovação e reclassificação.
 
 ## Decisões
 
@@ -53,7 +53,8 @@ Próxima tarefa: 12.1, testes de aprovação e reclassificação.
 - 11.1 aceito. Com PostgreSQL obrigatório, os quatro testes Go observaram 404 na rota ausente. Com página provisória, lint, typecheck e os 116 testes web anteriores passaram. Dos sete novos, cinco falharam no comportamento ainda ausente e os dois de autorização do layout passaram. A página provisória foi removida.
 - 11.2 aceito com PostgreSQL obrigatório, 123 testes web e build Next. Pela fachada real, visitante recebeu 401 e foi a login, coach recebeu 403 e voltou a A01, e admin viu a única pendência finalizada em A05 com Feminino Base. A API usa no-store e exclui estados finais. Os controles abriram caminho para as decisões dos pares 12 e 13.
 - Para o par 12 proponha `POST /api/admin/cadastros/{id}/aprovar` com `revision` e `PUT /api/admin/cadastros/{id}/categoria` com `category_id` e `revision`. Use `ExigirAdmin`, sessão carregada, Origin e no-store. Sucesso 200 com `user_id`, `status`, `category_id`, `category_name` e `revision`. Aprovação mantém a categoria da revisão recebida, torna o atleta ativo e o retira da fila. Reclassificação mantém pendência, atualiza a categoria e incrementa a versão de sessão. Ambas incrementam a revisão e registram a ação e o admin na transação (D5). Defina o código de 409 no teste e mantenha estados finais fora destas transições. Valide sessão e papel do admin na transação que decide.
-- Em 12.1, cubra as rotas reais sobre PostgreSQL descartável, incluindo preservação da categoria, 401/403, origem, revogação após reclassificar, 409 após correção em A05 e duas decisões concorrentes com a mesma revisão. Verifique a decisão efetiva, a revisão final, a consistência da ficha e a trilha mínima de auditoria. No web, use a página B02 e os controles existentes para comprovar a revisão enviada, a atualização da fila e a orientação de reler a ficha em caso de conflito. Registre o contrato e confirme o vermelho funcional antes de 12.2. A recusa e a liberação entram no par 13.
+- 12.1 aceito. Com PostgreSQL obrigatório, os oito testes Go falharam nas rotas de decisão ausentes. Lint e typecheck passaram e o Vitest ficou com três falhas esperadas nas ações novas e 123 testes anteriores verdes. Os contratos HTTP e de auditoria estão no cabeçalho de `api/internal/httpapi/admin_decisoes_test.go`.
+- Em 12.2 adquira os bloqueios das contas antes da ficha e revalide a versão e a permissão do admin dentro da transação; use uma ordem consistente de aquisição para as transições administrativas. Cheque status e revisão do atleta após o bloqueio. Preserve a sessão do atleta ao aprovar para que A06 constate o estado ativo. Reclassificação incrementa a versão e revoga as sessões. Retorne `revision_conflict` para revisão desatualizada, `review_closed` para estado final e trate ID inválido ou inexistente sem erro de banco exposto. Grave `cadastro_decisions` com migração timestamp reversível e somente os campos de auditoria dos testes, na transação da decisão. B02 confirma a ação sobre a revisão vista, relê a fila após sucesso e permite atualizar a ficha quando recebe 409. Use o catálogo real para reclassificar e preserve os testes aceitos. Recusa e liberação entram no par 13.
 
 ## Pendências
 

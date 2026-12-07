@@ -89,3 +89,4 @@
 2026-12-07 | 10.2 A06, edição e proteção do atleta | aceita | ok (PostgreSQL obrigatório, teste de espera pelo lock, build Next e jornada no navegador) | - | 2 | ctx_2e43146adb95 | Codex
 2026-12-07 | 11.1 testes da fila administrativa B02 | aceita | ok (quatro testes Go com PostgreSQL e cinco asserções web em falha esperada) | - | 1 | ctx_8c05c0293af0 | Codex
 2026-12-07 | 11.2 fila administrativa B02 | aceita | ok (PostgreSQL obrigatório, build Next e conferência da fila e permissões no navegador) | - | 1 | ctx_8bd5ea2348dd | Codex
+2026-12-07 | 12.1 testes de aprovação e reclassificação | aceita | ok (oito testes Go com PostgreSQL e três testes web em falha esperada) | - | 1 | ctx_d510ab19fab0 | Codex

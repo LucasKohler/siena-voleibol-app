@@ -2,7 +2,7 @@
 
 Lote 3 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 7.2, implementação do seed do primeiro administrador.
+Próxima tarefa: 8.1, testes da entrada A01.
 
 ## Decisões
 
@@ -42,10 +42,12 @@ Próxima tarefa: 7.2, implementação do seed do primeiro administrador.
 - Para 7.1/7.2, o ponto de entrada é `api seed admin`. A operação lê `SIENA_ADMIN_IDENTIFIER` (e-mail ou telefone) e `SIENA_ADMIN_PASSWORD` do próprio ambiente. Use `NormalizarIdentificador`, `ValidarSenha` e `GerarHashDeSenha` em 7.2. Os testes devem chamar o binário da API em banco descartável e provar falha na base pelo comando ainda ausente. Cubra criação, login pela rota real, reexecução sem alteração, conflito com atleta existente, concorrência entre duas identidades e ausência de credenciais na saída. Um admin existente causa sucesso idempotente. Identidade ocupada sem admin prévio retorna erro genérico, preservando a conta. B02 real chega no par 11, mas o papel ativo pode ser verificado via sessão e `ExigirAdmin` em fixture de teste.
 - 7.1 aceito. `go vet` e os testes do módulo de autenticação passaram. Os quatro testes do binário rodaram com PostgreSQL obrigatório e falharam pelo comportamento esperado, saída 2 porque o subcomando ainda está ausente. Os testes compilam sem adaptações na base.
 - Em 7.2, faça a checagem de administrador existente e a inserção na mesma transação serializada. Use restrições de unicidade para tratar colisão de identidade sem mutar nenhuma conta. Preserve o fluxo explícito de migração e saúde. Na CLI, mantenha erros de banco e conflitos genéricos para que mensagens PG não exponham valores e documente as variáveis e a ordem `api migrate up`/`api seed admin` na ajuda ou na documentação do próprio comando. Mantenha as credenciais apenas no ambiente do processo.
+- 7.2 aceito com as cinco checagens e PostgreSQL obrigatório. O comando usa lock consultivo e `Read Committed` explícito para que a consulta posterior ao lock veja o commit de outro seed. Em três repetições, o teste concorrente com default do banco em `Repeatable Read` criou um único admin, e a CLI rejeitou senha curta sem gravar conta. `api seed help` documenta a operação.
+- Para 8.1/8.2, teste a página real `web/app/page.tsx` com mocks de `next/headers`, redirect e fetch, como a proteção do layout admin. `await PaginaInicial()` roda sobre a base síncrona e sobre o componente de servidor assíncrono a ser criado. Visitante vê o escudo com descrição e as ações de A01: Entrar abre `/login`, Criar conta abre `/cadastro/acesso` e Google faz POST nativo para `/api/auth/google/start`. Atleta pendente segue para `/cadastro/em-analise`; ativo, para `/inicio`. Use estado da API consultado no servidor com `cache: 'no-store'` e só o cookie da sessão. Preserve `start_url` em `/`. A referência visual está em `screens/a01-boas-vindas/BoasVindas.html`.
 
 ## Pendências
 
-- Despachar e homologar 7.2 com o binário real e PostgreSQL obrigatório.
+- Homologar os testes de navegação de 8.1 contra a página inicial provisória.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -57,4 +59,4 @@ Próxima tarefa: 7.2, implementação do seed do primeiro administrador.
 
 ## Workers em andamento
 
-- 7.2 aguarda despacho na tarefa `task_39afccaef2bc`.
+- 8.1 aguarda despacho na tarefa `task_0ccef2ebda80`.

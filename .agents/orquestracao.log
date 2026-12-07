@@ -75,3 +75,5 @@
 2026-12-07 | 6.2 consumo no cancelamento e precisão do prazo | assumida | ok (go test -overlay com PostgreSQL) | correção pequena | 1 | - | Codex
 2026-12-07 | 6.2 login Google | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e reivindicação única) | - | 2 | ctx_29d088f968e0 | Codex
 2026-12-07 | 7.1 testes do seed do primeiro admin | aceita | ok (go vet e go test com PostgreSQL, quatro falhas esperadas do comando ausente) | - | 1 | ctx_2ccfab602115 | Codex
+2026-12-07 | 7.2 isolamento do seed e saída mínima da CLI | assumida | ok (go test com PostgreSQL e default Repeatable Read) | correção pequena | 1 | - | Codex
+2026-12-07 | 7.2 seed do primeiro administrador | aceita | ok (scripts/validar.ps1 com PostgreSQL e testes adicionais da CLI) | - | 1 | ctx_4daad2103d50 | Codex

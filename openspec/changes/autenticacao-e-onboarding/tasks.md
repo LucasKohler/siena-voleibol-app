@@ -55,7 +55,7 @@ Cada par começa com um worker `[opencode]` que escreve os testes do requisito e
 ## 11. Fila B02
 
 - [x] 11.1 [opencode] **ALVOS** testes em `api/internal/httpapi/` e `web/test/`. **REF** `gestao-de-cadastros` → Fila administrativa B02, D5 e tela B02. Cobrir cadastro recém-enviado, filtragem por pendência, acesso do `admin` e negação ao `coach` na página e API reais. **VALIDADOR** comprovar falha na fila ainda ausente.
-- [ ] 11.2 [opencode] **ALVOS** `api/internal/httpapi/`, persistência de cadastros e `web/app/admin/cadastros/`. **REF** testes 11.1 e D5/D7. Implementar listagem B02 e seus controles de revisão e usar a autorização construída em 3.2. **VALIDADOR** testes 11.1 verdes e a fila não inclui estados finais.
+- [x] 11.2 [opencode] **ALVOS** `api/internal/httpapi/`, persistência de cadastros e `web/app/admin/cadastros/`. **REF** testes 11.1 e D5/D7. Implementar listagem B02 e seus controles de revisão e usar a autorização construída em 3.2. **VALIDADOR** testes 11.1 verdes e a fila não inclui estados finais.
 
 ## 12. Aprovação e reclassificação
 

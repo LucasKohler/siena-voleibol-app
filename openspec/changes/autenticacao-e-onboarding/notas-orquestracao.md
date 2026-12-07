@@ -2,7 +2,7 @@
 
 Lote 2 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 5.1, testes do limite de tentativas de login.
+Próxima tarefa: 5.2, limite de tentativas de login persistido.
 
 ## Decisões
 
@@ -30,10 +30,12 @@ Próxima tarefa: 5.1, testes do limite de tentativas de login.
 - `golang.org/x/crypto` fixado no commit `56ad4c1` para o worker importar Argon2id. `go mod verify` passou.
 - 4.2 aceito na segunda tentativa. O validador completo passou com PostgreSQL obrigatório e 64 testes web, e a A02 foi comparada no navegador Orca com a referência HTML. Usa os botões arredondados do design system e apresenta o login por e-mail ou telefone. O controle Google permanece desabilitado até 6.2, e os destinos pós-login chegam em 15.2. A tela confirma o sucesso e limpa a senha.
 - Para 5.1 e 5.2, preserve o endpoint de login e permita relógio injetável por `autenticacao.ComRelogio(agora func() time.Time) OpcaoDeSessao` e `opcoes ...OpcaoDeSessao` em `NovasSessoes`. O padrão continua `time.Now`. Reuse a conta sintética e o roteador dos testes de 4.1. Exercite os limites do D3 com PostgreSQL, sem esperar em tempo real. No Vitest, use a página real de A02 para comprovar que o 429 com `Retry-After` ainda não exibe a espera. Preserve A20 acessível. A resposta durante a pausa mantém o prazo e `Retry-After` é inteiro em segundos, arredondado para cima quando necessário.
+- 5.1 aceito. Com PostgreSQL obrigatório, `go test -overlay` rodou os sete testes contra a API sem limitador. A décima falha retornou 401, inclusive no cenário concorrente que deveria produzir 401 e 429. O Vitest da A02 registrou as duas falhas esperadas por não mostrar o tempo. Os testes permanentes Go compilam com a opção de relógio de 5.2.
+- Em 5.2, grave um estado de limite por chave no PostgreSQL, com timestamps das falhas recentes, última falha, prazo e duração da pausa. Compartilhe a chave pelo UUID de conta e use uma chave derivada (SHA-256 com namespace próprio) para identificadores normalizados desconhecidos. Serialize leitura, decisão e gravação do estado na mesma transação por chave, por exemplo com `INSERT ON CONFLICT DO NOTHING` seguido de `SELECT FOR UPDATE`. Confira o prazo antes de derivar o hash e obtenha a hora após adquirir o bloqueio. Fora da pausa, retenha falhas em janela de 15 minutos; se há progressão vigente, uma nova falha dobra a pausa até 15 minutos. Sem nova falha por 30 minutos, encerre a progressão. Limpe entradas transitórias expiradas de forma limitada e sem bloquear chaves concorrentes. Zere após credenciais aceitas e confirme a transação antes de `Sessoes.Promover` para não segurar uma conexão da transação enquanto o store da sessão usa o pool. Preserve 401 genérico fora da pausa e nunca emita cookie em 429. Use migração timestamp reversível. Exiba a espera retornada pela API em A02 sem bloquear A20.
 
 ## Pendências
 
-- Despachar 5.1 e confirmar as falhas esperadas antes de implementar o limite.
+- Homologar a implementação 5.2 com os sete cenários de API e os dois de A02, usando PostgreSQL obrigatório.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
@@ -43,4 +45,4 @@ Próxima tarefa: 5.1, testes do limite de tentativas de login.
 
 ## Workers em andamento
 
-- 5.1 aguarda despacho na tarefa `task_5f485a93c690`.
+- 5.2 aguarda despacho na tarefa `task_65ac63e15f65`.

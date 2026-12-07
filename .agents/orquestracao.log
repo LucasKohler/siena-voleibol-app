@@ -66,3 +66,4 @@
 2026-12-07 | 4.2 preparação de golang.org/x/crypto/argon2 | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
 2026-12-07 | 4.2 credenciais locais e A02 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | perfil Argon2id, política de símbolo e normalização divergentes | 1 | ctx_8703d5d00e58 | Codex
 2026-12-07 | 4.2 credenciais locais e A02 | aceita | ok (scripts/validar.ps1 com PostgreSQL e comparação visual A02 no Orca) | - | 2 | ctx_8aae1fe9b996 | Codex
+2026-12-07 | 5.1 testes do limite de login | aceita | ok (go test -overlay com PostgreSQL e Vitest, falhas esperadas) | - | 1 | ctx_756a3a8f9e5a | Codex

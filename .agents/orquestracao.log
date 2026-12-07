@@ -64,3 +64,5 @@
 2026-12-07 | 3.2 proteção administrativa na API e no Next | aceita | ok (scripts/validar.ps1 com PostgreSQL e verificação da fachada Next) | - | 1 | ctx_882544750c01 | Codex
 2026-12-07 | 4.1 testes de credenciais locais e A02 | aceita | ok (go test -overlay com PostgreSQL e Vitest com página vazia, falhas esperadas) | - | 1 | ctx_e00de35fe0a7 | Codex
 2026-12-07 | 4.2 preparação de golang.org/x/crypto/argon2 | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
+2026-12-07 | 4.2 credenciais locais e A02 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | perfil Argon2id, política de símbolo e normalização divergentes | 1 | ctx_8703d5d00e58 | Codex
+2026-12-07 | 4.2 credenciais locais e A02 | aceita | ok (scripts/validar.ps1 com PostgreSQL e comparação visual A02 no Orca) | - | 2 | ctx_8aae1fe9b996 | Codex

@@ -24,6 +24,7 @@ func NovoRoteadorComSessao(
 ) http.Handler {
 	mux := novoMux(pronto)
 	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
+	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
 	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes)))))
 	return ComMiddlewares(comErrosJSON(mux), log)
 }

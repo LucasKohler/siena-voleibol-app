@@ -2,7 +2,7 @@
 
 Lote 2 | Codex | 2026-12-07 | Orca `run_2299950635a5` | branch `LucasKohler/autenticacao-e-onboarding`
 
-Próxima tarefa: 4.2, login por senha e tela A02.
+Próxima tarefa: 5.1, testes do limite de tentativas de login.
 
 ## Decisões
 
@@ -27,16 +27,20 @@ Próxima tarefa: 4.2, login por senha e tela A02.
 - 4.1 aceito. Um overlay temporário compilou as asserções na base com símbolos vazios. Verifiquei 12 respostas 404 no roteador real e os casos de política falharam no validador vazio. Os cinco casos de A02 ficaram vermelhos com uma página vazia temporária. Os quatro arquivos permanentes usam o contrato Go e a página que 4.2 devem prover.
 - Em 4.2 siga as assinaturas dos testes `ValidarSenha`, `GerarHashDeSenha` e `ConferirSenha`. Reutilize a política nos fluxos que criarem senhas em A03/A20 e preserve a entrada com hashes válidos de senhas antigas. Use Argon2id em PHC com `m=19456` KiB, `t=2`, `p=1`, salt aleatório de 16 bytes e saída de 32 bytes. Valide e limite os parâmetros de PHC antes de derivar, compare em tempo constante e execute trabalho comparável na verificação de conta desconhecida ou sem senha local. Preserve limite de leitura do JSON e não registre identidade, senha ou hash. Reuse `privada`, `protegerOrigem`, `Sessoes.Carregar`, `Sessoes.Promover` e os helpers JSON.
 - Em A02 siga `screens/a02-login/Login.html` e o design system existente. Use os rótulos dos testes e a mensagem genérica de 401. A etapa pode confirmar a entrada sem avançar para páginas de atleta ainda ausentes. O fluxo Google e os destinos definitivos são tratados nos pares 6 e 15.
+- `golang.org/x/crypto` fixado no commit `56ad4c1` para o worker importar Argon2id. `go mod verify` passou.
+- 4.2 aceito na segunda tentativa. O validador completo passou com PostgreSQL obrigatório e 64 testes web, e a A02 foi comparada no navegador Orca com a referência HTML. Usa os botões arredondados do design system e apresenta o login por e-mail ou telefone. O controle Google permanece desabilitado até 6.2, e os destinos pós-login chegam em 15.2. A tela confirma o sucesso e limpa a senha.
+- Para 5.1 e 5.2, preserve o endpoint de login e permita relógio injetável por `autenticacao.ComRelogio(agora func() time.Time) OpcaoDeSessao` e `opcoes ...OpcaoDeSessao` em `NovasSessoes`. O padrão continua `time.Now`. Reuse a conta sintética e o roteador dos testes de 4.1. Exercite os limites do D3 com PostgreSQL, sem esperar em tempo real. No Vitest, use a página real de A02 para comprovar que o 429 com `Retry-After` ainda não exibe a espera. Preserve A20 acessível. A resposta durante a pausa mantém o prazo e `Retry-After` é inteiro em segundos, arredondado para cima quando necessário.
 
 ## Pendências
 
-- Implementar 4.2, verificar o login e a política com PostgreSQL obrigatório e comparar A02 com a referência visual.
+- Despachar 5.1 e confirmar as falhas esperadas antes de implementar o limite.
 - Verificação integrada 16.1 e revisão Gemini após a implementação.
 
 ## Tentativas rejeitadas
 
 - 2.2 tentativa 1 (`ctx_634e9903c51f`): testes de sessão passaram com PostgreSQL. O gate de código encontrou validação parcial de `Origin`, exceção de `Secure` para `0.0.0.0` e gravação de identidade antes de `RenewToken` retornar com sucesso. Corrigir no worker antes de integrar.
+- 4.2 tentativa 1 (`ctx_8703d5d00e58`): validador completo passou com PostgreSQL, porém o perfil Argon2id divergiu do briefing, a política tratou caracteres de controle e marcas como símbolos e a normalização aceitava telefone fora do formato armazenável. Corrigir os pontos antes de integrar e depois verificar A02 no navegador.
 
 ## Workers em andamento
 
-- 4.2 aguarda despacho na tarefa `task_66e1a8807327`.
+- 5.1 aguarda despacho na tarefa `task_5f485a93c690`.

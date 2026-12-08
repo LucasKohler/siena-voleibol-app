@@ -23,9 +23,11 @@ export const DESTINO_DO_INICIO = '/inicio';
 
 // destinoPosAutenticacao traduz o estado devolvido por uma autenticação
 // recém-concluída no caminho que a tela deve abrir (D7): o atleta ativo vai a
-// /inicio, o pendente a A06, o admin ativo a B02 e o coach a A01, onde
+// /inicio, o pendente a A06, o admin ativo a B01 e o coach a A01, onde
 // encontra a saída da conta. `null` mantém a tela atual, para estados sem
-// destino definido ou respostas sem identidade confirmada.
+// destino definido ou respostas sem identidade confirmada. B01 é o destino
+// principal do admin na Change 3; B02 continua acessível por atalho e endereço
+// direto.
 export function destinoPosAutenticacao(
   estado: Pick<EstadoDaSessao, 'role' | 'status'> | null,
 ): string | null {
@@ -42,7 +44,7 @@ export function destinoPosAutenticacao(
     return null;
   }
   if (estado.role === 'admin') {
-    return estado.status === 'active' ? '/admin/cadastros' : null;
+    return estado.status === 'active' ? '/admin' : null;
   }
   if (estado.role === 'coach') {
     return estado.status === 'active' ? '/' : null;

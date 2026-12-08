@@ -2,7 +2,7 @@
 
 Lote 2 (retomada) | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O OpenSpec registra 9 de 22 tarefas aceitas. O OpenSpec registra 7 de 22 tarefas aceitas.
+Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O OpenSpec registra 9 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -32,6 +32,11 @@ Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O 
 - A primeira entrega de 3.2 passou nas cinco checagens (PostgreSQL obrigatório, 229 testes web). O gate de diff detectou que a autorização por categoria e a projeção podiam observar estados diferentes durante reclassificação concorrente. O worker recebeu pedido de correção para usar uma visão consistente do banco.
 
 - A correção de 3.2 mantém autorização, projeções e contato na mesma transação somente leitura com isolamento repeatable read. A coordenação conferiu os quatro caminhos e confirmou que clube_test.go ficou intacto. O validador passou nas cinco checagens com PostgreSQL obrigatório e 229 testes web. O código validado em cafe0d7 e os testes de db2cec7 foram integrados em Work3 com equivalência de api/ e web/.
+
+## Regras atualizadas
+
+- Lucas pediu em 2026-12-08 seguir a versão vigente das skills em ~/eng-home. O lote fecha em cinco aceites ou oito resultados tratados, incluindo perguntas. Aguardar os dois workers já em andamento antes de abrir a próxima sessão Codex com orca agent launch. O lote 2 tem quatro aceites (2.1, 2.2, 3.1 e 3.2) e não recebe novos workers.
+- A coordenação traz o diff para Work3 antes de rodar o validador, usa o modelo definido pelo opencode.jsonc do projeto, remove a worktree do worker após integrar o trabalho e limita o briefing da revisão a três riscos. Comando longo roda uma vez até o fim.
 
 ## Pendências
 

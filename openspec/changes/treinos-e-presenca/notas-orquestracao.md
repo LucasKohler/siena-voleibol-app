@@ -34,5 +34,7 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 
 - 5.2 primeira tentativa, ctx_de439dca4c8e: cinco gates locais com PostgreSQL obrigatório e 434 testes web passaram, mas o diff foi rejeitado. Relógio do início reaproveitado por todo o dreno, leitura final sem revalidar critérios de treino e contagem manual separada da inserção podem gerar envio fora da janela ou sucesso com zero entregas. Tentativa em stash e patch TEMP/siena-change4-5.1-5.2-attempt1.patch. Log de gate TEMP/siena-change4-5.1-5.2-attempt1.log. Correção detalhada em TEMP/siena-change4-5.2-retry2.md.
 
+- 5.2 tentativa 2, ctx_58223d5e0e38: os três pontos foram corrigidos. Gate local com PostgreSQL obrigatório e 434 testes web passou. Patch TEMP/siena-change4-5.1-5.2-attempt2.patch SHA-256 35D45D6CF3A8F550E6F345AE8789F25124ED403F4577BB19CAC562AE020F4D31, também em stash. Retorno pontual por TTL envelhecer durante SELECT/DNS, com POST possível após expiração. Briefing TEMP/siena-change4-5.2-retry3.md.
+
 ## Workers em andamento
 - 5.2 em correção, tarefa Orca task_c685a3b23d2d. 5.3 e 5.5 aguardam aceite local do par.

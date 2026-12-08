@@ -63,7 +63,7 @@ O OpenSpec registra 19 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `
 
 ## Workers em andamento
 
-- 5.3, `ctx_c6ce193c656d`, em `c3-central-web` sobre `c7cfecf`. A base contém `a419546` e o mesmo blob do `opencode.jsonc` de `30fdf11`. O briefing complementado em `msg_d0594cec9e97` fixa o contrato de A21 e a independência da caixa pessoal do seletor de B01.
+- 5.3, ajuste `ctx_29ae70507c85` em `c3-central-web` sobre `c7cfecf`. `ctx_c6ce193c656d` passou no validador com PostgreSQL obrigatório e 310 testes web. No navegador, as caixas vazias e os retornos de atleta e admin funcionaram. Com 22 avisos e os 20 mais recentes lidos, a API devolveu uma não lida fora da página, mas a ação em lote sumiu. Paginação e leitura individual funcionaram, e o sino atualizou ao voltar. Os 25 avisos de fixture foram removidos do banco de navegação. A primeira entrega ficou em stash. O ajuste cobre fronteira da marcação, concorrência com releitura/paginação e resolução de destino interno.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações

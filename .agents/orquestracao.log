@@ -147,3 +147,4 @@
 2026-12-08 | 6.3 retorno do ajuste | rejeitada | falhou | os dez arquivos têm hashes idênticos à primeira tentativa rejeitada no lint | 2 | ctx_12aa8922634c | Codex
 2026-12-08 | 6.3 correção de estado e armazenamento | rejeitada | falhou | regressão nova espionava o protótipo compartilhado de localStorage e sessionStorage | 3 | ctx_f9222d55eebd | Codex
 2026-12-08 | 6.3 painel B01 e categoria da fila B02 | assumida | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 293 testes web e duas abas Orca) | 3ª falha, correção no mock e fallback quando apenas a gravação é bloqueada | 3 | - | Codex
+2026-12-08 | 5.3 central A21 e sinos | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 310 testes web) | navegador reproduziu botão em lote ausente com aviso fora da página, diff aponta corrida de geração e normalização do destino | 1 | ctx_c6ce193c656d | Codex

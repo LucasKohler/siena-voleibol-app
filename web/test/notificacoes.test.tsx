@@ -902,6 +902,572 @@ describe('A21 · central de notificações', () => {
       screen.getByRole('button', { name: /Destino malformado/ }),
     ).toBeInTheDocument();
   });
+
+  it('bloqueia cliques e Enter repetidos ou em outro aviso durante a leitura', async () => {
+    cenario.resposta = paginaDaApi(
+      [
+        aviso({
+          id: 'a',
+          title: 'Primeiro destino',
+          destination: '/inicio',
+        }),
+        aviso({
+          id: 'b',
+          title: 'Segundo destino',
+          destination: '/clube',
+        }),
+      ],
+      2,
+    );
+
+    const leituras: Array<{
+      id: string;
+      responder: (resposta: Response) => void;
+    }> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          return Promise.resolve(
+            new Response(JSON.stringify(cenario.resposta), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (
+          url.pathname.startsWith('/api/notificacoes/') &&
+          metodo === 'PATCH'
+        ) {
+          const id = url.pathname.split('/')[3] ?? '';
+          return new Promise<Response>((responder) => {
+            leituras.push({ id, responder });
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada durante a leitura: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    const usuario = userEvent.setup();
+    render(<PaginaNotificacoes contexto="atleta" />);
+    const primeiro = await screen.findByRole('link', {
+      name: /Primeiro destino/,
+    });
+    const segundo = screen.getByRole('link', {
+      name: /Segundo destino/,
+    });
+
+    await usuario.click(primeiro);
+    await waitFor(() => expect(leituras).toHaveLength(1));
+    expect(leituras[0].id).toBe('a');
+
+    // O PATCH de "a" ainda está pendente: repetir a ativação no mesmo link,
+    // acionar por Enter ou tentar outro aviso não pode navegar nem duplicar.
+    await usuario.click(primeiro);
+    primeiro.focus();
+    await usuario.keyboard('{Enter}');
+    segundo.focus();
+    await usuario.keyboard('{Enter}');
+    await usuario.click(segundo);
+
+    expect(leituras).toHaveLength(1);
+    expect(cenario.empurradoPara).toBeUndefined();
+
+    await act(async () => {
+      leituras[0].responder(
+        new Response(JSON.stringify({ unread_count: 1 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    await waitFor(() => expect(cenario.empurradoPara).toBe('/inicio'));
+    expect(leituras).toHaveLength(1);
+  });
+
+  it('não duplica a página seguinte em cliques repetidos antes da resposta', async () => {
+    const paginas: Array<{
+      cursor: string;
+      responder: (resposta: Response) => void;
+    }> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          const cursor = url.searchParams.get('cursor');
+          if (cursor === null) {
+            return Promise.resolve(
+              new Response(
+                JSON.stringify(
+                  paginaDaApi(
+                    [aviso({ id: 'a', title: 'Primeiro aviso' })],
+                    1,
+                    'cursor-2',
+                  ),
+                ),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json' },
+                },
+              ),
+            );
+          }
+          return new Promise<Response>((responder) => {
+            paginas.push({ cursor, responder });
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada na paginação: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await screen.findByText('Primeiro aviso');
+
+    const botao = screen.getByRole('button', {
+      name: /carregar mais avisos/i,
+    });
+    await act(async () => {
+      botao.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      botao.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // A trava é síncrona, então os dois eventos do mesmo ciclo não abrem duas
+    // requisições para o mesmo cursor.
+    expect(paginas).toHaveLength(1);
+    expect(paginas[0].cursor).toBe('cursor-2');
+
+    await act(async () => {
+      paginas[0].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [aviso({ id: 'b', title: 'Segundo aviso' })],
+              1,
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+
+    expect(await screen.findByText('Segundo aviso')).toBeInTheDocument();
+    expect(screen.getByText('Primeiro aviso')).toBeInTheDocument();
+  });
+
+  it('invalida a paginação antiga na releitura e preserva a requisição nova', async () => {
+    let consultasIniciais = 0;
+    const pedidos: Array<{
+      cursor: string | null;
+      responder: (resposta: Response) => void;
+    }> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          const cursor = url.searchParams.get('cursor');
+          if (cursor === null) {
+            consultasIniciais += 1;
+            if (consultasIniciais === 1) {
+              return Promise.resolve(
+                new Response(
+                  JSON.stringify(
+                    paginaDaApi(
+                      [aviso({ id: 'a', title: 'Aviso inicial' })],
+                      1,
+                      'cursor-2',
+                    ),
+                  ),
+                  {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                  },
+                ),
+              );
+            }
+          }
+          return new Promise<Response>((responder) => {
+            pedidos.push({ cursor, responder });
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada na releitura: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    const { container } = render(
+      <PaginaNotificacoes contexto="atleta" />,
+    );
+    await screen.findByText('Aviso inicial');
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /carregar mais avisos/i }));
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+    expect(pedidos[0].cursor).toBe('cursor-2');
+
+    // A releitura da primeira página começa com a página antiga ainda em voo.
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(pedidos[1].cursor).toBeNull();
+
+    await act(async () => {
+      pedidos[1].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [
+                aviso({
+                  id: 'novo',
+                  title: 'Aviso recarregado',
+                  created_at: instanteEmSaoPaulo(0, 13),
+                }),
+              ],
+              1,
+              'cursor-3',
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+    expect(await screen.findByText('Aviso recarregado')).toBeInTheDocument();
+
+    // A releitura liberou a paginação anterior: a lista nova já aceita pedir a
+    // próxima página, agora com o cursor novo.
+    expect(
+      screen.getByRole('button', { name: /carregar mais avisos/i }),
+    ).not.toHaveAttribute('aria-busy');
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /carregar mais avisos/i }));
+    await waitFor(() => expect(pedidos).toHaveLength(3));
+    expect(pedidos[2].cursor).toBe('cursor-3');
+
+    // A resposta e o finally da página antiga não podem anexar conteúdo,
+    // reescrever a contagem nem desligar o carregamento da requisição nova.
+    await act(async () => {
+      pedidos[0].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [aviso({ id: 'antigo', title: 'Página antiga' })],
+              5,
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+
+    expect(screen.queryByText('Página antiga')).toBeNull();
+    expect(container.querySelector('[data-aviso="antigo"]')).toBeNull();
+    expect(screen.getByText('1 aviso não lido.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /carregar mais avisos/i }),
+    ).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await act(async () => {
+      pedidos[2].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [aviso({ id: 'seguinte', title: 'Página nova' })],
+              2,
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+
+    expect(await screen.findByText('Página nova')).toBeInTheDocument();
+    expect(screen.queryByText('Página antiga')).toBeNull();
+    expect(screen.getByText('2 avisos não lidos.')).toBeInTheDocument();
+  });
+
+  it('devolve o foco ao aviso sem destino depois da leitura individual', async () => {
+    cenario.resposta = paginaDaApi(
+      [aviso({ id: 'b', title: 'Aviso sem destino' })],
+      1,
+    );
+
+    const leituras: Array<(resposta: Response) => void> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          return Promise.resolve(
+            new Response(JSON.stringify(cenario.resposta), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (
+          url.pathname === '/api/notificacoes/b/ler' &&
+          metodo === 'PATCH'
+        ) {
+          return new Promise<Response>((responder) => {
+            leituras.push(responder);
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada no foco individual: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    const { container } = render(
+      <PaginaNotificacoes contexto="atleta" />,
+    );
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /Aviso sem destino/ }));
+    await waitFor(() => expect(leituras).toHaveLength(1));
+
+    await act(async () => {
+      leituras[0](
+        new Response(JSON.stringify({ unread_count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    const linha = container.querySelector('[data-aviso="b"]');
+    await waitFor(() => expect(linha).toHaveAttribute('data-lido', 'true'));
+    expect(linha).toHaveFocus();
+  });
+
+  it('não rouba o foco individual quando ele já mudou', async () => {
+    cenario.resposta = paginaDaApi(
+      [aviso({ id: 'b', title: 'Aviso sem destino' })],
+      1,
+    );
+
+    const leituras: Array<(resposta: Response) => void> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          return Promise.resolve(
+            new Response(JSON.stringify(cenario.resposta), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (
+          url.pathname === '/api/notificacoes/b/ler' &&
+          metodo === 'PATCH'
+        ) {
+          return new Promise<Response>((responder) => {
+            leituras.push(responder);
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada no foco individual: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /Aviso sem destino/ }));
+    await waitFor(() => expect(leituras).toHaveLength(1));
+
+    const voltar = screen.getByRole('link', { name: 'Voltar para Início' });
+    voltar.focus();
+    expect(voltar).toHaveFocus();
+
+    await act(async () => {
+      leituras[0](
+        new Response(JSON.stringify({ unread_count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-aviso="b"]'),
+      ).toHaveAttribute('data-lido', 'true');
+    });
+    expect(voltar).toHaveFocus();
+  });
+
+  it('mantém o foco em destino estável ao ocultar Marcar lidas', async () => {
+    cenario.resposta = paginaDaApi(
+      [aviso({ id: 'a', title: 'Treino hoje' })],
+      1,
+    );
+
+    const leituras: Array<(resposta: Response) => void> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          return Promise.resolve(
+            new Response(JSON.stringify(cenario.resposta), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (
+          url.pathname === '/api/notificacoes/ler-ate' &&
+          metodo === 'PATCH'
+        ) {
+          return new Promise<Response>((responder) => {
+            leituras.push(responder);
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada no foco do lote: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await screen.findByText('Treino hoje');
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /marcar lidas/i }));
+    await waitFor(() => expect(leituras).toHaveLength(1));
+
+    await act(async () => {
+      leituras[0](
+        new Response(JSON.stringify({ unread_count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    const status = await screen.findByText('Tudo lido por aqui.');
+    await waitFor(() => expect(status).toHaveFocus());
+    expect(
+      screen.queryByRole('button', { name: /marcar lidas/i }),
+    ).toBeNull();
+  });
+
+  it('não rouba o foco do lote quando ele já mudou', async () => {
+    cenario.resposta = paginaDaApi(
+      [aviso({ id: 'a', title: 'Treino hoje' })],
+      1,
+    );
+
+    const leituras: Array<(resposta: Response) => void> = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+          return Promise.resolve(
+            new Response(JSON.stringify(cenario.resposta), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (
+          url.pathname === '/api/notificacoes/ler-ate' &&
+          metodo === 'PATCH'
+        ) {
+          return new Promise<Response>((responder) => {
+            leituras.push(responder);
+          });
+        }
+
+        throw new Error(
+          `chamada inesperada no foco do lote: ${metodo} ${url.pathname}`,
+        );
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await screen.findByText('Treino hoje');
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /marcar lidas/i }));
+    await waitFor(() => expect(leituras).toHaveLength(1));
+
+    const voltar = screen.getByRole('link', { name: 'Voltar para Início' });
+    voltar.focus();
+    expect(voltar).toHaveFocus();
+
+    await act(async () => {
+      leituras[0](
+        new Response(JSON.stringify({ unread_count: 0 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    });
+
+    expect(await screen.findByText('Tudo lido por aqui.')).toBeInTheDocument();
+    expect(voltar).toHaveFocus();
+  });
 });
 
 describe('destino interno', () => {

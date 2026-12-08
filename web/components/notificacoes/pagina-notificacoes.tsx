@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
@@ -47,6 +53,15 @@ const VOLTA: Record<
 
 const LIMITE_DA_PAGINA = 20;
 
+// Cada pedido da próxima página pertence a uma geração da primeira página e a
+// um cursor. O token diferencia requisições sobrepostas: só a atual pode
+// atualizar a lista, o erro e o indicador de carregamento.
+type PedidoDePagina = {
+  token: number;
+  cursor: string;
+  geracao: number;
+};
+
 export function PaginaNotificacoes({
   contexto,
 }: {
@@ -63,6 +78,20 @@ export function PaginaNotificacoes({
   const [erroDeMais, setErroDeMais] = useState<string | null>(null);
   const geracaoDaConsulta = useRef(0);
   const mutacaoEmAndamento = useRef(false);
+  const paginacaoEmAndamento = useRef<PedidoDePagina | null>(null);
+  const proximoTokenDePaginacao = useRef(0);
+  const botaoMarcarTudo = useRef<HTMLButtonElement | null>(null);
+  const statusDaContagem = useRef<HTMLParagraphElement | null>(null);
+  const focoNoMarcarTudo = useRef(false);
+
+  // Abandona a paginação anterior e libera a trava para uma lista nova. O
+  // token invalida a resposta e o finally antigos, que não podem mais tocar
+  // página, contagem, cursor, erro nem o carregamento da requisição atual.
+  const invalidarPaginacao = useCallback(() => {
+    proximoTokenDePaginacao.current += 1;
+    paginacaoEmAndamento.current = null;
+    setCarregandoMais(false);
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -134,6 +163,7 @@ export function PaginaNotificacoes({
   useEffect(() => {
     function aoMudarVisibilidade() {
       if (document.visibilityState === 'visible') {
+        invalidarPaginacao();
         setTentativa((valor) => valor + 1);
       }
     }
@@ -142,7 +172,7 @@ export function PaginaNotificacoes({
     return () => {
       document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
-  }, []);
+  }, [invalidarPaginacao]);
 
   const grupos = useMemo(
     () => agruparAvisos(pagina?.avisos ?? []),
@@ -156,6 +186,7 @@ export function PaginaNotificacoes({
     pagina?.maisRecente ?? pagina?.avisos[0]?.id ?? null;
 
   function tentarNovamente() {
+    invalidarPaginacao();
     setTela('carregando');
     setErroDeMais(null);
     setTentativa((valor) => valor + 1);
@@ -165,6 +196,7 @@ export function PaginaNotificacoes({
   // estado de leitura incerto: a consulta é refeita e o servidor volta a ser a
   // autoridade. A resposta 401/403 segue o mesmo tratamento da leitura.
   function recarregarDepoisDeFalha() {
+    invalidarPaginacao();
     setTentativa((valor) => valor + 1);
   }
 
@@ -228,10 +260,11 @@ export function PaginaNotificacoes({
 
   async function marcarAviso(id: string): Promise<boolean> {
     if (mutacaoEmAndamento.current) {
-      return true;
+      return false;
     }
 
     mutacaoEmAndamento.current = true;
+    invalidarPaginacao();
     setMarcandoId(id);
     try {
       const resposta = await fetch(
@@ -250,7 +283,7 @@ export function PaginaNotificacoes({
       }
       if (!resposta.ok) {
         recarregarDepoisDeFalha();
-        return true;
+        return false;
       }
 
       const contagem = lerContagem(
@@ -258,7 +291,7 @@ export function PaginaNotificacoes({
       );
       if (contagem === null) {
         recarregarDepoisDeFalha();
-        return true;
+        return false;
       }
 
       // Uma consulta iniciada antes desta mutação não pode repintar a lista
@@ -269,7 +302,7 @@ export function PaginaNotificacoes({
       return true;
     } catch {
       recarregarDepoisDeFalha();
-      return true;
+      return false;
     } finally {
       mutacaoEmAndamento.current = false;
       setMarcandoId(null);
@@ -279,10 +312,12 @@ export function PaginaNotificacoes({
   async function marcarTudo() {
     const limite = maisRecenteDaPagina;
     if (limite === null || mutacaoEmAndamento.current) {
+      focoNoMarcarTudo.current = false;
       return;
     }
 
     mutacaoEmAndamento.current = true;
+    invalidarPaginacao();
     setMarcandoTudo(true);
     try {
       const resposta = await fetch('/api/notificacoes/ler-ate', {
@@ -323,16 +358,35 @@ export function PaginaNotificacoes({
 
   async function carregarMais() {
     const cursor = pagina?.proximoCursor;
-    if (cursor === null || cursor === undefined || carregandoMais) {
+    if (
+      cursor === null ||
+      cursor === undefined ||
+      paginacaoEmAndamento.current !== null ||
+      mutacaoEmAndamento.current
+    ) {
       return;
     }
 
-    // A página seguinte pertence à geração da consulta que a pediu. Se uma
-    // releitura da primeira página começar (foco/visibilidade, retentativa ou
-    // mutação), este cursor antigo não pode ser anexado à lista nova.
-    const geracao = geracaoDaConsulta.current;
+    // A trava é síncrona: dois cliques antes do próximo render não disparam
+    // duas requisições. A página seguinte pertence à geração e ao cursor que a
+    // pediu; uma releitura da primeira página ou uma mutação invalida ambos.
+    const pedido: PedidoDePagina = {
+      token: proximoTokenDePaginacao.current + 1,
+      cursor,
+      geracao: geracaoDaConsulta.current,
+    };
+    proximoTokenDePaginacao.current = pedido.token;
+    paginacaoEmAndamento.current = pedido;
     setCarregandoMais(true);
     setErroDeMais(null);
+
+    // A validade não depende da trava: o finally pode liberá-la antes de o
+    // React executar o atualizador de estado. O token só muda com uma
+    // requisição nova ou uma invalidação, então ele protege o atualizador.
+    const aindaVale = () =>
+      proximoTokenDePaginacao.current === pedido.token &&
+      pedido.geracao === geracaoDaConsulta.current;
+
     try {
       const resposta = await fetch(
         `/api/notificacoes?limit=${LIMITE_DA_PAGINA}&cursor=${encodeURIComponent(cursor)}`,
@@ -341,7 +395,7 @@ export function PaginaNotificacoes({
           credentials: 'same-origin',
         },
       );
-      if (geracao !== geracaoDaConsulta.current) {
+      if (!aindaVale()) {
         return;
       }
       if (tratarSessaoRecusada(resposta.status)) {
@@ -355,7 +409,7 @@ export function PaginaNotificacoes({
       const lida = lerPaginaDaCentral(
         await resposta.json().catch(() => null),
       );
-      if (geracao !== geracaoDaConsulta.current) {
+      if (!aindaVale()) {
         return;
       }
       if (lida === null) {
@@ -364,11 +418,14 @@ export function PaginaNotificacoes({
       }
 
       setPagina((atual) => {
-        if (geracao !== geracaoDaConsulta.current) {
+        if (!aindaVale()) {
           return atual;
         }
         if (atual === null) {
           return lida;
+        }
+        if (atual.proximoCursor !== pedido.cursor) {
+          return atual;
         }
         const conhecidos = new Set(atual.avisos.map((aviso) => aviso.id));
         return {
@@ -382,11 +439,14 @@ export function PaginaNotificacoes({
         };
       });
     } catch {
-      if (geracao === geracaoDaConsulta.current) {
+      if (aindaVale()) {
         setErroDeMais('Não foi possível carregar mais avisos.');
       }
     } finally {
-      setCarregandoMais(false);
+      if (paginacaoEmAndamento.current === pedido) {
+        paginacaoEmAndamento.current = null;
+        setCarregandoMais(false);
+      }
     }
   }
 
@@ -396,6 +456,24 @@ export function PaginaNotificacoes({
     pagina.avisos.length > 0 &&
     pagina.naoLidas > 0 &&
     maisRecenteDaPagina !== null;
+
+  // Quando o lote termina, "Marcar lidas" pode sair da tela. Se o foco estava
+  // nesse botão e não foi movido pelo usuário, ele continua na própria ação
+  // (se ainda houver o que marcar) ou no status estável da lista.
+  useEffect(() => {
+    if (marcandoTudo || !focoNoMarcarTudo.current) {
+      return;
+    }
+    focoNoMarcarTudo.current = false;
+    const ativo = document.activeElement;
+    if (ativo !== null && ativo !== document.body) {
+      return;
+    }
+    const alvo = podeMarcarTudo
+      ? botaoMarcarTudo.current
+      : statusDaContagem.current;
+    alvo?.focus();
+  }, [marcandoTudo, podeMarcarTudo]);
 
   return (
     <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
@@ -415,8 +493,12 @@ export function PaginaNotificacoes({
           </div>
           {podeMarcarTudo ? (
             <button
+              ref={botaoMarcarTudo}
               type="button"
-              onClick={() => void marcarTudo()}
+              onClick={() => {
+                focoNoMarcarTudo.current = true;
+                void marcarTudo();
+              }}
               disabled={marcandoTudo || marcandoId !== null}
               aria-busy={marcandoTudo || undefined}
               className="siena-press min-h-[44px] shrink-0 rounded-full border border-outline bg-surface-container px-space-3 font-label text-[12px] font-bold whitespace-nowrap text-carmim-600 disabled:cursor-not-allowed disabled:opacity-60"
@@ -557,8 +639,10 @@ export function PaginaNotificacoes({
               ) : null}
 
               <p
+                ref={statusDaContagem}
+                tabIndex={-1}
                 aria-live="polite"
-                className="text-center font-body text-body-sm text-on-surface-variant"
+                className="text-center font-body text-body-sm text-on-surface-variant focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600"
               >
                 {pagina.naoLidas === 0
                   ? 'Tudo lido por aqui.'

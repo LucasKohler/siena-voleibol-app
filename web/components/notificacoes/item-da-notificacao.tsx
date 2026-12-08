@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
 import type { Aviso } from './central-api';
@@ -116,6 +116,11 @@ function ConteudoDoAviso({
 const CLASSES_DA_LINHA =
   'siena-press flex w-full items-start gap-space-3 p-space-4 text-left';
 
+// A linha recebe foco programático quando o controle individual de leitura
+// desaparece; o contorno mantém a continuidade visível sem entrar na tabulação.
+const CLASSES_DO_ITEM =
+  'focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600';
+
 // Cada linha pertence à lista da central. Com destino interno, o link continua
 // levando à tela, mas um aviso não lido confirma a leitura antes de navegar:
 // assim a ação individual é observável e não se perde na troca de rota. Sem
@@ -134,15 +139,43 @@ export function ItemDaNotificacao({
 }) {
   const router = useRouter();
   const abrindo = useRef(false);
+  const linha = useRef<HTMLLIElement | null>(null);
+  const focoNoControle = useRef(false);
+  const tentando = useRef(false);
   const naoLida = aviso.lidoEm === null;
+  const eraNaoLida = useRef(naoLida);
   const estado = naoLida ? 'false' : 'true';
   const destino = aviso.destino;
+
+  // Ao ler um aviso sem destino, o botão que tinha o foco sai da árvore. Se o
+  // foco ficou órfão no documento, ele volta para a própria linha lida; se o
+  // usuário já o moveu para outro controle, esse destino é preservado.
+  useEffect(() => {
+    const era = eraNaoLida.current;
+    eraNaoLida.current = naoLida;
+    if (destino !== null || !era || naoLida || !focoNoControle.current) {
+      return;
+    }
+    focoNoControle.current = false;
+    const ativo = document.activeElement;
+    if (ativo !== null && ativo !== document.body) {
+      return;
+    }
+    linha.current?.focus();
+  }, [destino, naoLida]);
+
+  // Uma leitura que falhou deixa o aviso não lido: o pedido de foco expira
+  // para não ser aplicado por engano numa marcação posterior.
+  useEffect(() => {
+    if (!marcando && naoLida) {
+      focoNoControle.current = false;
+    }
+  }, [marcando, naoLida]);
 
   async function abrirComLeitura(evento: MouseEvent<HTMLAnchorElement>) {
     if (
       destino === null ||
       !naoLida ||
-      bloqueado ||
       evento.defaultPrevented ||
       evento.button !== 0 ||
       evento.metaKey ||
@@ -153,12 +186,15 @@ export function ItemDaNotificacao({
       return;
     }
 
-    // Segura a navegação até o PATCH confirmar. Abrir em outra aba pelo
-    // teclado/menu continua sendo uma navegação normal, sem bloquear.
+    // A navegação nativa é segurada antes de consultar o bloqueio. Assim um
+    // clique repetido ou em outro aviso durante uma mutação não abre a tela
+    // nem dispara outro PATCH. Abrir em outra aba e links já lidos continuam
+    // sendo navegações normais.
     evento.preventDefault();
-    if (abrindo.current) {
+    if (bloqueado || abrindo.current) {
       return;
     }
+
     abrindo.current = true;
     try {
       if (await aoMarcar(aviso.id)) {
@@ -171,7 +207,13 @@ export function ItemDaNotificacao({
 
   if (destino !== null) {
     return (
-      <li data-aviso={aviso.id} data-lido={estado}>
+      <li
+        ref={linha}
+        tabIndex={-1}
+        data-aviso={aviso.id}
+        data-lido={estado}
+        className={CLASSES_DO_ITEM}
+      >
         <Link
           href={destino}
           className={CLASSES_DA_LINHA}
@@ -186,7 +228,13 @@ export function ItemDaNotificacao({
 
   if (!naoLida) {
     return (
-      <li data-aviso={aviso.id} data-lido={estado}>
+      <li
+        ref={linha}
+        tabIndex={-1}
+        data-aviso={aviso.id}
+        data-lido={estado}
+        className={CLASSES_DO_ITEM}
+      >
         <div className="flex w-full items-start gap-space-3 p-space-4 text-left">
           <ConteudoDoAviso aviso={aviso} marcando={false} />
         </div>
@@ -195,10 +243,28 @@ export function ItemDaNotificacao({
   }
 
   return (
-    <li data-aviso={aviso.id} data-lido={estado}>
+    <li
+      ref={linha}
+      tabIndex={-1}
+      data-aviso={aviso.id}
+      data-lido={estado}
+      className={CLASSES_DO_ITEM}
+    >
       <button
         type="button"
-        onClick={() => void aoMarcar(aviso.id)}
+        onClick={() => {
+          if (tentando.current) {
+            return;
+          }
+          tentando.current = true;
+          focoNoControle.current = true;
+          void aoMarcar(aviso.id).then((lida) => {
+            tentando.current = false;
+            if (!lida) {
+              focoNoControle.current = false;
+            }
+          });
+        }}
         disabled={bloqueado}
         aria-busy={marcando || undefined}
         className={cx(

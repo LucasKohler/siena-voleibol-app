@@ -38,5 +38,7 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 
 - 5.1/5.2 aceitas no commit 3da6e8b após a tentativa 3 (ctx_5ef908e265cd). Reserva individual, revalidação na consulta que carrega o destino, prazo no transporte e contagem de entregas inseridas. Patch 5.1 intacto. Gate local com PostgreSQL obrigatório, cinco checagens e 434 testes web. Foco: 55 testes/subtestes Go, 0 pulados, 3 pacotes. Evidências TEMP/siena-change4-5.1-5.2-final.log e TEMP/siena-change4-5.1-5.2-focused.jsonl.
 
+- 5.3, ctx_1e797e53a5df: testes revisados e congelados em TEMP/siena-change4-5.3.patch SHA-256 6BCCBC2BA32B9338C60823838B9C0FF7B3CC0E78D6D1AA924C56D4BBAB216666. Validador com PostgreSQL obrigatório parou no vermelho esperado: B02 sem aviso e sem fila transacional, e A21 sem destinos de treino. Evidência TEMP/siena-change4-5.3-red.log. O teste focado de A21 no web passou porque o link já usa o destino fornecido pela API.
+
 ## Workers em andamento
-- Em preparação: 5.3 no filho c4-boas-vindas-test (task_c94424e29595) e 5.5 no filho c4-lembrete-b03 (task_0f24302bfea5).
+- 5.4 (task_1a1ba947666f) usa o patch de testes de 5.3 no filho c4-boas-vindas. 5.5 no filho c4-lembrete-b03 (task_0f24302bfea5).

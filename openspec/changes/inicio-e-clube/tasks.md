@@ -20,7 +20,7 @@ Cada execução de `VALIDADOR` usa `powershell -NoProfile -File scripts/validar.
 
 - [x] 3.1 [opencode] Escrever testes da API de elenco, comissão e redirecionamento de WhatsApp. ALVOS — testes de `api/internal/httpapi/` e testes da consulta. TESTES — spec `diretorio-do-clube`, 404 uniforme, somente dia/mês em A19, ausência de telefone nas cargas, validação do link em acesso direto, ausência de contato e mudança de visibilidade antes do clique. VALIDADOR — demonstrar falha nos cenários novos.
 - [x] 3.2 [opencode] Implementar as projeções de Clube e a ação de WhatsApp. ALVOS — `api/internal/httpapi/` e consultas de clube. REF — D3. TESTES — 3.1. VALIDADOR — testes Go verdes com categoria da sessão, sem exposição de campos fora do contrato.
-- [ ] 3.3 [opencode] Construir A18 e A19 com busca, filtro, seção da comissão e fichas com retorno. ALVOS — rotas `/clube` e `/clube/membros/[tipo]/[id]`, componentes e testes web do Clube. REF — [A18](../../../screens/a18-o-clube-membros/OClubeMembros.html), [A19](../../../screens/a19-o-clube-perfil/OClubePerfil.html) e D3. VALIDADOR — testar buscas, vazios, categoria atual, navegação, contato condicional e ausência de histórico inicial.
+- [x] 3.3 [opencode] Construir A18 e A19 com busca, filtro, seção da comissão e fichas com retorno. ALVOS — rotas `/clube` e `/clube/membros/[tipo]/[id]`, componentes e testes web do Clube. REF — [A18](../../../screens/a18-o-clube-membros/OClubeMembros.html), [A19](../../../screens/a19-o-clube-perfil/OClubePerfil.html) e D3. VALIDADOR — testar buscas, vazios, categoria atual, navegação, contato condicional e ausência de histórico inicial.
 
 ## 4. Meu Perfil e preferências
 

@@ -1,8 +1,8 @@
 # Notas de orquestração de inicio-e-clube
 
-Lote 2 (retomada) | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
+Lote 2 fechado | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O OpenSpec registra 9 de 22 tarefas aceitas.
+Próxima tarefa: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -35,8 +35,15 @@ Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O 
 
 ## Regras atualizadas
 
-- Lucas pediu em 2026-12-08 seguir a versão vigente das skills em ~/eng-home. O lote fecha em cinco aceites ou oito resultados tratados, incluindo perguntas. Aguardar os dois workers já em andamento antes de abrir a próxima sessão Codex com orca agent launch. O lote 2 tem quatro aceites (2.1, 2.2, 3.1 e 3.2) e não recebe novos workers.
+- Lucas pediu em 2026-12-08 seguir a versão vigente das skills em ~/eng-home. O lote fecha em cinco aceites ou oito resultados tratados, incluindo perguntas. Aguardar os dois workers já em andamento antes de abrir a próxima sessão Codex com orca agent launch. O lote 2 fechou com cinco aceites (2.1, 2.2, 3.1, 3.2 e 3.3), após tratar as entregas dos dois workers.
 - A coordenação traz o diff para Work3 antes de rodar o validador, usa o modelo definido pelo opencode.jsonc do projeto, remove a worktree do worker após integrar o trabalho e limita o briefing da revisão a três riscos. Comando longo roda uma vez até o fim.
+
+## Entregas no fechamento do lote 2
+
+- 3.3 integrada em 311103c. O validador rodou em Work3 com PostgreSQL obrigatório e passou nas cinco checagens, com 242 testes em 36 arquivos web. A inspeção da implementação usou as referências A18/A19. Capturas no navegador ficam em 7.1.
+- 4.1 entregue com testes de titularidade, origem, dados e integridade. Go vet passou em Work3 com PostgreSQL obrigatório e os 12 testes novos falharam por HTTP 404 da rota ausente. As demais suítes Go passaram e o validador encerrou antes do web. Os testes foram preservados no commit d82b702, na branch LucasKohler/siena-c3-perfil-base. 4.1 segue sem checkbox até o par verde.
+- Lance 4.2 no Run existente, task_8aaf1d3b8505, com base LucasKohler/siena-c3-perfil-base. Preserve api/internal/httpapi/perfil_test.go. Traga o teste e a implementação para Work3 antes de rodar o validador. Integre e marque 4.1/4.2 quando o par passar.
+- As worktrees de 3.3 e 4.1 foram removidas após conferir que cada arquivo entregue estava preservado em 311103c ou d82b702. As worktrees já integradas de 3.1 e 3.2 pertencem ao fluxo anterior e podem ser conferidas no fechamento da change.
 
 ## Pendências
 
@@ -45,7 +52,4 @@ Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O 
 
 ## Workers em andamento
 
-- 3.1 entregue por `ctx_fc0a4727dd1c` e integrado.
-- 3.2 corrigida por `ctx_61d03b1a2003` e integrada.
-- `ctx_303681851cf1` — 3.3, telas A18/A19 do Clube.
-- `ctx_ab90f054f8d2` — 4.1, testes Go da API de Meu Perfil.
+Nenhum. 3.3 e 4.1 encerraram e foram liberados. O Run está pronto para 4.2.

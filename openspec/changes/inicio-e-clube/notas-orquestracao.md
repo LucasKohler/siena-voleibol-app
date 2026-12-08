@@ -7,8 +7,8 @@ O OpenSpec registra 22 de 22 tarefas do plano original. A validação e as duas 
 ## Correções autorizadas após a rodada 2
 
 - A21, `task_fc6f4edb5490` / `ctx_bd4e81644be5`. Corrigir uso de cursor antigo durante releitura da primeira página.
-- B02, `task_43613d466c75` / `ctx_3d557472eeb8`. Limpar erro anterior ao voltar à fila e preservar os controles após nova falha.
-- Ambos os workers partiram de `a3b14dc`, com o `opencode.jsonc` de `30fdf11`. Próximo passo: conferir os diffs, os testes de regressão e o validador em Work3 com PostgreSQL obrigatório antes de integrar.
+- B02, `task_43613d466c75` / `ctx_3d557472eeb8`, aceito em `f5d042f`. Os dois novos testes reproduziram o erro antigo na base e passaram com a correção. As cinco checagens passaram com PostgreSQL obrigatório e 348 testes web. A worktree do worker foi removida após conferir os arquivos no commit.
+- Ambos os workers partiram de `a3b14dc`, com o `opencode.jsonc` de `30fdf11`. O container de teste foi republicado na porta `56706`, conforme `docker port siena-change3-pg`. Próximo passo: conferir o diff de A21 e suas regressões em Work3 antes de integrar.
 
 ## Decisões
 

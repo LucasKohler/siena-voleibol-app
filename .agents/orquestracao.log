@@ -159,3 +159,4 @@
 2026-12-08 | revisão web Gemini Neon rodada 1 | revisão | ok (validador, build e Orca) | oito achados corrigidos em 1edfe0a, 7c2aa21 e 5bd1c94 | 1 | ctx_a8e694170579 | Codex
 2026-12-08 | revisão API Gemini Neon rodada 2 | revisão | ok (validador com PostgreSQL obrigatório) | quatro correções confirmadas, nenhum achado novo | 2 | ctx_05a2167432a9 | Codex
 2026-12-08 | revisão web Gemini Neon rodada 2 | revisão | ok (validador, build e Orca) | oito correções confirmadas, dois achados baixos para decisão no PR | 2 | ctx_f450b428ef95 | Codex
+2026-12-08 | revisão web r2 residual B02 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 348 testes web) | - | 1 | ctx_3d557472eeb8 | Codex

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BotaoSair } from '@/components/sessao/botao-sair';
-import { BarraInferior } from '@/components/ui/barra-inferior';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
@@ -834,7 +833,7 @@ export default function PaginaAdminCadastros() {
   const pendentes = cadastros.length;
 
   return (
-    <div className="min-h-dvh w-full max-w-[390px] mx-auto bg-surface flex flex-col">
+    <div className="flex w-full max-w-[390px] mx-auto bg-surface flex-1 flex-col">
       <main className="w-full flex-1 px-space-5 pt-space-5 pb-space-5 flex flex-col gap-space-4">
         <header className="flex flex-col gap-space-1">
         <span className="font-label text-label-sm uppercase text-carmim-600">
@@ -1684,8 +1683,6 @@ export default function PaginaAdminCadastros() {
 
         <BotaoSair className="w-full rounded" />
       </main>
-
-      <BarraInferior variante="admin" />
     </div>
   );
 }

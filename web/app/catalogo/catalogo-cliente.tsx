@@ -9,6 +9,22 @@ import { useToast } from '@/components/ui/toast';
 
 const VARIANTES_BOTAO: VarianteBotao[] = ['primario', 'secundario', 'fantasma'];
 
+const ROTAS_DO_ATLETA = [
+  '/inicio',
+  '/agenda',
+  '/treino',
+  '/convocacoes',
+  '/cobrancas',
+];
+
+const ROTAS_DO_ADMIN = [
+  '/admin',
+  '/admin/agenda',
+  '/admin/treinos',
+  '/admin/convocacoes',
+  '/admin/financeiro',
+];
+
 export function CatalogoCliente() {
   const { mostrar } = useToast();
   const [sheetAberto, setSheetAberto] = useState(false);
@@ -75,11 +91,19 @@ export function CatalogoCliente() {
           <h2 className="font-headline text-headline-md text-on-surface">Barras inferiores</h2>
           <div className="flex flex-col gap-space-2">
             <p className="font-label text-label-sm uppercase text-on-surface-variant">Atleta</p>
-            <BarraInferior variante="atleta" pendencias={{ '/cobrancas': true }} />
+            <BarraInferior
+              variante="atleta"
+              modulosDisponiveis={ROTAS_DO_ATLETA}
+              pendencias={{ '/cobrancas': true }}
+            />
           </div>
           <div className="flex flex-col gap-space-2">
             <p className="font-label text-label-sm uppercase text-on-surface-variant">Admin</p>
-            <BarraInferior variante="admin" pendencias={{ '/admin/financeiro': true }} />
+            <BarraInferior
+              variante="admin"
+              modulosDisponiveis={ROTAS_DO_ADMIN}
+              pendencias={{ '/admin/financeiro': true }}
+            />
           </div>
         </section>
       </main>

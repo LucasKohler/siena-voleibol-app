@@ -2,7 +2,7 @@
 
 ## Context
 
-A base é `457ab64`, com a [fundação arquivada](../archive/2026-12-06-fundacao/design.md) e seus quatro specs publicados. A API registra liveness e readiness em `api/internal/httpapi/roteador.go`. O banco usa pgx e migrações goose embutidas em `api/internal/db/`. Os novos módulos de autenticação e cadastro ficam em `api/internal/autenticacao/` e `api/internal/cadastro/`, usando o pool existente. O Next expõe `/api/*` pela origem do app em `web/next.config.ts`. O layout, o service worker e os componentes em `web/components/ui/` já estão disponíveis. As referências das oito telas estão na [proposta](proposal.md).
+A base é `457ab64`, com a [fundação arquivada](../2026-12-06-fundacao/design.md) e seus quatro specs publicados. A API registra liveness e readiness em `api/internal/httpapi/roteador.go`. O banco usa pgx e migrações goose embutidas em `api/internal/db/`. Os novos módulos de autenticação e cadastro ficam em `api/internal/autenticacao/` e `api/internal/cadastro/`, usando o pool existente. O Next expõe `/api/*` pela origem do app em `web/next.config.ts`. O layout, o service worker e os componentes em `web/components/ui/` já estão disponíveis. As referências das oito telas estão na [proposta](proposal.md).
 
 ## Goals / Non-Goals
 

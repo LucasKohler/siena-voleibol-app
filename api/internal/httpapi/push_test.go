@@ -159,7 +159,7 @@ func definirAmbientePushHTTP(t *testing.T, habilitado bool) (chavePublica string
 	t.Setenv(envVAPIDPublicaHTTP, publica)
 	t.Setenv(envVAPIDPrivadaHTTP, privada)
 	t.Setenv(envVAPIDContatoHTTP, contatoVAPIDHTTP)
-	t.Setenv(envProvedoresHTTP, "fcm.googleapis.com,updates.push.services.mozilla.com,web.push.apple.com,notify.windows.com")
+	t.Setenv(envProvedoresHTTP, "fcm.googleapis.com,updates.push.services.mozilla.com,web.push.apple.com,notify.windows.com,push.exemplo.invalid")
 	return publica
 }
 

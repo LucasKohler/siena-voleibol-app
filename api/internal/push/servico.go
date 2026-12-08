@@ -227,7 +227,31 @@ SELECT EXISTS (
 // Antes, desativa a inscrição ativa da mesma instalação, de outro titular, e a
 // do mesmo endpoint em outra instalação; as outras inscrições do titular ficam
 // intactas. O vínculo é o hash opaco da sessão que registrou a instalação.
+//
+// Esta entrada preserva os chamadores que já validaram a sessão fora do
+// serviço. O caminho HTTP usa InscreverComSessao, que revalida a sessão
+// persistida dentro da mesma transação da inscrição.
 func (s *Servico) Inscrever(ctx context.Context, usuarioID, instalacao, vinculo string, destino Destino, consentimento bool) error {
+	return s.inscrever(ctx, usuarioID, instalacao, vinculo, "", 0, destino, consentimento)
+}
+
+// InscreverComSessao grava a inscrição depois de revalidar, na própria
+// transação, a linha de sessions, a versão da sessão e o papel/estado da conta.
+// A sessão é conferida antes de qualquer escrita e o lock da linha de sessions
+// é o mesmo ponto de encontro usado pelo logout: uma sessão encerrada não
+// consegue deixar inscrição ativa para o vínculo que acabou de sair.
+//
+// O hash é o token opaco já convertido para o formato do SCS (SHA-256 em
+// base64url sem padding). Nenhum material novo de sessão é persistido; o valor
+// só participa da consulta e não aparece em log.
+func (s *Servico) InscreverComSessao(ctx context.Context, usuarioID, instalacao, vinculo, hashDaSessao string, versaoDaSessao int, destino Destino, consentimento bool) error {
+	if hashDaSessao == "" || versaoDaSessao <= 0 {
+		return ErrSessaoInvalida
+	}
+	return s.inscrever(ctx, usuarioID, instalacao, vinculo, hashDaSessao, versaoDaSessao, destino, consentimento)
+}
+
+func (s *Servico) inscrever(ctx context.Context, usuarioID, instalacao, vinculo, hashDaSessao string, versaoDaSessao int, destino Destino, consentimento bool) error {
 	if s == nil || s.pool == nil {
 		return ErrIndisponivel
 	}
@@ -238,11 +262,78 @@ func (s *Servico) Inscrever(ctx context.Context, usuarioID, instalacao, vinculo 
 		return err
 	}
 
-	tx, err := s.pool.Begin(ctx)
+	// Read Committed explícito: depois de esperar um lock, a leitura precisa
+	// enxergar o commit da operação concorrente mesmo que o banco tenha outro
+	// nível como padrão.
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	if hashDaSessao != "" {
+		// A linha de sessions é o primeiro lock, tanto aqui quanto no logout.
+		// Assim a ativação e o encerramento da mesma sessão não se cruzam:
+		// quem chega depois relê o estado já confirmado pelo commit anterior.
+		var vigente bool
+		err := tx.QueryRow(ctx, `
+SELECT expiry > current_timestamp
+FROM sessions
+WHERE token = $1
+FOR UPDATE`, hashDaSessao).Scan(&vigente)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrSessaoInvalida
+		}
+		if err != nil {
+			return err
+		}
+		if !vigente {
+			return ErrSessaoInvalida
+		}
+
+		var papel, status string
+		var versaoAtual int
+		err = tx.QueryRow(ctx, `
+SELECT role, status, session_version
+FROM users
+WHERE id = $1::uuid
+FOR SHARE`, usuarioID).Scan(&papel, &status, &versaoAtual)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrSessaoInvalida
+		}
+		if err != nil {
+			return err
+		}
+		if papel != "athlete" ||
+			(status != "active" && status != "pending_approval") ||
+			versaoAtual != versaoDaSessao {
+			return ErrSessaoInvalida
+		}
+	}
+
+	// Serializa a ativação por instalação e por endpoint, inclusive quando
+	// ainda não existe linha ativa: os índices parciais só enxergam o conflito
+	// no INSERT, tarde demais para as duas transações concluírem. As chaves têm
+	// namespaces explícitos e são adquiridas em ordem crescente do valor, para
+	// caminhos que bloqueiam os dois recursos nunca formarem ciclo.
+	var chaveInstalacao, chaveEndpoint int64
+	if err := tx.QueryRow(ctx, `
+SELECT hashtextextended('siena.push.instalacao:' || $1::text, 0),
+       hashtextextended('siena.push.endpoint:' || $2::text, 0)`,
+		instalacao, destino.Endpoint).Scan(&chaveInstalacao, &chaveEndpoint); err != nil {
+		return err
+	}
+	if chaveInstalacao > chaveEndpoint {
+		chaveInstalacao, chaveEndpoint = chaveEndpoint, chaveInstalacao
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, chaveInstalacao); err != nil {
+		return err
+	}
+	if chaveEndpoint != chaveInstalacao {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, chaveEndpoint); err != nil {
+			return err
+		}
+	}
 
 	if _, err := tx.Exec(ctx, `
 UPDATE push_subscriptions
@@ -309,6 +400,22 @@ func (s *Servico) RevogarPorVinculo(ctx context.Context, vinculo string) error {
 		return nil
 	}
 	_, err := s.pool.Exec(ctx, `
+UPDATE push_subscriptions
+SET status = 'disabled', revision = revision + 1, updated_at = now()
+WHERE session_binding = $1
+  AND status = 'active'`, vinculo)
+	return err
+}
+
+// RevogarPorVinculoNaTransacao faz a mesma revogação usando a transação do
+// chamador. O logout combina esta escrita com a remoção da linha de sessions na
+// mesma transação, na ordem sessions -> push_subscriptions, compatível com a
+// ordem de locks da ativação.
+func (s *Servico) RevogarPorVinculoNaTransacao(ctx context.Context, tx pgx.Tx, vinculo string) error {
+	if s == nil || tx == nil || vinculo == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
 UPDATE push_subscriptions
 SET status = 'disabled', revision = revision + 1, updated_at = now()
 WHERE session_binding = $1

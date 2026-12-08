@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
@@ -176,10 +178,12 @@ func consultarSessao(sessoes *autenticacao.Sessoes) http.Handler {
 
 // encerrarSessao revoga a sessão do pedido. Se esta sessão promoveu A05, ela
 // guarda o hash do recibo criado na promoção; antes de destruir a sessão, o
-// logout apaga só essa chave e desativa as inscrições Web Push registradas por
-// esta instalação. As outras sessões da mesma conta continuam válidas e um erro
-// na retirada mantém a sessão para nova tentativa. Sessão sem vínculo não
-// consulta a tabela de recibos. Sem sessão, responde 401.
+// logout apaga só essa chave. A remoção da linha de sessions e a revogação das
+// inscrições Web Push desta instalação acontecem na mesma transação, iniciada
+// pelo DeleteCtx que o próprio Destroy do SCS executa, na ordem
+// sessions -> push_subscriptions, a mesma da ativação. As outras sessões da
+// mesma conta continuam válidas e um erro mantém a sessão para nova tentativa.
+// Sessão sem vínculo não consulta a tabela de recibos. Sem sessão, responde 401.
 func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico, servicoDePush *push.Servico) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		usuarioID, versao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
@@ -187,24 +191,23 @@ func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico, se
 			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente")
 			return
 		}
-		// A revogação usa o hash do cookie da própria sessão e vem antes da
-		// destruição: as inscrições dos outros dispositivos do titular ficam
-		// ativas, e uma falha mantém a sessão para repetir o logout.
-		if vinculo := vinculoDaSessao(r); vinculo != "" {
-			if err := servicoDePush.RevogarPorVinculo(r.Context(), vinculo); err != nil {
-				EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
-				return
-			}
-		}
 		if hashDoRecibo, vinculado := sessoes.ReciboDeCadastro(r.Context()); vinculado {
-			// A retirada vem antes da destruição: se falhar, o logout pode ser
-			// repetido com a mesma sessão e o vínculo ainda existe.
+			// A retirada vem antes da transação destrutiva: se falhar, o logout
+			// pode ser repetido com a mesma sessão e o vínculo ainda existe.
 			if err := servico.RetirarRecibo(r.Context(), hashDoRecibo, usuarioID, versao); err != nil {
 				EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
 				return
 			}
 		}
-		if err := sessoes.Encerrar(r.Context()); err != nil {
+		// O Destroy do SCS chama o DeleteCtx do armazenamento; a marca no
+		// contexto faz essa única chamada apagar a linha de sessions e revogar
+		// as inscrições do vínculo no mesmo commit. Se a transação falhar,
+		// nada é removido e o SCS não emite o cookie de exclusão.
+		vinculo := vinculoDaSessao(r)
+		ctx := autenticacao.ComRevogacaoNoLogout(r.Context(), func(ctx context.Context, tx pgx.Tx) error {
+			return servicoDePush.RevogarPorVinculoNaTransacao(ctx, tx, vinculo)
+		})
+		if err := sessoes.Encerrar(ctx); err != nil {
 			EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
 			return
 		}

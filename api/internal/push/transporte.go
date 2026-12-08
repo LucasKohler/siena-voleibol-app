@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/hkdf"
@@ -158,10 +159,20 @@ func (t *TransporteVAPID) Enviar(ctx context.Context, destino Destino, mensagem 
 		}
 	}
 
-	requisicao, err := http.NewRequestWithContext(ctx, http.MethodPost, destino.Endpoint, bytes.NewReader(corpo))
+	// O corpo rastreia quantos bytes o cliente HTTP consumiu. Zero bytes prova
+	// que o pedido não chegou a ser escrito; qualquer leitura impede afirmar
+	// que o provedor não aceitou a entrega. O leitor não é um dos tipos que o
+	// net/http reconhece para GetBody, então o POST também não é repetido
+	// automaticamente por replay de transporte.
+	corpoDoPedido := &corpoRastreado{leitor: bytes.NewReader(corpo)}
+	requisicao, err := http.NewRequestWithContext(ctx, http.MethodPost, destino.Endpoint, corpoDoPedido)
 	if err != nil {
 		return Resultado{Erro: ErrDestinoInvalido}
 	}
+	// O leitor rastreado não é reconhecido pelo NewRequest, então o tamanho é
+	// declarado explicitamente: os provedores recebem Content-Length em vez de
+	// transferência em chunks.
+	requisicao.ContentLength = int64(len(corpo))
 	segundos := int64(ttl / time.Second)
 	if segundos < 0 {
 		segundos = 0
@@ -179,7 +190,7 @@ func (t *TransporteVAPID) Enviar(ctx context.Context, destino Destino, mensagem 
 
 	resposta, err := t.cliente.Do(requisicao)
 	if err != nil {
-		return Resultado{Erro: ErrEnvioTemporario, Indeterminado: envioIndeterminado(ctx, err)}
+		return Resultado{Erro: ErrEnvioTemporario, Indeterminado: envioIndeterminado(ctx, err, corpoDoPedido.lidos.Load())}
 	}
 	defer resposta.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resposta.Body, 4096))
@@ -200,9 +211,34 @@ func (t *TransporteVAPID) Enviar(ctx context.Context, destino Destino, mensagem 
 	}
 }
 
-// envioIndeterminado distingue o prazo estourado, em que o pedido pode ter
-// chegado ao provedor, de uma falha de conexão anterior à aceitação.
-func envioIndeterminado(ctx context.Context, err error) bool {
+// corpoRastreado conta os bytes lidos pelo cliente HTTP. A leitura acontece
+// na goroutine do transporte; o contador é atômico para a classificação depois
+// de Do também ser segura em caso de erro concorrente.
+type corpoRastreado struct {
+	leitor *bytes.Reader
+	lidos  atomic.Int64
+}
+
+func (c *corpoRastreado) Read(p []byte) (int, error) {
+	n, err := c.leitor.Read(p)
+	c.lidos.Add(int64(n))
+	return n, err
+}
+
+func (c *corpoRastreado) Close() error { return nil }
+
+// envioIndeterminado só considera a entrega conhecida quando o transporte não
+// consumiu nenhum byte do corpo e a falha não é de prazo/cancelamento. Uma
+// conexão recusada antes da primeira leitura é comprovadamente anterior à
+// escrita, e o chamador pode tentar de novo. Depois da escrita, EOF, reset ou a
+// perda da resposta não provam que o provedor recusou a entrega: o resultado
+// fica indeterminado e não há nova tentativa automática. Prazo estourado ou
+// contexto cancelado continuam indeterminados mesmo sem leitura registrada,
+// porque o transporte pode ter começado a enviar antes de o corpo ser lido.
+func envioIndeterminado(ctx context.Context, err error, bytesLidos int64) bool {
+	if bytesLidos > 0 {
+		return true
+	}
 	if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return true
 	}

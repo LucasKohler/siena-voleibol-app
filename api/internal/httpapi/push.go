@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 
@@ -155,7 +156,13 @@ func inscreverPush(servico *push.Servico) http.Handler {
 			P256DH:   pedido.Keys.P256DH,
 			Auth:     pedido.Keys.Auth,
 		}
-		if err := servico.Inscrever(r.Context(), estado.UsuarioID, instalacao, vinculoDaSessao(r), destino, *pedido.Approval); err != nil {
+		if err := servico.InscreverComSessao(r.Context(), estado.UsuarioID, instalacao,
+			vinculoDaSessao(r), hashDoTokenDaSessao(r), estado.VersaoDaSessao,
+			destino, *pedido.Approval); err != nil {
+			if errors.Is(err, push.ErrSessaoInvalida) {
+				EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+				return
+			}
 			EscreverErro(w, http.StatusInternalServerError, "internal", "gravar a inscrição")
 			return
 		}

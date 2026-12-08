@@ -1,6 +1,7 @@
 package push
 
 import (
+	"bytes"
 	"crypto/ecdh"
 	"encoding/base64"
 	"errors"
@@ -64,17 +65,24 @@ func (c Configuracao) GoString() string {
 	return c.String()
 }
 
-// Validar confere o formato das chaves e do contato. As mensagens são
-// deliberadamente genéricas: o valor recebido nunca é repetido.
+// Validar confere o formato das chaves, confirma que pública e privada formam
+// o mesmo par P-256 e valida o contato. As mensagens são deliberadamente
+// genéricas: o valor recebido nunca é repetido.
 func (c Configuracao) Validar() error {
 	if !c.Habilitada() {
 		return errors.New("configuração Web Push incompleta")
 	}
-	if _, err := ChavePublicaBytes(c.ChavePublica); err != nil {
+	publica, err := ChavePublicaBytes(c.ChavePublica)
+	if err != nil {
 		return errors.New("configuração Web Push inválida: chave pública")
 	}
-	if _, _, err := chavePrivadaECDSA(c.ChavePrivada); err != nil {
+	_, privada, err := chavePrivadaECDSA(c.ChavePrivada)
+	if err != nil {
 		return errors.New("configuração Web Push inválida: chave privada")
+	}
+	chave, err := ecdh.P256().NewPrivateKey(privada)
+	if err != nil || !bytes.Equal(chave.PublicKey().Bytes(), publica) {
+		return errors.New("configuração Web Push inválida: par VAPID")
 	}
 	if !contatoValido(c.Contato) {
 		return errors.New("configuração Web Push inválida: contato")

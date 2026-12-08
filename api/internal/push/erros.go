@@ -22,6 +22,10 @@ var (
 	// ErrInscricaoInvalida indica inscrição inexistente, desativada ou de uma
 	// conta que não está ativa. Nenhuma chamada externa é feita.
 	ErrInscricaoInvalida = errors.New("inscrição de push inválida")
+	// ErrSessaoInvalida indica que a sessão persistida deixou de existir,
+	// expirou, mudou de versão ou não pertence mais a um atleta autorizado
+	// antes da gravação. Nenhuma escrita de inscrição é feita.
+	ErrSessaoInvalida = errors.New("sessão de push inválida")
 	// ErrMensagemInvalida indica tipo desconhecido, treino ausente ou treino
 	// fora do formato UUID.
 	ErrMensagemInvalida = errors.New("mensagem de push inválida")

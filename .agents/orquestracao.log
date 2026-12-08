@@ -113,3 +113,51 @@
 2026-12-07 | correções da revisão API | aceita | ok (PostgreSQL obrigatório, concorrência e reversão, 167 testes web, build e OpenSpec) | - | 2 | ctx_3a6f93380179 | Codex
 2026-12-07 | revisão cruzada web em 6e9bcac..115eccc | revisão | ok (revisão estática, 167 testes e capturas) | seis tópicos resolvidos, dois residuais de baixa severidade para decisão no PR | 2 | ctx_7c9916bbf986 | Codex
 2026-12-07 | revisão cruzada API em 6e9bcac..1e101af | revisão | ok (revisão estática, validação PostgreSQL e migração documentadas) | três pontos endereçados no fluxo principal, dois residuais para decisão no PR, um médio e um baixo | 2 | ctx_732cf293cb54 | Codex
+2026-12-08 | 1.3 testes das guardas e destinos | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 1.4 com PostgreSQL obrigatório) | - | 1 | ctx_231e13190e10 | Codex
+2026-12-08 | 1.4 guardas e destinos da sessão | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 222 testes web) | - | 1 | ctx_ded679dbe108 | Codex
+2026-12-08 | 1.1 testes de migração e inicialização da ficha | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 1.2 com PostgreSQL obrigatório) | - | 1 | ctx_020eb41bfbdc | Codex
+2026-12-08 | 1.2 migrações e contato inicial | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, migrate status e readiness HTTP 200) | - | 1 | ctx_bc259fbb97b9 | Codex
+2026-12-08 | 2.3 barra inferior e layouts | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web) | - | 1 | ctx_351ec0b07816 | Codex
+2026-12-08 | 2.1 testes da API de Início | aceita | ok (gate vermelho esperado e validador verde após 2.2 com PostgreSQL obrigatório) | - | 1 | ctx_31f68b643277 | Codex
+2026-12-08 | 2.2 API de Início | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web na branch integrada) | - | 1 | ctx_61b2f241e183 | Codex
+2026-12-08 | 3.2 API do Clube e contato | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web) | autorização e projeção podem ler estados incompatíveis sob reclassificação concorrente | 1 | ctx_d26242ee9cd1 | Codex
+2026-12-08 | 3.1 testes do diretório do Clube | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 3.2 com PostgreSQL obrigatório) | - | 2 | ctx_fc0a4727dd1c | Codex
+2026-12-08 | 3.2 API do Clube e contato | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web) | - | 2 | ctx_61d03b1a2003 | Codex
+2026-12-08 | 3.3 telas A18 e A19 do Clube | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 1 | ctx_303681851cf1 | Codex
+2026-12-08 | 4.1 testes da API de Meu Perfil | pendente | falhou | 12 falhas esperadas na base, aguardando gate verde com 4.2 | 1 | ctx_ab90f054f8d2 | Codex
+2026-12-08 | 4.2 API de Meu Perfil | rejeitada | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | D4 requer identificar o campo inválido na resposta 422 | 1 | ctx_e2940dcacdde | Codex
+2026-12-08 | 4.1 testes da API de Meu Perfil | aceita | ok (gate vermelho esperado e 12 testes focados verdes após 4.2 com PostgreSQL obrigatório) | - | 1 | ctx_ab90f054f8d2 | Codex
+2026-12-08 | 4.2 API de Meu Perfil | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 2 | ctx_242d209c6c73 | Codex
+2026-12-08 | 5.1 testes da caixa de notificações | rejeitada | falhou | vermelho HTTP confirmado com PostgreSQL, teste de deduplicação exercita SQL da fixture em vez do produtor real | 1 | ctx_49c2126d7e39 | Codex
+2026-12-08 | 5.1 testes da caixa e publicação | pendente | falhou | 9 testes HTTP em 404 sem skips e contrato de publicação ausente, aguarda gate verde de 5.2 | 2 | ctx_db4b3c09abe9 | Codex
+2026-12-08 | 4.3 tela A22 Meu Perfil | rejeitada | não rodou (rejeição na inspeção de diff) | a resposta sobrescreve alterações durante o pedido e erro na recuperação remove ação de recarregar | 1 | ctx_d018809da8c2 | Codex
+2026-12-08 | 5.2 API da caixa de notificações | rejeitada | não rodou (rejeição na inspeção de diff) | as mutações não bloqueiam conta e ficha durante reclassificação ou revogação concorrente | 1 | ctx_22f050db10ca | Codex
+2026-12-08 | 5.1 testes da caixa e publicação | aceita | ok (vermelho isolado e dez testes focados verdes após 5.2 com PostgreSQL obrigatório) | - | 2 | ctx_db4b3c09abe9 | Codex
+2026-12-08 | 5.2 API da caixa de notificações | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 2 | ctx_3faca9fc9e86 | Codex
+2026-12-08 | 5.2 consultas estáticas e isolamento explícito | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 3 | ctx_7a0387ec01ab | Codex
+2026-12-08 | 4.3 tela A22 Meu Perfil | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório, 255 testes web e 13 de perfil) | - | 2 | ctx_1e1c0c2f41e6 | Codex
+2026-12-08 | 6.1 testes do painel e da fila por categoria | pendente | falhou | seis falhas esperadas com PostgreSQL obrigatório, zero skips no gate focado, aguarda gate verde de 6.2 | 1 | ctx_e5cb76ac2fb4 | Codex
+2026-12-08 | 2.4 Home A07 e A08 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 272 testes web e duas variantes conferidas no Orca a 390 × 844) | - | 1 | ctx_8f0674782409 | Codex
+2026-12-08 | 2.4 contagem no sino da Home | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 277 testes web e sino conferido no Orca com zero e uma não lida) | - | 1 | ctx_f488aa8c23ad | Codex
+2026-12-08 | 6.2 API do painel e filtro da fila | pendente | falhou | teste de recusados esperava dois registros com três na fixture e na decisão; gate de diff pediu autorização na leitura e validação do filtro explícito vazio | 1 | ctx_00172feb06c1 | Codex
+2026-12-08 | 6.1 correção da asserção de recusados | pendente | ok (sete testes focados com PostgreSQL obrigatório e zero skips) | asserção exige os três IDs da fixture e da recusa, aceite conjunto após ajuste de 6.2 | 2 | ctx_91426242eecc | Codex
+2026-12-08 | 6.1 testes do painel e da fila por categoria | aceita | ok (vermelho isolado, sete testes focados após 6.2 com PostgreSQL obrigatório e zero skips) | correção da fixture e regressão do parâmetro explicitamente vazio | 2 | ctx_91426242eecc | Codex
+2026-12-08 | 6.2 API do painel e filtro da fila | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 277 testes web) | - | 3 | ctx_919b14c79c25 | Codex
+2026-12-08 | 6.3 painel B01 e fila B02 | rejeitada | falhou | lint React em dois arquivos e fallback para sessionStorage fora de D6 | 1 | ctx_091365b11972 | Codex
+2026-12-08 | 6.3 retorno do ajuste | rejeitada | falhou | os dez arquivos têm hashes idênticos à primeira tentativa rejeitada no lint | 2 | ctx_12aa8922634c | Codex
+2026-12-08 | 6.3 correção de estado e armazenamento | rejeitada | falhou | regressão nova espionava o protótipo compartilhado de localStorage e sessionStorage | 3 | ctx_f9222d55eebd | Codex
+2026-12-08 | 6.3 painel B01 e categoria da fila B02 | assumida | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 293 testes web e duas abas Orca) | 3ª falha, correção no mock e fallback quando apenas a gravação é bloqueada | 3 | - | Codex
+2026-12-08 | 5.3 central A21 e sinos | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 310 testes web) | navegador reproduziu botão em lote ausente com aviso fora da página, diff aponta corrida de geração e normalização do destino | 1 | ctx_c6ce193c656d | Codex
+2026-12-08 | 5.3 central A21 e sinos | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 316 testes web e Orca nos dois papéis) | - | 2 | ctx_29ae70507c85 | Codex
+2026-12-08 | 7.1 verificação integrada | aceita | ok (validador com PostgreSQL obrigatório, build de produção e sete telas no Orca) | - | 1 | - | Codex
+2026-12-08 | 7.2 OpenSpec e contratos | aceita | ok (openspec validate inicio-e-clube --strict e git diff --check) | - | 1 | - | Codex
+2026-12-08 | revisão web r1 Agenda | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 332 testes web) | - | 1 | ctx_41de319747d5 | Codex
+2026-12-08 | revisão API r1 caixa e perfil | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 167 testes Go de topo em execução sem cache) | - | 1 | ctx_8bf376b130ae | Codex
+2026-12-08 | revisão web r1 A21 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 339 testes web e foco e paginação no Orca) | - | 1 | ctx_134c4eb60a4c | Codex
+2026-12-08 | revisão web r1 B01 e B02 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 346 testes web e duas abas no Orca) | - | 1 | ctx_e06334918e20 | Codex
+2026-12-08 | revisão API Gemini Neon rodada 1 | revisão | ok (validador com PostgreSQL obrigatório) | quatro achados corrigidos em 083d0bd | 1 | ctx_f52994a40823 | Codex
+2026-12-08 | revisão web Gemini Neon rodada 1 | revisão | ok (validador, build e Orca) | oito achados corrigidos em 1edfe0a, 7c2aa21 e 5bd1c94 | 1 | ctx_a8e694170579 | Codex
+2026-12-08 | revisão API Gemini Neon rodada 2 | revisão | ok (validador com PostgreSQL obrigatório) | quatro correções confirmadas, nenhum achado novo | 2 | ctx_05a2167432a9 | Codex
+2026-12-08 | revisão web Gemini Neon rodada 2 | revisão | ok (validador, build e Orca) | oito correções confirmadas, dois achados baixos para decisão no PR | 2 | ctx_f450b428ef95 | Codex
+2026-12-08 | revisão web r2 residual B02 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 348 testes web) | - | 1 | ctx_3d557472eeb8 | Codex
+2026-12-08 | revisão web r2 residual A21 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 351 testes web e build) | - | 1 | ctx_bd4e81644be5 | Codex

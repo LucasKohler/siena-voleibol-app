@@ -75,13 +75,42 @@ func posicaoDaTelaValida(posicao string) bool {
 	return existe
 }
 
+// PosicaoDaTelaValida informa se a posição é uma das opções de A04. A ficha de
+// A22 reutiliza a mesma lista para não aceitar texto livre.
+func PosicaoDaTelaValida(posicao string) bool {
+	return posicaoDaTelaValida(posicao)
+}
+
+// NormalizarNascimento valida uma data civil de A04 e devolve a forma canônica
+// YYYY-MM-DD. O formato do Go aceita o ano zero, que não é uma data de
+// nascimento e também não é representável no domínio do PostgreSQL; uma data
+// futura também não pertence ao domínio do atleta. A ficha de A22 reutiliza a
+// mesma regra.
+func NormalizarNascimento(valor string) (string, bool) {
+	nascimento := strings.TrimSpace(valor)
+	data, err := time.Parse("2006-01-02", nascimento)
+	if err != nil || data.Format("2006-01-02") != nascimento {
+		return "", false
+	}
+	if data.Year() < 1 || data.After(time.Now()) {
+		return "", false
+	}
+	return data.Format("2006-01-02"), true
+}
+
+// NumeroDaCamisaValido confere o intervalo de 0 a 99 aceito pela ficha. O
+// ponteiro nulo representa a camisa não informada.
+func NumeroDaCamisaValido(numero *int) bool {
+	return numero == nil || (*numero >= 0 && *numero <= 99)
+}
+
 // AplicarDados valida A04 e avança o rascunho para A05. Um valor inválido não
 // altera o rascunho, para a mesma sessão continuar na etapa anterior.
 func (r *Rascunho) AplicarDados(d Dados) error {
 	nome := strings.TrimSpace(d.Nome)
 	posicao := strings.TrimSpace(d.PosicaoPrincipal)
-	nascimento := strings.TrimSpace(d.Nascimento)
-	if nome == "" || posicao == "" || nascimento == "" {
+	nascimento, nascimentoValido := NormalizarNascimento(d.Nascimento)
+	if nome == "" || posicao == "" || !nascimentoValido {
 		return ErrDadosInvalidos
 	}
 	if !posicaoDaTelaValida(posicao) {
@@ -91,23 +120,12 @@ func (r *Rascunho) AplicarDados(d Dados) error {
 	if secundaria != "" && !posicaoDaTelaValida(secundaria) {
 		return ErrDadosInvalidos
 	}
-
-	data, err := time.Parse("2006-01-02", nascimento)
-	if err != nil || data.Format("2006-01-02") != nascimento {
-		return ErrDadosInvalidos
-	}
-	// O formato do Go aceita o ano zero, que não é uma data de nascimento e
-	// também não é representável no domínio do PostgreSQL. Uma data futura
-	// também não pertence ao domínio do atleta.
-	if data.Year() < 1 || data.After(time.Now()) {
-		return ErrDadosInvalidos
-	}
-	if d.NumeroDaCamisa != nil && (*d.NumeroDaCamisa < 0 || *d.NumeroDaCamisa > 99) {
+	if !NumeroDaCamisaValido(d.NumeroDaCamisa) {
 		return ErrDadosInvalidos
 	}
 
 	r.Nome = nome
-	r.Nascimento = data.Format("2006-01-02")
+	r.Nascimento = nascimento
 	r.PosicaoPrincipal = posicao
 	r.PosicaoSecundaria = secundaria
 	r.NumeroDaCamisa = d.NumeroDaCamisa

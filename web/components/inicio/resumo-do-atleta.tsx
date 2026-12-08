@@ -1,0 +1,105 @@
+import Link from 'next/link';
+import { Icone } from '@/components/ui/icone';
+import { cx } from '@/lib/cx';
+import {
+  iniciaisDoNome,
+  rotuloDaCategoria,
+} from './formato';
+
+// Identidade de apresentação de GET /api/atleta/inicio (D2). Posição
+// secundária e camisa são opcionais na ficha; a categoria manda na variante e
+// no rótulo de A07/A08. A frequência de treinos entra com o Change 4 e não é
+// simulada aqui.
+export type AtletaDaHome = {
+  name: string;
+  primary_position: string;
+  secondary_position: string | null;
+  jersey_number: number | null;
+};
+
+export type CategoriaDaHome = {
+  id: string;
+  name: string;
+  gender: string;
+  level: string;
+};
+
+export type ResumoDaHome = {
+  athlete: AtletaDaHome;
+  category: CategoriaDaHome;
+};
+
+type Props = {
+  atleta: AtletaDaHome;
+  categoria: CategoriaDaHome;
+};
+
+export function ResumoDoAtleta({ atleta, categoria }: Props) {
+  const variante = categoria.level === 'base' ? 'base' : 'competicao';
+  const posicoes = [atleta.primary_position, atleta.secondary_position]
+    .filter(
+      (posicao): posicao is string =>
+        typeof posicao === 'string' && posicao.trim() !== '',
+    )
+    .join(' · ');
+  const camisa =
+    atleta.jersey_number === null ? '' : ` · #${atleta.jersey_number}`;
+  const numeroDeFundo =
+    atleta.jersey_number === null ? null : String(atleta.jersey_number);
+
+  return (
+    <section
+      aria-labelledby="titulo-resumo-do-atleta"
+      data-variante={variante}
+      className="relative overflow-hidden rounded-xl bg-noite p-space-5 text-on-primary"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-carmim-800/45 blur-2xl"
+      />
+      {numeroDeFundo !== null ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-4 top-2 select-none font-display text-[96px] font-extrabold leading-none text-on-primary/[0.06] tabular-nums"
+        >
+          {numeroDeFundo}
+        </span>
+      ) : null}
+
+      <Link
+        href="/meu-perfil"
+        aria-label="Abrir Meu Perfil"
+        className="siena-press relative z-10 flex items-center gap-space-4"
+      >
+        <span
+          className={cx(
+            'flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-headline text-headline-md text-on-primary ring-2 ring-on-primary/20',
+            variante === 'base' ? 'bg-avatar-petroleo' : 'bg-carmim-600',
+          )}
+        >
+          {iniciaisDoNome(atleta.name)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-space-1">
+          <h2
+            id="titulo-resumo-do-atleta"
+            className="truncate font-headline text-headline-md text-on-primary"
+          >
+            {atleta.name}
+          </h2>
+          <span className="truncate font-body text-body-sm text-pedra-300 tabular-nums">
+            {posicoes}
+            {camisa}
+          </span>
+          <span className="mt-0.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-on-primary/10 px-space-3 py-1 font-label text-[12px] font-bold text-on-primary">
+            <Icone nome="shield" className="text-[14px]" />
+            {rotuloDaCategoria(categoria)}
+          </span>
+        </span>
+        <Icone
+          nome="chevron_right"
+          className="mt-1 self-start text-[18px] text-pedra-300"
+        />
+      </Link>
+    </section>
+  );
+}

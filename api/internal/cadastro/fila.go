@@ -48,6 +48,15 @@ func (s *Servico) ListarPendentes(ctx context.Context) (FilaDeCadastros, error) 
 	return s.listarPorStatus(ctx, FiltroDaFilaPendente)
 }
 
+// ListarPendentesPorCategoria é a fila de B02 recortada pela categoria
+// declarada atual da ficha, usada pelo atalho de B01. A categoria é validada
+// pela camada que conhece o catálogo antes da consulta; os demais critérios e a
+// ordem são os mesmos de ListarPendentes, então a união dos quatro recortes é
+// exatamente a fila sem filtro.
+func (s *Servico) ListarPendentesPorCategoria(ctx context.Context, categoriaID string) (FilaDeCadastros, error) {
+	return s.listarFila(ctx, FiltroDaFilaPendente, categoriaID)
+}
+
 // ListarRecusados lê a área de gestão de contas recusadas: as contas de atleta
 // em "rejected", da mais antiga para a mais recente, com o motivo opcional
 // gravado pela decisão. Contas ativas, pendentes e administrativas ficam fora.
@@ -58,6 +67,14 @@ func (s *Servico) ListarRecusados(ctx context.Context) (FilaDeCadastros, error) 
 // listarPorStatus concentra a leitura de B02: o filtro é sempre um estado de
 // atleta, e a ordem é a da análise (mais antiga primeiro, ID como desempate).
 func (s *Servico) listarPorStatus(ctx context.Context, filtro string) (FilaDeCadastros, error) {
+	return s.listarFila(ctx, filtro, "")
+}
+
+// listarFila concentra a consulta de B02. A categoria é opcional: vazia devolve
+// todo o estado pedido, e um identificador do catálogo restringe a categoria
+// declarada atual da ficha. A condição é parametrizada e o filtro vazio não
+// depende de o banco ter categorias.
+func (s *Servico) listarFila(ctx context.Context, filtro, categoriaID string) (FilaDeCadastros, error) {
 	linhas, err := s.pool.Query(ctx, `
 SELECT u.id::text,
        p.name,
@@ -75,7 +92,8 @@ FROM users u
 JOIN athlete_profiles p ON p.user_id = u.id
 JOIN categories c ON c.id = p.category_id
 WHERE u.role = 'athlete' AND u.status = $1
-ORDER BY u.created_at ASC, u.id ASC`, filtro)
+  AND ($2::text = '' OR p.category_id = $2::text)
+ORDER BY u.created_at ASC, u.id ASC`, filtro, categoriaID)
 	if err != nil {
 		return FilaDeCadastros{}, fmt.Errorf("consultar a fila de cadastros: %w", err)
 	}

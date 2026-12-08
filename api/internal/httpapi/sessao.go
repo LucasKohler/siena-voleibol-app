@@ -7,6 +7,9 @@ import (
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
 )
 
 // Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
@@ -59,6 +62,39 @@ func NovoRoteadorComSessao(
 	mux.Handle("PUT "+caminhoDaReclassificacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, reclassificarCadastro(servicoDeCadastro))))))
 	mux.Handle("POST "+caminhoDaRecusaDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarCadastro(servicoDeCadastro))))))
 	mux.Handle("POST "+caminhoDaLiberacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, liberarCadastro(servicoDeCadastro))))))
+
+	// B01: a visão agregada do painel. É uma leitura privada, reservada ao
+	// admin ativo e montada sobre o mesmo catálogo e as mesmas fichas de B02,
+	// para o badge e o atalho da fila concordarem com as decisões.
+	mux.Handle("GET "+caminhoDoPainelB01, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarPainelB01(servicoDeCadastro)))))
+
+	// A07/A08: a Home da categoria aprovada. A leitura é privada e reservada
+	// ao atleta ativo; o recorte sai da ficha da sessão, nunca do pedido.
+	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())
+	mux.Handle("GET "+caminhoDoInicio, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarInicio(sessoes, consultaDePerfil)))))
+
+	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
+	// mutação e exige a origem do app antes da sessão. As duas revalidam a
+	// conta e a versão da sessão na consulta ou na transação de gravação.
+	mux.Handle("GET "+caminhoDoMeuPerfil, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarMeuPerfil(sessoes, consultaDePerfil)))))
+	mux.Handle("PATCH "+caminhoDoMeuPerfil, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, editarMeuPerfil(sessoes, consultaDePerfil))))))
+
+	// A18/A19: o diretório do Clube e o destino de WhatsApp da ficha. As três
+	// leituras são privadas, reservadas ao atleta ativo e recortadas pela
+	// categoria da ficha da sessão; o contato só é resolvido no destino
+	// explícito do botão.
+	consultaDoClube := clube.NovaConsulta(sessoes.Pool())
+	mux.Handle("GET "+caminhoDosMembrosDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarMembrosDoClube(sessoes, consultaDoClube)))))
+	mux.Handle("GET "+caminhoDoMembroDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarMembroDoClube(sessoes, consultaDoClube)))))
+	mux.Handle("GET "+caminhoDoWhatsappDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, redirecionarWhatsappDoClube(sessoes, consultaDoClube)))))
+
+	// A21: a caixa de notificações do atleta ativo e do admin ativo. A leitura
+	// é privada; as duas mutações de leitura exigem a origem do app antes da
+	// sessão e reaplicam o destinatário e a categoria vigente na transação.
+	consultaDeNotificacoes := notificacoes.NovaConsulta(sessoes.Pool())
+	mux.Handle("GET "+caminhoDaCaixa, privada(sessoes.Carregar(listarNotificacoes(sessoes, consultaDeNotificacoes))))
+	mux.Handle("PATCH "+caminhoDoAvisoLido, privada(protegerOrigem(sessoes, sessoes.Carregar(marcarAvisoLido(sessoes, consultaDeNotificacoes)))))
+	mux.Handle("PATCH "+caminhoDaLerAte, privada(protegerOrigem(sessoes, sessoes.Carregar(marcarCaixaAteLido(sessoes, consultaDeNotificacoes)))))
 
 	// A20: recuperação assistida. A busca e a emissão são administrativas e
 	// reutilizam a autorização de B02; o consumo é anônimo e recebe o segredo

@@ -1,10 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import {
+  chaveDaCategoriaDoAdmin,
+  useCategoriaDoAdmin,
+} from '@/components/admin/categoria-compartilhada';
+import { useAdminId } from '@/components/admin/contexto-admin';
+import {
+  lerLinhasDoPainel,
+  type LinhaDoPainel,
+} from '@/components/admin/painel-api';
+import { SeletorDeCategoria } from '@/components/admin/seletor-de-categoria';
 import { BotaoSair } from '@/components/sessao/botao-sair';
-import { BarraInferior } from '@/components/ui/barra-inferior';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
@@ -19,6 +35,12 @@ import { Icone } from '@/components/ui/icone';
 // revisão exibida na ficha e, em conflito, pedem a atualização antes de uma
 // nova tentativa. A área de gestão de contas recusadas usa o mesmo caminho
 // com ?status=rejected e permite liberar a conta na categoria confirmada.
+//
+// No contexto do painel (?category_id=<id>), B02 usa a categoria compartilhada
+// com B01 (D6): mostra o mesmo seletor, consulta a fila com o recorte e
+// acompanha a troca feita em outra aba pelo evento storage. Respostas atrasadas
+// da categoria anterior são descartadas. Sem o parâmetro, a consulta de
+// pendentes sem filtro e a gestão de recusados continuam como antes.
 
 const FILTRO_DA_FILA = 'pending_approval';
 const FILTRO_DOS_RECUSADOS = 'rejected';
@@ -158,11 +180,24 @@ function resumoDoAtleta(cadastro: CadastroDaFila): string {
   return posicoes === '' ? `${idade} anos` : `${posicoes} · ${idade} anos`;
 }
 
-export default function PaginaAdminCadastros() {
+function ConteudoDaFila() {
   const router = useRouter();
+  const parametrosDaUrl = useSearchParams();
+  const adminId = useAdminId();
+  const categoriaDaUrl = parametrosDaUrl.get('category_id');
+  const emContextoDoPainel = parametrosDaUrl.has('category_id');
   const [tela, setTela] = useState<Tela>('carregando');
   const [aba, setAba] = useState<Aba>('pendentes');
-  const [cadastros, setCadastros] = useState<CadastroDaFila[]>([]);
+  // A fila guarda o recorte que originou a resposta. Os dados visíveis são
+  // derivados da categoria atual, então uma troca de categoria esconde a lista
+  // anterior sem precisar de setState síncrono no efeito de consulta.
+  const [respostaDaFila, setRespostaDaFila] = useState<{
+    categoria: string | null;
+    registrations: CadastroDaFila[];
+  } | null>(null);
+  const [erroDaFila, setErroDaFila] = useState<{
+    categoria: string | null;
+  } | null>(null);
   const [recusados, setRecusados] = useState<CadastroDaFila[]>([]);
   const [recusadosCarregados, setRecusadosCarregados] = useState(false);
   const [recarregandoRecusados, setRecarregandoRecusados] = useState(false);
@@ -171,6 +206,7 @@ export default function PaginaAdminCadastros() {
   const [acao, setAcao] = useState<{
     tipo: AcaoDeRevisao;
     cadastro: CadastroDaFila;
+    categoria: string | null;
   } | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -185,7 +221,9 @@ export default function PaginaAdminCadastros() {
   // A revisão desatualizada pertence à aba em que o conflito aconteceu. Cada
   // aba só é liberada pela própria releitura bem-sucedida; a outra continua
   // utilizável com os dados que já carregou.
-  const [fichaDesatualizada, setFichaDesatualizada] = useState(false);
+  const [fichaDesatualizada, setFichaDesatualizada] = useState<{
+    categoria: string | null;
+  } | null>(null);
   const [fichaRecusadaDesatualizada, setFichaRecusadaDesatualizada] =
     useState(false);
   const [recarregando, setRecarregando] = useState(false);
@@ -207,27 +245,188 @@ export default function PaginaAdminCadastros() {
   const [resultadoDaBusca, setResultadoDaBusca] =
     useState<ContaLocalizada | null>(null);
   const [erroDaBusca, setErroDaBusca] = useState<string | null>(null);
+  // O contexto do painel usa a mesma categoria compartilhada com B01. A
+  // consulta de /api/admin/painel fornece o catálogo e as contagens do seletor
+  // sem duplicar a regra de contagem no cliente.
+  const [respostaDoPainel, setRespostaDoPainel] = useState<
+    LinhaDoPainel[] | null
+  >(null);
+  const [tentativaDoPainel, setTentativaDoPainel] = useState(0);
+  const pedidoDoPainel = useRef(0);
+  const pedidoDaFila = useRef(0);
+  // Fora do contexto do painel não há catálogo nem contagens: a resposta é
+  // ignorada na derivação sem apagar o estado carregado em outra navegação.
+  const linhasDoPainel = useMemo(
+    () => (emContextoDoPainel ? (respostaDoPainel ?? []) : []),
+    [emContextoDoPainel, respostaDoPainel],
+  );
+  const categoriasDoPainel = useMemo(
+    () =>
+      linhasDoPainel.map((linha) => ({
+        id: linha.id,
+        nome: linha.nome,
+      })),
+    [linhasDoPainel],
+  );
+  const categoriasDoPainelComContagem = useMemo(
+    () =>
+      linhasDoPainel.map((linha) => ({
+        id: linha.id,
+        nome: linha.nome,
+        atletasAtivos: linha.atletasAtivos,
+        pendentes: linha.pendingTotal,
+      })),
+    [linhasDoPainel],
+  );
+  const {
+    categoriaId: categoriaDoPainel,
+    pronta: categoriaDoPainelPronta,
+    selecionar: selecionarCategoriaDoPainel,
+  } = useCategoriaDoAdmin({
+    adminId,
+    categorias: categoriasDoPainel,
+    inicial: categoriaDaUrl,
+  });
+  // Fora do contexto do painel a consulta continua sem recorte, mesmo que a
+  // conta já tenha uma preferência gravada para B01.
+  const categoriaDaFila = emContextoDoPainel ? categoriaDoPainel : null;
+  // A lista e os avisos pertencem ao recorte que os produziu. Trocar de
+  // categoria (inclusive por outra aba) já os esconde na renderização, sem
+  // precisar limpar estado dentro do efeito de consulta.
+  const respostaDaFilaDaCategoria =
+    respostaDaFila !== null && respostaDaFila.categoria === categoriaDaFila
+      ? respostaDaFila
+      : null;
+  const cadastros = respostaDaFilaDaCategoria?.registrations ?? [];
+  const erroDaFilaDaCategoria =
+    erroDaFila !== null && erroDaFila.categoria === categoriaDaFila;
+  const fichaPendenteDesatualizada =
+    fichaDesatualizada !== null &&
+    fichaDesatualizada.categoria === categoriaDaFila;
+  const acaoVisivel =
+    acao !== null &&
+    (acao.tipo === 'liberar' || acao.categoria === categoriaDaFila)
+      ? acao
+      : null;
   const categoriaValida = categorias.some(
     (categoria) => categoria.id === categoriaEscolhida,
   );
   const desatualizadaDaAba =
-    aba === 'pendentes' ? fichaDesatualizada : fichaRecusadaDesatualizada;
+    aba === 'pendentes'
+      ? fichaPendenteDesatualizada
+      : fichaRecusadaDesatualizada;
   const recarregandoDaAba =
     aba === 'pendentes' ? recarregando : recarregandoRecusados;
 
+  // No contexto do painel, o catálogo e as contagens do seletor vêm da mesma
+  // consulta agregada de B01. A tela não repete a contagem: apenas exibe o
+  // recorte autorizado pela API para escolher a categoria da fila.
   useEffect(() => {
+    if (!emContextoDoPainel) {
+      pedidoDoPainel.current += 1;
+      return;
+    }
+
     let ativo = true;
+    const pedido = pedidoDoPainel.current + 1;
+    pedidoDoPainel.current = pedido;
+
+    async function carregarPainel() {
+      try {
+        const resposta = await fetch('/api/admin/painel', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!ativo || pedido !== pedidoDoPainel.current) {
+          return;
+        }
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (!resposta.ok) {
+          setTela('erro');
+          return;
+        }
+
+        const dados = (await resposta.json().catch(() => null)) as unknown;
+        if (!ativo || pedido !== pedidoDoPainel.current) {
+          return;
+        }
+        const lidas = lerLinhasDoPainel(dados);
+        if (lidas === null) {
+          setTela('erro');
+          return;
+        }
+        setRespostaDoPainel(lidas);
+      } catch {
+        if (ativo && pedido === pedidoDoPainel.current) {
+          setTela('erro');
+        }
+      }
+    }
+
+    void carregarPainel();
+    return () => {
+      ativo = false;
+    };
+    // A releitura acontece na retentativa da tela; o router não entra nas
+    // dependências para não repetir a consulta a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emContextoDoPainel, tentativaDoPainel]);
+
+  useEffect(() => {
+    // A consulta de pendentes só roda na aba correspondente. A área de contas
+    // recusadas mantém a própria consulta e não é interrompida por uma troca de
+    // categoria feita em outra aba; ao voltar, a fila é relida com a seleção
+    // atual.
+    if (aba !== 'pendentes') {
+      return;
+    }
+
+    // A fila do painel só parte de uma categoria validada pelo catálogo. Antes
+    // disso a tela continua carregando e nenhum recorte provisório é pedido.
+    if (
+      emContextoDoPainel &&
+      (!categoriaDoPainelPronta || categoriaDaFila === null)
+    ) {
+      return;
+    }
+
+    let ativo = true;
+    const pedido = pedidoDaFila.current + 1;
+    pedidoDaFila.current = pedido;
+    const vigente = () => ativo && pedido === pedidoDaFila.current;
 
     async function carregar() {
+      // A falha é da fila de pendentes, não da página inteira: a tela continua
+      // na fila para manter as abas, Buscar conta e a recuperação acessíveis.
+      // Estados terminais de sessão e permissão continuam prevalecendo.
+      function registrarFalha() {
+        setErroDaFila({ categoria: categoriaDaFila });
+        setTela((atual) =>
+          atual === 'sessao' || atual === 'restrito' ? atual : 'fila',
+        );
+      }
+
       try {
+        const parametros = new URLSearchParams({ status: FILTRO_DA_FILA });
+        if (categoriaDaFila !== null) {
+          parametros.set('category_id', categoriaDaFila);
+        }
         const resposta = await fetch(
-          `/api/admin/cadastros?status=${FILTRO_DA_FILA}`,
+          `/api/admin/cadastros?${parametros.toString()}`,
           {
             cache: 'no-store',
             credentials: 'same-origin',
           },
         );
-        if (!ativo) {
+        if (!vigente()) {
           return;
         }
 
@@ -245,30 +444,46 @@ export default function PaginaAdminCadastros() {
           return;
         }
         if (!resposta.ok) {
-          setTela('erro');
+          registrarFalha();
           return;
         }
 
         const dados = (await resposta.json().catch(() => null)) as
           | RespostaDaFila
           | null;
-        if (!ativo) {
+        if (!vigente()) {
           return;
         }
         if (dados === null || !Array.isArray(dados.registrations)) {
-          setTela('erro');
+          registrarFalha();
+          return;
+        }
+        // O recorte devolvido precisa continuar sendo o da categoria atual:
+        // uma resposta atrasada ou inconsistente não pinta a fila de outra
+        // categoria, mesmo que o pedido tenha partido desta aba.
+        if (
+          categoriaDaFila !== null &&
+          dados.registrations.some(
+            (cadastro) => cadastro.category_id !== categoriaDaFila,
+          )
+        ) {
+          registrarFalha();
           return;
         }
 
-        setCadastros(dados.registrations);
+        setRespostaDaFila({
+          categoria: categoriaDaFila,
+          registrations: dados.registrations,
+        });
+        setErroDaFila(null);
         setTela('fila');
-        setFichaDesatualizada(false);
+        setFichaDesatualizada(null);
       } catch {
-        if (ativo) {
-          setTela('erro');
+        if (vigente()) {
+          registrarFalha();
         }
       } finally {
-        if (ativo) {
+        if (pedido === pedidoDaFila.current) {
           setRecarregando(false);
         }
       }
@@ -278,11 +493,44 @@ export default function PaginaAdminCadastros() {
     return () => {
       ativo = false;
     };
-    // A releitura acontece pelo botão "Tentar novamente" e depois de cada
-    // decisão confirmada; o router não entra nas dependências para não
-    // repetir a consulta a cada render.
+    // A releitura acontece pelo botão "Tentar novamente", depois de cada
+    // decisão confirmada e quando a categoria compartilhada muda; o router
+    // não entra nas dependências para não repetir a consulta a cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tentativa]);
+  }, [
+    aba,
+    tentativa,
+    emContextoDoPainel,
+    categoriaDoPainelPronta,
+    categoriaDaFila,
+  ]);
+
+  // Uma troca de recorte vinda de outra aba invalida definitivamente a ficha
+  // de pendentes aberta, inclusive quando a seleção volta à categoria anterior
+  // (A → B → A). A liberação de recusadas não pertence ao recorte e continua
+  // aberta. O evento storage é o mesmo canal que sincroniza a seleção em B01 e
+  // B02; ele não dispara na própria aba, então a troca local tem o seu próprio
+  // caminho em selecionarCategoriaDaFila.
+  useEffect(() => {
+    if (!emContextoDoPainel || adminId === null) {
+      return;
+    }
+    const chave = chaveDaCategoriaDoAdmin(adminId);
+    function aoMudarCategoriaEmOutraAba(evento: StorageEvent) {
+      if (evento.key !== null && evento.key !== chave) {
+        return;
+      }
+      setAcao((atual) =>
+        atual !== null && atual.tipo !== 'liberar' ? null : atual,
+      );
+      setFichaDesatualizada(null);
+      setErroDaFila(null);
+    }
+    window.addEventListener('storage', aoMudarCategoriaEmOutraAba);
+    return () => {
+      window.removeEventListener('storage', aoMudarCategoriaEmOutraAba);
+    };
+  }, [adminId, emContextoDoPainel]);
 
   // A área de contas recusadas usa o mesmo caminho da fila com o filtro
   // "rejected". A consulta só acontece na aba correspondente e é refeita
@@ -320,6 +568,13 @@ export default function PaginaAdminCadastros() {
           setErroDosRecusados(
             'Não foi possível carregar as contas recusadas.',
           );
+          // A aba de recusadas é independente da fila de pendentes: uma
+          // leitura concluída libera a tela mesmo que a outra consulta tenha
+          // sido interrompida por uma troca de aba. Estados terminais de
+          // sessão continuam prevalecendo.
+          setTela((atual) =>
+            atual === 'sessao' || atual === 'restrito' ? atual : 'fila',
+          );
           return;
         }
 
@@ -333,6 +588,9 @@ export default function PaginaAdminCadastros() {
           setErroDosRecusados(
             'Não foi possível carregar as contas recusadas.',
           );
+          setTela((atual) =>
+            atual === 'sessao' || atual === 'restrito' ? atual : 'fila',
+          );
           return;
         }
         setRecusados(dados.registrations);
@@ -340,10 +598,16 @@ export default function PaginaAdminCadastros() {
         // Só uma leitura bem-sucedida libera a aba e autoriza o vazio.
         setRecusadosCarregados(true);
         setFichaRecusadaDesatualizada(false);
+        setTela((atual) =>
+          atual === 'sessao' || atual === 'restrito' ? atual : 'fila',
+        );
       } catch {
         if (ativo) {
           setErroDosRecusados(
             'Não foi possível carregar as contas recusadas.',
+          );
+          setTela((atual) =>
+            atual === 'sessao' || atual === 'restrito' ? atual : 'fila',
           );
         }
       } finally {
@@ -366,7 +630,7 @@ export default function PaginaAdminCadastros() {
   // mesma fonte de A05. A consulta só acontece enquanto a revisão
   // correspondente está aberta.
   useEffect(() => {
-    if (acao?.tipo !== 'alterar' && acao?.tipo !== 'liberar') {
+    if (acaoVisivel?.tipo !== 'alterar' && acaoVisivel?.tipo !== 'liberar') {
       return;
     }
 
@@ -411,13 +675,18 @@ export default function PaginaAdminCadastros() {
     return () => {
       ativo = false;
     };
-  }, [acao, tentativaDoCatalogo]);
+  }, [acaoVisivel, tentativaDoCatalogo]);
 
   function tentarNovamente() {
-    setCadastros([]);
+    setRespostaDaFila(null);
+    setErroDaFila(null);
+    setFichaDesatualizada(null);
     setTela('carregando');
     setRecarregando(true);
     setTentativa((valor) => valor + 1);
+    if (emContextoDoPainel) {
+      setTentativaDoPainel((valor) => valor + 1);
+    }
   }
 
   function abrirRevisao(tipo: AcaoDeRevisao, cadastro: CadastroDaFila) {
@@ -433,7 +702,7 @@ export default function PaginaAdminCadastros() {
     setCategorias([]);
     setCategoriaEscolhida(cadastro.category_id);
     setMotivoDaRecusa('');
-    setAcao({ tipo, cadastro });
+    setAcao({ tipo, cadastro, categoria: categoriaDaFila });
   }
 
   function fecharRevisao() {
@@ -451,7 +720,37 @@ export default function PaginaAdminCadastros() {
     if (nova === 'recusadas') {
       setRecarregandoRecusados(true);
       setErroDosRecusados(null);
+    } else {
+      // Abrir Pendentes sempre inicia uma leitura nova. O aviso da tentativa
+      // anterior não pode permanecer durante a consulta: ele ocuparia o lugar
+      // do carregamento e, se a nova leitura falhasse, esconderia as abas,
+      // Buscar conta e a recuperação.
+      setErroDaFila(null);
+      if (
+        cadastros.length === 0 &&
+        (!emContextoDoPainel || categoriaDoPainelPronta)
+      ) {
+        // Ao voltar para a fila sem dados (por exemplo, a primeira leitura foi
+        // interrompida pela troca de aba), não mostre um vazio falso enquanto a
+        // consulta é refeita. Sem o catálogo do painel pronto, a tela continua
+        // no erro/retentativa em vez de ficar presa em "Carregando".
+        setTela('carregando');
+      }
     }
+  }
+
+  // A troca local também invalida a ficha pendente na hora. Só a liberação de
+  // recusadas sobrevive ao recorte, porque ela não depende da categoria da
+  // fila de pendentes.
+  function selecionarCategoriaDaFila(categoriaId: string) {
+    if (categoriaId !== categoriaDaFila) {
+      setAcao((atual) =>
+        atual !== null && atual.tipo !== 'liberar' ? null : atual,
+      );
+      setFichaDesatualizada(null);
+      setErroDaFila(null);
+    }
+    selecionarCategoriaDoPainel(categoriaId);
   }
 
   // Depois de um conflito a ficha é relida antes de uma nova decisão: nenhuma
@@ -463,6 +762,7 @@ export default function PaginaAdminCadastros() {
     setErroDaDecisao(null);
     // Relê só a aba afetada; o bloqueio continua até a resposta bem-sucedida.
     if (aba === 'pendentes') {
+      setFichaDesatualizada(null);
       setRecarregando(true);
       setTentativa((valor) => valor + 1);
     } else {
@@ -668,7 +968,7 @@ export default function PaginaAdminCadastros() {
 
   async function confirmarDecisao() {
     if (
-      acao === null ||
+      acaoVisivel === null ||
       decidindo ||
       recarregandoDaAba ||
       desatualizadaDaAba
@@ -676,13 +976,17 @@ export default function PaginaAdminCadastros() {
       return;
     }
     if (
-      (acao.tipo === 'alterar' || acao.tipo === 'liberar') &&
+      (acaoVisivel.tipo === 'alterar' || acaoVisivel.tipo === 'liberar') &&
       !categoriaValida
     ) {
       return;
     }
 
-    const { tipo, cadastro } = acao;
+    const {
+      tipo,
+      cadastro,
+      categoria: categoriaDaAcao,
+    } = acaoVisivel;
     const abaDaAcao: Aba = tipo === 'liberar' ? 'recusadas' : 'pendentes';
     setDecidindo(true);
     setErroDaDecisao(null);
@@ -736,8 +1040,15 @@ export default function PaginaAdminCadastros() {
           | null;
 
         if (tipo === 'aprovar' || tipo === 'recusar') {
-          setCadastros((atuais) =>
-            atuais.filter((item) => item.user_id !== cadastro.user_id),
+          setRespostaDaFila((atual) =>
+            atual !== null && atual.categoria === categoriaDaAcao
+              ? {
+                  ...atual,
+                  registrations: atual.registrations.filter(
+                    (item) => item.user_id !== cadastro.user_id,
+                  ),
+                }
+              : atual,
           );
           if (tipo === 'recusar') {
             setMotivoDaRecusa('');
@@ -757,25 +1068,46 @@ export default function PaginaAdminCadastros() {
             typeof revisao === 'number' &&
             typeof status === 'string'
           ) {
-            setCadastros((atuais) =>
-              atuais.map((item) =>
-                item.user_id === cadastro.user_id
-                  ? {
-                      ...item,
-                      category_id: categoriaID,
-                      category_name: categoriaNome,
-                      revision: revisao,
-                      status,
-                    }
-                  : item,
-              ),
-            );
+            setRespostaDaFila((atual) => {
+              if (atual === null || atual.categoria !== categoriaDaAcao) {
+                return atual;
+              }
+              // No recorte filtrado, a categoria nova tira a ficha desta fila
+              // na hora, sem esperar a releitura: mesmo um refetch lento ou
+              // com falha não pode manter o item no recorte de origem. A fila
+              // sem filtro continua atualizando a mesma ficha.
+              if (
+                categoriaDaAcao !== null &&
+                categoriaID !== categoriaDaAcao
+              ) {
+                return {
+                  ...atual,
+                  registrations: atual.registrations.filter(
+                    (item) => item.user_id !== cadastro.user_id,
+                  ),
+                };
+              }
+              return {
+                ...atual,
+                registrations: atual.registrations.map((item) =>
+                  item.user_id === cadastro.user_id
+                    ? {
+                        ...item,
+                        category_id: categoriaID,
+                        category_name: categoriaNome,
+                        revision: revisao,
+                        status,
+                      }
+                    : item,
+                ),
+              };
+            });
           }
         }
 
         setConflitoDaFicha(null);
         if (abaDaAcao === 'pendentes') {
-          setFichaDesatualizada(false);
+          setFichaDesatualizada(null);
         } else {
           setFichaRecusadaDesatualizada(false);
         }
@@ -786,6 +1118,11 @@ export default function PaginaAdminCadastros() {
           setTentativaDosRecusados((valor) => valor + 1);
         } else {
           setTentativa((valor) => valor + 1);
+        }
+        // No contexto do painel, a decisão também muda as contagens do
+        // seletor; a consulta agregada é refeita sem protocolo de tempo real.
+        if (emContextoDoPainel) {
+          setTentativaDoPainel((valor) => valor + 1);
         }
         return;
       }
@@ -809,7 +1146,7 @@ export default function PaginaAdminCadastros() {
       }
       if (resposta.status === 409) {
         if (abaDaAcao === 'pendentes') {
-          setFichaDesatualizada(true);
+          setFichaDesatualizada({ categoria: categoriaDaAcao });
         } else {
           setFichaRecusadaDesatualizada(true);
         }
@@ -832,9 +1169,21 @@ export default function PaginaAdminCadastros() {
   }
 
   const pendentes = cadastros.length;
+  // Enquanto a resposta da categoria atual não chegou, a tela mostra o
+  // carregamento em vez de um vazio falso. O erro também é do recorte atual;
+  // ao trocar de categoria, a consulta nova volta a carregar.
+  const carregandoDaFila =
+    aba === 'pendentes' &&
+    tela !== 'restrito' &&
+    tela !== 'sessao' &&
+    tela !== 'erro' &&
+    !erroDaFilaDaCategoria &&
+    (tela === 'carregando' || respostaDaFilaDaCategoria === null);
+  const nomeDaCategoriaDoPainel =
+    linhasDoPainel.find((linha) => linha.id === categoriaDoPainel)?.nome ?? null;
 
   return (
-    <div className="min-h-dvh w-full max-w-[390px] mx-auto bg-surface flex flex-col">
+    <div className="flex w-full max-w-[390px] mx-auto bg-surface flex-1 flex-col">
       <main className="w-full flex-1 px-space-5 pt-space-5 pb-space-5 flex flex-col gap-space-4">
         <header className="flex flex-col gap-space-1">
         <span className="font-label text-label-sm uppercase text-carmim-600">
@@ -845,7 +1194,25 @@ export default function PaginaAdminCadastros() {
         </h1>
       </header>
 
-      {tela === 'carregando' && (
+      {emContextoDoPainel &&
+        aba === 'pendentes' &&
+        tela !== 'restrito' &&
+        tela !== 'sessao' &&
+        categoriasDoPainelComContagem.length > 0 &&
+        categoriaDoPainel !== null && (
+          <div className="flex flex-col gap-space-2">
+            <SeletorDeCategoria
+              categorias={categoriasDoPainelComContagem}
+              selecionada={categoriaDoPainel}
+              aoSelecionar={selecionarCategoriaDaFila}
+            />
+            <span className="font-body text-body-sm text-on-surface-variant">
+              A categoria selecionada também vale para o Painel.
+            </span>
+          </div>
+        )}
+
+      {carregandoDaFila && (
         <p
           role="status"
           className="font-body text-body-lg text-on-surface-variant"
@@ -892,7 +1259,7 @@ export default function PaginaAdminCadastros() {
         </Card>
       )}
 
-      {tela === 'erro' && (
+      {(tela === 'erro' || (aba === 'pendentes' && erroDaFilaDaCategoria)) && (
         <Card className="flex flex-col gap-space-3">
           <h2 className="font-title text-title-lg text-on-surface">
             Não foi possível carregar os cadastros
@@ -1019,10 +1386,20 @@ export default function PaginaAdminCadastros() {
             id="pending-title"
             className="font-title text-title-lg text-on-surface tabular-nums"
           >
-            {pendentes === 0
-              ? 'Nenhum cadastro aguardando aprovação'
-              : `${pendentes} aguardando aprovação`}
+            {carregandoDaFila
+              ? 'Carregando cadastros'
+              : erroDaFilaDaCategoria
+                ? 'Cadastros pendentes'
+                : pendentes === 0
+                  ? 'Nenhum cadastro aguardando aprovação'
+                  : `${pendentes} aguardando aprovação`}
           </h2>
+
+          {emContextoDoPainel && nomeDaCategoriaDoPainel !== null && (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Fila de {nomeDaCategoriaDoPainel}
+            </p>
+          )}
 
           {recarregando && (
             <p
@@ -1033,7 +1410,9 @@ export default function PaginaAdminCadastros() {
             </p>
           )}
 
-          {fichaDesatualizada && acao === null && !recarregando && (
+          {fichaPendenteDesatualizada &&
+            acaoVisivel === null &&
+            !recarregando && (
             <Card className="flex flex-col gap-space-3">
               <p
                 role="alert"
@@ -1053,7 +1432,9 @@ export default function PaginaAdminCadastros() {
             </Card>
           )}
 
-          {pendentes === 0 ? (
+          {pendentes === 0 &&
+          !carregandoDaFila &&
+          !erroDaFilaDaCategoria ? (
             <Card className="flex flex-col items-center gap-space-3 text-center">
               <div className="w-14 h-14 rounded-full bg-sucesso-suave flex items-center justify-center">
                 <Icone nome="check" className="text-[26px] text-sucesso" />
@@ -1104,7 +1485,7 @@ export default function PaginaAdminCadastros() {
                     </span>
                     <button
                       type="button"
-                      disabled={recarregando || fichaDesatualizada}
+                      disabled={recarregando || fichaPendenteDesatualizada}
                       onClick={() => abrirRevisao('alterar', cadastro)}
                       className="siena-press min-h-[44px] px-space-2 font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
@@ -1115,7 +1496,7 @@ export default function PaginaAdminCadastros() {
                   <div className="grid grid-cols-2 gap-space-3">
                     <button
                       type="button"
-                      disabled={recarregando || fichaDesatualizada}
+                      disabled={recarregando || fichaPendenteDesatualizada}
                       onClick={() => abrirRevisao('recusar', cadastro)}
                       className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
                     >
@@ -1123,7 +1504,7 @@ export default function PaginaAdminCadastros() {
                     </button>
                     <button
                       type="button"
-                      disabled={recarregando || fichaDesatualizada}
+                      disabled={recarregando || fichaPendenteDesatualizada}
                       onClick={() => abrirRevisao('aprovar', cadastro)}
                       className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
@@ -1173,7 +1554,7 @@ export default function PaginaAdminCadastros() {
           )}
 
           {fichaRecusadaDesatualizada &&
-            acao === null &&
+            acaoVisivel === null &&
             !recarregandoRecusados && (
             <Card className="flex flex-col gap-space-3">
               <p
@@ -1308,36 +1689,40 @@ export default function PaginaAdminCadastros() {
       )}
 
       <BottomSheet
-        aberto={acao !== null}
-        titulo={acao === null ? 'Revisão do cadastro' : TITULOS_DA_ACAO[acao.tipo]}
+        aberto={acaoVisivel !== null}
+        titulo={
+          acaoVisivel === null
+            ? 'Revisão do cadastro'
+            : TITULOS_DA_ACAO[acaoVisivel.tipo]
+        }
         aoFechar={fecharRevisao}
       >
-        {acao !== null && (
+        {acaoVisivel !== null && (
           <>
             <div className="flex flex-col gap-space-2 rounded bg-surface-container-low px-space-3 py-space-3">
               <span className="font-title text-[16px] text-on-surface">
-                {acao.cadastro.name}
+                {acaoVisivel.cadastro.name}
               </span>
               <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                {resumoDoAtleta(acao.cadastro)}
+                {resumoDoAtleta(acaoVisivel.cadastro)}
               </span>
-              {acao.cadastro.jersey_number !== null && (
+              {acaoVisivel.cadastro.jersey_number !== null && (
                 <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                  Camisa {acao.cadastro.jersey_number}
+                  Camisa {acaoVisivel.cadastro.jersey_number}
                 </span>
               )}
               <span className="font-body text-body-sm text-on-surface-variant">
                 Declarou:{' '}
                 <strong className="text-on-surface">
-                  {acao.cadastro.category_name}
+                  {acaoVisivel.cadastro.category_name}
                 </strong>
               </span>
               <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                Revisão {acao.cadastro.revision}
+                Revisão {acaoVisivel.cadastro.revision}
               </span>
             </div>
 
-            {acao.tipo === 'aprovar' && (
+            {acaoVisivel.tipo === 'aprovar' && (
               <>
                 <p className="font-body text-body-lg text-on-surface-variant text-pretty">
                   A conta passa a ativa na categoria revisada da ficha e sai da
@@ -1391,10 +1776,10 @@ export default function PaginaAdminCadastros() {
               </>
             )}
 
-            {(acao.tipo === 'alterar' || acao.tipo === 'liberar') && (
+            {(acaoVisivel.tipo === 'alterar' || acaoVisivel.tipo === 'liberar') && (
               <>
                 <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-                  {acao.tipo === 'alterar'
+                  {acaoVisivel.tipo === 'alterar'
                     ? 'A conta continua pendente e as sessões anteriores deixam de autorizar chamadas protegidas.'
                     : 'A conta passa a ativa na categoria confirmada e as sessões anteriores são revogadas. O titular entra em uma nova sessão.'}
                 </p>
@@ -1478,7 +1863,7 @@ export default function PaginaAdminCadastros() {
                   }
                   className="w-full rounded"
                 >
-                  {acao.tipo === 'liberar'
+                  {acaoVisivel.tipo === 'liberar'
                     ? 'Confirmar liberação'
                     : 'Confirmar alteração'}
                 </Botao>
@@ -1503,7 +1888,7 @@ export default function PaginaAdminCadastros() {
               </>
             )}
 
-            {acao.tipo === 'recusar' && (
+            {acaoVisivel.tipo === 'recusar' && (
               <>
                 <p className="font-body text-body-lg text-on-surface-variant text-pretty">
                   A conta fica bloqueada e sai da fila de pendências. O titular
@@ -1684,8 +2069,29 @@ export default function PaginaAdminCadastros() {
 
         <BotaoSair className="w-full rounded" />
       </main>
-
-      <BarraInferior variante="admin" />
     </div>
+  );
+}
+
+// useSearchParams exige um limite de Suspense para a rota poder ser
+// pré-renderizada; a fila em si continua toda no componente cliente acima.
+export default function PaginaAdminCadastros() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
+          <main className="w-full flex-1 px-space-5 pt-space-5 pb-space-5">
+            <p
+              role="status"
+              className="font-body text-body-lg text-on-surface-variant"
+            >
+              Carregando os cadastros…
+            </p>
+          </main>
+        </div>
+      }
+    >
+      <ConteudoDaFila />
+    </Suspense>
   );
 }

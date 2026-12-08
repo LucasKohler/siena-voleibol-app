@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. A revisão cruzada da implementação está em andamento no Run. A change permanece aberta.
+O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. Os ajustes da primeira rodada de revisão cruzada estão em andamento no Run. A change permanece aberta.
 
 ## Decisões
 
@@ -55,7 +55,7 @@ O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. A revis�
 
 ## Pendências
 
-- Revisão cruzada Gemini do diff integrado em andamento.
+- Ajustes da rodada 1 e revisão dos commits de correção.
 - Para 7.1, o banco descartável `siena_c3_browser_6eb4dc5` no container `siena-change3-pg` já está migrado, com nove contas `qa.*@siena.invalid` (incluindo duas administrativas), sete fichas, duas pessoas de comissão e caixa inicialmente vazia. Use a porta `55625`. As contas são fixtures e o banco fica isolado do banco do validador.
 - As referências HTML de A02, A06, A07, A08, A18, A19, A21, A22, B01 e B02 foram capturadas no Orca em 390 × 844. Os PNGs estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/referencias`, para comparar com o app em 7.1. O servidor temporário das referências e a aba de captura foram encerrados.
 - Prévia de 7.1: build de produção com o painel passou em `7ba263f`. Para a rodada integrada, a pasta externa de evidências contém `navegacao-qa.ps1` (Orca, viewport, captura e login sintético) e `fixtures-a21.sql` (22 avisos do atleta para paginação e três de escopos diferentes). Rode as fixtures apenas no banco de navegação depois de conferir as caixas vazias. Para movimento reduzido, o Orca oferece `set media --reduced-motion reduce --page <id>`.
@@ -98,4 +98,9 @@ O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. A revis�
 
 ## Revisão cruzada
 
-- Rodada 1, Gemini 4 Neon no Orca, esforço alto. Intervalo `b5a83fcdfc757852d17cb26e5c336920c01ef95f...ef3d04482c50e9ccd911535e2c310e37caa7224e`, base comum `c672844`. A revisão da API em `ctx_f52994a40823` e a da web em `ctx_a8e694170579` estão em andamento no Work3.
+- Rodada 1, Gemini 4 Neon no Orca, esforço alto. Intervalo `b5a83fcdfc757852d17cb26e5c336920c01ef95f...ef3d04482c50e9ccd911535e2c310e37caa7224e`, base comum `c672844`. A revisão da API em `ctx_f52994a40823` registrou quatro achados (`msg_c3d6c2397fc4`). A revisão web em `ctx_a8e694170579` registrou oito (`msg_e0eaec6953e6`). Os relatórios estão junto das evidências, em `revisao-api-rodada-1.md` e `revisao-web-rodada-1.md`.
+- API, `ctx_8bf376b130ae`, em `c3-rev-api`. Priorizar autorização da caixa e limpeza de sessão revogada, validar os campos obrigatórios de `Publicar` e normalizar o telefone com espaços externos.
+- A21 web, `ctx_134c4eb60a4c`, em `c3-rev-a21`. Bloquear navegação até confirmar a leitura, descartar paginação antiga e preservar o foco após marcar lidas.
+- B01/B02 web, `ctx_e06334918e20`, em `c3-rev-admin`. Isolar estados da fila pendente, invalidar ação antiga, retirar imediatamente a ficha reclassificada do recorte e anunciar os totais do seletor.
+- Agenda web, `ctx_41de319747d5`, em `c3-rev-agenda`. Confirmar a origem dos destinos internos após normalização.
+- No teste adicional de B01 a 390 × 470, o seletor permaneceu clicável após rolar 133 px e ficou a 12 px da borda superior. A altura dos botões foi de 52 px.

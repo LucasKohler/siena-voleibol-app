@@ -1,0 +1,45 @@
+# inicio-atleta Specification
+
+## Purpose
+
+Oferece ao atleta aprovado uma Home própria e define como os módulos do Siena apresentam conteúdo da sua categoria nessa tela.
+
+## Requirements
+
+### Requirement: Home da categoria aprovada
+A rota `/inicio` SHALL apresentar nome, posições cadastradas, camisa quando informada e categoria do atleta autenticado, com A07 para Competição e A08 para Base. O servidor MUST obter a categoria aprovada do perfil da sessão e usá-la para autorizar e filtrar as consultas de categoria.
+
+#### Scenario: Home nas quatro categorias
+- **WHEN** um atleta ativo de cada uma das quatro categorias entra pelo login ou chega a `/inicio` após aprovação em A06
+- **THEN** cada atleta vê seu próprio resumo, com naipe e nível corretos e a variante visual correspondente
+
+#### Scenario: Tentativa de trocar a categoria no cliente
+- **WHEN** um atleta de `fem_base` pede a Home com uma categoria diferente na URL ou no corpo da requisição
+- **THEN** o recorte permanece derivado de `fem_base` no servidor e a resposta não contém dados da categoria solicitada
+
+#### Scenario: Acesso sem aprovação
+- **WHEN** um atleta pendente abre diretamente `/inicio`, `/clube`, `/notificacoes` ou `/meu-perfil`
+- **THEN** o Next o encaminha a A06 e a API de atleta ativo responde 403 às chamadas diretas
+- **AND** requisições à API sem sessão válida recebem 401
+
+### Requirement: Estados e pontos de integração dos cards
+A Home SHALL apresentar quatro cards identificáveis, Próximo treino, Etapa aberta, Cobranças e Agenda. Cada módulo SHALL preencher apenas o seu card quando fornecer dados autorizados. A ausência de dados MUST gerar estado vazio próprio. Falha de consulta MUST ser distinguível do estado vazio.
+
+#### Scenario: Nenhum módulo disponível na Change 3
+- **WHEN** a Home é aberta na Change 3 com todos os módulos futuros ausentes
+- **THEN** cada um dos quatro cards apresenta seu estado vazio, sem pendências, datas, métricas ou ações simuladas
+
+#### Scenario: Um único módulo fornece dados
+- **WHEN** um card recebe dados elegíveis do seu módulo e os demais módulos continuam sem dados
+- **THEN** apenas esse card mostra conteúdo e link para o fluxo do próprio módulo
+
+#### Scenario: Falha na renovação dos dados
+- **WHEN** a consulta necessária para um card integrado falha
+- **THEN** a Home comunica indisponibilidade com opção de tentar de novo e não mostra um estado de sucesso ou ausência de pendência
+
+### Requirement: Atalhos da Home
+O cabeçalho da área do atleta SHALL oferecer escudo com acesso a A18 e sino com acesso a A21. O resumo de perfil na Home SHALL abrir A22.
+
+#### Scenario: Navegação pelo cabeçalho e pelo resumo
+- **WHEN** o atleta ativa o escudo, o sino ou o resumo pessoal em A07 ou A08
+- **THEN** o app abre respectivamente O Clube, Notificações ou Meu Perfil

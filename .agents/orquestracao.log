@@ -167,3 +167,5 @@
 2026-12-08 | 1.1 testes de migração de treinos | aceita | vermelho previsto e verde no par em PostgreSQL obrigatório | fixture de ordem inversa executada | 1 | ctx_30f04d72d341 | Codex
 2026-12-08 | 1.2 esquema de treinos, instalações e fila | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 383 testes web) | Up/Down e Change 7 com fixture | 1 | ctx_8b7e1cdca839 | Codex
 2026-12-08 | 3.1 A13/A14 e navegação do atleta | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | - | 1 | ctx_61f7113e323c | Codex
+2026-12-08 | 2.1 testes do contrato de treinos | aceita | vermelho previsto e dez testes verdes em PostgreSQL obrigatório | patch congelado preservado | 1 | ctx_1f24bed05d97 | Codex
+2026-12-08 | 2.2 cadastro, edição e consulta de treinos | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | - | 1 | ctx_4742fcfdb250 | Codex

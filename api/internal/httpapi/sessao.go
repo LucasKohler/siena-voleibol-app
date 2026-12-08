@@ -10,6 +10,7 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/treinos"
 )
 
 // Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
@@ -72,6 +73,20 @@ func NovoRoteadorComSessao(
 	// ao atleta ativo; o recorte sai da ficha da sessão, nunca do pedido.
 	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())
 	mux.Handle("GET "+caminhoDoInicio, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarInicio(sessoes, consultaDePerfil)))))
+
+	// A13/A14 e Home: o próximo treino, a faixa civil da semana e o detalhe do
+	// atleta saem da categoria da própria ficha. As leituras são privadas e
+	// reservadas ao atleta ativo.
+	servicoDeTreinos := treinos.NovoServico(sessoes.Pool())
+	mux.Handle("GET "+caminhoDoProximoTreino, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarProximoTreino(sessoes, servicoDeTreinos)))))
+	mux.Handle("GET "+caminhoDosTreinosDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarTreinosDoAtleta(sessoes, servicoDeTreinos)))))
+	mux.Handle("GET "+caminhoDosTreinosDoAtleta+"/{id}", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarTreinoDoAtleta(sessoes, servicoDeTreinos)))))
+	// B03: a lista e o detalhe são privados e reservados ao admin ativo; a
+	// criação e a edição exigem a origem do app antes da sessão.
+	mux.Handle("GET "+caminhoDosTreinosDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarTreinosDoAdmin(sessoes, servicoDeTreinos)))))
+	mux.Handle("POST "+caminhoDosTreinosDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarTreino(sessoes, servicoDeTreinos))))))
+	mux.Handle("GET "+caminhoDosTreinosDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarTreinoDoAdmin(sessoes, servicoDeTreinos)))))
+	mux.Handle("PATCH "+caminhoDosTreinosDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarTreino(sessoes, servicoDeTreinos))))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

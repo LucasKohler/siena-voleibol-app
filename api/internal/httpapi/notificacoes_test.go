@@ -1261,3 +1261,122 @@ WHERE id = $1::uuid`, atleta.ID); err != nil {
 	exigirErroDoCadastro(t, resp, http.StatusUnauthorized, "unauthorized")
 	exigirCookieEncerrado(t, resp)
 }
+
+// criarAvisoComRecurso grava o aviso com o resource_id do módulo produtor, que
+// a central usa para montar o destino interno de treino. Recurso vazio grava
+// NULL, como um aviso de aprovação ou um produtor antigo.
+func criarAvisoComRecurso(t *testing.T, pool *pgxpool.Pool, aviso avisoSintetico, recurso string) string {
+	t.Helper()
+
+	if aviso.Tipo == "" {
+		aviso.Tipo = "training_reminder_24h"
+	}
+	if aviso.Corpo == "" {
+		aviso.Corpo = "Corpo sintético do aviso"
+	}
+	var lidoEm any
+	if aviso.LidoEm != nil {
+		lidoEm = *aviso.LidoEm
+	}
+
+	var id string
+	err := pool.QueryRow(t.Context(), `
+INSERT INTO notifications (
+  recipient_user_id, category_id, type, source_event_key, resource_id, title, body, created_at, read_at
+)
+VALUES ($1::uuid, NULLIF($2, ''), $3, $4, NULLIF($5, ''), $6, $7, $8, $9)
+RETURNING id::text`,
+		aviso.Destinatario, aviso.Categoria, aviso.Tipo, aviso.Chave, recurso,
+		aviso.Titulo, aviso.Corpo, aviso.CriadoEm, lidoEm,
+	).Scan(&id)
+	if err != nil {
+		t.Fatalf("criar o aviso sintético com recurso %q: %v", aviso.Titulo, err)
+	}
+	return id
+}
+
+// TestCaixaResolveDestinosDeTreinoEAprovacao cobre o cenário "Aviso de treino
+// ou de aprovação disponível" da spec central-notificacoes: o lembrete de 24h e
+// o de 5h apontam para a sessão referenciada em /treino e a aprovação aponta
+// para /inicio. Um tipo sem destino conhecido, um lembrete sem recurso e um
+// recurso fora do formato de UUID continuam legíveis sem link quebrado. O
+// resource_id é interno e não sai na carga de A21.
+func TestCaixaResolveDestinosDeTreinoEAprovacao(t *testing.T) {
+	a := novoAmbienteDaCaixa(t)
+
+	atleta := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		Email:     "caixa.destinos@siena.invalid",
+		Nome:      "Atleta Dos Destinos",
+		Categoria: "masc_comp",
+	})
+	base := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	treino24 := "11111111-1111-4111-8111-111111111111"
+	treino5 := "22222222-2222-4222-8222-222222222222"
+
+	id24 := criarAvisoComRecurso(t, a.pool, avisoSintetico{
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "training_reminder_24h",
+		Chave: "destino-treino-24h", Titulo: "Treino em 24 horas", CriadoEm: base,
+	}, treino24)
+	id5 := criarAvisoComRecurso(t, a.pool, avisoSintetico{
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "training_reminder_5h",
+		Chave: "destino-treino-5h", Titulo: "Treino em 5 horas", CriadoEm: base.Add(time.Minute),
+	}, treino5)
+	idAprovacao := criarAvisoComRecurso(t, a.pool, avisoSintetico{
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "registration_approved",
+		Chave: "destino-aprovacao", Titulo: "Cadastro aprovado", CriadoEm: base.Add(2 * time.Minute),
+	}, "")
+	idSemRecurso := criarAvisoComRecurso(t, a.pool, avisoSintetico{
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "training_reminder_24h",
+		Chave: "destino-sem-recurso", Titulo: "Lembrete sem recurso", CriadoEm: base.Add(3 * time.Minute),
+	}, "")
+	idRecursoInvalido := criarAvisoComRecurso(t, a.pool, avisoSintetico{
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "training_reminder_24h",
+		Chave: "destino-recurso-invalido", Titulo: "Lembrete com recurso inválido", CriadoEm: base.Add(4 * time.Minute),
+	}, "treino?id=fora")
+	idDesconhecido := criarAvisoComRecurso(t, a.pool, avisoSintetico{
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "league_stage_opened",
+		Chave: "destino-desconhecido", Titulo: "Etapa aberta", CriadoEm: base.Add(5 * time.Minute),
+	}, treino24)
+
+	cookie := a.abrirSessao(t, atleta)
+	caixa, corpo := exigirCaixaDaApi(t, buscar(t, a.servidor, caminhoDaCaixa, cookie), http.StatusOK)
+
+	quer := []string{idDesconhecido, idRecursoInvalido, idSemRecurso, idAprovacao, id5, id24}
+	if !slices.Equal(idsDosAvisos(caixa), quer) {
+		t.Fatalf("ids = %v, quer %v (created_at DESC, id DESC; corpo: %s)", idsDosAvisos(caixa), quer, corpo)
+	}
+
+	destinos := make(map[string]string, len(caixa.Avisos))
+	semDestino := make(map[string]bool, len(caixa.Avisos))
+	for _, aviso := range caixa.Avisos {
+		if aviso.Destino == nil {
+			semDestino[aviso.ID] = true
+			continue
+		}
+		destinos[aviso.ID] = *aviso.Destino
+	}
+
+	if destino := destinos[id24]; destino != "/treino?treino="+treino24 {
+		t.Errorf("destination do lembrete de 24h = %q, quer a sessão %q", destino, "/treino?treino="+treino24)
+	}
+	if destino := destinos[id5]; destino != "/treino?treino="+treino5 {
+		t.Errorf("destination do lembrete de 5h = %q, quer a sessão %q", destino, "/treino?treino="+treino5)
+	}
+	if destino := destinos[idAprovacao]; destino != "/inicio" {
+		t.Errorf("destination da aprovação = %q, quer /inicio", destino)
+	}
+	for _, id := range []string{idSemRecurso, idRecursoInvalido, idDesconhecido} {
+		if !semDestino[id] {
+			t.Errorf("aviso %q veio com destino %q; sem recurso válido ou sem rota conhecida o destino deve ser null",
+				id, destinos[id])
+		}
+	}
+
+	// O recurso é interno: o aviso expõe só o destino resolvido.
+	if bytes.Contains(corpo, []byte(`"resource_id"`)) {
+		t.Errorf("a resposta da caixa expôs resource_id: %s", corpo)
+	}
+	if bytes.Contains(corpo, []byte("treino?id=fora")) {
+		t.Errorf("a resposta da caixa expôs o recurso inválido: %s", corpo)
+	}
+}

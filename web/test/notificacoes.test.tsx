@@ -1788,6 +1788,67 @@ describe('A21 · central de notificações', () => {
   });
 });
 
+describe('A21 · destinos de treino e aprovação', () => {
+  it('aponta o lembrete para a sessão e a aprovação para a Home', async () => {
+    const treino = '11111111-1111-4111-8111-111111111111';
+    cenario.resposta = paginaDaApi(
+      [
+        aviso({
+          id: 'treino-24h',
+          type: 'training_reminder_24h',
+          title: 'Treino em 24 horas',
+          body: 'Confirme sua presença.',
+          destination: `/treino?treino=${treino}`,
+        }),
+        aviso({
+          id: 'treino-5h',
+          type: 'training_reminder_5h',
+          title: 'Treino em 5 horas',
+          body: 'A janela de resposta está aberta.',
+          destination: `/treino?treino=${treino}`,
+        }),
+        aviso({
+          id: 'aprovacao',
+          type: 'registration_approved',
+          title: 'Cadastro aprovado',
+          body: 'Sua conta está ativa.',
+          destination: '/inicio',
+        }),
+      ],
+      3,
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+
+    const lembrete24 = await screen.findByRole('link', {
+      name: /Treino em 24 horas/,
+    });
+    const lembrete5 = screen.getByRole('link', { name: /Treino em 5 horas/ });
+    const aprovacao = screen.getByRole('link', { name: /Cadastro aprovado/ });
+
+    expect(lembrete24).toHaveAttribute('href', `/treino?treino=${treino}`);
+    expect(lembrete5).toHaveAttribute('href', `/treino?treino=${treino}`);
+    expect(aprovacao).toHaveAttribute('href', '/inicio');
+
+    // Abrir o lembrete confirma a leitura e navega para a sessão referenciada,
+    // com o mesmo ID que veio no destino da API.
+    await userEvent.setup().click(lembrete24);
+    await waitFor(() => {
+      expect(
+        cenario.chamadas.some(
+          (chamada) =>
+            urlDaChamada(chamada).pathname ===
+              '/api/notificacoes/treino-24h/ler' &&
+            (chamada.init?.method ?? '').toUpperCase() === 'PATCH',
+        ),
+      ).toBe(true);
+    });
+    await waitFor(() =>
+      expect(cenario.empurradoPara).toBe(`/treino?treino=${treino}`),
+    );
+  });
+});
+
 describe('destino interno', () => {
   it('recusa destinos que a normalização do navegador tornaria externos', () => {
     expect(destinoInterno('/inicio')).toBe('/inicio');

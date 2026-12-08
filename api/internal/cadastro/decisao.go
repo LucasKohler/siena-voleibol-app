@@ -8,7 +8,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 )
+
+// tipoDoAvisoDeBoasVindas é o tipo fechado do aviso de aprovação e do push de
+// boas-vindas. O destino da central e o TTL do push são derivados dele.
+const tipoDoAvisoDeBoasVindas = "registration_approved"
 
 // Ações registradas na trilha de auditoria de B02.
 const (
@@ -282,8 +288,63 @@ WHERE u.id = $1::uuid`, usuarioID).Scan(
 		return DecisaoDoCadastro{}, fmt.Errorf("ler a decisão aplicada ao cadastro: %w", err)
 	}
 
+	// A aprovação e a liberação confirmam a transição para "active": o aviso de
+	// boas-vindas e a fila das instalações consentidas usam a mesma transação,
+	// então uma falha em qualquer um desfaz também a decisão. Recusa e
+	// reclassificação não publicam. O envio externo fica para o executor.
+	if acao == AcaoAprovar || acao == AcaoLiberar {
+		if err := publicarBoasVindas(ctx, tx, usuarioID, decisao.CategoriaID, decisao.Revisao); err != nil {
+			return DecisaoDoCadastro{}, err
+		}
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return DecisaoDoCadastro{}, fmt.Errorf("confirmar a decisão do cadastro: %w", err)
 	}
 	return decisao, nil
+}
+
+// publicarBoasVindas grava, na mesma transação que confirma a ativação, o
+// aviso de aprovação em A21 e um item da fila por instalação ativa que
+// consentiu receber a aprovação. O aviso independe do consentimento de push e
+// do resultado do envio; a chave estável do evento preserva a linha e a leitura
+// em uma repetição. A entrega nasce sem treino e sem fase, que é o formato do
+// executor de fila para a aprovação, com a revisão da inscrição capturada no
+// evento.
+func publicarBoasVindas(ctx context.Context, transacao pgx.Tx, usuarioID, categoriaID string, revisao int) error {
+	chave := fmt.Sprintf("%s:%s:%d", tipoDoAvisoDeBoasVindas, usuarioID, revisao)
+	aviso := notificacoes.NovoAviso{
+		DestinatarioID: usuarioID,
+		CategoriaID:    &categoriaID,
+		Tipo:           tipoDoAvisoDeBoasVindas,
+		ChaveEvento:    chave,
+		Titulo:         "Cadastro aprovado",
+		Corpo:          "Seu cadastro foi aprovado. Sua conta está ativa.",
+	}
+	if err := notificacoes.Publicar(ctx, transacao, aviso); err != nil {
+		return err
+	}
+
+	// O vínculo com o aviso é lido pela chave do evento na mesma transação: o
+	// ON CONFLICT do publicador preserva a linha original e a fila aponta para
+	// ela mesmo quando a publicação for repetida. Inscrição desativada, de
+	// outra conta ou sem o consentimento de boas-vindas não gera entrega.
+	if _, err := transacao.Exec(ctx, `
+INSERT INTO push_deliveries (
+  source_event_key, subscription_id, notification_id, subscription_revision
+)
+SELECT $1, s.id, n.id, s.revision
+FROM push_subscriptions s
+JOIN notifications n
+  ON n.recipient_user_id = s.user_id
+ AND n.type = $2
+ AND n.source_event_key = $1
+WHERE s.user_id = $3::uuid
+  AND s.status = 'active'
+  AND s.welcome_consent
+ON CONFLICT (source_event_key, subscription_id) DO NOTHING`,
+		chave, tipoDoAvisoDeBoasVindas, usuarioID); err != nil {
+		return fmt.Errorf("enfileirar os pushes de boas-vindas: %w", err)
+	}
+	return nil
 }

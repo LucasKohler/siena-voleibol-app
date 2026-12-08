@@ -166,3 +166,4 @@
 2026-12-08 | 3.3 B03 criação, edição e acompanhamento | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 383 testes web) | npm ci no filho recuperou o validador | 1 | ctx_d8f1cdc653de | Codex
 2026-12-08 | 1.1 testes de migração de treinos | aceita | vermelho previsto e verde no par em PostgreSQL obrigatório | fixture de ordem inversa executada | 1 | ctx_30f04d72d341 | Codex
 2026-12-08 | 1.2 esquema de treinos, instalações e fila | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 383 testes web) | Up/Down e Change 7 com fixture | 1 | ctx_8b7e1cdca839 | Codex
+2026-12-08 | 3.1 A13/A14 e navegação do atleta | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | - | 1 | ctx_61f7113e323c | Codex

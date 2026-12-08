@@ -45,7 +45,7 @@ describe('Layout do atleta', () => {
     );
   });
 
-  it('na Change 3 entrega Início como link e quatro posições futuras', () => {
+  it('na Change 4 entrega Início e Treino como links e três posições futuras', () => {
     const html = renderToStaticMarkup(
       <LayoutDoAtleta>
         <main>Conteúdo</main>
@@ -58,9 +58,12 @@ describe('Layout do atleta', () => {
     if (barra === null) throw new Error('Barra inferior ausente');
 
     const links = Array.from(barra.querySelectorAll('a'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/inicio']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/inicio',
+      '/treino',
+    ]);
 
     const indisponiveis = barra.querySelectorAll('[aria-disabled="true"]');
-    expect(indisponiveis).toHaveLength(4);
+    expect(indisponiveis).toHaveLength(3);
   });
 });

@@ -240,7 +240,7 @@ WHERE recipient_user_id = $1::uuid
 // do cliente entra no texto do SQL.
 func listarPagina(ctx context.Context, leitor leitorSQL, escopo recorte, posicao *cursorDaCaixa, limite int) ([]Aviso, *string, error) {
 	const paginaInicial = `
-SELECT id::text, type, title, body, created_at, read_at
+SELECT id::text, type, title, body, resource_id, created_at, read_at
 FROM notifications
 WHERE recipient_user_id = $1::uuid
   AND ($2::text IS NULL OR category_id = $2)
@@ -248,7 +248,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT $3`
 
 	const paginaComCursor = `
-SELECT id::text, type, title, body, created_at, read_at
+SELECT id::text, type, title, body, resource_id, created_at, read_at
 FROM notifications
 WHERE recipient_user_id = $1::uuid
   AND ($2::text IS NULL OR category_id = $2)
@@ -274,10 +274,11 @@ LIMIT $5`
 	for linhas.Next() {
 		var (
 			aviso    Aviso
+			recurso  sql.NullString
 			criadoEm time.Time
 			lidoEm   sql.NullTime
 		)
-		if err := linhas.Scan(&aviso.ID, &aviso.Tipo, &aviso.Titulo, &aviso.Corpo, &criadoEm, &lidoEm); err != nil {
+		if err := linhas.Scan(&aviso.ID, &aviso.Tipo, &aviso.Titulo, &aviso.Corpo, &recurso, &criadoEm, &lidoEm); err != nil {
 			return nil, nil, fmt.Errorf("ler a caixa de notificações: %w", err)
 		}
 		aviso.CriadoEm = criadoEm.UTC()
@@ -285,7 +286,7 @@ LIMIT $5`
 			instante := lidoEm.Time.UTC()
 			aviso.LidoEm = &instante
 		}
-		aviso.Destino = destinoDoAviso(aviso.Tipo)
+		aviso.Destino = destinoDoAviso(aviso.Tipo, recurso)
 		avisos = append(avisos, aviso)
 	}
 	if err := linhas.Err(); err != nil {
@@ -500,14 +501,27 @@ func decodificarCursor(valor string) (cursorDaCaixa, error) {
 	return cursorDaCaixa{criadoEm: criadoEm, id: identificador}, nil
 }
 
-// destinoDoAviso resolve somente as rotas internas que já existem no app. Os
-// módulos dos Changes 4 a 7 acrescentam o destino dos seus tipos quando a
-// respectiva tela chegar; até lá o aviso continua legível com destination null,
-// sem renderizar link quebrado.
-func destinoDoAviso(tipo string) *string {
-	if tipo == "registration_approved" {
+// destinoDoAviso resolve somente as rotas internas conhecidas do app. Os
+// lembretes automáticos de treino levam à sessão referenciada quando o recurso
+// é um UUID; a aprovação leva à Home. Tipos sem rota, recurso ausente ou fora
+// do formato ficam legíveis com destination null, sem link quebrado. O recurso
+// é interno e não sai na carga de A21.
+func destinoDoAviso(tipo string, recurso sql.NullString) *string {
+	switch tipo {
+	case "registration_approved":
 		destino := "/inicio"
 		return &destino
+	case "training_reminder_24h", "training_reminder_5h":
+		if !recurso.Valid {
+			return nil
+		}
+		var treinoID pgtype.UUID
+		if err := treinoID.Scan(recurso.String); err != nil || !treinoID.Valid {
+			return nil
+		}
+		destino := "/treino?treino=" + treinoID.String()
+		return &destino
+	default:
+		return nil
 	}
-	return nil
 }

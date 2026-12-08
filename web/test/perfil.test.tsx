@@ -31,7 +31,8 @@ import PaginaMeuPerfil from '../app/(atleta)/meu-perfil/page';
 //   - sessão recusada volta ao login, sessão sem o papel de atleta mostra o
 //     bloqueio e uma falha de leitura tem nova tentativa;
 //   - salvar preferências não chama Notification.requestPermission nem a
-//     inscrição de push do service worker.
+//     inscrição de push do service worker; a inscrição da instalação é uma
+//     ação explícita separada, com o vínculo opaco e sem PATCH do formulário.
 //
 // As respostas abaixo são sintéticas; a API não é chamada de verdade.
 
@@ -72,6 +73,9 @@ type PedidoDeEdicao = {
 type Chamada = { url: string; init?: RequestInit };
 
 const CAMINHO_DO_PERFIL = '/api/atleta/meu-perfil';
+const CHAVE_PUBLICA_SINTETICA = 'B'.repeat(80);
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function perfilInicial(): Perfil {
   return {
@@ -106,15 +110,32 @@ const cenario = vi.hoisted(() => ({
   adiarLeitura: false,
   liberarLeitura: null as null | (() => void),
   perfil: null as Perfil | null,
+  pushInscrito: false,
   chamadas: [] as Chamada[],
 }));
 
 const push = {
   permissao: vi.fn(),
   registroDoServiceWorker: vi.fn(),
+  consultarRegistro: vi.fn(),
+  lerInscricaoLocal: vi.fn(),
   inscricaoDePush: vi.fn(),
+  cancelarInscricao: vi.fn(),
   exibicao: vi.fn(),
 };
+
+let permissaoAtual: NotificationPermission = 'default';
+
+function criarInscricao(): PushSubscription {
+  return {
+    endpoint: 'https://push.example.test/instalacao-sintetica',
+    toJSON: () => ({
+      endpoint: 'https://push.example.test/instalacao-sintetica',
+      keys: { p256dh: 'p256dh-sintetico', auth: 'auth-sintetico' },
+    }),
+    unsubscribe: push.cancelarInscricao,
+  } as unknown as PushSubscription;
+}
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -172,16 +193,53 @@ beforeEach(() => {
   cenario.adiarLeitura = false;
   cenario.liberarLeitura = null;
   cenario.perfil = perfilInicial();
+  cenario.pushInscrito = false;
   cenario.chamadas.length = 0;
+  window.localStorage.clear();
 
+  permissaoAtual = 'default';
   push.permissao.mockReset();
+  push.permissao.mockImplementation(async () => {
+    permissaoAtual = 'granted';
+    return 'granted';
+  });
   push.registroDoServiceWorker.mockReset();
+  push.consultarRegistro.mockReset();
+  push.lerInscricaoLocal.mockReset();
+  push.lerInscricaoLocal.mockResolvedValue(null);
   push.inscricaoDePush.mockReset();
+  push.inscricaoDePush.mockImplementation(async () => criarInscricao());
+  push.cancelarInscricao.mockReset();
+  push.cancelarInscricao.mockResolvedValue(true);
   push.exibicao.mockReset();
 
   vi.stubGlobal('Notification', {
+    get permission() {
+      return permissaoAtual;
+    },
     requestPermission: push.permissao,
   });
+  vi.stubGlobal('PushManager', function PushManager() {});
+  vi.stubGlobal('matchMedia', (consulta: string) => ({
+    matches: false,
+    media: consulta,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false),
+  }));
+
+  const registro = {
+    active: {},
+    pushManager: {
+      getSubscription: push.lerInscricaoLocal,
+      subscribe: push.inscricaoDePush,
+    },
+    showNotification: push.exibicao,
+  };
+  push.consultarRegistro.mockResolvedValue(registro);
 
   descritorDoServiceWorker = Object.getOwnPropertyDescriptor(
     navigator,
@@ -191,14 +249,8 @@ beforeEach(() => {
     configurable: true,
     value: {
       register: push.registroDoServiceWorker,
-      getRegistration: async () => ({
-        pushManager: { subscribe: push.inscricaoDePush },
-        showNotification: push.exibicao,
-      }),
-      ready: Promise.resolve({
-        pushManager: { subscribe: push.inscricaoDePush },
-        showNotification: push.exibicao,
-      }),
+      getRegistration: push.consultarRegistro,
+      ready: Promise.resolve(registro),
     },
   });
 
@@ -259,6 +311,23 @@ beforeEach(() => {
         return new Response(null, { status: 204 });
       }
 
+      if (url.pathname === '/api/push/config' && metodo === 'GET') {
+        return resposta({
+          available: true,
+          public_key: CHAVE_PUBLICA_SINTETICA,
+        });
+      }
+      if (url.pathname === '/api/push/subscription' && metodo === 'GET') {
+        return resposta({ subscribed: cenario.pushInscrito });
+      }
+      if (url.pathname === '/api/push/subscription' && metodo === 'PUT') {
+        return new Response(null, { status: 204 });
+      }
+      if (url.pathname === '/api/push/subscription' && metodo === 'DELETE') {
+        cenario.pushInscrito = false;
+        return new Response(null, { status: 204 });
+      }
+
       throw new Error(`chamada inesperada em A22: ${metodo} ${url.pathname}`);
     }),
   );
@@ -313,8 +382,16 @@ describe('A22 · Meu Perfil', () => {
     expect(
       screen.getByRole('checkbox', { name: /liga e cobranças/i }),
     ).not.toBeChecked();
+    // A antecedência dos lembretes é 24h e 5h; 3h é o prazo de resposta.
     expect(
-      screen.getByText(/a entrega de notificações push será habilitada/i),
+      screen.getByText(/avisos 24h e 5h antes do treino/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/24h e 3h/i)).toBeNull();
+    expect(
+      screen.getByText(/ativar as notificações neste dispositivo é uma ação separada/i),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Ativar notificações' }),
     ).toBeInTheDocument();
 
     expect(
@@ -399,6 +476,120 @@ describe('A22 · Meu Perfil', () => {
     expect(push.permissao).not.toHaveBeenCalled();
     expect(push.registroDoServiceWorker).not.toHaveBeenCalled();
     expect(push.inscricaoDePush).not.toHaveBeenCalled();
+  });
+
+  it('salva a preferência sem inscrever e ativa o dispositivo só em ação separada', async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByDisplayValue('Rafael Moura');
+
+    await usuario.click(
+      screen.getByRole('checkbox', { name: /lembretes de treino/i }),
+    );
+    await usuario.click(
+      screen.getByRole('button', { name: 'Salvar alterações' }),
+    );
+    expect(await screen.findByText('Alterações salvas')).toBeInTheDocument();
+
+    // Salvar A22 persiste a preferência da conta e não toca no dispositivo.
+    expect(chamadasDe('PATCH', CAMINHO_DO_PERFIL)).toHaveLength(1);
+    expect(chamadasDe('PUT', '/api/push/subscription')).toHaveLength(0);
+    expect(push.permissao).not.toHaveBeenCalled();
+    expect(push.inscricaoDePush).not.toHaveBeenCalled();
+
+    const ativar = await screen.findByRole('button', {
+      name: 'Ativar notificações',
+    });
+    await usuario.click(ativar);
+
+    expect(
+      await screen.findByText(
+        'Notificações ativadas neste dispositivo para os lembretes de treino.',
+      ),
+    ).toBeInTheDocument();
+    expect(push.permissao).toHaveBeenCalledTimes(1);
+    expect(push.inscricaoDePush).toHaveBeenCalledTimes(1);
+
+    const envios = chamadasDe('PUT', '/api/push/subscription');
+    expect(envios).toHaveLength(1);
+    const corpo = JSON.parse(String(envios[0].init?.body)) as {
+      endpoint: string;
+      keys: { p256dh: string; auth: string };
+      approval: boolean;
+    };
+    expect(corpo).toEqual({
+      endpoint: 'https://push.example.test/instalacao-sintetica',
+      keys: { p256dh: 'p256dh-sintetico', auth: 'auth-sintetico' },
+      approval: false,
+    });
+    expect(
+      new Headers(envios[0].init?.headers).get('X-Push-Installation'),
+    ).toMatch(UUID);
+    // A ativação não reenvia o formulário nem muda a preferência salva.
+    expect(chamadasDe('PATCH', CAMINHO_DO_PERFIL)).toHaveLength(1);
+    expect(
+      screen.getByRole('checkbox', { name: /lembretes de treino/i }),
+    ).toBeChecked();
+  });
+
+  it('fechar o prompt nativo em A22 não inscreve e mantém o gesto disponível', async () => {
+    // Fechar o prompt sem escolher resolve requestPermission com "default":
+    // não é consentimento nem bloqueio.
+    push.permissao.mockResolvedValueOnce('default');
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByDisplayValue('Rafael Moura');
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Ativar notificações' }),
+    );
+
+    await waitFor(() => expect(push.permissao).toHaveBeenCalledTimes(1));
+    expect(push.inscricaoDePush).not.toHaveBeenCalled();
+    expect(chamadasDe('PUT', '/api/push/subscription')).toHaveLength(0);
+    expect(
+      screen.queryByText(/permissão de notificações está bloqueada/i),
+    ).toBeNull();
+
+    // O controle continua acionável e um novo gesto pode pedir de novo.
+    const tentarDeNovo = await screen.findByRole('button', {
+      name: /ativar notificações|tentar novamente|tentar de novo/i,
+    });
+    expect(tentarDeNovo).toBeEnabled();
+
+    await usuario.click(tentarDeNovo);
+
+    expect(
+      await screen.findByText(
+        'Notificações ativadas neste dispositivo para os lembretes de treino.',
+      ),
+    ).toBeInTheDocument();
+    expect(push.permissao).toHaveBeenCalledTimes(2);
+    expect(push.inscricaoDePush).toHaveBeenCalledTimes(1);
+    expect(chamadasDe('PUT', '/api/push/subscription')).toHaveLength(1);
+  });
+
+  it('desativa neste dispositivo sem alterar a preferência da conta', async () => {
+    cenario.pushInscrito = true;
+    push.lerInscricaoLocal.mockResolvedValue(criarInscricao());
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByDisplayValue('Rafael Moura');
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Desativar neste dispositivo' }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Ativar notificações' }),
+    ).toBeInTheDocument();
+    expect(chamadasDe('DELETE', '/api/push/subscription')).toHaveLength(1);
+    expect(push.cancelarInscricao).toHaveBeenCalledTimes(1);
+    expect(chamadasDe('PATCH', CAMINHO_DO_PERFIL)).toHaveLength(0);
+    expect(
+      screen.getByRole('checkbox', { name: /lembretes de treino/i }),
+    ).not.toBeChecked();
+    expect(push.permissao).not.toHaveBeenCalled();
   });
 
   it('mantém os dados gravados depois de recarregar a tela', async () => {

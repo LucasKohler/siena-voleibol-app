@@ -8,10 +8,12 @@ import {
 } from './estado-do-card';
 import { formatarPeriodo } from '../formato';
 
-// Posição 2 da Home (D2): primeiro treino futuro elegível da categoria. A
-// Change 3 entrega o estado vazio; o módulo de treinos preenche `disponivel`
-// com data/horário em UTC, local e a resposta do próprio atleta. Confirmar,
-// alterar e justificar ausência continuam no fluxo de treinos.
+// Posição 2 da Home (D2): primeiro treino futuro elegível da categoria. O
+// módulo de treinos preenche `disponivel` com data/horário em UTC, local e a
+// resposta do próprio atleta. O destino carrega o ID exibido, para que abrir o
+// card leve a esse treino mesmo que a seleção padrão de A13 mude enquanto o
+// usuário está na Home. Confirmar, alterar e justificar ausência continuam no
+// fluxo de treinos.
 export type RespostaDoAtletaNoTreino = 'pending' | 'going' | 'absent';
 
 export type ProximoTreinoDoInicio = {
@@ -41,13 +43,18 @@ type Props = {
 };
 
 export function CardDoProximoTreino({ estado }: Props) {
+  const href =
+    estado.estado === 'disponivel'
+      ? `/treino?treino=${encodeURIComponent(estado.dados.id)}`
+      : undefined;
+
   return (
     <CardBase
       id="card-proximo-treino"
       cartao="proximo-treino"
       titulo="Próximo treino"
       icone="assignment"
-      href={estado.estado === 'disponivel' ? '/treino' : undefined}
+      href={href}
     >
       {estado.estado === 'vazio' && (
         <p className="font-body text-body-lg text-on-surface-variant text-pretty">

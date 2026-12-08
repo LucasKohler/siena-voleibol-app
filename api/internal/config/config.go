@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 )
 
 // enderecoPadrao é o endereço de escuta usado quando API_ADDR está vazia.
@@ -36,6 +38,11 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.Addr == "" {
 		cfg.Addr = enderecoPadrao
+	}
+	// O trio VAPID é opcional, mas precisa estar completo e bem formado quando
+	// presente. A mensagem não repete chave, contato nem valor recebido.
+	if _, err := push.ConfiguracaoDoAmbiente(getenv); err != nil {
+		return Config{}, errors.New("configuração Web Push inválida")
 	}
 
 	return cfg, nil

@@ -9,6 +9,7 @@ import { Icone } from '@/components/ui/icone';
 import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
 import { CabecalhoDaHome } from './cabecalho-da-home';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
+import { useProximoTreino } from './use-proximo-treino';
 import {
   CardDaAgenda,
   CardDaEtapaAberta,
@@ -19,8 +20,8 @@ import {
 // A07/A08 · Início da categoria aprovada (D2). A página cliente lê a
 // identidade de apresentação em GET /api/atleta/inicio, de mesma origem e sem
 // cache. O recorte da categoria é sempre o da sessão na API; a Home não envia
-// categoria na URL nem no corpo. As quatro posições nascem no estado vazio da
-// Change 3 e cada módulo futuro substitui só o conteúdo da sua posição.
+// categoria na URL nem no corpo. Cada posição consulta a própria fonte e só
+// substitui o conteúdo interno do seu card, sem acoplar os módulos entre si.
 type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao' | 'erro';
 
 function ehRegistro(valor: unknown): valor is Record<string, unknown> {
@@ -61,6 +62,9 @@ export function PaginaInicio() {
   const [resumo, setResumo] = useState<ResumoDaHome | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const naoLidas = useContagemDeNaoLidas();
+  // A posição 2 consulta a própria fonte; as demais seguem o vazio até o seu
+  // módulo substituir apenas o conteúdo do respectivo card.
+  const proximoTreino = useProximoTreino();
 
   useEffect(() => {
     let ativo = true;
@@ -222,7 +226,7 @@ export function PaginaInicio() {
         className="flex flex-col gap-space-3"
       >
         <CardDeCobrancas estado={{ estado: 'vazio' }} />
-        <CardDoProximoTreino estado={{ estado: 'vazio' }} />
+        <CardDoProximoTreino estado={proximoTreino} />
         <CardDaEtapaAberta estado={{ estado: 'vazio' }} />
         <CardDaAgenda estado={{ estado: 'vazio' }} />
       </section>

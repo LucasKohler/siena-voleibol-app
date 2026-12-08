@@ -5,11 +5,15 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/treinos"
 )
 
 // Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
@@ -28,12 +32,15 @@ func NovoRoteadorComSessao(
 ) http.Handler {
 	mux := novoMux(pronto)
 	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
-	// rotas de A03–A05 quanto a retirada do recibo no logout.
+	// rotas de A03–A05 quanto a retirada do recibo no logout. O serviço de push
+	// lê o trio VAPID do ambiente no momento da construção; sem ele o canal
+	// fica indisponível e as demais rotas seguem funcionando.
 	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
+	servicoDePush := novoServicoDePush(sessoes)
 
 	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
 	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
-	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes, servicoDeCadastro)))))
+	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes, servicoDeCadastro, servicoDePush)))))
 	// O início do Google é uma mutação e exige a origem do app antes de emitir
 	// o cookie do fluxo; o retorno é um GET de navegação do provedor e usa só o
 	// vínculo guardado na sessão.
@@ -73,6 +80,22 @@ func NovoRoteadorComSessao(
 	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())
 	mux.Handle("GET "+caminhoDoInicio, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarInicio(sessoes, consultaDePerfil)))))
 
+	// A13/A14 e Home: o próximo treino, a faixa civil da semana e o detalhe do
+	// atleta saem da categoria da própria ficha. As leituras são privadas e
+	// reservadas ao atleta ativo.
+	servicoDeTreinos := treinos.NovoServico(sessoes.Pool())
+	mux.Handle("GET "+caminhoDoProximoTreino, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarProximoTreino(sessoes, servicoDeTreinos)))))
+	mux.Handle("GET "+caminhoDosTreinosDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarTreinosDoAtleta(sessoes, servicoDeTreinos)))))
+	mux.Handle("GET "+caminhoDosTreinosDoAtleta+"/{id}", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarTreinoDoAtleta(sessoes, servicoDeTreinos)))))
+	mux.Handle("PUT "+caminhoDosTreinosDoAtleta+"/{id}/resposta", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, responderTreino(sessoes, servicoDeTreinos))))))
+	// B03: a lista e o detalhe são privados e reservados ao admin ativo; a
+	// criação e a edição exigem a origem do app antes da sessão.
+	mux.Handle("GET "+caminhoDosTreinosDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarTreinosDoAdmin(sessoes, servicoDeTreinos)))))
+	mux.Handle("POST "+caminhoDosTreinosDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarTreino(sessoes, servicoDeTreinos))))))
+	mux.Handle("GET "+caminhoDosTreinosDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarTreinoDoAdmin(sessoes, servicoDeTreinos)))))
+	mux.Handle("PATCH "+caminhoDosTreinosDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarTreino(sessoes, servicoDeTreinos))))))
+	mux.Handle("POST "+caminhoDoLembreteManual, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, enviarLembreteManual(sessoes, servicoDeTreinos))))))
+
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a
 	// conta e a versão da sessão na consulta ou na transação de gravação.
@@ -102,6 +125,15 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDaBuscaDeConta, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, buscarContaParaRecuperacao(sessoes))))))
 	mux.Handle("POST "+caminhoDaEmissaoDaRecuperacao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, emitirAcessoDaRecuperacao(sessoes))))))
 	mux.Handle("POST "+caminhoDoConsumoDaRecuperacao, privada(protegerOrigem(sessoes, concluirRecuperacao(sessoes))))
+
+	// Web Push por instalação: o atleta pendente (A06) e o ativo (A22) leem a
+	// configuração e o status. As mutações exigem a origem do app e o
+	// identificador opaco da instalação; nenhuma leitura devolve endpoint ou
+	// material da inscrição.
+	mux.Handle("GET "+caminhoPushConfig, privada(sessoes.Carregar(ExigirAtletaDePush(sessoes, consultarConfiguracaoPush(servicoDePush)))))
+	mux.Handle("GET "+caminhoPushSubscription, privada(sessoes.Carregar(ExigirAtletaDePush(sessoes, consultarInscricaoPush(servicoDePush)))))
+	mux.Handle("PUT "+caminhoPushSubscription, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaDePush(sessoes, inscreverPush(servicoDePush))))))
+	mux.Handle("DELETE "+caminhoPushSubscription, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaDePush(sessoes, revogarPush(servicoDePush))))))
 
 	return ComMiddlewares(comErrosJSON(mux), log)
 }
@@ -146,10 +178,13 @@ func consultarSessao(sessoes *autenticacao.Sessoes) http.Handler {
 
 // encerrarSessao revoga a sessão do pedido. Se esta sessão promoveu A05, ela
 // guarda o hash do recibo criado na promoção; antes de destruir a sessão, o
-// logout apaga só essa chave. As outras sessões da mesma conta continuam
-// válidas e um erro na retirada mantém a sessão para nova tentativa. Sessão sem
-// vínculo não consulta a tabela de recibos. Sem sessão, responde 401.
-func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico) http.Handler {
+// logout apaga só essa chave. A remoção da linha de sessions e a revogação das
+// inscrições Web Push desta instalação acontecem na mesma transação, iniciada
+// pelo DeleteCtx que o próprio Destroy do SCS executa, na ordem
+// sessions -> push_subscriptions, a mesma da ativação. As outras sessões da
+// mesma conta continuam válidas e um erro mantém a sessão para nova tentativa.
+// Sessão sem vínculo não consulta a tabela de recibos. Sem sessão, responde 401.
+func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico, servicoDePush *push.Servico) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		usuarioID, versao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
 		if !autenticado {
@@ -157,14 +192,22 @@ func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico) ht
 			return
 		}
 		if hashDoRecibo, vinculado := sessoes.ReciboDeCadastro(r.Context()); vinculado {
-			// A retirada vem antes da destruição: se falhar, o logout pode ser
-			// repetido com a mesma sessão e o vínculo ainda existe.
+			// A retirada vem antes da transação destrutiva: se falhar, o logout
+			// pode ser repetido com a mesma sessão e o vínculo ainda existe.
 			if err := servico.RetirarRecibo(r.Context(), hashDoRecibo, usuarioID, versao); err != nil {
 				EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
 				return
 			}
 		}
-		if err := sessoes.Encerrar(r.Context()); err != nil {
+		// O Destroy do SCS chama o DeleteCtx do armazenamento; a marca no
+		// contexto faz essa única chamada apagar a linha de sessions e revogar
+		// as inscrições do vínculo no mesmo commit. Se a transação falhar,
+		// nada é removido e o SCS não emite o cookie de exclusão.
+		vinculo := vinculoDaSessao(r)
+		ctx := autenticacao.ComRevogacaoNoLogout(r.Context(), func(ctx context.Context, tx pgx.Tx) error {
+			return servicoDePush.RevogarPorVinculoNaTransacao(ctx, tx, vinculo)
+		})
+		if err := sessoes.Encerrar(ctx); err != nil {
 			EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
 			return
 		}

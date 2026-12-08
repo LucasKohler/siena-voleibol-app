@@ -17,6 +17,10 @@ const APARENCIA_POR_TIPO: Record<
     icone: 'assignment',
     classes: 'bg-sucesso-suave text-sucesso',
   },
+  training_reminder_5h: {
+    icone: 'assignment',
+    classes: 'bg-sucesso-suave text-sucesso',
+  },
   training_reminder_3h: {
     icone: 'assignment',
     classes: 'bg-sucesso-suave text-sucesso',

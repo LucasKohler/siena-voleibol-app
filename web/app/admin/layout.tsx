@@ -10,7 +10,7 @@ import { consultarSessao } from '@/lib/sessao';
 // quem não é admin ativo. A barra inferior fica aqui para acompanhar o painel
 // e as telas auxiliares, que mantêm o retorno a B01 sem renderizar outra. A
 // identidade confirmada também alimenta a chave por conta da categoria
-// compartilhada entre B01 e B02 (D6).
+// compartilhada entre B01, B02 e B03 (D2/D6).
 
 export default async function LayoutAdministrativo({
   children,
@@ -30,7 +30,7 @@ export default async function LayoutAdministrativo({
     <ProvedorDoAdmin adminId={estado.user_id}>
       <div className="flex min-h-dvh w-full flex-col">
         {children}
-        <BarraInferior variante="admin" modulosDisponiveis={['/admin']} />
+        <BarraInferior variante="admin" modulosDisponiveis={['/admin', '/admin/treinos']} />
       </div>
     </ProvedorDoAdmin>
   );

@@ -1,6 +1,6 @@
 # Notas de orquestração: treinos-e-presenca
 Sessão 2 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
-Próximas tarefas: 5.3 testes de boas-vindas e A21, e 5.5 lembrete manual em B03. 15/21 aceitas.
+Próxima tarefa: 5.5, correção do estado de prazo do lembrete manual em B03. Fechamento do lote 2: 17/21 aceitas. HEAD de implementação 6b17e2c, último checkpoint de aceite 3e0fd1c. Em seguida, 6.1 a 6.3.
 Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
 ## Decisões (com o porquê)
@@ -42,5 +42,9 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 
 - 5.3 e 5.4 aceitas no commit 6b17e2c. Testes congelados confirmados pelo SHA-256 do patch. A decisão B02 publica o aviso e enfileira instalações consentidas na mesma transação. A21 valida o UUID do treino e resolve os destinos. Validador local com PostgreSQL obrigatório, cinco checagens e 435 testes web. Sete testes Go focados, zero pulos. Evidências TEMP/siena-change4-5.3-5.4-final.log e TEMP/siena-change4-5.3-5.4-focused.jsonl. O complemento do briefing abriu o follow-up ctx_ed6d04b356dc, que confirmou a mesma entrega. Ambos os filhos foram liberados e removidos após conferir os diffs.
 
+## Retomada da 5.5
+- Primeira tentativa de 5.5, ctx_b08db1f3f16a, rejeitada no diff. Após 409 de prazo, editar e reabrir a janela do mesmo treino mantém o CTA desabilitado mesmo com o detalhe atualizado. A mensagem de sucesso também equipara aceitação pelo provedor à entrega. Validador local com PostgreSQL obrigatório passou cinco checagens e 447 testes web. Log TEMP/siena-change4-5.5-attempt1.log. Patch preservado em TEMP/siena-change4-5.5-attempt1.patch, SHA-256 EA4C0E400772584D88981DCB42B4D218074792E2ECC92D73C136ACBDF4E4D556.
+- Task task_0f24302bfea5 marcada failed. Terminal liberado, filho c4-lembrete-b03 mantido com os cinco arquivos da tentativa. O lote 3 deve despachar um OpenCode novo no filho existente usando worker-start --agent opencode --worktree path:<filho> --spec-file TEMP/siena-change4-5.5-retry2.md --parent task_0f24302bfea5, com o Run reassociado. Depois do gate e do aceite, atualizar a tarefa original no Run. Retome o retry pelo briefing, confirmando que o 409 de prazo fica ligado ao horário que o gerou e que edição/releitura reabre o botão. Preserve a vaga manual consumida para o mesmo ID.
+
 ## Workers em andamento
-- 5.5 no filho c4-lembrete-b03 (task_0f24302bfea5, ctx_b08db1f3f16a).
+- Nenhum. Run confirmou zero terminais ativos ao fechar este lote.

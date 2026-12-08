@@ -7,6 +7,7 @@ import (
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
 )
 
 // Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
@@ -59,6 +60,11 @@ func NovoRoteadorComSessao(
 	mux.Handle("PUT "+caminhoDaReclassificacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, reclassificarCadastro(servicoDeCadastro))))))
 	mux.Handle("POST "+caminhoDaRecusaDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarCadastro(servicoDeCadastro))))))
 	mux.Handle("POST "+caminhoDaLiberacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, liberarCadastro(servicoDeCadastro))))))
+
+	// A07/A08: a Home da categoria aprovada. A leitura é privada e reservada
+	// ao atleta ativo; o recorte sai da ficha da sessão, nunca do pedido.
+	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())
+	mux.Handle("GET "+caminhoDoInicio, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarInicio(sessoes, consultaDePerfil)))))
 
 	// A20: recuperação assistida. A busca e a emissão são administrativas e
 	// reutilizam a autorização de B02; o consumo é anônimo e recebe o segredo

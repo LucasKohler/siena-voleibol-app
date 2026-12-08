@@ -1,0 +1,45 @@
+# central-notificacoes Specification
+
+## Purpose
+
+Define uma central de avisos por destinatário, com estado de leitura persistido e tipos que os módulos do clube podem alimentar.
+
+## Requirements
+
+### Requirement: Central e indicador de não lidas
+A21 SHALL ordenar os avisos visíveis da conta do mais recente ao mais antigo, mostrar o estado de leitura e refletir no sino a contagem não lida. O atleta MUST receber somente avisos próprios da sua categoria atual. A Change 3 SHALL abrir a central vazia, sem eventos gerados pela aplicação.
+
+#### Scenario: Central inicial para atleta ou admin
+- **WHEN** o atleta abre A21 pelo sino da Home ou um admin ativo abre pelo sino de B01 durante esta entrega
+- **THEN** a central apresenta o estado vazio, sem indicador de pendência e sem ação de marcar lidas disponível
+
+#### Scenario: Avisos por destinatário e categoria
+- **WHEN** fixtures incluem avisos lidos e não lidos para a própria conta, outra conta e uma categoria anterior do atleta
+- **THEN** a tela e a contagem incluem apenas os avisos elegíveis da sessão, em ordem estável
+
+#### Scenario: Falha no carregamento
+- **WHEN** a leitura da central falha
+- **THEN** A21 oferece nova tentativa e distingue a falha de uma caixa vazia
+
+### Requirement: Persistência de leitura
+A21 SHALL permitir marcar como lido um aviso ou marcar o conjunto até o aviso mais recente da listagem carregada. A API MUST confirmar destinatário, escopo e origem e preservar a primeira data de leitura em caso de repetição.
+
+#### Scenario: Leitura persiste e atualiza o sino
+- **WHEN** o usuário marca um aviso como lido ou solicita marcar a lista como lida
+- **THEN** a alteração é observável ao recarregar a tela em outra aba e a contagem é recalculada
+- **AND** avisos posteriores ao limite da lista permanecem não lidos
+
+#### Scenario: Tentativa de marcar aviso alheio
+- **WHEN** uma conta autenticada tenta marcar um aviso cujo destinatário ou escopo não lhe pertence
+- **THEN** a API responde 404 sem mudar o estado de leitura
+
+### Requirement: Contrato de produção de avisos
+Cada aviso SHALL identificar destinatário, tipo, instante, escopo e origem do evento. O sistema MUST deduplicar tentativas de publicar o mesmo evento do mesmo tipo para o mesmo destinatário e resolver os destinos internos pelas regras do tipo. A central SHALL persistir leitura independentemente das preferências ou da entrega de push.
+
+#### Scenario: Repetição de um evento por destinatário
+- **WHEN** o mesmo evento e tipo são publicados novamente para o mesmo destinatário de fixture
+- **THEN** há um único aviso, com a data de leitura já registrada preservada
+
+#### Scenario: Destino atualmente indisponível
+- **WHEN** um aviso de fixture não tem um destino disponível no app
+- **THEN** o texto e a ação de leitura continuam disponíveis sem renderizar um link quebrado

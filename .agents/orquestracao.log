@@ -179,3 +179,5 @@
 2026-12-08 | 5.2 job, fila e lembrete manual | rejeitada | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | consulta ou DNS pode consumir a validade restante antes do POST | 2 | ctx_58223d5e0e38 | Codex
 2026-12-08 | 5.1 testes de lembretes e fila | aceita | ok (vermelho previsto e verde com PostgreSQL obrigatório, 55 testes/subtestes focados no par) | patch congelado intacto | 1 | ctx_271ceff12786 | Codex
 2026-12-08 | 5.2 job, fila e lembrete manual | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | - | 3 | ctx_5ef908e265cd | Codex
+2026-12-08T17:44:40-03:00 | treinos-e-presenca | 5.3 | ctx_1e797e53a5df | patch congelado e gate vermelho esperado; aguarda 5.4 para aceite.
+2026-12-08T17:44:40-03:00 | treinos-e-presenca | 5.4 | ctx_38177373cccf | OpenCode em filho separado com os testes de 5.3.

@@ -92,6 +92,7 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDosTreinosDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarTreino(sessoes, servicoDeTreinos))))))
 	mux.Handle("GET "+caminhoDosTreinosDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarTreinoDoAdmin(sessoes, servicoDeTreinos)))))
 	mux.Handle("PATCH "+caminhoDosTreinosDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarTreino(sessoes, servicoDeTreinos))))))
+	mux.Handle("POST "+caminhoDoLembreteManual, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, enviarLembreteManual(sessoes, servicoDeTreinos))))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

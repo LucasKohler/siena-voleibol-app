@@ -297,6 +297,89 @@ func escreverListaDeTreinos(w http.ResponseWriter, status int, sessoes []treinos
 	escreverJSON(w, status, treinos.ListaDeTreinos{Treinos: sessoes})
 }
 
+// caminhoDoLembreteManual é o disparo único de push de B03. O ID do treino vem
+// do caminho e a categoria selecionada do corpo.
+const caminhoDoLembreteManual = caminhoDosTreinosDoAdmin + "/{id}/lembrete"
+
+// pedidoDeLembreteManual é o corpo fechado do disparo. O recorte do treino é
+// reconferido no servidor; nenhum destinatário vem do cliente.
+type pedidoDeLembreteManual struct {
+	Categoria string `json:"categoria"`
+}
+
+// respostaDoLembreteManual informa quantos atletas tiveram envio programado,
+// não quantos aparelhos. A aceitação do provedor acontece depois, no dreno.
+type respostaDoLembreteManual struct {
+	Agendados int `json:"agendados"`
+}
+
+// enviarLembreteManual consome a vaga manual do treino e agenda o push dos
+// pendentes elegíveis. A rota é uma mutação administrativa: exige a origem do
+// app, a sessão e o admin ativo, e o serviço revalida tudo na transação.
+func enviarLembreteManual(sessoes *autenticacao.Sessoes, servico *treinos.Servico) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		usuarioID, versaoDaSessao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
+		if !autenticado {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+			return
+		}
+
+		pedido, ok := lerLembreteManual(w, r)
+		if !ok {
+			return
+		}
+
+		agendados, err := servico.AgendarLembreteManual(r.Context(), usuarioID, versaoDaSessao,
+			r.PathValue("id"), pedido.Categoria)
+		if err != nil {
+			falhaDoLembreteManual(w, err)
+			return
+		}
+		escreverJSON(w, http.StatusOK, respostaDoLembreteManual{Agendados: agendados})
+	})
+}
+
+// lerLembreteManual decodifica a lista fechada do disparo. Corpo malformado,
+// campo fora do contrato, ausência de categoria ou excesso de tamanho respondem
+// 400 antes de qualquer acesso ao banco.
+func lerLembreteManual(w http.ResponseWriter, r *http.Request) (pedidoDeLembreteManual, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	decodificador := json.NewDecoder(r.Body)
+	decodificador.DisallowUnknownFields()
+
+	var pedido pedidoDeLembreteManual
+	if err := decodificador.Decode(&pedido); err != nil {
+		EscreverErro(w, http.StatusBadRequest, "invalid_request", "corpo inválido")
+		return pedidoDeLembreteManual{}, false
+	}
+	if err := decodificador.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		EscreverErro(w, http.StatusBadRequest, "invalid_request", "corpo inválido")
+		return pedidoDeLembreteManual{}, false
+	}
+	pedido.Categoria = strings.TrimSpace(pedido.Categoria)
+	if pedido.Categoria == "" {
+		EscreverErro(w, http.StatusBadRequest, "invalid_request", "categoria é obrigatória")
+		return pedidoDeLembreteManual{}, false
+	}
+	return pedido, true
+}
+
+// falhaDoLembreteManual traduz os erros exclusivos da vaga manual antes de
+// reutilizar o envelope dos demais treinos. O prazo encerrado aqui é conflito
+// do disparo, não a resposta do atleta em A13.
+func falhaDoLembreteManual(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, treinos.ErrLembreteJaUsado):
+		EscreverErro(w, http.StatusConflict, "reminder_already_used", "o lembrete manual deste treino já foi usado")
+	case errors.Is(err, treinos.ErrSemDestinatarios):
+		EscreverErro(w, http.StatusUnprocessableEntity, "no_eligible_recipients", "nenhum atleta pendente tem push elegível")
+	case errors.Is(err, treinos.ErrPrazoEncerrado):
+		EscreverErro(w, http.StatusConflict, "response_deadline_closed", "o prazo de resposta deste treino encerrou")
+	default:
+		falhaDeTreino(w, err)
+	}
+}
+
 // falhaDeTreino traduz os erros do domínio para o formato único da API.
 func falhaDeTreino(w http.ResponseWriter, err error) {
 	switch {

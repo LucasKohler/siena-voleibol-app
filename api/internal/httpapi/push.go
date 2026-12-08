@@ -212,6 +212,13 @@ func novoServicoDePush(sessoes *autenticacao.Sessoes) *push.Servico {
 	return servico
 }
 
+// NovoServicoDePush monta o mesmo canal do roteador para o ciclo de lembretes
+// do processo. As duas instâncias compartilham o pool e a configuração lida do
+// ambiente, sem estado mutável próprio.
+func NovoServicoDePush(sessoes *autenticacao.Sessoes) *push.Servico {
+	return novoServicoDePush(sessoes)
+}
+
 // vinculoDaSessao deriva o vínculo opaco usado no logout. O hash do token do
 // cookie permite desativar só as inscrições registradas por esta sessão sem
 // guardar o valor da credencial no banco.

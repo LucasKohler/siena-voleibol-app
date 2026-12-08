@@ -65,7 +65,12 @@ func (s *Servico) Provedores() []string {
 
 // Enviar revalida a inscrição ativa e a conta ativa no banco antes da rede. Uma
 // inscrição removida pelo provedor (404/410) é desativada com incremento de
-// revisão; os demais erros preservam a inscrição.
+// revisão; os demais erros preservam a inscrição. Quando a mensagem vem da fila
+// durável, a leitura do destino exige o item sending e repete, na mesma query,
+// todos os critérios do evento: titular e geração da inscrição, conta ativa,
+// ficha na categoria, opt-in, resposta pendente, janela da fase ou
+// consentimento de boas-vindas. O TTL é recalculado com o início vigente e o
+// instante da tentativa, nunca com a leitura anterior à reserva.
 func (s *Servico) Enviar(ctx context.Context, inscricaoID string, mensagem Mensagem, ttl time.Duration) Resultado {
 	if !s.Habilitado() {
 		return Resultado{Erro: ErrIndisponivel}
@@ -76,6 +81,69 @@ func (s *Servico) Enviar(ctx context.Context, inscricaoID string, mensagem Mensa
 	if !UUIDValido(inscricaoID) || s.pool == nil {
 		return Resultado{Erro: ErrInscricaoInvalida}
 	}
+	if (mensagem.EntregaID == "") != mensagem.InstanteDaTentativa.IsZero() {
+		return Resultado{Erro: ErrMensagemInvalida}
+	}
+	if mensagem.EntregaID != "" && !UUIDValido(mensagem.EntregaID) {
+		return Resultado{Erro: ErrMensagemInvalida}
+	}
+
+	const consultaDoDestino = `
+SELECT s.user_id::text, s.endpoint, s.p256dh, s.auth, s.revision
+FROM push_subscriptions s
+JOIN users u ON u.id = s.user_id
+WHERE s.id = $1::uuid
+  AND s.status = 'active'
+  AND u.status = 'active'`
+	const consultaDoDestinoDaFila = `
+SELECT s.user_id::text, s.endpoint, s.p256dh, s.auth, s.revision,
+       CASE
+         WHEN d.training_id IS NULL THEN d.created_at + interval '24 hours'
+         WHEN d.phase = '24h' THEN t.starts_at - interval '5 hours'
+         ELSE t.starts_at - interval '3 hours'
+       END
+FROM push_deliveries d
+JOIN push_subscriptions s ON s.id = d.subscription_id
+JOIN users u ON u.id = s.user_id
+LEFT JOIN athlete_profiles p ON p.user_id = s.user_id
+LEFT JOIN training_sessions t ON t.id = d.training_id
+LEFT JOIN training_attendance a
+       ON a.training_id = d.training_id
+      AND a.athlete_id = s.user_id
+WHERE d.id = $1::uuid
+  AND d.subscription_id = $2::uuid
+  AND d.status = 'sending'
+  AND d.subscription_revision = s.revision
+  AND s.status = 'active'
+  AND u.role = 'athlete'
+  AND u.status = 'active'
+  AND (
+    (
+      d.training_id IS NULL
+      AND d.phase IS NULL
+      AND s.welcome_consent
+      AND $3 = 'registration_approved'
+      AND $4::timestamptz < d.created_at + interval '24 hours'
+    )
+    OR (
+      d.training_id IS NOT NULL
+      AND d.phase IS NOT NULL
+      AND d.training_id::text = $5
+      AND (
+        (d.phase = '24h' AND $3 = 'training_reminder_24h'
+          AND $4::timestamptz >= t.starts_at - interval '24 hours'
+          AND $4::timestamptz < t.starts_at - interval '5 hours')
+        OR (d.phase = '5h' AND $3 = 'training_reminder_5h'
+          AND $4::timestamptz >= t.starts_at - interval '5 hours'
+          AND $4::timestamptz < t.starts_at - interval '3 hours')
+        OR (d.phase = 'manual' AND $3 = 'training_reminder_manual'
+          AND $4::timestamptz < t.starts_at - interval '3 hours')
+      )
+      AND p.category_id = t.category_id
+      AND p.push_training_reminders
+      AND COALESCE(a.status, 'pending') = 'pending'
+    )
+  )`
 
 	// O titular e a revisão são lidos junto com o material enviado. A resposta
 	// 404/410 só desativa a mesma geração: uma resposta tardia de uma inscrição
@@ -83,13 +151,40 @@ func (s *Servico) Enviar(ctx context.Context, inscricaoID string, mensagem Mensa
 	var destino Destino
 	var usuarioID string
 	var revisao int
-	err := s.pool.QueryRow(ctx, `
-SELECT s.user_id::text, s.endpoint, s.p256dh, s.auth, s.revision
-FROM push_subscriptions s
-JOIN users u ON u.id = s.user_id
-WHERE s.id = $1::uuid
-  AND s.status = 'active'
-  AND u.status = 'active'`, inscricaoID).Scan(&usuarioID, &destino.Endpoint, &destino.P256DH, &destino.Auth, &revisao)
+	var err error
+	// A tentativa durável recebe um prazo próprio para a rede. O TTL continua
+	// sendo calculado com o instante fixo da mensagem, mas a consulta pode ter
+	// consumido parte da validade: o prazo desconta esse tempo e impede que
+	// DNS, cifragem ou assinatura atravessem a expiração antes do POST. O
+	// contexto original fica para a limpeza da inscrição depois da resposta.
+	ctxDaTentativa := ctx
+	if mensagem.EntregaID != "" {
+		inicioDaConsulta := time.Now()
+		var expiraEm time.Time
+		err = s.pool.QueryRow(ctx, consultaDoDestinoDaFila,
+			mensagem.EntregaID, inscricaoID, mensagem.Tipo,
+			mensagem.InstanteDaTentativa.UTC(), mensagem.TreinoID).
+			Scan(&usuarioID, &destino.Endpoint, &destino.P256DH, &destino.Auth, &revisao, &expiraEm)
+		if err == nil {
+			validade := expiraEm.Sub(mensagem.InstanteDaTentativa)
+			if validade <= 0 {
+				return Resultado{Erro: ErrInscricaoInvalida}
+			}
+			ttl = validade
+			restante := validade - time.Since(inicioDaConsulta)
+			if restante <= 0 {
+				// A consulta consumiu toda a validade: a expiração é
+				// comprovadamente anterior à rede, então não é indeterminada.
+				return Resultado{Erro: ErrEnvioTemporario}
+			}
+			var cancelar context.CancelFunc
+			ctxDaTentativa, cancelar = context.WithTimeout(ctx, restante)
+			defer cancelar()
+		}
+	} else {
+		err = s.pool.QueryRow(ctx, consultaDoDestino, inscricaoID).
+			Scan(&usuarioID, &destino.Endpoint, &destino.P256DH, &destino.Auth, &revisao)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Resultado{Erro: ErrInscricaoInvalida}
 	}
@@ -97,7 +192,7 @@ WHERE s.id = $1::uuid
 		return Resultado{Erro: ErrEnvioTemporario}
 	}
 
-	resultado := s.transporte.Enviar(ctx, destino, mensagem, ttl)
+	resultado := s.transporte.Enviar(ctxDaTentativa, destino, mensagem, ttl)
 	if errors.Is(resultado.Erro, ErrInscricaoExpirada) {
 		_, _ = s.pool.Exec(ctx, `
 UPDATE push_subscriptions

@@ -140,6 +140,24 @@ func (t *TransporteVAPID) Enviar(ctx context.Context, destino Destino, mensagem 
 		return Resultado{Erro: ErrIndisponivel}
 	}
 
+	// A validação de DNS, a cifragem e a assinatura podem consumir o prazo da
+	// tentativa. Antes de montar o pedido, limita o TTL ao que resta e recusa o
+	// envio já expirado. Como nada foi entregue ainda, essa falha é
+	// comprovadamente anterior à rede e não vira resultado indeterminado; o
+	// mesmo contexto segue para o cliente HTTP e encerra um POST em andamento.
+	if err := ctx.Err(); err != nil {
+		return Resultado{Erro: ErrEnvioTemporario}
+	}
+	if prazo, ok := ctx.Deadline(); ok {
+		restante := time.Until(prazo)
+		if restante <= 0 {
+			return Resultado{Erro: ErrEnvioTemporario}
+		}
+		if restante < ttl {
+			ttl = restante
+		}
+	}
+
 	requisicao, err := http.NewRequestWithContext(ctx, http.MethodPost, destino.Endpoint, bytes.NewReader(corpo))
 	if err != nil {
 		return Resultado{Erro: ErrDestinoInvalido}
@@ -152,6 +170,12 @@ func (t *TransporteVAPID) Enviar(ctx context.Context, destino Destino, mensagem 
 	requisicao.Header.Set("Content-Encoding", "aes128gcm")
 	requisicao.Header.Set("Content-Type", "application/octet-stream")
 	requisicao.Header.Set("Authorization", autorizacao)
+
+	// Reconfere imediatamente antes de Do: montar o pedido também consome
+	// tempo, e um prazo que venceu nesse intervalo ainda é pré-envio.
+	if err := ctx.Err(); err != nil {
+		return Resultado{Erro: ErrEnvioTemporario}
+	}
 
 	resposta, err := t.cliente.Do(requisicao)
 	if err != nil {

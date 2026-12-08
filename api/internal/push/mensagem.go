@@ -1,6 +1,9 @@
 package push
 
-import "regexp"
+import (
+	"regexp"
+	"time"
+)
 
 // Tipos de payload aceitos pelo service worker. O contrato é fechado: um tipo
 // novo exige atualizar o sw.js e o publicador, e o transporte recusa o resto
@@ -14,9 +17,19 @@ const (
 
 // Mensagem é o payload entregue ao provedor. Só o tipo e o ID do treino saem:
 // justificativas, contatos e dados de cadastro nunca entram no push.
+//
+// EntregaID e InstanteDaTentativa são metadados internos da fila durável, não
+// serializados: quando presentes, o serviço exige o item sending e revalida na
+// mesma leitura que carrega o destino a inscrição, a conta, a ficha, o opt-in,
+// a resposta, o prazo ou o consentimento. O instante é o relógio da tentativa,
+// preservando o ciclo determinístico dos testes e mantendo o TTL fiel ao início
+// vigente do treino.
 type Mensagem struct {
 	Tipo     string `json:"type"`
 	TreinoID string `json:"training_id,omitempty"`
+
+	EntregaID           string    `json:"-"`
+	InstanteDaTentativa time.Time `json:"-"`
 }
 
 // Validar confere o tipo e a presença do treino. Os três lembretes exigem um

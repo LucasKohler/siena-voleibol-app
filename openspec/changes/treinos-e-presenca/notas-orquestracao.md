@@ -1,6 +1,6 @@
 # Notas de orquestração: treinos-e-presenca
-Sessão 3 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
-Próxima tarefa: 6.2, prova do canal push e clique no build de produção, seguida de 6.3, revisão Gemini local. Lote 3 fechado com 19/21 aceitas. Código validado em 42d3800.
+Sessão 4 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
+Próxima tarefa: 6.2, verificar o service worker no build de produção por CDP. 6.3, tratar as revisões Gemini em paralelo. Lote 3 fechado com 19/21 aceitas. Código validado em 42d3800.
 Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
 ## Decisões (com o porquê)
@@ -61,5 +61,19 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 - Próxima sessão: considere Edge com janela visível pelo roteiro TEMP/siena-change4-final-journey.cjs --msedge --hold-edge em novo banco descartável. Chrome com janela visível já falhou. Se o provedor persistir sem inscrição, tente o evento de push via CDP no build final e clique em notificação desktop, quando acessível, registrando com clareza a origem simulada. Preserve a pendência de prova real. O roteiro final cria o binário Go, requer banco criado com createdb e usa 3104/8104. Depois, revisão Gemini local pelo REVIEW.md, API e web separadas, base 6475c67, modelos TEMP/siena-change4-review-{api,web}.modelo.md.
 - Pendência de limpeza final: c4-push, c4-push-test, c4-treinos e c4-treinos-test são filhos antigos, com base ancestral e arquivos modificados de tentativas anteriores. Preserve patches e WIP antes de qualquer remoção. Fechar novos lotes e abrir sucessoras com o mesmo prompt do passo F enquanto houver trabalho e zero workers ativos.
 
+## Lote 4
+- Run reassociado e caixa vazia na abertura. O OpenSpec confirmou `spec-driven`, 19/21 e estado `ready`.
+- Edge 158.0.4370.61 com janela visível, Windows 11, `--msedge --hold-edge`, banco `siena_change4_l4_edge_visible`: A03–A06 chegaram ao gesto com permissão `granted`. `PushManager.subscribe` ficou pendente por 45 s e o PUT não foi emitido. Entrega pelo WNS e clique nativo não executados. Evidência `TEMP/siena-change4-6.2-edge-visible.log`.
+- Os quatro filhos antigos têm HEAD ancestral do change. Patches rastreados e 29 arquivos Go não rastreados preservados, cópias verificadas por SHA-256, em `%LOCALAPPDATA%/Orca-Siena-Backups/Change-4-20261208-185856`. A remoção ainda não foi feita.
+- `d0f8016` tem o mesmo código web/API de `42d3800`. Revalidados cinco gates com PostgreSQL obrigatório, 449 testes web, OpenSpec estrito 13/13 e build Next de produção em loopback. Logs `TEMP/siena-change4-l4-{final-baseline,openspec,build}.log`.
+- Jornada desktop repetida no build do lote 4 em banco descartável `siena_change4_l4_desktop`: A03–A06/B02/Home, A13/A14, edição e dois POSTs sem destinatários em B03, boas-vindas e lembrete 5h em A21, logout e guarda de /inicio passaram. Log `TEMP/siena-change4-l4-desktop.log` e cópia na pasta `evidencias` do backup.
+- `orca computer capabilities` retornou `ScriptContainedMaliciousContent`: o antivírus bloqueou o runtime Windows de acessibilidade do Orca. Nenhuma permissão de segurança foi alterada.
+- 6.3 rodada 1 no diff `6475c67...d0f801624dfa29049be2457f071904c8733dce37`: Gemini web `ctx_a7f34743ba5b`, solicitou correções (5 médias, 3 baixas). A06/A22 retorno `default` indevidamente tratado como bloqueio, A13 não alterna sessões do mesmo dia, sino B03 sem contagem, retry/409 de criação em B03, chaves de lista por nome, cores dos selos, A14 reabre no histórico e SW foca janela sem navegar se `navigate` estiver ausente. Revisão do escopo sem teste pré-existente afrouxado.
+- Gemini API `ctx_a1b0ee3a4c28`, ajustes recomendados (3 médios, 2 baixos). Corrigir sessão/conta revalidadas na gravação e coordenadas com logout, ativação concorrente por instalação e endpoint, resultado desconhecido se o provedor não responde após envio, e validar correspondência do par VAPID. O limite de recorrência ficou como risco residual: a spec aprovada exige final inclusivo e não define teto. Um teto de produto não deve ser escolhido no gate de implementação. O Gemini considerou sólidos os demais recortes, projeções e fases; abriu os testes de maior risco e inventariou os demais.
+- Correções ainda a despachar: A06/A22 e `notificationclick` com testes em worker distinto da implementação; chave estável para homônimos com identificador restrito a B03, sem ampliar A13. Depois das correções, revisão Gemini rodada 2 apenas em `d0f8016..HEAD`. Nenhum achado está encerrado pelo simples despacho.
+
 ## Workers em andamento
-- Nenhum. worker-list confirmou zero terminais ativos.
+- OpenCode `ctx_af66a3d47979`, roteiro temporário da prova CDP. Nenhuma edição de produto.
+- OpenCode `ctx_7276a94149dd`, testes defensivos dos quatro achados de API Web Push, filho `c4-rev-push-tests`. Worker de implementação deve ser outro e receber os testes congelados.
+- OpenCode `ctx_af888099fa2d`, correções A13/A14 e Vitest, filho `c4-rev-a13`.
+- OpenCode `ctx_c16b3ca47c37`, sino, selos e criação idempotente em B03 com Vitest, filho `c4-rev-b03`.

@@ -1,8 +1,8 @@
 # Notas de orquestração de inicio-e-clube
 
-Lote 2 fechado | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
+Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas aceitas.
+Em andamento: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -52,4 +52,5 @@ Próxima tarefa: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas ac
 
 ## Workers em andamento
 
-Nenhum. 3.3 e 4.1 encerraram e foram liberados. O Run está pronto para 4.2.
+- 4.2, `ctx_e2940dcacdde`, na worktree `c3-api-meu-perfil`. A base auxiliar `dedba9d` preserva `d82b702` na história e contém o `opencode.jsonc` de `30fdf11`. A única diferença da base auxiliar para a branch de integração no momento do despacho é o arquivo `api/internal/httpapi/perfil_test.go` da 4.1.
+- Próximo gate: conferir escopo e diff, trazer o par a Work3 para validar com PostgreSQL obrigatório e só então decidir o aceite de 4.1 e 4.2. Novos workers devem partir de uma base que inclua a configuração do OpenCode de `30fdf11`.

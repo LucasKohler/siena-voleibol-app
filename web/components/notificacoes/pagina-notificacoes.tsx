@@ -76,7 +76,11 @@ export function PaginaNotificacoes({
   const [marcandoId, setMarcandoId] = useState<string | null>(null);
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroDeMais, setErroDeMais] = useState<string | null>(null);
+  const [carregandoPrimeiraPagina, setCarregandoPrimeiraPagina] =
+    useState(false);
   const geracaoDaConsulta = useRef(0);
+  const pedidoDaPrimeiraPagina = useRef(0);
+  const primeiraPaginaEmAndamento = useRef(false);
   const mutacaoEmAndamento = useRef(false);
   const paginacaoEmAndamento = useRef<PedidoDePagina | null>(null);
   const proximoTokenDePaginacao = useRef(0);
@@ -93,10 +97,32 @@ export function PaginaNotificacoes({
     setCarregandoMais(false);
   }, []);
 
+  // Marca a primeira página como em voo já no evento que agenda a releitura,
+  // antes de o efeito da consulta rodar. Sem isso, um clique entre a mudança
+  // de aba e o início da consulta usaria o cursor da lista anterior.
+  const agendarLeituraDaPrimeiraPagina = useCallback(() => {
+    pedidoDaPrimeiraPagina.current += 1;
+    primeiraPaginaEmAndamento.current = true;
+    setCarregandoPrimeiraPagina(true);
+    setTentativa((valor) => valor + 1);
+  }, []);
+
+  // Uma mutação bem-sucedida avança a geração e descarta a releitura em voo.
+  // A paginação da lista visível volta a valer sem esperar por uma resposta
+  // que já não será aplicada.
+  const liberarPrimeiraPagina = useCallback(() => {
+    pedidoDaPrimeiraPagina.current += 1;
+    primeiraPaginaEmAndamento.current = false;
+    setCarregandoPrimeiraPagina(false);
+  }, []);
+
   useEffect(() => {
     let ativo = true;
     const geracao = geracaoDaConsulta.current + 1;
     geracaoDaConsulta.current = geracao;
+    const pedido = pedidoDaPrimeiraPagina.current + 1;
+    pedidoDaPrimeiraPagina.current = pedido;
+    primeiraPaginaEmAndamento.current = true;
 
     async function carregar() {
       try {
@@ -144,6 +170,14 @@ export function PaginaNotificacoes({
         if (ativo && geracao === geracaoDaConsulta.current) {
           setTela('erro');
         }
+      } finally {
+        // Só a leitura corrente libera a trava; uma releitura mais nova
+        // mantém a primeira página bloqueada até responder. Falha ou sucesso
+        // desta leitura devolvem a paginação ao estado atual.
+        if (ativo && pedidoDaPrimeiraPagina.current === pedido) {
+          primeiraPaginaEmAndamento.current = false;
+          setCarregandoPrimeiraPagina(false);
+        }
       }
     }
 
@@ -164,7 +198,7 @@ export function PaginaNotificacoes({
     function aoMudarVisibilidade() {
       if (document.visibilityState === 'visible') {
         invalidarPaginacao();
-        setTentativa((valor) => valor + 1);
+        agendarLeituraDaPrimeiraPagina();
       }
     }
 
@@ -172,7 +206,7 @@ export function PaginaNotificacoes({
     return () => {
       document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
-  }, [invalidarPaginacao]);
+  }, [invalidarPaginacao, agendarLeituraDaPrimeiraPagina]);
 
   const grupos = useMemo(
     () => agruparAvisos(pagina?.avisos ?? []),
@@ -189,7 +223,7 @@ export function PaginaNotificacoes({
     invalidarPaginacao();
     setTela('carregando');
     setErroDeMais(null);
-    setTentativa((valor) => valor + 1);
+    agendarLeituraDaPrimeiraPagina();
   }
 
   // Uma falha ou um conflito de visibilidade na marcação não deixa a tela com
@@ -197,7 +231,7 @@ export function PaginaNotificacoes({
   // autoridade. A resposta 401/403 segue o mesmo tratamento da leitura.
   function recarregarDepoisDeFalha() {
     invalidarPaginacao();
-    setTentativa((valor) => valor + 1);
+    agendarLeituraDaPrimeiraPagina();
   }
 
   function tratarSessaoRecusada(status: number): boolean {
@@ -297,6 +331,7 @@ export function PaginaNotificacoes({
       // Uma consulta iniciada antes desta mutação não pode repintar a lista
       // com o estado anterior à leitura.
       geracaoDaConsulta.current += 1;
+      liberarPrimeiraPagina();
       aplicarLeituraIndividual(id, contagem);
       avisarAtualizacaoDeNotificacoes();
       return true;
@@ -346,6 +381,7 @@ export function PaginaNotificacoes({
       // A lista é atualizada só até a fronteira enviada. Qualquer resposta de
       // consulta anterior a esta mutação é descartada pela geração.
       geracaoDaConsulta.current += 1;
+      liberarPrimeiraPagina();
       aplicarLeituraEmLote(limite, contagem);
       avisarAtualizacaoDeNotificacoes();
     } catch {
@@ -361,6 +397,7 @@ export function PaginaNotificacoes({
     if (
       cursor === null ||
       cursor === undefined ||
+      primeiraPaginaEmAndamento.current ||
       paginacaoEmAndamento.current !== null ||
       mutacaoEmAndamento.current
     ) {
@@ -631,7 +668,7 @@ export function PaginaNotificacoes({
                   variante="secundario"
                   type="button"
                   onClick={() => void carregarMais()}
-                  carregando={carregandoMais}
+                  carregando={carregandoMais || carregandoPrimeiraPagina}
                   className="w-full rounded"
                 >
                   Carregar mais avisos

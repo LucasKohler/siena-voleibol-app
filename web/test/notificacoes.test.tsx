@@ -1225,6 +1225,324 @@ describe('A21 · central de notificações', () => {
     expect(screen.getByText('2 avisos não lidos.')).toBeInTheDocument();
   });
 
+  it('bloqueia carregar mais durante a releitura e não alerta sem cursor novo', async () => {
+    const pedidos: Array<{
+      cursor: string | null;
+      responder: (resposta: Response) => void;
+    }> = [];
+    let primeiras = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname !== '/api/notificacoes' || metodo !== 'GET') {
+          throw new Error(
+            `chamada inesperada na releitura: ${metodo} ${url.pathname}`,
+          );
+        }
+
+        const cursor = url.searchParams.get('cursor');
+        if (cursor === null) {
+          primeiras += 1;
+          if (primeiras === 1) {
+            return Promise.resolve(
+              new Response(
+                JSON.stringify(
+                  paginaDaApi(
+                    [aviso({ id: 'a', title: 'Aviso inicial' })],
+                    1,
+                    'c1',
+                  ),
+                ),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json' },
+                },
+              ),
+            );
+          }
+        }
+
+        return new Promise<Response>((responder) => {
+          pedidos.push({ cursor, responder });
+        });
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await screen.findByText('Aviso inicial');
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+    expect(pedidos[0].cursor).toBeNull();
+
+    // A lista antiga continua visível, mas paginar enquanto a primeira página
+    // está em voo poderia enviar o cursor c1 junto da geração nova.
+    expect(screen.getByText('Aviso inicial')).toBeInTheDocument();
+    const botao = screen.getByRole('button', {
+      name: /carregar mais avisos/i,
+    });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('aria-busy', 'true');
+    await userEvent.setup().click(botao);
+    expect(pedidos).toHaveLength(1);
+
+    await act(async () => {
+      pedidos[0].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [aviso({ id: 'novo', title: 'Aviso recarregado' })],
+              1,
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+
+    expect(await screen.findByText('Aviso recarregado')).toBeInTheDocument();
+    expect(screen.queryByText('Aviso inicial')).toBeNull();
+    // Sem cursor na primeira página nova não há página seguinte nem erro de
+    // paginação pendente da lista anterior.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /carregar mais avisos/i }),
+    ).toBeNull();
+    expect(pedidos).toHaveLength(1);
+  });
+
+  it('usa só o cursor da primeira página nova depois da releitura', async () => {
+    const pedidos: Array<{
+      cursor: string | null;
+      responder: (resposta: Response) => void;
+    }> = [];
+    let primeiras = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname !== '/api/notificacoes' || metodo !== 'GET') {
+          throw new Error(
+            `chamada inesperada na releitura: ${metodo} ${url.pathname}`,
+          );
+        }
+
+        const cursor = url.searchParams.get('cursor');
+        if (cursor === null) {
+          primeiras += 1;
+          if (primeiras === 1) {
+            return Promise.resolve(
+              new Response(
+                JSON.stringify(
+                  paginaDaApi(
+                    [aviso({ id: 'a', title: 'Aviso inicial' })],
+                    1,
+                    'c1',
+                  ),
+                ),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json' },
+                },
+              ),
+            );
+          }
+        }
+
+        return new Promise<Response>((responder) => {
+          pedidos.push({ cursor, responder });
+        });
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await screen.findByText('Aviso inicial');
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+    expect(pedidos[0].cursor).toBeNull();
+
+    const durante = screen.getByRole('button', {
+      name: /carregar mais avisos/i,
+    });
+    await userEvent.setup().click(durante);
+    expect(pedidos).toHaveLength(1);
+
+    await act(async () => {
+      pedidos[0].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [aviso({ id: 'novo', title: 'Aviso recarregado' })],
+              1,
+              'c2',
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+    expect(await screen.findByText('Aviso recarregado')).toBeInTheDocument();
+
+    const botao = screen.getByRole('button', {
+      name: /carregar mais avisos/i,
+    });
+    await waitFor(() => expect(botao).not.toBeDisabled());
+    expect(botao).not.toHaveAttribute('aria-busy');
+
+    await userEvent.setup().click(botao);
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    // O cursor c1 pertencia à lista substituída e não pode ser reaproveitado.
+    expect(pedidos[1].cursor).toBe('c2');
+    expect(pedidos.some((pedido) => pedido.cursor === 'c1')).toBe(false);
+
+    await act(async () => {
+      pedidos[1].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi([aviso({ id: 'b', title: 'Segundo aviso' })], 1),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+
+    expect(await screen.findByText('Segundo aviso')).toBeInTheDocument();
+    expect(screen.getByText('Aviso recarregado')).toBeInTheDocument();
+  });
+
+  it('retoma carregar mais depois de uma releitura que falha', async () => {
+    const pedidos: Array<{
+      cursor: string | null;
+      responder: (resposta: Response) => void;
+    }> = [];
+    let primeiras = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlDaChamada({ url: String(entrada), init });
+        const metodo = (init?.method ?? 'GET').toUpperCase();
+
+        if (url.pathname !== '/api/notificacoes' || metodo !== 'GET') {
+          throw new Error(
+            `chamada inesperada na releitura: ${metodo} ${url.pathname}`,
+          );
+        }
+
+        const cursor = url.searchParams.get('cursor');
+        if (cursor === null) {
+          primeiras += 1;
+          if (primeiras === 1) {
+            return Promise.resolve(
+              new Response(
+                JSON.stringify(
+                  paginaDaApi(
+                    [aviso({ id: 'a', title: 'Aviso inicial' })],
+                    1,
+                    'c1',
+                  ),
+                ),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json' },
+                },
+              ),
+            );
+          }
+        }
+
+        return new Promise<Response>((responder) => {
+          pedidos.push({ cursor, responder });
+        });
+      }),
+    );
+
+    render(<PaginaNotificacoes contexto="atleta" />);
+    await screen.findByText('Aviso inicial');
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pedidos).toHaveLength(1));
+
+    await act(async () => {
+      pedidos[0].responder(new Response(null, { status: 500 }));
+    });
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar as notificações',
+      }),
+    ).toBeInTheDocument();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /tentar novamente/i }));
+    await waitFor(() => expect(pedidos).toHaveLength(2));
+    expect(pedidos[1].cursor).toBeNull();
+
+    await act(async () => {
+      pedidos[1].responder(
+        new Response(
+          JSON.stringify(
+            paginaDaApi(
+              [aviso({ id: 'novo', title: 'Aviso recarregado' })],
+              1,
+              'c2',
+            ),
+          ),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      );
+    });
+    expect(await screen.findByText('Aviso recarregado')).toBeInTheDocument();
+
+    // A falha da releitura não pode deixar a paginação travada para sempre.
+    const botao = screen.getByRole('button', {
+      name: /carregar mais avisos/i,
+    });
+    await waitFor(() => expect(botao).not.toBeDisabled());
+    await userEvent.setup().click(botao);
+    await waitFor(() => expect(pedidos).toHaveLength(3));
+    expect(pedidos[2].cursor).toBe('c2');
+  });
+
   it('devolve o foco ao aviso sem destino depois da leitura individual', async () => {
     cenario.resposta = paginaDaApi(
       [aviso({ id: 'b', title: 'Aviso sem destino' })],

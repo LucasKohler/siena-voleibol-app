@@ -4,7 +4,9 @@ import type { SessaoDeTreino } from '../components/admin/treinos/treino-admin-ap
 // Fixtures e mock de fetch compartilhados pelos testes de B03. As sessões são
 // criadas alguns dias à frente do relógio do teste para a seleção padrão ser
 // determinística sem fixar uma data que envelheceria no calendário. O mock
-// cobre leitura, criação, edição e o POST manual de lembrete.
+// cobre leitura, criação, edição e o POST manual de lembrete. Cada item das
+// listas administrativas leva o id opaco e estável da ficha, que separa
+// homônimos e é usado como chave de reconciliação na interface.
 
 export type Chamada = { url: string; init?: RequestInit };
 
@@ -132,17 +134,28 @@ export function detalheDoTreinoA(): unknown {
     resposta_aberta: true,
     totais: { going: 2, absent: 1, pending: 1, total: 4 },
     confirmados: [
-      { nome: 'Bruno Reis', posicao: 'Ponteiro' },
-      { nome: 'Tiago Machado', posicao: 'Central' },
+      {
+        id: '00000000-0000-4000-8000-000000000101',
+        nome: 'Bruno Reis',
+        posicao: 'Ponteiro',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000102',
+        nome: 'Tiago Machado',
+        posicao: 'Central',
+      },
     ],
     ausentes: [
       {
+        id: '00000000-0000-4000-8000-000000000103',
         nome: 'Pedro Henrique',
         motivo: 'estudos',
         observacao: 'Prova final da faculdade, saio às 20h30.',
       },
     ],
-    pendentes: [{ nome: 'Rafael Moura' }],
+    pendentes: [
+      { id: '00000000-0000-4000-8000-000000000104', nome: 'Rafael Moura' },
+    ],
   };
 }
 
@@ -150,14 +163,22 @@ export function detalheDoTreinoAAtualizado(): unknown {
   return {
     ...(detalheDoTreinoA() as Record<string, unknown>),
     totais: { going: 1, absent: 2, pending: 1, total: 4 },
-    confirmados: [{ nome: 'Bruno Reis', posicao: 'Ponteiro' }],
+    confirmados: [
+      {
+        id: '00000000-0000-4000-8000-000000000101',
+        nome: 'Bruno Reis',
+        posicao: 'Ponteiro',
+      },
+    ],
     ausentes: [
       {
+        id: '00000000-0000-4000-8000-000000000103',
         nome: 'Pedro Henrique',
         motivo: 'estudos',
         observacao: 'Prova final da faculdade, saio às 20h30.',
       },
       {
+        id: '00000000-0000-4000-8000-000000000105',
         nome: 'Lucas Ferreira',
         motivo: 'trabalho',
         observacao: 'Plantão até 21h.',
@@ -207,9 +228,17 @@ export function detalheDoTreinoB(): unknown {
     prazo_resposta: prazoDe(TREINO_B.inicio),
     resposta_aberta: true,
     totais: { going: 2, absent: 0, pending: 1, total: 3 },
-    confirmados: [{ nome: 'Lucas Gomes', posicao: 'Levantador' }],
+    confirmados: [
+      {
+        id: '00000000-0000-4000-8000-000000000106',
+        nome: 'Lucas Gomes',
+        posicao: 'Levantador',
+      },
+    ],
     ausentes: [],
-    pendentes: [{ nome: 'Vinícius Cunha' }],
+    pendentes: [
+      { id: '00000000-0000-4000-8000-000000000107', nome: 'Vinícius Cunha' },
+    ],
   };
 }
 

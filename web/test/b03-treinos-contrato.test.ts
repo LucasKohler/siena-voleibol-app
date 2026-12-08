@@ -125,25 +125,104 @@ describe('contrato de treinos do admin', () => {
       prazo_resposta: '2026-12-10T19:30:00Z',
       resposta_aberta: true,
       totais: { going: 2, absent: 1, pending: 1, total: 4 },
-      confirmados: [{ nome: 'Bruno Reis', posicao: 'Ponteiro' }],
+      confirmados: [
+        {
+          id: '00000000-0000-4000-8000-000000000201',
+          nome: 'Bruno Reis',
+          posicao: 'Ponteiro',
+        },
+      ],
       ausentes: [
         {
+          id: '00000000-0000-4000-8000-000000000202',
           nome: 'Pedro Henrique',
           motivo: 'estudos',
           observacao: 'Prova final da faculdade.',
         },
       ],
-      pendentes: [{ nome: 'Rafael Moura' }],
+      pendentes: [
+        {
+          id: '00000000-0000-4000-8000-000000000203',
+          nome: 'Rafael Moura',
+        },
+      ],
     });
 
     expect(detalhe.sessao.id).toBe('treino-1');
     expect(detalhe.totais.total).toBe(4);
+    expect(detalhe.confirmados[0]).toMatchObject({
+      id: '00000000-0000-4000-8000-000000000201',
+    });
     expect(detalhe.ausentes[0]).toEqual({
+      id: '00000000-0000-4000-8000-000000000202',
       nome: 'Pedro Henrique',
       motivo: 'estudos',
       observacao: 'Prova final da faculdade.',
     });
-    expect(detalhe.pendentes[0]?.nome).toBe('Rafael Moura');
+    expect(detalhe.pendentes[0]).toEqual({
+      id: '00000000-0000-4000-8000-000000000203',
+      nome: 'Rafael Moura',
+    });
+  });
+
+  it('exige o identificador estável da ficha nas três listas do admin', () => {
+    const base = {
+      sessao: sessao(),
+      prazo_resposta: '2026-12-10T19:30:00Z',
+      resposta_aberta: true,
+      totais: { going: 1, absent: 1, pending: 1, total: 3 },
+    };
+
+    expect(() =>
+      lerDetalheDoTreino({
+        ...base,
+        confirmados: [{ nome: 'Alex Homônimo', posicao: 'Ponteiro' }],
+        ausentes: [
+          {
+            id: '00000000-0000-4000-8000-000000000302',
+            nome: 'Alex Homônimo',
+            motivo: 'trabalho',
+            observacao: 'Plantão até 21h.',
+          },
+        ],
+        pendentes: [
+          { id: '00000000-0000-4000-8000-000000000303', nome: 'Alex Homônimo' },
+        ],
+      }),
+    ).toThrow(ContratoInvalido);
+
+    expect(() =>
+      lerDetalheDoTreino({
+        ...base,
+        confirmados: [
+          { id: '00000000-0000-4000-8000-000000000301', nome: 'Alex Homônimo' },
+        ],
+        ausentes: [
+          { nome: 'Alex Homônimo', motivo: 'trabalho', observacao: 'Plantão.' },
+        ],
+        pendentes: [
+          { id: '00000000-0000-4000-8000-000000000303', nome: 'Alex Homônimo' },
+        ],
+      }),
+    ).toThrow(ContratoInvalido);
+
+    expect(() =>
+      lerDetalheDoTreino({
+        ...base,
+        confirmados: [
+          { id: '00000000-0000-4000-8000-000000000301', nome: 'Alex Homônimo' },
+        ],
+        ausentes: [
+          {
+            id: '00000000-0000-4000-8000-000000000302',
+            nome: 'Alex Homônimo',
+            motivo: 'trabalho',
+            observacao: 'Plantão até 21h.',
+          },
+        ],
+        pendentes: [{ nome: 'Alex Homônimo' }],
+      }),
+    ).toThrow(ContratoInvalido);
   });
 
   it('recusa detalhe com denominador inconsistente e lista fora do contrato', () => {

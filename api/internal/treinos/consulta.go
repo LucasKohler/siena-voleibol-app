@@ -350,7 +350,7 @@ func montarDetalheDoAdmin(sessao Sessao, presencas []linhaDePresenca, agora time
 		PrazoResposta:  prazo,
 		RespostaAberta: agora.Before(prazo),
 		Totais:         Totais{Total: len(presencas)},
-		Confirmados:    make([]Confirmado, 0),
+		Confirmados:    make([]ConfirmadoDoAdmin, 0),
 		Ausentes:       make([]Ausente, 0),
 		Pendentes:      make([]Pendente, 0),
 	}
@@ -359,13 +359,18 @@ func montarDetalheDoAdmin(sessao Sessao, presencas []linhaDePresenca, agora time
 		switch presenca.Estado {
 		case "going":
 			detalhe.Totais.Going++
-			detalhe.Confirmados = append(detalhe.Confirmados, Confirmado{
+			detalhe.Confirmados = append(detalhe.Confirmados, ConfirmadoDoAdmin{
+				ID:      presenca.AtletaID,
 				Nome:    presenca.Nome,
 				Posicao: presenca.Posicao,
 			})
 		case "absent":
 			detalhe.Totais.Absent++
-			ausente := Ausente{Nome: presenca.Nome, Motivo: motivoDaAPI(presenca.Motivo)}
+			ausente := Ausente{
+				ID:     presenca.AtletaID,
+				Nome:   presenca.Nome,
+				Motivo: motivoDaAPI(presenca.Motivo),
+			}
 			if presenca.Observacao.Valid {
 				valor := presenca.Observacao.String
 				ausente.Observacao = &valor
@@ -373,7 +378,10 @@ func montarDetalheDoAdmin(sessao Sessao, presencas []linhaDePresenca, agora time
 			detalhe.Ausentes = append(detalhe.Ausentes, ausente)
 		default:
 			detalhe.Totais.Pending++
-			detalhe.Pendentes = append(detalhe.Pendentes, Pendente{Nome: presenca.Nome})
+			detalhe.Pendentes = append(detalhe.Pendentes, Pendente{
+				ID:   presenca.AtletaID,
+				Nome: presenca.Nome,
+			})
 		}
 	}
 

@@ -35,17 +35,20 @@ export type TotaisDoTreino = {
 };
 
 export type ConfirmadoNoTreino = {
+  id: string;
   nome: string;
   posicao: string | null;
 };
 
 export type AusenteDoTreino = {
+  id: string;
   nome: string;
   motivo: MotivoDaAusencia | null;
   observacao: string | null;
 };
 
 export type PendenteDoTreino = {
+  id: string;
   nome: string;
 };
 
@@ -90,6 +93,18 @@ function texto(valor: unknown): string | null {
 
 function textoOpcional(valor: unknown): string | null {
   return typeof valor === 'string' && valor.trim() !== '' ? valor : null;
+}
+
+// Identificador opaco e estável da ficha. O contrato do projeto usa UUID em
+// toda identificação exposta; qualquer outra forma é resposta inválida, porque
+// a tela reconcilia os itens pelo id, nunca pelo nome.
+const FORMATO_DA_FICHA =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function identificadorDaFicha(valor: unknown): string | null {
+  return typeof valor === 'string' && FORMATO_DA_FICHA.test(valor)
+    ? valor
+    : null;
 }
 
 function instanteRfc3339(valor: unknown): string | null {
@@ -198,12 +213,14 @@ function lerConfirmado(valor: unknown): ConfirmadoNoTreino {
     throw new ContratoInvalido();
   }
 
+  const id = identificadorDaFicha(valor.id);
   const nome = texto(valor.nome) ?? texto(valor.name);
-  if (nome === null) {
+  if (id === null || nome === null) {
     throw new ContratoInvalido();
   }
 
   return {
+    id,
     nome,
     posicao: texto(valor.posicao) ?? texto(valor.position),
   };
@@ -214,12 +231,14 @@ function lerAusente(valor: unknown): AusenteDoTreino {
     throw new ContratoInvalido();
   }
 
+  const id = identificadorDaFicha(valor.id);
   const nome = texto(valor.nome) ?? texto(valor.name);
-  if (nome === null) {
+  if (id === null || nome === null) {
     throw new ContratoInvalido();
   }
 
   return {
+    id,
     nome,
     motivo:
       motivoValido(valor.motivo) ??
@@ -235,12 +254,13 @@ function lerPendente(valor: unknown): PendenteDoTreino {
     throw new ContratoInvalido();
   }
 
+  const id = identificadorDaFicha(valor.id);
   const nome = texto(valor.nome) ?? texto(valor.name);
-  if (nome === null) {
+  if (id === null || nome === null) {
     throw new ContratoInvalido();
   }
 
-  return { nome };
+  return { id, nome };
 }
 
 function lerLista<T>(valor: unknown, leitor: (item: unknown) => T): T[] {

@@ -115,7 +115,7 @@ function ListaDeConfirmados({ confirmados }: { confirmados: ConfirmadoNoTreino[]
     <ul aria-label="Confirmados" className="divide-y divide-outline">
       {confirmados.map((confirmado) => (
         <Atleta
-          key={confirmado.nome}
+          key={confirmado.id}
           nome={confirmado.nome}
           selo={seloDoConfirmado(confirmado)}
           descricao={descricaoDoConfirmado()}
@@ -138,7 +138,7 @@ function ListaDeAusentes({ ausentes }: { ausentes: AusenteDoTreino[] }) {
     <ul aria-label="Ausentes" className="divide-y divide-outline">
       {ausentes.map((ausente) => (
         <Atleta
-          key={ausente.nome}
+          key={ausente.id}
           nome={ausente.nome}
           selo={rotuloDoMotivo(ausente.motivo)}
           descricao={descricaoDoAusente(ausente)}
@@ -161,7 +161,7 @@ function ListaDePendentes({ pendentes }: { pendentes: PendenteDoTreino[] }) {
     <ul aria-label="Sem resposta" className="divide-y divide-outline">
       {pendentes.map((pendente) => (
         <Atleta
-          key={pendente.nome}
+          key={pendente.id}
           nome={pendente.nome}
           selo={seloDoPendente()}
           descricao={null}

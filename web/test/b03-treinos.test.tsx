@@ -7,6 +7,7 @@ import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
 import {
   consultasDaLista,
   criarCenario,
+  detalheDoTreinoA,
   detalheDoTreinoAAtualizado,
   idsConsultadosNoDetalhe,
   instalarFetch,
@@ -61,6 +62,58 @@ function categoriaDaListaConsultada(categoria: string) {
   return consultasDaLista(cenario).some(
     (chamada) => urlDaChamada(chamada).searchParams.get('categoria') === categoria,
   );
+}
+
+// Achado B03 de 6.3: seis fichas compartilham o mesmo nome e ocupam as três
+// listas administrativas. Só o identificador opaco e estável da ficha separa os
+// itens; o nome não pode ser a chave. Na atualização, as ausências trocam de
+// ordem e a ficha A recebe outra justificativa, sem contaminar a ficha B.
+const FICHA_HOMONIMA_A = '00000000-0000-4000-8000-000000000401';
+const FICHA_HOMONIMA_B = '00000000-0000-4000-8000-000000000402';
+const FICHA_HOMONIMA_C = '00000000-0000-4000-8000-000000000403';
+const FICHA_HOMONIMA_D = '00000000-0000-4000-8000-000000000404';
+const FICHA_HOMONIMA_E = '00000000-0000-4000-8000-000000000405';
+const FICHA_HOMONIMA_F = '00000000-0000-4000-8000-000000000406';
+
+function detalheComHomonimos(atualizado: boolean): unknown {
+  const ausentes = [
+    {
+      id: FICHA_HOMONIMA_A,
+      nome: 'Alex Homônimo',
+      motivo: 'trabalho',
+      observacao: atualizado
+        ? 'Justificativa um atualizada.'
+        : 'Justificativa um.',
+    },
+    {
+      id: FICHA_HOMONIMA_B,
+      nome: 'Alex Homônimo',
+      motivo: 'estudos',
+      observacao: 'Justificativa dois.',
+    },
+  ];
+
+  return {
+    ...(detalheDoTreinoA() as Record<string, unknown>),
+    totais: { going: 2, absent: 2, pending: 2, total: 6 },
+    confirmados: [
+      {
+        id: FICHA_HOMONIMA_C,
+        nome: 'Alex Homônimo',
+        posicao: 'Ponteiro',
+      },
+      {
+        id: FICHA_HOMONIMA_D,
+        nome: 'Alex Homônimo',
+        posicao: 'Central',
+      },
+    ],
+    ausentes: atualizado ? [ausentes[1], ausentes[0]] : ausentes,
+    pendentes: [
+      { id: FICHA_HOMONIMA_E, nome: 'Alex Homônimo' },
+      { id: FICHA_HOMONIMA_F, nome: 'Alex Homônimo' },
+    ],
+  };
 }
 
 describe('B03 · treinos da administração', () => {
@@ -271,6 +324,68 @@ describe('B03 · treinos da administração', () => {
       'bg-surface-container-low',
       'text-on-surface-variant',
     );
+  });
+
+  it('separa fichas homônimas e reconcilia as justificativas pelo identificador', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    cenario.detalhes[TREINO_A.id] = detalheComHomonimos(false);
+    renderizar();
+
+    await screen.findByText('2 vão · 2 não vão · 2 sem resposta');
+    const listaAusentes = screen.getByRole('list', { name: 'Ausentes' });
+    expect(within(listaAusentes).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(listaAusentes).getAllByText('Alex Homônimo')).toHaveLength(2);
+
+    const noDaFichaUm = screen
+      .getByText('“Justificativa um.”')
+      .closest('li');
+    const noDaFichaDois = screen
+      .getByText('“Justificativa dois.”')
+      .closest('li');
+    expect(noDaFichaUm).not.toBeNull();
+    expect(noDaFichaDois).not.toBeNull();
+    expect(noDaFichaUm).not.toBe(noDaFichaDois);
+
+    // A revalidação por foco devolve as ausências na ordem inversa e só muda a
+    // justificativa da ficha A. Com a chave pelo identificador, cada nó do DOM
+    // acompanha a própria ficha; pelo nome, React reutilizaria os nós por
+    // posição e misturaria as justificativas dos homônimos.
+    cenario.detalhes[TREINO_A.id] = detalheComHomonimos(true);
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await screen.findByText('“Justificativa um atualizada.”');
+
+    const listaAtualizada = screen.getByRole('list', { name: 'Ausentes' });
+    const itensAtualizados = within(listaAtualizada).getAllByRole('listitem');
+    expect(itensAtualizados).toHaveLength(2);
+    expect(itensAtualizados[0]).toBe(noDaFichaDois);
+    expect(itensAtualizados[1]).toBe(noDaFichaUm);
+    expect(noDaFichaUm?.textContent).toContain(
+      '“Justificativa um atualizada.”',
+    );
+    expect(noDaFichaDois?.textContent).toContain('“Justificativa dois.”');
+
+    // As outras duas listas também têm homônimos: somente o identificador
+    // mantém as duas fichas separadas em cada aba.
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole('button', { name: 'Vão (2)' }),
+    );
+    const listaConfirmados = screen.getByRole('list', { name: 'Confirmados' });
+    expect(within(listaConfirmados).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(listaConfirmados).getAllByText('Alex Homônimo')).toHaveLength(
+      2,
+    );
+    expect(within(listaConfirmados).getByText('Ponteiro')).toBeInTheDocument();
+    expect(within(listaConfirmados).getByText('Central')).toBeInTheDocument();
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Sem resp. (2)' }),
+    );
+    const listaPendentes = screen.getByRole('list', { name: 'Sem resposta' });
+    expect(within(listaPendentes).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(listaPendentes).getAllByText('Alex Homônimo')).toHaveLength(2);
   });
 
   it('mostra o estado vazio da categoria sem inventar treino', async () => {

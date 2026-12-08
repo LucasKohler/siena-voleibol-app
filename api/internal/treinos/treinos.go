@@ -100,21 +100,35 @@ type RespostaDoAtleta struct {
 	Observacao *string `json:"observacao"`
 }
 
-// Confirmado é a projeção nominal de A13.
+// Confirmado é a projeção nominal de A13: somente nome e posição, sem o
+// identificador interno da ficha.
 type Confirmado struct {
 	Nome    string `json:"nome"`
 	Posicao string `json:"posicao"`
 }
 
-// Ausente é a projeção restrita à visão administrativa de B03.
+// ConfirmadoDoAdmin é a projeção administrativa de B03. O id é o vínculo
+// opaco e estável da ficha, que separa homônimos; o restante preserva o
+// contrato nominal de A13.
+type ConfirmadoDoAdmin struct {
+	ID      string `json:"id"`
+	Nome    string `json:"nome"`
+	Posicao string `json:"posicao"`
+}
+
+// Ausente é a projeção restrita à visão administrativa de B03. O id é o
+// vínculo opaco e estável da ficha; motivo e observação só existem aqui.
 type Ausente struct {
+	ID         string  `json:"id"`
 	Nome       string  `json:"nome"`
 	Motivo     *string `json:"motivo"`
 	Observacao *string `json:"observacao"`
 }
 
-// Pendente é a projeção nominal da visão administrativa de B03.
+// Pendente é a projeção nominal da visão administrativa de B03, com o vínculo
+// opaco e estável da ficha.
 type Pendente struct {
+	ID   string `json:"id"`
 	Nome string `json:"nome"`
 }
 
@@ -133,13 +147,13 @@ type DetalheDoAtleta struct {
 // DetalheDoAdmin é o corpo de GET /api/admin/treinos/{id}: a sessão, o prazo e
 // as três listas nominais do acompanhamento de B03.
 type DetalheDoAdmin struct {
-	Sessao         Sessao       `json:"sessao"`
-	PrazoResposta  time.Time    `json:"prazo_resposta"`
-	RespostaAberta bool         `json:"resposta_aberta"`
-	Totais         Totais       `json:"totais"`
-	Confirmados    []Confirmado `json:"confirmados"`
-	Ausentes       []Ausente    `json:"ausentes"`
-	Pendentes      []Pendente   `json:"pendentes"`
+	Sessao         Sessao              `json:"sessao"`
+	PrazoResposta  time.Time           `json:"prazo_resposta"`
+	RespostaAberta bool                `json:"resposta_aberta"`
+	Totais         Totais              `json:"totais"`
+	Confirmados    []ConfirmadoDoAdmin `json:"confirmados"`
+	Ausentes       []Ausente           `json:"ausentes"`
+	Pendentes      []Pendente          `json:"pendentes"`
 }
 
 // Escrita é o corpo civil compartilhado pelas escritas de B03. Data e horários

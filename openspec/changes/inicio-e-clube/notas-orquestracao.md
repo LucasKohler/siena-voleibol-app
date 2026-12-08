@@ -2,7 +2,13 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 22 de 22 tarefas. A validação e as duas rodadas do Gemini foram concluídas. Os 12 achados iniciais foram corrigidos. Dois achados baixos da segunda rodada ficam para decisão do Lucas no PR. A change permanece aberta.
+O OpenSpec registra 22 de 22 tarefas do plano original. A validação e as duas rodadas do Gemini foram concluídas. Os 12 achados iniciais foram corrigidos. Lucas autorizou corrigir os dois achados baixos da segunda rodada. A change permanece aberta.
+
+## Correções autorizadas após a rodada 2
+
+- A21, `task_fc6f4edb5490` / `ctx_bd4e81644be5`. Corrigir uso de cursor antigo durante releitura da primeira página.
+- B02, `task_43613d466c75` / `ctx_3d557472eeb8`. Limpar erro anterior ao voltar à fila e preservar os controles após nova falha.
+- Ambos os workers partiram de `a3b14dc`, com o `opencode.jsonc` de `30fdf11`. Próximo passo: conferir os diffs, os testes de regressão e o validador em Work3 com PostgreSQL obrigatório antes de integrar.
 
 ## Decisões
 
@@ -119,5 +125,5 @@ O OpenSpec registra 22 de 22 tarefas. A validação e as duas rodadas do Gemini 
 - Web, `msg_e6c0c5d23b1f`. O revisor confirmou as oito correções iniciais e registrou dois achados baixos. Os relatórios estão em %LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5, arquivos revisao-api-rodada-2.md e revisao-web-rodada-2.md.
 - Baixa, `web/components/notificacoes/pagina-notificacoes.tsx:140`. Enquanto a primeira página é relida ao voltar à aba, acionar “Carregar mais avisos” pode enviar o cursor antigo com a geração atual. Se esse pedido falhar após a nova primeira página, a central pode exibir erro de paginação mesmo sem página seguinte.
 - Baixa, `web/app/admin/cadastros/page.tsx:713`. Com a fila vazia após erro, alternar para recusadas e voltar a pendentes pode manter o erro anterior durante a nova consulta. Se a nova consulta também falhar, busca e abas podem ficar ocultas.
-- Conforme REVIEW.md, a revisão terminou na segunda rodada. Os dois achados baixos ficam para decisão do Lucas no PR. A conferência adicional em duas abas mostrou que a ficha pendente fecha na mudança de categoria e continua fechada ao voltar à anterior. Os 25 avisos sintéticos usados no reteste foram removidos do banco de navegação.
+- Conforme REVIEW.md, a revisão cruzada terminou na segunda rodada. A conferência adicional em duas abas mostrou que a ficha pendente fecha na mudança de categoria e continua fechada ao voltar à anterior. Os 25 avisos sintéticos usados no reteste foram removidos do banco de navegação.
 - Nas 20 tarefas delegáveis do plano, 19 foram aceitas de workers e uma assumida na terceira tentativa. O histórico anterior à revisão tem 21 aceites de workers, dois aceites de verificação, nove rejeições e cinco pendências históricas resolvidas. As quatro correções da primeira rodada passaram nos gates em Work3.

@@ -42,15 +42,16 @@ Em andamento: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas aceit
 
 - 3.3 integrada em 311103c. O validador rodou em Work3 com PostgreSQL obrigatório e passou nas cinco checagens, com 242 testes em 36 arquivos web. A inspeção da implementação usou as referências A18/A19. Capturas no navegador ficam em 7.1.
 - 4.1 entregue com testes de titularidade, origem, dados e integridade. Go vet passou em Work3 com PostgreSQL obrigatório e os 12 testes novos falharam por HTTP 404 da rota ausente. As demais suítes Go passaram e o validador encerrou antes do web. Os testes foram preservados no commit d82b702, na branch LucasKohler/siena-c3-perfil-base. 4.1 segue sem checkbox até o par verde.
-- Lance 4.2 no Run existente, task_8aaf1d3b8505, com base LucasKohler/siena-c3-perfil-base. Preserve api/internal/httpapi/perfil_test.go. Traga o teste e a implementação para Work3 antes de rodar o validador. Integre e marque 4.1/4.2 quando o par passar.
+- 4.2 foi despachada com base auxiliar `dedba9d`, que preserva `d82b702` e contém o `opencode.jsonc` de `30fdf11`. Novos workers devem usar uma base com essa configuração. Se um comando esbarrar nas permissões, a coordenação o executa sem modificar a configuração.
 - As worktrees de 3.3 e 4.1 foram removidas após conferir que cada arquivo entregue estava preservado em 311103c ou d82b702. As worktrees já integradas de 3.1 e 3.2 pertencem ao fluxo anterior e podem ser conferidas no fechamento da change.
 
 ## Pendências
 
+- 4.2, primeira tentativa `ctx_e2940dcacdde` em `87cf7f3`: testes de 4.1 intactos e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. Gate de diff rejeitou o 422 genérico porque D4 requer identificar o campo inválido. Alterações preservadas na stash `rejeitada 4.2: validação não identifica o campo`. O worker relatou alteração temporária das permissões do OpenCode e as reverteu. O arquivo final está idêntico a `30fdf11`.
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
 - Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
 
 ## Workers em andamento
 
-- 4.2, `ctx_e2940dcacdde`, na worktree `c3-api-meu-perfil`. A base auxiliar `dedba9d` preserva `d82b702` na história e contém o `opencode.jsonc` de `30fdf11`. A única diferença da base auxiliar para a branch de integração no momento do despacho é o arquivo `api/internal/httpapi/perfil_test.go` da 4.1.
-- Próximo gate: conferir escopo e diff, trazer o par a Work3 para validar com PostgreSQL obrigatório e só então decidir o aceite de 4.1 e 4.2. Novos workers devem partir de uma base que inclua a configuração do OpenCode de `30fdf11`.
+- 4.2, correção `ctx_242d209c6c73` na worktree `c3-api-meu-perfil`. A entrega deve acrescentar `error.field` ao 422 de Meu Perfil nos casos de validação, preservar os testes de 4.1 e deixar a configuração de permissões intacta.
+- Próximo gate: conferir escopo e diff, trazer o par a Work3 e validar com PostgreSQL obrigatório antes de aceitar 4.1 e 4.2.

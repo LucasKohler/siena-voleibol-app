@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InicioDaCategoria from '../app/(atleta)/inicio/page';
+import { CardDaAgenda } from '../components/inicio/cards/card-da-agenda';
 import { PaginaInicio } from '../components/inicio/pagina-inicio';
 
 // Testes de A07/A08 (spec inicio-atleta → "Home da categoria aprovada" e
@@ -19,7 +20,9 @@ import { PaginaInicio } from '../components/inicio/pagina-inicio';
 //     44×44 px;
 //   - sessão recusada volta ao login, sessão sem o papel de atleta ativo mostra
 //     o bloqueio e uma falha de consulta é distinguível do vazio, com nova
-//     tentativa.
+//     tentativa;
+//   - o card Agenda só cria link quando o destino continua interno depois da
+//     normalização do parser de URL; entrada inválida segue legível sem link.
 //
 // As respostas abaixo são sintéticas; a API não é chamada de verdade.
 
@@ -383,5 +386,104 @@ describe('A07/A08 · Início', () => {
       await screen.findByText('Não foi possível carregar sua Home'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Rafael Moura')).toBeNull();
+  });
+});
+
+// O card Agenda recebe o destino já resolvido pela autorização do módulo, mas
+// ainda assim só pode linkar o que permanece na origem interna depois da
+// normalização do parser de URL. Uma entrada duvidosa não vira link: o evento
+// continua legível, sem abrir URL fora do app.
+describe('D2 · Card Agenda · destino interno', () => {
+  const EVENTO = {
+    id: '55555555-5555-4555-8555-555555555555',
+    tipo: 'treino' as const,
+    titulo: 'Treino de defesa',
+    inicio: '2026-11-18T22:30:00Z',
+    local: 'Ginásio Siena · Quadra 1',
+  };
+
+  function agendaCom(destino: string) {
+    return {
+      estado: 'disponivel' as const,
+      dados: { itens: [{ ...EVENTO, destino }] },
+    };
+  }
+
+  it('mantém os caminhos internos conhecidos e normaliza o que o parser resolve', () => {
+    render(
+      <CardDaAgenda
+        estado={{
+          estado: 'disponivel',
+          dados: {
+            itens: [
+              {
+                ...EVENTO,
+                id: 'a',
+                destino: '/agenda?semana=1#quarta',
+              },
+              {
+                ...EVENTO,
+                id: 'b',
+                tipo: 'competicao',
+                titulo: 'Liga Gaúcha · Etapa 3',
+                destino: '/convocacoes',
+              },
+              {
+                ...EVENTO,
+                id: 'c',
+                tipo: 'evento',
+                titulo: 'Evento do clube',
+                destino: '/agenda/./semana',
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Treino de defesa')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Treino de defesa/ }),
+    ).toHaveAttribute('href', '/agenda?semana=1#quarta');
+    expect(
+      screen.getByRole('link', { name: /Liga Gaúcha · Etapa 3/ }),
+    ).toHaveAttribute('href', '/convocacoes');
+    expect(
+      screen.getByRole('link', { name: /Evento do clube/ }),
+    ).toHaveAttribute('href', '/agenda/semana');
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+  });
+
+  it.each([
+    'agenda',
+    ' /agenda',
+    'https://fora.invalid/evento',
+    'javascript:alert(1)',
+    '//fora.invalid/evento',
+    '/\\fora.invalid/evento',
+    '/..//fora.invalid/evento',
+    '/%2e%2e//fora.invalid/evento',
+    '/evento/%2e%2e//fora.invalid/evento',
+    '/\t/fora.invalid/evento',
+    '/evento\nfora.invalid',
+    '/evento\rfora.invalid',
+    '/evento\u0000fora.invalid',
+    '/%2f%2ffora.invalid/evento',
+    '/%5cfora.invalid/evento',
+  ])('destino %j fica sem link e mantém o texto visível', (destino) => {
+    render(<CardDaAgenda estado={agendaCom(destino)} />);
+
+    expect(screen.getByText('Treino de defesa')).toBeInTheDocument();
+    expect(screen.getByText(/Ginásio Siena · Quadra 1/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Treino de defesa/ }),
+    ).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
   });
 });

@@ -39,11 +39,45 @@ const APRESENTACAO_DO_TIPO: Record<
   evento: { icone: 'event', rotulo: 'Evento' },
 };
 
+// O destino chega resolvido, mas ainda é dado de fora: só vira link depois de
+// o parser de URL confirmar que ele permanece na origem interna. O prefixo
+// sozinho não basta porque tabulações e quebras de linha são descartadas e a
+// barra invertida vira barra ("/\t/fora.invalid" abriria outra origem), e ".."
+// normalizado pode deixar o caminho começando com "//". Sem confirmação, o
+// evento continua legível, apenas sem link.
+const ORIGEM_INTERNA = 'http://interno.siena.invalid';
+
 function destinoSeguro(destino: string): string | null {
   if (!destino.startsWith('/') || destino.startsWith('//')) {
     return null;
   }
-  return destino;
+  for (const caractere of destino) {
+    const codigo = caractere.charCodeAt(0);
+    if (codigo < 0x20 || codigo === 0x7f) {
+      return null;
+    }
+  }
+  if (destino.includes('\\')) {
+    return null;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(destino, ORIGEM_INTERNA);
+  } catch {
+    return null;
+  }
+  if (url.origin !== ORIGEM_INTERNA || url.pathname.startsWith('//')) {
+    return null;
+  }
+  // Separadores codificados não mudam a autoridade para o parser, mas não
+  // pertencem a nenhuma rota conhecida do app.
+  if (/%2f|%5c/i.test(url.pathname)) {
+    return null;
+  }
+
+  // Devolve a forma que o navegador vai abrir, já normalizada pelo parser.
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 type Props = {

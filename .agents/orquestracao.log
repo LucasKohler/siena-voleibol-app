@@ -161,3 +161,4 @@
 2026-12-08 | revisão web Gemini Neon rodada 2 | revisão | ok (validador, build e Orca) | oito correções confirmadas, dois achados baixos para decisão no PR | 2 | ctx_f450b428ef95 | Codex
 2026-12-08 | revisão web r2 residual B02 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 348 testes web) | - | 1 | ctx_3d557472eeb8 | Codex
 2026-12-08 | revisão web r2 residual A21 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 351 testes web e build) | - | 1 | ctx_bd4e81644be5 | Codex
+2026-12-08 | 4.3 handlers Web Push | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 359 testes web) | - | 1 | ctx_a17bac7ca6df | Codex

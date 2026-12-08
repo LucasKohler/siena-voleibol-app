@@ -244,6 +244,8 @@ export type Cenario = {
   falharLista: Set<string>;
   falharDetalhe: Set<string>;
   falharLembrete: Set<string>;
+  naoLidas: number;
+  falharContagem: boolean;
   corpoDoPost: Record<string, unknown> | null;
   corpoDoPatch: { id: string; corpo: Record<string, unknown> } | null;
   responderCriacao: ((corpo: Record<string, unknown>) => Response) | null;
@@ -277,6 +279,8 @@ export function criarCenario(): Cenario {
     falharLista: new Set(),
     falharDetalhe: new Set(),
     falharLembrete: new Set(),
+    naoLidas: 0,
+    falharContagem: false,
     corpoDoPost: null,
     corpoDoPatch: null,
     responderCriacao: null,
@@ -303,6 +307,20 @@ export function instalarFetch(cenario: Cenario): void {
       cenario.chamadas.push({ url: String(entrada), init });
       const url = urlDaChamada({ url: String(entrada) });
       const metodo = (init?.method ?? 'GET').toUpperCase();
+
+      // O sino de B03 compartilha a contagem de B01 e o mesmo contrato enxuto
+      // de GET /api/notificacoes?limit=1.
+      if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+        if (cenario.falharContagem) {
+          return new Response(null, { status: 500 });
+        }
+        return resposta({
+          notifications: [],
+          next_cursor: null,
+          latest_id: null,
+          unread_count: cenario.naoLidas,
+        });
+      }
 
       if (url.pathname === '/api/admin/painel' && metodo === 'GET') {
         return resposta({ categories: cenario.painel });

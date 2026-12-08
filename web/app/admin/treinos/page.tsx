@@ -10,6 +10,7 @@ import {
 } from '@/components/admin/painel-api';
 import { SeletorDeCategoria } from '@/components/admin/seletor-de-categoria';
 import { SinoDeNotificacoes } from '@/components/notificacoes/sino-de-notificacoes';
+import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
@@ -44,7 +45,8 @@ import { BotaoDeLembrete } from './botao-de-lembrete';
 // leitura carrega a categoria/ID que a originou e respostas tardias de outro
 // recorte são descartadas, como D2 exige. O lembrete manual usa o contrato
 // compartilhado da API e pertence ao treino/categoria que originou o pedido; o
-// CTA da seleção atual informa a quantidade de atletas agendados.
+// CTA da seleção atual informa a quantidade de atletas agendados. O sino usa a
+// mesma contagem de não lidas de B01 e o anúncio padrão do componente.
 
 type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 
@@ -70,6 +72,10 @@ function ConteudoDosTreinos() {
   const parametrosDaUrl = useSearchParams();
   const adminId = useAdminId();
   const categoriaDaUrl = parametrosDaUrl.get('category_id');
+  // O sino de B03 usa a mesma contagem e o mesmo anúncio padrão de B01: a
+  // leitura de GET /api/notificacoes?limit=1 não bloqueia a tela e zero ou
+  // falha não simulam pendência.
+  const naoLidas = useContagemDeNaoLidas();
 
   const [tela, setTela] = useState<Tela>('carregando');
   const [linhasDoPainel, setLinhasDoPainel] = useState<LinhaDoPainel[] | null>(
@@ -516,7 +522,7 @@ function ConteudoDosTreinos() {
             </div>
             <SinoDeNotificacoes
               href="/admin/notificacoes"
-              naoLidas={null}
+              naoLidas={naoLidas}
             />
           </div>
         </header>

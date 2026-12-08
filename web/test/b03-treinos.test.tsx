@@ -64,6 +64,46 @@ function categoriaDaListaConsultada(categoria: string) {
 }
 
 describe('B03 · treinos da administração', () => {
+  it('usa a contagem de não lidas de B01 e o anúncio padrão no sino', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    cenario.naoLidas = 3;
+    renderizar();
+
+    await screen.findByText('2 vão · 1 não vai · 1 sem resposta');
+    const sino = await screen.findByRole('link', {
+      name: 'Notificações, 3 não lidas',
+    });
+    expect(within(sino).getByText('3')).toBeInTheDocument();
+    expect(
+      cenario.chamadas.some((chamada) => {
+        const url = urlDaChamada(chamada);
+        return (
+          url.pathname === '/api/notificacoes' &&
+          url.searchParams.get('limit') === '1'
+        );
+      }),
+    ).toBe(true);
+  });
+
+  it('não inventa contagem quando a leitura do sino falha', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    cenario.falharContagem = true;
+    renderizar();
+
+    await screen.findByText('2 vão · 1 não vai · 1 sem resposta');
+    await waitFor(() =>
+      expect(
+        cenario.chamadas.some((chamada) => {
+          const url = urlDaChamada(chamada);
+          return url.pathname === '/api/notificacoes';
+        }),
+      ).toBe(true),
+    );
+
+    const sino = screen.getByRole('link', { name: 'Notificações' });
+    expect(within(sino).queryByText(/^\d+$/)).not.toBeInTheDocument();
+  });
+
   it('preserva a categoria compartilhada e consulta somente o recorte escolhido', async () => {
     definirCategoriaCompartilhada('fem_base');
     const usuario = userEvent.setup();
@@ -205,6 +245,10 @@ describe('B03 · treinos da administração', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Pedro Henrique')).toBeInTheDocument();
     expect(screen.getByText('Estudos')).toBeInTheDocument();
+    expect(screen.getByText('Estudos')).toHaveClass(
+      'bg-atencao-suave',
+      'text-atencao',
+    );
     expect(
       screen.getByText('“Prova final da faculdade, saio às 20h30.”'),
     ).toBeInTheDocument();
@@ -212,6 +256,10 @@ describe('B03 · treinos da administração', () => {
     await usuario.click(screen.getByRole('button', { name: 'Vão (2)' }));
     expect(screen.getByText('Bruno Reis')).toBeInTheDocument();
     expect(screen.getByText('Ponteiro')).toBeInTheDocument();
+    expect(screen.getByText('Ponteiro')).toHaveClass(
+      'bg-sucesso-suave',
+      'text-sucesso',
+    );
     expect(
       screen.queryByText('Pedro Henrique'),
     ).not.toBeInTheDocument();
@@ -219,6 +267,10 @@ describe('B03 · treinos da administração', () => {
     await usuario.click(screen.getByRole('button', { name: 'Sem resp. (1)' }));
     expect(screen.getByText('Rafael Moura')).toBeInTheDocument();
     expect(screen.getByText('Pendente')).toBeInTheDocument();
+    expect(screen.getByText('Pendente')).toHaveClass(
+      'bg-surface-container-low',
+      'text-on-surface-variant',
+    );
   });
 
   it('mostra o estado vazio da categoria sem inventar treino', async () => {

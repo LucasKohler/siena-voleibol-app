@@ -80,6 +80,26 @@ function chamadasDeMetodo(metodo: string) {
   );
 }
 
+async function preencherNovoTreino(
+  formulario: HTMLElement,
+  usuario: ReturnType<typeof userEvent.setup>,
+) {
+  await usuario.type(
+    within(formulario).getByLabelText('Título'),
+    'Treino de quinta',
+  );
+  fireEvent.change(within(formulario).getByLabelText('Data'), {
+    target: { value: '2026-12-10' },
+  });
+  fireEvent.change(within(formulario).getByLabelText('Início'), {
+    target: { value: '19:30' },
+  });
+  await usuario.type(
+    within(formulario).getByLabelText('Local'),
+    'Ginásio Siena',
+  );
+}
+
 describe('B03 · formulário de treino', () => {
   it('cria a série semanal com data final inclusiva e chave de idempotência', async () => {
     cenario.treinos.fem_base = [];
@@ -311,5 +331,167 @@ describe('B03 · formulário de treino', () => {
     expect(
       (within(reaberto).getByLabelText('Título') as HTMLInputElement).value,
     ).toBe(TREINO_A.titulo);
+  });
+
+  const casosDeResultadoIncerto: Array<{
+    caso: string;
+    primeiraResposta: () => Response;
+  }> = [
+    {
+      caso: 'falha de rede',
+      primeiraResposta: () => {
+        throw new TypeError('falha de rede simulada');
+      },
+    },
+    {
+      caso: '5xx ambíguo',
+      primeiraResposta: () => resposta({ error: { code: 'internal' } }, 503),
+    },
+    {
+      caso: '2xx sem contrato',
+      primeiraResposta: () => resposta({ treinos: [] }, 201),
+    },
+  ];
+
+  it.each(casosDeResultadoIncerto)(
+    'em resultado incerto ($caso) preserva o rascunho e reenvia a mesma chave e o mesmo corpo',
+    async ({ primeiraResposta }) => {
+      cenario.treinos.fem_base = [];
+      let tentativas = 0;
+      cenario.responderCriacao = () => {
+        tentativas += 1;
+        if (tentativas === 1) {
+          return primeiraResposta();
+        }
+        cenario.treinos.fem_base = [TREINO_DA_SERIE_1];
+        return resposta({ treinos: [TREINO_DA_SERIE_1] }, 201);
+      };
+      const usuario = userEvent.setup();
+      renderizar();
+
+      const formulario = await abrirNovoTreino();
+      await preencherNovoTreino(formulario, usuario);
+      await usuario.click(
+        within(formulario).getByRole('button', { name: 'Criar treino' }),
+      );
+
+      expect(
+        await within(formulario).findByText(
+          'Não foi possível confirmar a criação do treino. O rascunho foi preservado; tente novamente para reenviar a mesma tentativa.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        (within(formulario).getByLabelText('Título') as HTMLInputElement).value,
+      ).toBe('Treino de quinta');
+      expect(within(formulario).getByLabelText('Título')).toBeDisabled();
+
+      const posts = chamadasDeMetodo('POST');
+      expect(posts).toHaveLength(1);
+      const primeiraChave = new Headers(
+        posts[0]?.init?.headers,
+      ).get('Idempotency-Key');
+      const primeiroCorpo = String(posts[0]?.init?.body);
+
+      await usuario.click(
+        within(formulario).getByRole('button', { name: 'Tentar novamente' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+
+      const tentativasFeitas = chamadasDeMetodo('POST');
+      expect(tentativasFeitas).toHaveLength(2);
+      expect(
+        new Headers(tentativasFeitas[1]?.init?.headers).get(
+          'Idempotency-Key',
+        ),
+      ).toBe(primeiraChave);
+      expect(String(tentativasFeitas[1]?.init?.body)).toBe(primeiroCorpo);
+      expect(
+        await screen.findAllByRole('button', { name: /Treino da série/ }),
+      ).toHaveLength(1);
+    },
+  );
+
+  it('trata o 409 de criação com feedback próprio, sem CTA de edição e sem descartar o rascunho', async () => {
+    cenario.treinos.fem_base = [];
+    cenario.responderCriacao = () =>
+      resposta({ error: { code: 'conflict' } }, 409);
+    const usuario = userEvent.setup();
+    renderizar();
+
+    const formulario = await abrirNovoTreino();
+    await preencherNovoTreino(formulario, usuario);
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Criar treino' }),
+    );
+
+    expect(
+      await within(formulario).findByText(
+        'Esta tentativa tem um conflito com uma criação já registrada. Nenhum treino novo foi criado e o rascunho foi preservado.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(formulario).queryByRole('button', { name: 'Atualizar treino' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(formulario).queryByRole('button', { name: 'Criar treino' }),
+    ).not.toBeInTheDocument();
+    expect(
+      (within(formulario).getByLabelText('Local') as HTMLInputElement).value,
+    ).toBe('Ginásio Siena');
+    expect(within(formulario).getByLabelText('Local')).toBeDisabled();
+    await waitFor(() => expect(chamadasDeMetodo('POST')).toHaveLength(1));
+  });
+
+  it('depois de rejeição inequívoca permite corrigir o formulário e cria com chave nova', async () => {
+    cenario.treinos.fem_base = [];
+    let tentativas = 0;
+    cenario.responderCriacao = () => {
+      tentativas += 1;
+      if (tentativas === 1) {
+        return resposta({ error: { code: 'invalid_request' } }, 400);
+      }
+      cenario.treinos.fem_base = [TREINO_DA_SERIE_1];
+      return resposta({ treinos: [TREINO_DA_SERIE_1] }, 201);
+    };
+    const usuario = userEvent.setup();
+    renderizar();
+
+    const formulario = await abrirNovoTreino();
+    await preencherNovoTreino(formulario, usuario);
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Criar treino' }),
+    );
+
+    expect(
+      await within(formulario).findByText(
+        'Não foi possível salvar o treino. Tente novamente.',
+      ),
+    ).toBeInTheDocument();
+    const campoLocal = within(formulario).getByLabelText('Local');
+    expect(campoLocal).not.toBeDisabled();
+    await usuario.clear(campoLocal);
+    await usuario.type(campoLocal, 'Ginásio Siena · Quadra 2');
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Criar treino' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    const posts = chamadasDeMetodo('POST');
+    expect(posts).toHaveLength(2);
+    const primeiraChave = new Headers(
+      posts[0]?.init?.headers,
+    ).get('Idempotency-Key');
+    const segundaChave = new Headers(
+      posts[1]?.init?.headers,
+    ).get('Idempotency-Key');
+    expect(segundaChave).toBeTruthy();
+    expect(segundaChave).not.toBe(primeiraChave);
+    expect(JSON.parse(String(posts[1]?.init?.body))).toMatchObject({
+      local: 'Ginásio Siena · Quadra 2',
+    });
   });
 });

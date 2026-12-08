@@ -17,6 +17,17 @@ import { iniciaisDoNome } from './formato';
 
 type Aba = 'going' | 'absent' | 'pending';
 
+// Selos da referência: confirmados usam os tokens de sucesso, ausentes usam o
+// âmbar de atenção e pendentes ficam neutros. O tom não altera a identidade do
+// item, que continua sendo a lista confirmada pela API.
+type TomDoSelo = 'confirmado' | 'ausente' | 'pendente';
+
+const CLASSES_DO_SELO: Record<TomDoSelo, string> = {
+  confirmado: 'bg-sucesso-suave text-sucesso',
+  ausente: 'bg-atencao-suave text-atencao',
+  pendente: 'bg-surface-container-low text-on-surface-variant',
+};
+
 const CORES_DO_AVATAR = [
   'bg-avatar-roxo text-on-primary',
   'bg-atencao text-on-atencao',
@@ -38,10 +49,12 @@ function Atleta({
   nome,
   selo,
   descricao,
+  tom,
 }: {
   nome: string;
   selo: string;
   descricao: string | null;
+  tom: TomDoSelo;
 }) {
   return (
     <li className="flex flex-col gap-space-2 p-space-4">
@@ -57,7 +70,9 @@ function Atleta({
             {nome}
           </span>
         </div>
-        <span className="shrink-0 rounded-full bg-atencao-suave px-2.5 py-0.5 font-label text-[12px] font-bold text-atencao">
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-0.5 font-label text-[12px] font-bold ${CLASSES_DO_SELO[tom]}`}
+        >
           {selo}
         </span>
       </div>
@@ -104,6 +119,7 @@ function ListaDeConfirmados({ confirmados }: { confirmados: ConfirmadoNoTreino[]
           nome={confirmado.nome}
           selo={seloDoConfirmado(confirmado)}
           descricao={descricaoDoConfirmado()}
+          tom="confirmado"
         />
       ))}
     </ul>
@@ -126,6 +142,7 @@ function ListaDeAusentes({ ausentes }: { ausentes: AusenteDoTreino[] }) {
           nome={ausente.nome}
           selo={rotuloDoMotivo(ausente.motivo)}
           descricao={descricaoDoAusente(ausente)}
+          tom="ausente"
         />
       ))}
     </ul>
@@ -148,6 +165,7 @@ function ListaDePendentes({ pendentes }: { pendentes: PendenteDoTreino[] }) {
           nome={pendente.nome}
           selo={seloDoPendente()}
           descricao={null}
+          tom="pendente"
         />
       ))}
     </ul>

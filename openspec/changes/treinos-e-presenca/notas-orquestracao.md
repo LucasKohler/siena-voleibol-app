@@ -43,6 +43,9 @@ Lote 6 em 2026-12-08, com 20/21 tarefas aceitas. Codex no worktree `LucasKohler/
 - Rodada 2 Gemini local em paralelo, em modo leitura, no intervalo `d0f801624dfa29049be2457f071904c8733dce37..a681cc967c1f277c10281ec3970193edccb5a4a1`. API (`ctx_a84f914edc63`, 15 arquivos) e web (`ctx_9f046749337a`, 17 arquivos) aprovaram com uma ressalva baixa cada. Foi confirmada a integridade dos testes de regressão da revisão anterior. Veredito da revisão e correções serão fechados após os gates.
 - Achados da rodada 2. O `popstate` com o mesmo ID em A13 reinicializa o detalhe sem disparar nova leitura (`pagina-treino.tsx:299`). A chave do lock de instalação Web Push pode distinguir duas grafias do mesmo UUID (`servico.go:321`). Corrigir os dois pontos, com regressões e workers separados para teste e implementação na API.
 
+- A13 corrigido em 3fd21e0 (ctx_2a061a3cd281), com saída antecipada quando o histórico mantém o ID. A navegação entre treinos ainda fecha A14. O teste novo falhou sozinho antes da correção, com 19 controles verdes. Depois foram 20/20 no arquivo focado.
+- Regressão API parametrizada pelo worker de testes ctx_e13d672a2455 após pedido de reaproveitar a fixture. PostgreSQL obrigatório registrou erro de unicidade 23505 apenas para variantes de caixa do mesmo UUID, dois controles verdes e zero skips. Patch api-uuid-test-frozen.patch em evidencias/lote-6, SHA-256 115E3E369513AAE85AB3F3A40BBE4DBFFBDD5F70F49D33DBBA820B8B52171BC6. Implementação delegada a outro worker, ctx_e77402e72f16.
+
 ## Preservação e limpeza ao final do change
 
 - Lote 4 tratou sete resultados e liberou seus terminais. Filhos `c4-rev-a13` e `c4-rev-b03` removidos após inclusão e confirmação do patch. `c4-rev-push-tests` e `c4-rev-pwa-tests` foram preservados com patches salvos.

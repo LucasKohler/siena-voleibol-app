@@ -1,8 +1,8 @@
 # Notas de orquestração de inicio-e-clube
 
-Lote 2 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
+Lote 2 (retomada) | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: verificar o gate vermelho do diretório e do contato do Clube (3.1). O OpenSpec registra 7 de 22 tarefas aceitas.
+Próxima tarefa: conferir a entrega do novo worker e verificar a falha esperada nos testes do diretório e do contato do Clube (3.1). O OpenSpec registra 7 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -21,6 +21,12 @@ Próxima tarefa: verificar o gate vermelho do diretório e do contato do Clube (
 - Gate vermelho de 2.1 confirmado em PostgreSQL obrigatório. `go vet` passou e os nove testes de Início falharam pela rota ausente. Os demais pacotes Go passaram. Testes isolados em `44fd06b`, base de 2.2. A projeção expõe o identificador `category_id` de D2 como `category.id`, junto de nome, naipe e nível.
 - Par 2.1/2.2 integrado em `a814528` e `d4e4164`. A coordenação conferiu que os testes ficaram intactos e executou nove testes focados com PostgreSQL e sem skips. O validador da branch integrada passou nas cinco checagens, incluindo 229 testes web.
 
+## Retomada
+
+- A sessão abriu em Change-3-2. A branch alvo já estava em Work3, limpa, no mesmo commit da ponta remota, b24b27b. A coordenação recuperou 11 commits da execução anterior encontrados no banco de objetos do Git e avançou Work3 por fast-forward até c026751.
+- A coordenação rodou scripts/validar.ps1 em Work3 com PostgreSQL obrigatório. Go vet, testes Go, lint, tipos e 229 testes web passaram. A validação estrita OpenSpec passou e confirmou a estrutura da change. O progresso verificado permanece em 7 de 22 tarefas.
+- A primeira tentativa de 3.1, ctx_fe47c675f1cb, encerrou antes de worker_done. A worktree anterior não estava registrada no Git nem presente no disco. O Run foi reaproveitado com nova tentativa para a mesma tarefa. A coordenação executa os comandos de validação e integração que o worker não puder executar pelas permissões do projeto.
+
 ## Pendências
 
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
@@ -28,4 +34,4 @@ Próxima tarefa: verificar o gate vermelho do diretório e do contato do Clube (
 
 ## Workers em andamento
 
-- `ctx_fe47c675f1cb` — 3.1, testes do diretório, fichas e revalidação de contato.
+- `ctx_fc0a4727dd1c` — 3.1, testes do diretório, fichas e revalidação de contato.

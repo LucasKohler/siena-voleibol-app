@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 14 de 22 tarefas aceitas. Estão em andamento 4.3 (tela A22), 2.4 (Home) e 6.1 (testes de painel e fila).
+O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6.1 (testes de painel e fila).
 
 ## Decisões
 
@@ -50,6 +50,7 @@ O OpenSpec registra 14 de 22 tarefas aceitas. Estão em andamento 4.3 (tela A22)
 
 - 4.2, primeira tentativa `ctx_e2940dcacdde` em `87cf7f3`: testes de 4.1 intactos e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. Gate de diff rejeitou o 422 genérico porque D4 requer identificar o campo inválido. Alterações preservadas na stash `rejeitada 4.2: validação não identifica o campo`. O worker relatou alteração temporária das permissões do OpenCode e as reverteu. O arquivo final está idêntico a `30fdf11`.
 - 4.2, correção `ctx_242d209c6c73`: `error.field` com o nome JSON estável nos 422 de Meu Perfil, preservando o status e `error.code`. Os testes de `d82b702` e a configuração de `30fdf11` ficaram intactos. A coordenação integrou as entregas, confirmou 12 testes Go focados sem skips e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. O aceite de 4.1 substitui a pendência registrada no gate vermelho.
+- 4.3, `ctx_d018809da8c2` e correção `ctx_1e1c0c2f41e6`: A22 bloqueia edição durante o PATCH e a releitura. Se a recuperação do 409 falha, o rascunho e a ação de recarregar permanecem, com indicação de erro. Os 13 testes web de perfil verificam preferências após reabrir, feedback, erro por campo, recuperação do 409, bloqueio durante pedidos, ausência de prompt de push e retorno ao A01 pelo logout. Work3 passou nas cinco checagens com PostgreSQL obrigatório e 255 testes web. A22 segue a adaptação de D4, com campos de nome, nascimento e posição secundária, salvamento único das preferências e acesso de atleta sem o atalho Modo Admin. A comparação em navegador fica em 7.1.
 
 ## Pendências
 
@@ -60,7 +61,6 @@ O OpenSpec registra 14 de 22 tarefas aceitas. Estão em andamento 4.3 (tela A22)
 
 ## Workers em andamento
 
-- 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Entrega inicial preservada na worktree. O gate de diff encontrou perda de edições durante o PATCH ou a releitura e a remoção do botão de recarregar se o GET de recuperação falhar. Correção despachada na mesma worktree em `ctx_1e1c0c2f41e6`, com testes focados. O gate web será executado em Work3, que já tem as dependências.
 - 2.4, `ctx_8f0674782409`, em `c3-home-a07-a08`. Home A07/A08 e testes, usando a contagem da caixa integrada em `f23d623`. A central A21 e sua integração final entre as áreas ficam em 5.3.
 - 6.1, `ctx_e5cb76ac2fb4`, em `c3-painel-testes`. Parte de `f23d623`. Conferir o gate vermelho focado em PostgreSQL e preparar a base auxiliar com os testes para 6.2.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.

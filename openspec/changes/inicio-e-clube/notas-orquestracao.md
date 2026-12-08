@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 18 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `e809ed8`. A tarefa 6.3 (painel B01 e fila B02 no web) está em andamento. Depois dela seguem 5.3 (A21 nos dois contextos), 7.1 (verificação integrada) e 7.2 (OpenSpec e revisão cruzada).
+O OpenSpec registra 19 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `e809ed8` e a tarefa 6.3 em `a419546`. Próxima: 5.3 (A21 nos dois contextos). Depois seguem 7.1 (verificação integrada) e 7.2 (OpenSpec e revisão cruzada).
 
 ## Decisões
 
@@ -62,7 +62,7 @@ O OpenSpec registra 18 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `
 
 ## Workers em andamento
 
-- 6.3, correção `ctx_f9222d55eebd` em `c3-painel-web`, sobre `e809ed8`. A primeira entrega `ctx_091365b11972` ficou preservada em stash em Work3: 27 testes web focados passaram, mas o validador parou em dois erros de lint por setState síncrono em efeitos. D6 também exige fallback em memória da aba entre B01 e B02. O retorno `ctx_12aa8922634c` trouxe dez hashes idênticos à primeira entrega. O novo briefing traz os erros exatos de lint e exige a regressão de navegação com armazenamento indisponível. A integração do sino em B01 fica em 5.3, após o aceite de 6.3.
+- 5.3 será delegada no mesmo Run sobre a branch atual, com o sino da Home e o painel B01 já integrados.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações
@@ -81,3 +81,7 @@ O OpenSpec registra 18 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `
 
 - 2.4 (`ctx_8f0674782409`, entrega `684cfae`): os 14 arquivos da Home e dos testes foram integrados em Work3 e passaram nas cinco checagens com PostgreSQL obrigatório e 272 testes web. No Orca, as contas sintéticas de Competição Masculino e Base Feminino chegaram a A07/A08 com a variante correta, quatro cards vazios, largura de 390 px sem rolagem horizontal e sino e escudo com alvos de 44 × 44 px. As capturas preliminares estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/preflight-65a3113`. As referências incluem frequência e módulos preenchidos, substituídos pelos estados definidos em D2 nesta change. O escudo abriu A18 pela Home. O sino aponta para A21 e recebe a contagem junto da entrega 5.3.
 - Complemento de 2.4 (`ctx_f488aa8c23ad`): a Home consulta `GET /api/notificacoes?limit=1`, mostra indicador acessível para contagem positiva e continua disponível se a consulta falha. Em Work3 passaram as cinco checagens com PostgreSQL obrigatório e 277 testes web. A conta sintética de Base exibiu um aviso real no sino e voltou ao estado sem indicador após remover a fixture do banco de navegação. A captura `A08-com-aviso.png` está junto das demais preliminares. Em 5.3 entram lista, leitura, atualização ao voltar da central e a integração no Painel.
+
+## Gate web do Painel
+
+- 6.3: primeira entrega `ctx_091365b11972` rejeitada no lint e preservada em stash. O retorno `ctx_12aa8922634c` trouxe os mesmos hashes. `ctx_f9222d55eebd` removeu os efeitos síncronos, usou useSyncExternalStore e manteve a preferência em memória por conta. A coordenação corrigiu na terceira tentativa o mock que interceptava ambos os objetos Storage e tratou a falha apenas de gravação, com regressão. As cinco verificações passaram com PostgreSQL obrigatório e 293 testes web. No Orca a 390 × 844, duas abas sincronizaram o recorte, B01 abriu B02 filtrada, houve zero sem badge, logout invalidou o acesso e uma segunda conta manteve preferência independente. A resposta tardia foi exercitada no Vitest. Capturas e patch da coordenação em %LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/gate-6.3.

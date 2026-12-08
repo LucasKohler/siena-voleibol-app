@@ -36,8 +36,8 @@ Cada execução de `VALIDADOR` usa `powershell -NoProfile -File scripts/validar.
 
 ## 6. Painel e fila administrativa
 
-- [ ] 6.1 [opencode] Escrever testes de painel e fila pendente. ALVOS — testes de `api/internal/httpapi/` e `api/internal/cadastro/`. TESTES — specs `painel-administrativo` e `gestao-de-cadastros`, fronteira do admin, quatro contagens com zeros, reclassificação, aprovação/recusa, filtro válido/inválido, fila sem filtro e gestão de recusados. VALIDADOR — demonstrar falha nova e preservação dos cenários herdados.
-- [ ] 6.2 [opencode] Entregar consulta agregada de B01 e filtro opcional da fila pendente em B02. ALVOS — `api/internal/httpapi/`, `api/internal/cadastro/fila.go` e consultas de painel. REF — D6, fórmula atual e pontos de extensão para comprovantes. TESTES — 6.1. VALIDADOR — resultado da API e fila coincidem após decisões com PostgreSQL.
+- [x] 6.1 [opencode] Escrever testes de painel e fila pendente. ALVOS — testes de `api/internal/httpapi/` e `api/internal/cadastro/`. TESTES — specs `painel-administrativo` e `gestao-de-cadastros`, fronteira do admin, quatro contagens com zeros, reclassificação, aprovação/recusa, filtro válido/inválido, fila sem filtro e gestão de recusados. VALIDADOR — demonstrar falha nova e preservação dos cenários herdados.
+- [x] 6.2 [opencode] Entregar consulta agregada de B01 e filtro opcional da fila pendente em B02. ALVOS — `api/internal/httpapi/`, `api/internal/cadastro/fila.go` e consultas de painel. REF — D6, fórmula atual e pontos de extensão para comprovantes. TESTES — 6.1. VALIDADOR — resultado da API e fila coincidem após decisões com PostgreSQL.
 - [ ] 6.3 [opencode] Montar B01 e categoria compartilhada com B02. ALVOS — `web/app/admin/`, componentes e testes do painel e da fila. REF — [B01](../../../screens/b01-admin-painel/AdminPainel.html) e D6. VALIDADOR — trocar categoria de uma aba e confirmar na outra, abrir a fila correspondente, simular resposta tardia, verificar chave por conta, zero sem badge e saída do admin.
 
 ## 7. Verificação integrada

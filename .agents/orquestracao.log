@@ -141,3 +141,5 @@
 2026-12-08 | 2.4 contagem no sino da Home | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 277 testes web e sino conferido no Orca com zero e uma não lida) | - | 1 | ctx_f488aa8c23ad | Codex
 2026-12-08 | 6.2 API do painel e filtro da fila | pendente | falhou | teste de recusados esperava dois registros com três na fixture e na decisão; gate de diff pediu autorização na leitura e validação do filtro explícito vazio | 1 | ctx_00172feb06c1 | Codex
 2026-12-08 | 6.1 correção da asserção de recusados | pendente | ok (sete testes focados com PostgreSQL obrigatório e zero skips) | asserção exige os três IDs da fixture e da recusa, aceite conjunto após ajuste de 6.2 | 2 | ctx_91426242eecc | Codex
+2026-12-08 | 6.1 testes do painel e da fila por categoria | aceita | ok (vermelho isolado, sete testes focados após 6.2 com PostgreSQL obrigatório e zero skips) | correção da fixture e regressão do parâmetro explicitamente vazio | 2 | ctx_91426242eecc | Codex
+2026-12-08 | 6.2 API do painel e filtro da fila | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 277 testes web) | - | 3 | ctx_919b14c79c25 | Codex

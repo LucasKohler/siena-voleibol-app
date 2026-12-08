@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 16 de 22 tarefas aceitas. Está em andamento o ajuste de 6.2 (API do painel e filtro da fila). O vermelho de 6.1 foi confirmado e a correção da fixture passou no gate focado com a primeira entrega de 6.2. O aceite do par aguarda o ajuste e o validador completo.
+O OpenSpec registra 18 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `e809ed8`. A tarefa 6.3 (painel B01 e fila B02 no web) está em andamento. Depois dela seguem 5.3 (A21 nos dois contextos), 7.1 (verificação integrada) e 7.2 (OpenSpec e revisão cruzada).
 
 ## Decisões
 
@@ -62,7 +62,7 @@ O OpenSpec registra 16 de 22 tarefas aceitas. Está em andamento o ajuste de 6.2
 
 ## Workers em andamento
 
-- 6.2, `ctx_00172feb06c1`, em `c3-painel-api`. Parte de `4146462`, base auxiliar `LucasKohler/siena-c3-painel-base`, com os três testes de 6.1 e a configuração de `30fdf11`.
+- 6.3, `ctx_091365b11972`, em `c3-painel-web`. Parte de `e809ed8`, com 6.1/6.2 integradas e a configuração de `30fdf11`. A integração do sino em B01 fica em 5.3. O próximo worker usa a branch `LucasKohler/Change-3` depois do aceite de 6.3.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações
@@ -74,7 +74,8 @@ O OpenSpec registra 16 de 22 tarefas aceitas. Está em andamento o ajuste de 6.2
 ## Gate do painel e da fila
 
 - 6.1 (`ctx_e5cb76ac2fb4`, conferência `ctx_16fff2159eae`): a coordenação confirmou em Work3 seis falhas esperadas nos testes focados com PostgreSQL obrigatório, sem testes pulados. O painel retornou 404, o filtro por categoria foi ignorado, a categoria inválida retornou 200 e o método de fila filtrada estava ausente. O validador passou em Go vet e parou nos mesmos seis testes Go. Os três arquivos de `abe23af` ficaram idênticos na base auxiliar `4146462`. O worker relatou ampliação temporária de permissões na primeira tentativa e reversão posterior. A configuração versionada e o validador ficaram intactos. Para 6.2, a coordenação reforçou que executará os comandos barrados na worktree.
-- 6.2, primeira entrega `5214a9e`: a coordenação reproduziu em Work3 uma única falha com PostgreSQL obrigatório. A fixture já continha `recusado` e `recusadoExtra`, e o cenário recusava `antigo`. O teste exigia dois registros e a fila devolvia os três. Na correção `ctx_91426242eecc`, o dono do teste passou a exigir os três IDs e a quantidade correta, preservando fixtures e demais asserções. Com a correção passaram os sete testes focados, sem testes pulados. Os nove arquivos do par estão preparados no índice de Work3 para incorporar o ajuste de 6.2. O handoff `msg_e9bbfc7243c4` pediu autorização do painel na mesma visão da leitura e validação do parâmetro de categoria explicitamente vazio.
+- 6.2, primeira entrega `5214a9e`: a coordenação reproduziu em Work3 uma única falha com PostgreSQL obrigatório. A fixture já continha `recusado` e `recusadoExtra`, e o cenário recusava `antigo`. O teste exigia dois registros e a fila devolvia os três. Na correção `ctx_91426242eecc`, o dono do teste passou a exigir os três IDs e a quantidade correta, preservando fixtures e demais asserções. Com a correção passaram os sete testes focados, sem testes pulados. O handoff `msg_e9bbfc7243c4` pediu autorização do painel na mesma visão da leitura e validação do parâmetro de categoria explicitamente vazio.
+- 6.2, correções `ctx_24ec621e7efe` e `ctx_919b14c79c25`: o painel revalida papel, status e versão da sessão na mesma transação repetível e somente leitura que projeta as quatro categorias. A fila responde 422 para categoria vazia ou só com espaços e preserva a consulta sem parâmetro e o acesso aos recusados. A coordenação acrescentou a regressão que demonstrou HTTP 200 antes da correção do filtro. O commit `e809ed8` contém a implementação e os testes, com apenas a correção da fixture e a nova regressão como ajustes aos testes originais. Em Work3 passaram os sete testes focados, sem skips, e as cinco checagens do validador completo com PostgreSQL obrigatório e 277 testes web. O validador e o `opencode.jsonc` mantiveram o conteúdo anterior.
 
 ## Gate da Home
 

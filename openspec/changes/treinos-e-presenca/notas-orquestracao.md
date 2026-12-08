@@ -1,6 +1,6 @@
 # Notas de orquestração: treinos-e-presenca
 Sessão 3 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
-Próxima tarefa: 5.5, correção do estado de prazo do lembrete manual em B03. Fechamento do lote 2: 17/21 aceitas. HEAD de implementação 6b17e2c, último checkpoint de aceite 3e0fd1c. Em seguida, 6.1 a 6.3.
+Próxima tarefa: 6.1, gate integrado, build e migração em ordem inversa. Lote 3 com 18/21 aceitas após 5.5. Depois, 6.2 e 6.3.
 Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
 ## Decisões (com o porquê)
@@ -46,5 +46,7 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 - Primeira tentativa de 5.5, ctx_b08db1f3f16a, rejeitada no diff. Após 409 de prazo, editar e reabrir a janela do mesmo treino mantém o CTA desabilitado mesmo com o detalhe atualizado. A mensagem de sucesso também equipara aceitação pelo provedor à entrega. Validador local com PostgreSQL obrigatório passou cinco checagens e 447 testes web. Log TEMP/siena-change4-5.5-attempt1.log. Patch preservado em TEMP/siena-change4-5.5-attempt1.patch, SHA-256 EA4C0E400772584D88981DCB42B4D218074792E2ECC92D73C136ACBDF4E4D556.
 - Task task_0f24302bfea5 marcada failed. Terminal liberado, filho c4-lembrete-b03 mantido com os cinco arquivos da tentativa. O lote 3 deve despachar um OpenCode novo no filho existente usando worker-start --agent opencode --worktree path:<filho> --spec-file TEMP/siena-change4-5.5-retry2.md --parent task_0f24302bfea5, com o Run reassociado. Depois do gate e do aceite, atualizar a tarefa original no Run. Retome o retry pelo briefing, confirmando que o 409 de prazo fica ligado ao horário que o gerou e que edição/releitura reabre o botão. Preserve a vaga manual consumida para o mesmo ID.
 
+- 5.5 aceita na segunda tentativa, ctx_6fbb4033db99. O prazo do 409 vale para a revisão/horário do POST. A edição com janela aberta torna possível tentar de novo e preserva a vaga já consumida. B03 informa atletas agendados. Patch TEMP/siena-change4-5.5-attempt2.patch SHA-256 AD19B42E83C11B8F62C097D35048A76F081D6E149B34C773400356D6A42AFE75. Gate local TEMP/siena-change4-5.5-final.log, PostgreSQL obrigatório, cinco checagens e 449 testes web.
+
 ## Workers em andamento
-- 5.5 tentativa 2: ctx_6fbb4033db99, tarefa task_527a31698e21, filho c4-lembrete-b03. Run reassociado sem mensagens no início do lote 3, checkpoint fbcb2a7 (17/21). O SHA-256 da tentativa 1 foi confirmado antes do despacho.
+- 6.2 preparação de jornada de produção: ctx_92cbadf59e31, task_15ae020a5cf0, OpenCode somente para roteiro no TEMP, no worktree principal.

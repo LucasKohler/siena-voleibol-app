@@ -3,7 +3,8 @@ import type { SessaoDeTreino } from '../components/admin/treinos/treino-admin-ap
 
 // Fixtures e mock de fetch compartilhados pelos testes de B03. As sessões são
 // criadas alguns dias à frente do relógio do teste para a seleção padrão ser
-// determinística sem fixar uma data que envelheceria no calendário.
+// determinística sem fixar uma data que envelheceria no calendário. O mock
+// cobre leitura, criação, edição e o POST manual de lembrete.
 
 export type Chamada = { url: string; init?: RequestInit };
 
@@ -165,6 +166,34 @@ export function detalheDoTreinoAAtualizado(): unknown {
   };
 }
 
+// Horário civil de São Paulo no formato do PATCH de B03. Usado pela regressão
+// do lembrete para converter a edição de volta no instante UTC do detalhe.
+export function instanteCivil(data: string, hora: string): string {
+  return new Date(`${data}T${hora}:00-03:00`).toISOString();
+}
+
+// Mesmo ID e categoria, com o horário deslocado e a revisão seguinte, como a
+// API devolve depois de uma edição. O detalhe relido confirma a janela aberta.
+export function sessaoReagendadaDoTreinoA(inicio: string): SessaoDeTreino {
+  return {
+    ...TREINO_A,
+    inicio,
+    fim: fimDe(inicio, 2),
+    revisao: TREINO_A.revisao + 1,
+  };
+}
+
+export function detalheDoTreinoAReagendado(inicio: string): unknown {
+  return {
+    ...(detalheDoTreinoA() as Record<string, unknown>),
+    inicio,
+    fim: fimDe(inicio, 2),
+    revisao: TREINO_A.revisao + 1,
+    prazo_resposta: prazoDe(inicio),
+    resposta_aberta: true,
+  };
+}
+
 export function detalheDoTreinoB(): unknown {
   return {
     id: TREINO_B.id,
@@ -211,12 +240,17 @@ export type Cenario = {
   chamadas: Chamada[];
   listasAdiadas: Map<string, (corpo: unknown) => void>;
   detalhesAdiados: Map<string, (corpo: unknown) => void>;
+  lembretesAdiados: Map<string, (corpo: unknown, status?: number) => void>;
   falharLista: Set<string>;
   falharDetalhe: Set<string>;
+  falharLembrete: Set<string>;
   corpoDoPost: Record<string, unknown> | null;
   corpoDoPatch: { id: string; corpo: Record<string, unknown> } | null;
   responderCriacao: ((corpo: Record<string, unknown>) => Response) | null;
   responderEdicao:
+    | ((id: string, corpo: Record<string, unknown>) => Response)
+    | null;
+  responderLembrete:
     | ((id: string, corpo: Record<string, unknown>) => Response)
     | null;
 };
@@ -239,12 +273,15 @@ export function criarCenario(): Cenario {
     chamadas: [],
     listasAdiadas: new Map(),
     detalhesAdiados: new Map(),
+    lembretesAdiados: new Map(),
     falharLista: new Set(),
     falharDetalhe: new Set(),
+    falharLembrete: new Set(),
     corpoDoPost: null,
     corpoDoPatch: null,
     responderCriacao: null,
     responderEdicao: null,
+    responderLembrete: null,
   };
 }
 
@@ -296,6 +333,31 @@ export function instalarFetch(cenario: Cenario): void {
           return cenario.responderCriacao(corpo);
         }
         return resposta({ treinos: cenario.criados });
+      }
+
+      const lembrete = /^\/api\/admin\/treinos\/([^/]+)\/lembrete$/.exec(
+        url.pathname,
+      );
+      if (lembrete !== null && metodo === 'POST') {
+        const id = decodeURIComponent(lembrete[1] ?? '');
+        const corpo = JSON.parse(String(init?.body ?? '{}')) as Record<
+          string,
+          unknown
+        >;
+        if (cenario.lembretesAdiados.has(id)) {
+          return await new Promise<Response>((resolver) => {
+            cenario.lembretesAdiados.set(id, (corpoDaResposta, status = 200) =>
+              resolver(resposta(corpoDaResposta, status)),
+            );
+          });
+        }
+        if (cenario.falharLembrete.has(id)) {
+          throw new TypeError('falha de rede simulada no lembrete');
+        }
+        if (cenario.responderLembrete !== null) {
+          return cenario.responderLembrete(id, corpo);
+        }
+        return resposta({ agendados: 1 });
       }
 
       const detalhe = /^\/api\/admin\/treinos\/([^/]+)$/.exec(url.pathname);
@@ -362,6 +424,16 @@ export function consultasDoDetalhe(cenario: Cenario): Chamada[] {
     return (
       /^\/api\/admin\/treinos\/[^/]+$/.test(url.pathname) &&
       (chamada.init?.method ?? 'GET').toUpperCase() === 'GET'
+    );
+  });
+}
+
+export function chamadasDeLembrete(cenario: Cenario): Chamada[] {
+  return cenario.chamadas.filter((chamada) => {
+    const url = urlDaChamada(chamada);
+    return (
+      /^\/api\/admin\/treinos\/[^/]+\/lembrete$/.test(url.pathname) &&
+      (chamada.init?.method ?? 'GET').toUpperCase() === 'POST'
     );
   });
 }

@@ -32,6 +32,7 @@ import {
   formatarDataDoTreino,
   formatarHora,
 } from '@/components/admin/treinos/formato';
+import { BotaoDeLembrete } from './botao-de-lembrete';
 
 // B03 · Administração de treinos, conforme screens/b03-admin-treinos/
 // AdminTreinos.html e D1/D2. A página parte da categoria compartilhada com
@@ -41,8 +42,9 @@ import {
 // Paulo; a edição atua só no ID selecionado e respeita a revisão devolvida pela
 // API. Ao recuperar o foco e periodicamente, listas e detalhe são relidos. Cada
 // leitura carrega a categoria/ID que a originou e respostas tardias de outro
-// recorte são descartadas, como D2 exige. O lembrete manual pertence à tarefa
-// 5.5 e não é acionado aqui.
+// recorte são descartadas, como D2 exige. O lembrete manual usa o contrato
+// compartilhado da API e pertence ao treino/categoria que originou o pedido; o
+// CTA da seleção atual informa a quantidade de atletas agendados.
 
 type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 
@@ -717,6 +719,23 @@ function ConteudoDosTreinos() {
               <AbasDePresenca
                 key={detalheDaSelecao.sessao.id}
                 detalhe={detalheDaSelecao}
+              />
+            )}
+
+            {detalheDaSelecao !== null && (
+              // A chave remonta o CTA ao trocar de treino ou categoria; o
+              // resultado de um POST antigo não altera a nova seleção. A
+              // revisão e o início acompanham o detalhe sem remontar o botão,
+              // para um 409 de prazo não sobreviver ao treino adiado.
+              <BotaoDeLembrete
+                key={`${detalheDaSelecao.sessao.categoria}:${detalheDaSelecao.sessao.id}`}
+                treinoId={detalheDaSelecao.sessao.id}
+                categoria={detalheDaSelecao.sessao.categoria}
+                revisao={detalheDaSelecao.sessao.revisao}
+                inicio={detalheDaSelecao.sessao.inicio}
+                pendentes={detalheDaSelecao.totais.pending}
+                respostaAberta={detalheDaSelecao.respostaAberta}
+                aoPerderAcesso={perderAcesso}
               />
             )}
 

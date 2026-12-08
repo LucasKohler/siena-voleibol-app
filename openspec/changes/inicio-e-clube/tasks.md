@@ -30,8 +30,8 @@ Cada execução de `VALIDADOR` usa `powershell -NoProfile -File scripts/validar.
 
 ## 5. Central de notificações
 
-- [ ] 5.1 [opencode] Escrever testes da caixa e dos limites de leitura. ALVOS — testes de `api/internal/httpapi/` e da persistência de notificações. TESTES — spec `central-notificacoes`, destinatário, categoria antiga, paginação estável, aviso mais recente concorrente, marcas repetidas, origem inválida, deduplicação dos produtores de teste e caixa inicial vazia. VALIDADOR — demonstrar falha nos cenários novos.
-- [ ] 5.2 [opencode] Implementar leitura, contagem, publicação interna e marcação de leitura da caixa. ALVOS — `api/internal/httpapi/` e persistência de notificações. REF — D5. TESTES — 5.1. VALIDADOR — suíte verde com PostgreSQL e banco inicial sem eventos gerados pela aplicação.
+- [x] 5.1 [opencode] Escrever testes da caixa e dos limites de leitura. ALVOS — testes de `api/internal/httpapi/` e da persistência de notificações. TESTES — spec `central-notificacoes`, destinatário, categoria antiga, paginação estável, aviso mais recente concorrente, marcas repetidas, origem inválida, deduplicação dos produtores de teste e caixa inicial vazia. VALIDADOR — demonstrar falha nos cenários novos.
+- [x] 5.2 [opencode] Implementar leitura, contagem, publicação interna e marcação de leitura da caixa. ALVOS — `api/internal/httpapi/` e persistência de notificações. REF — D5. TESTES — 5.1. VALIDADOR — suíte verde com PostgreSQL e banco inicial sem eventos gerados pela aplicação.
 - [ ] 5.3 [opencode] Entregar central A21 nos dois contextos e indicador no sino. ALVOS — rotas `/notificacoes` e `/admin/notificacoes`, componentes de central/cabeçalho e testes web. REF — [A21](../../../screens/a21-notificacoes/Notificacoes.html) e D5. VALIDADOR — estado vazio sem badge, erro recuperável, listagem com fixture, leitura e atualização da contagem, retorno a Início ou Painel.
 
 ## 6. Painel e fila administrativa

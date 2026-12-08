@@ -8,6 +8,7 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
 )
 
@@ -81,6 +82,14 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDosMembrosDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarMembrosDoClube(sessoes, consultaDoClube)))))
 	mux.Handle("GET "+caminhoDoMembroDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarMembroDoClube(sessoes, consultaDoClube)))))
 	mux.Handle("GET "+caminhoDoWhatsappDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, redirecionarWhatsappDoClube(sessoes, consultaDoClube)))))
+
+	// A21: a caixa de notificações do atleta ativo e do admin ativo. A leitura
+	// é privada; as duas mutações de leitura exigem a origem do app antes da
+	// sessão e reaplicam o destinatário e a categoria vigente na transação.
+	consultaDeNotificacoes := notificacoes.NovaConsulta(sessoes.Pool())
+	mux.Handle("GET "+caminhoDaCaixa, privada(sessoes.Carregar(listarNotificacoes(sessoes, consultaDeNotificacoes))))
+	mux.Handle("PATCH "+caminhoDoAvisoLido, privada(protegerOrigem(sessoes, sessoes.Carregar(marcarAvisoLido(sessoes, consultaDeNotificacoes)))))
+	mux.Handle("PATCH "+caminhoDaLerAte, privada(protegerOrigem(sessoes, sessoes.Carregar(marcarCaixaAteLido(sessoes, consultaDeNotificacoes)))))
 
 	// A20: recuperação assistida. A busca e a emissão são administrativas e
 	// reutilizam a autorização de B02; o consumo é anônimo e recebe o segredo

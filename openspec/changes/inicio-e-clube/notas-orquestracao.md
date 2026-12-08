@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Em andamento: 4.3 (tela A22) e 5.2 (API da caixa de notificações). O OpenSpec registra 12 de 22 tarefas aceitas.
+O OpenSpec registra 14 de 22 tarefas aceitas. A correção de 4.3 (tela A22) segue em andamento. A integração de 5.1 e 5.2 libera 2.4 (Home) e 6.1 (testes de painel e fila).
 
 ## Decisões
 
@@ -53,7 +53,6 @@ Em andamento: 4.3 (tela A22) e 5.2 (API da caixa de notificações). O OpenSpec 
 
 ## Pendências
 
-- 5.1 (`ctx_49c2126d7e39` e relato complementar `ctx_0ce90085b05c`): gate rejeitou a deduplicação por exercitar `ON CONFLICT` da fixture sem chamar o publicador. A primeira entrega está preservada em stash. A correção `ctx_db4b3c09abe9` chama `notificacoes.Publicar` e confirma conteúdo original, leitura preservada e escopo da chave. Em Work3, nove testes HTTP falharam pelo 404 esperado (22 asserções, zero skips) com PostgreSQL obrigatório. O teste de publicação falhou por ausência do pacote. Os dois arquivos estão preservados em `87a09a6` (a coordenação removeu uma linha em branco no fim do teste HTTP). O checkbox de 5.1 aguarda o gate verde de 5.2.
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
 - Para 7.1, o banco descartável `siena_c3_browser_6eb4dc5` no container `siena-change3-pg` já está migrado, com oito contas `qa.*@siena.invalid`, sete fichas, duas pessoas de comissão e caixa inicialmente vazia. Use a porta `55625`. As contas são fixtures e o banco fica isolado do banco do validador.
 - As referências HTML de A02, A06, A07, A08, A18, A19, A21, A22, B01 e B02 foram capturadas no Orca em 390 × 844. Os PNGs estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/referencias`, para comparar com o app em 7.1. O servidor temporário das referências e a aba de captura foram encerrados.
@@ -62,5 +61,9 @@ Em andamento: 4.3 (tela A22) e 5.2 (API da caixa de notificações). O OpenSpec 
 ## Workers em andamento
 
 - 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Entrega inicial preservada na worktree. O gate de diff encontrou perda de edições durante o PATCH ou a releitura e a remoção do botão de recarregar se o GET de recuperação falhar. Correção despachada na mesma worktree em `ctx_1e1c0c2f41e6`, com testes focados. O gate web será executado em Work3, que já tem as dependências.
-- 5.2, `ctx_22f050db10ca`, em `c3-notificacoes-api`, com base auxiliar `87a09a6`. O worker relatou cinco checagens verdes com PostgreSQL. Os testes de 5.1 e a configuração OpenCode ficaram intactos. O gate de diff encontrou falta de bloqueios de conta e ficha durante as marcações concorrentes com decisão administrativa ou revogação. Correção encaminhada à mesma worktree em `msg_9f857315eea1`. O GET já usa REPEATABLE READ e a ordem `(created_at, id)`. Os sucessores 2.4 e 6.1 aguardam o aceite e a integração do par na branch.
-- As bases dos workers contêm `opencode.jsonc` de `30fdf11`. As worktrees de 5.1 e 5.2 ficam até o gate verde do par.
+- As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
+
+## Gate da caixa de notificações
+
+- 5.1 (`ctx_49c2126d7e39` e `ctx_0ce90085b05c`): primeira tentativa preservada em stash porque a deduplicação exercitava apenas a fixture. A correção `ctx_db4b3c09abe9` chama `notificacoes.Publicar` e confirma conteúdo original, leitura preservada e escopo da chave. Em Work3, nove testes HTTP falharam pelo 404 esperado (22 asserções, zero skips) com PostgreSQL obrigatório. O teste do publicador falhou por ausência do pacote. A base auxiliar `87a09a6` preserva os dois arquivos, com uma linha final em branco removida pela coordenação.
+- 5.2 (`ctx_22f050db10ca`, correção `ctx_3faca9fc9e86`): o GET autoriza e lê em REPEATABLE READ. A correção mantém `FOR SHARE` nas duas mutações, primeiro em `users` e depois na ficha aplicável, até o commit. Em Work3, passaram nove testes HTTP e um de publicação sem skips, além das cinco checagens do validador com PostgreSQL obrigatório e 242 testes web. Os dois testes de `87a09a6`, o validador e `opencode.jsonc` ficaram intactos. O banco descartável de navegação segue com zero notificações e a Change 3 não conecta produtores.

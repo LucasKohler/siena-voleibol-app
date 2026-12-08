@@ -132,3 +132,5 @@
 2026-12-08 | 5.1 testes da caixa e publicação | pendente | falhou | 9 testes HTTP em 404 sem skips e contrato de publicação ausente, aguarda gate verde de 5.2 | 2 | ctx_db4b3c09abe9 | Codex
 2026-12-08 | 4.3 tela A22 Meu Perfil | rejeitada | não rodou (rejeição na inspeção de diff) | a resposta sobrescreve alterações durante o pedido e erro na recuperação remove ação de recarregar | 1 | ctx_d018809da8c2 | Codex
 2026-12-08 | 5.2 API da caixa de notificações | rejeitada | não rodou (rejeição na inspeção de diff) | as mutações não bloqueiam conta e ficha durante reclassificação ou revogação concorrente | 1 | ctx_22f050db10ca | Codex
+2026-12-08 | 5.1 testes da caixa e publicação | aceita | ok (vermelho isolado e dez testes focados verdes após 5.2 com PostgreSQL obrigatório) | - | 2 | ctx_db4b3c09abe9 | Codex
+2026-12-08 | 5.2 API da caixa de notificações | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 2 | ctx_3faca9fc9e86 | Codex

@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Em andamento: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSpec registra 12 de 22 tarefas aceitas.
+Em andamento: 4.3 (tela A22) e 5.2 (API da caixa de notificações). O OpenSpec registra 12 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -53,7 +53,7 @@ Em andamento: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSp
 
 ## Pendências
 
-- 5.1 (`ctx_49c2126d7e39` e relato complementar `ctx_0ce90085b05c`): Go vet passou em Work3 com PostgreSQL obrigatório e os dez testes HTTP falharam com 404 esperado. Gate rejeitou o teste de deduplicação por executar o `ON CONFLICT` da fixture sem chamar a produção. A primeira entrega foi preservada em stash. O novo teste deve chamar `notificacoes.Publicar` com `NovoAviso` e um executor compatível com pool e transação. A coordenação confere separadamente o vermelho HTTP e a ausência esperada do contrato de publicação.
+- 5.1 (`ctx_49c2126d7e39` e relato complementar `ctx_0ce90085b05c`): gate rejeitou a deduplicação por exercitar `ON CONFLICT` da fixture sem chamar o publicador. A primeira entrega está preservada em stash. A correção `ctx_db4b3c09abe9` chama `notificacoes.Publicar` e confirma conteúdo original, leitura preservada e escopo da chave. Em Work3, nove testes HTTP falharam pelo 404 esperado (22 asserções, zero skips) com PostgreSQL obrigatório. O teste de publicação falhou por ausência do pacote. Os dois arquivos estão preservados em `87a09a6` (a coordenação removeu uma linha em branco no fim do teste HTTP). O checkbox de 5.1 aguarda o gate verde de 5.2.
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
 - Para 7.1, o banco descartável `siena_c3_browser_6eb4dc5` no container `siena-change3-pg` já está migrado, com oito contas `qa.*@siena.invalid`, sete fichas, duas pessoas de comissão e caixa inicialmente vazia. Use a porta `55625`. As contas são fixtures e o banco fica isolado do banco do validador.
 - Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
@@ -61,5 +61,5 @@ Em andamento: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSp
 ## Workers em andamento
 
 - 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Usa o contrato de `e4494b4`, incluindo `error.field` no 422 e `revision_conflict` no 409.
-- 5.1, correção `ctx_db4b3c09abe9`, em `c3-notificacoes-testes`. Preservar cenários HTTP e testar o produtor real em `api/internal/notificacoes/publicacao_test.go`. Confirmar os vermelhos isolados antes de iniciar 5.2.
-- As duas worktrees partiram de `e4494b4` com `opencode.jsonc` de `30fdf11`. A worktree de 4.2 foi removida após confirmar todos os arquivos integrados.
+- 5.2, `ctx_22f050db10ca`, em `c3-notificacoes-api`, com base auxiliar `87a09a6`. O gate deve preservar os dois testes de 5.1 e validar autorização e recorte na mesma visão do banco. Conferir limite `(created_at, id)` e serialização com decisões administrativas.
+- As bases dos workers contêm `opencode.jsonc` de `30fdf11`. As worktrees de 5.1 e 5.2 ficam até o gate verde do par.

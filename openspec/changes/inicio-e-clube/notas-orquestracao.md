@@ -58,6 +58,7 @@ O OpenSpec registra 19 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
 - Para 7.1, o banco descartável `siena_c3_browser_6eb4dc5` no container `siena-change3-pg` já está migrado, com nove contas `qa.*@siena.invalid` (incluindo duas administrativas), sete fichas, duas pessoas de comissão e caixa inicialmente vazia. Use a porta `55625`. As contas são fixtures e o banco fica isolado do banco do validador.
 - As referências HTML de A02, A06, A07, A08, A18, A19, A21, A22, B01 e B02 foram capturadas no Orca em 390 × 844. Os PNGs estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/referencias`, para comparar com o app em 7.1. O servidor temporário das referências e a aba de captura foram encerrados.
+- Prévia de 7.1: build de produção com o painel passou em `7ba263f`. Para a rodada integrada, a pasta externa de evidências contém `navegacao-qa.ps1` (Orca, viewport, captura e login sintético) e `fixtures-a21.sql` (22 avisos do atleta para paginação e três de escopos diferentes). Rode as fixtures apenas no banco de navegação depois de conferir as caixas vazias. Para movimento reduzido, o Orca oferece `set media --reduced-motion reduce --page <id>`.
 - Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
 
 ## Workers em andamento

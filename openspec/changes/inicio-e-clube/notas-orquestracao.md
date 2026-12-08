@@ -62,7 +62,7 @@ O OpenSpec registra 18 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `
 
 ## Workers em andamento
 
-- 6.3, `ctx_091365b11972`, em `c3-painel-web`. Parte de `e809ed8`, com 6.1/6.2 integradas e a configuração de `30fdf11`. A integração do sino em B01 fica em 5.3. O próximo worker usa a branch `LucasKohler/Change-3` depois do aceite de 6.3.
+- 6.3, correção `ctx_12aa8922634c` em `c3-painel-web`, sobre `e809ed8`. A primeira entrega `ctx_091365b11972` ficou preservada em stash em Work3: 27 testes web focados passaram, mas o validador parou em dois erros de lint por setState síncrono em efeitos. D6 também exige fallback em memória da aba entre B01 e B02. A integração do sino em B01 fica em 5.3, após o aceite de 6.3.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações

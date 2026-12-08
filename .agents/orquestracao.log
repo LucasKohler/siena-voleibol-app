@@ -143,3 +143,4 @@
 2026-12-08 | 6.1 correção da asserção de recusados | pendente | ok (sete testes focados com PostgreSQL obrigatório e zero skips) | asserção exige os três IDs da fixture e da recusa, aceite conjunto após ajuste de 6.2 | 2 | ctx_91426242eecc | Codex
 2026-12-08 | 6.1 testes do painel e da fila por categoria | aceita | ok (vermelho isolado, sete testes focados após 6.2 com PostgreSQL obrigatório e zero skips) | correção da fixture e regressão do parâmetro explicitamente vazio | 2 | ctx_91426242eecc | Codex
 2026-12-08 | 6.2 API do painel e filtro da fila | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 277 testes web) | - | 3 | ctx_919b14c79c25 | Codex
+2026-12-08 | 6.3 painel B01 e fila B02 | rejeitada | falhou | lint React em dois arquivos e fallback para sessionStorage fora de D6 | 1 | ctx_091365b11972 | Codex

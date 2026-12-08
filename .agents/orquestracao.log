@@ -186,3 +186,6 @@
 2026-12-08 | Fechamento do lote 2 | 17/21 aceitas | PostgreSQL obrigatório | Próxima: correção 5.5, depois 6.1–6.3 | - | run_eedc9634783a | Codex
 2026-12-08 | 5.5 lembrete manual em B03 | aceita | ok (validar.ps1, PostgreSQL obrigatório, 449 testes web) | - | 2 | ctx_6fbb4033db99 | Codex
 2026-12-08 | 6.1 verificação integrada | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 105 testes Go focados, build web/Go, OpenSpec estrito) | - | 1 | - | Codex
+2026-12-08 | 6.2 roteiro de jornada | aceita | ok (node --check e Chromium produção) | recuperado após fim de turno sem worker_done | 1 | ctx_92cbadf59e31 | Codex
+2026-12-08 | 6.2 jornada e visual | pendente | ok (jornada Chromium e capturas), prova do canal real pendente | Edge e Chrome sem inscrição efetiva, iOS real indisponível | 2 | - | Codex
+2026-12-08 | Fechamento do lote 3 | 19/21 aceitas | PostgreSQL obrigatório, build de produção e OpenSpec estrito | próxima: 6.2 push e 6.3 | - | run_eedc9634783a | Codex

@@ -151,3 +151,11 @@
 2026-12-08 | 5.3 central A21 e sinos | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 316 testes web e Orca nos dois papéis) | - | 2 | ctx_29ae70507c85 | Codex
 2026-12-08 | 7.1 verificação integrada | aceita | ok (validador com PostgreSQL obrigatório, build de produção e sete telas no Orca) | - | 1 | - | Codex
 2026-12-08 | 7.2 OpenSpec e contratos | aceita | ok (openspec validate inicio-e-clube --strict e git diff --check) | - | 1 | - | Codex
+2026-12-08 | revisão web r1 Agenda | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 332 testes web) | - | 1 | ctx_41de319747d5 | Codex
+2026-12-08 | revisão API r1 caixa e perfil | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 167 testes Go de topo em execução sem cache) | - | 1 | ctx_8bf376b130ae | Codex
+2026-12-08 | revisão web r1 A21 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 339 testes web e foco e paginação no Orca) | - | 1 | ctx_134c4eb60a4c | Codex
+2026-12-08 | revisão web r1 B01 e B02 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 346 testes web e duas abas no Orca) | - | 1 | ctx_e06334918e20 | Codex
+2026-12-08 | revisão API Gemini Neon rodada 1 | revisão | ok (validador com PostgreSQL obrigatório) | quatro achados corrigidos em 083d0bd | 1 | ctx_f52994a40823 | Codex
+2026-12-08 | revisão web Gemini Neon rodada 1 | revisão | ok (validador, build e Orca) | oito achados corrigidos em 1edfe0a, 7c2aa21 e 5bd1c94 | 1 | ctx_a8e694170579 | Codex
+2026-12-08 | revisão API Gemini Neon rodada 2 | revisão | ok (validador com PostgreSQL obrigatório) | quatro correções confirmadas, nenhum achado novo | 2 | ctx_05a2167432a9 | Codex
+2026-12-08 | revisão web Gemini Neon rodada 2 | revisão | ok (validador, build e Orca) | oito correções confirmadas, dois achados baixos para decisão no PR | 2 | ctx_f450b428ef95 | Codex

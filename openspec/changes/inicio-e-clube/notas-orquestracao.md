@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 22 de 22 tarefas. A validação integrada e os gates das correções passaram. A segunda rodada do Gemini está em andamento no Run. A change permanece aberta.
+O OpenSpec registra 22 de 22 tarefas. A validação e as duas rodadas do Gemini foram concluídas. Os 12 achados iniciais foram corrigidos. Dois achados baixos da segunda rodada ficam para decisão do Lucas no PR. A change permanece aberta.
 
 ## Decisões
 
@@ -111,4 +111,13 @@ O OpenSpec registra 22 de 22 tarefas. A validação integrada e os gates das cor
 - API em `083d0bd` (`ctx_8bf376b130ae`). Os seis arquivos passaram no validador com PostgreSQL obrigatório. Em nova execução sem cache houve 167 testes Go de topo aprovados. O único skip explícito foi o auxiliar de migração que roda dentro de TestMigracoesForaDeOrdem. O teste da caixa confirmou a expiração do cookie na revalidação concorrente.
 - A21 em `7c2aa21` (`ctx_134c4eb60a4c`). O validador registrou 339 testes web. No Orca a 390 px, a lista paginou de 20 para 22 avisos, o foco foi mantido na linha na leitura individual e enviado ao status na leitura em lote. O sino voltou a zero. O cache do service worker do ambiente local foi limpo para carregar o JavaScript de desenvolvimento atualizado.
 - B01/B02 em `5bd1c94` (`ctx_e06334918e20`). O validador registrou 346 testes web. No Orca a 390 px, as quatro categorias anunciaram os totais, a troca se propagou à segunda aba e B02 abriu no recorte escolhido. As evidências desta regressão e de A21 estão em %LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/revisao-r1. O build de produção passou com as correções integradas.
-- Rodada 2 no intervalo `ef3d04482c50e9ccd911535e2c310e37caa7224e..5bd1c94db47f7c99f1ac35845287050feeaa9b98`, com o mesmo Gemini 4 Neon em esforço alto. API `ctx_05a2167432a9` e web `ctx_f450b428ef95`. Próximo passo: registrar o resultado das duas áreas e liberar os workers concluídos.
+- Rodada 2 no intervalo `ef3d04482c50e9ccd911535e2c310e37caa7224e..5bd1c94db47f7c99f1ac35845287050feeaa9b98`, com o mesmo Gemini 4 Neon em esforço alto. API `ctx_05a2167432a9` e web `ctx_f450b428ef95`.
+
+### Resultado da revisão cruzada
+
+- API, `msg_dde1d4b8cd62`. O revisor leu o diff dos seis arquivos, incluindo as regressões, confirmou as quatro correções e encerrou sem novos achados.
+- Web, `msg_e6c0c5d23b1f`. O revisor confirmou as oito correções iniciais e registrou dois achados baixos. Os relatórios estão em %LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5, arquivos revisao-api-rodada-2.md e revisao-web-rodada-2.md.
+- Baixa, `web/components/notificacoes/pagina-notificacoes.tsx:140`. Enquanto a primeira página é relida ao voltar à aba, acionar “Carregar mais avisos” pode enviar o cursor antigo com a geração atual. Se esse pedido falhar após a nova primeira página, a central pode exibir erro de paginação mesmo sem página seguinte.
+- Baixa, `web/app/admin/cadastros/page.tsx:713`. Com a fila vazia após erro, alternar para recusadas e voltar a pendentes pode manter o erro anterior durante a nova consulta. Se a nova consulta também falhar, busca e abas podem ficar ocultas.
+- Conforme REVIEW.md, a revisão terminou na segunda rodada. Os dois achados baixos ficam para decisão do Lucas no PR. A conferência adicional em duas abas mostrou que a ficha pendente fecha na mudança de categoria e continua fechada ao voltar à anterior. Os 25 avisos sintéticos usados no reteste foram removidos do banco de navegação.
+- Nas 20 tarefas delegáveis do plano, 19 foram aceitas de workers e uma assumida na terceira tentativa. O histórico anterior à revisão tem 21 aceites de workers, dois aceites de verificação, nove rejeições e cinco pendências históricas resolvidas. As quatro correções da primeira rodada passaram nos gates em Work3.

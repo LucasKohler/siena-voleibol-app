@@ -315,10 +315,13 @@ FOR SHARE`, usuarioID).Scan(&papel, &status, &versaoAtual)
 	// ainda não existe linha ativa: os índices parciais só enxergam o conflito
 	// no INSERT, tarde demais para as duas transações concluírem. As chaves têm
 	// namespaces explícitos e são adquiridas em ordem crescente do valor, para
-	// caminhos que bloqueiam os dois recursos nunca formarem ciclo.
+	// caminhos que bloqueiam os dois recursos nunca formarem ciclo. A
+	// instalação passa pelo cast para uuid antes do hash: o banco compara a
+	// coluna como uuid, então grafias diferentes do mesmo UUID precisam
+	// compartilhar a mesma chave de coordenação.
 	var chaveInstalacao, chaveEndpoint int64
 	if err := tx.QueryRow(ctx, `
-SELECT hashtextextended('siena.push.instalacao:' || $1::text, 0),
+SELECT hashtextextended('siena.push.instalacao:' || $1::uuid::text, 0),
        hashtextextended('siena.push.endpoint:' || $2::text, 0)`,
 		instalacao, destino.Endpoint).Scan(&chaveInstalacao, &chaveEndpoint); err != nil {
 		return err

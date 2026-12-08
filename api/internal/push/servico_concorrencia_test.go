@@ -4,7 +4,9 @@ package push_test
 // mesma instalação, ou para o mesmo endpoint em instalações diferentes, não
 // podem terminar com duas linhas ativas nem devolver o erro de unicidade dos
 // índices parciais. A outra instalação do titular precisa continuar ativa e com
-// a mesma revisão.
+// a mesma revisão. A serialização por instalação também precisa reconhecer o
+// mesmo UUID grafado com caixa diferente: o PostgreSQL compara installation_id
+// como uuid, então a chave de coordenação não pode depender do texto bruto.
 //
 // A corrida é reproduzida no PostgreSQL descartável sem exigir que as duas
 // transações cheguem ao INSERT ao mesmo tempo: um gatilho de teste segura cada
@@ -193,91 +195,108 @@ func exigirOutraInstalacaoPreservada(t *testing.T, pool *pgxpool.Pool, inscricao
 
 func TestServicoInscreverConcorrenteMantemUmaUnicaInscricaoAtiva(t *testing.T) {
 	t.Run("mesma instalação", func(t *testing.T) {
-		a := novoAmbienteDeServico(t, configuracaoDeTeste(t, "fcm.googleapis.com"))
-		titular := criarTitularPush(t, a.pool,
-			"push.concorrencia.instalacao."+novoUUIDDeTeste(t)+"@siena.invalid", "athlete", "active")
-		instalacaoDaCorrida := novoUUIDDeTeste(t)
-
-		// Outra instalação do mesmo titular fica fora da corrida e deve ser
-		// preservada, inclusive a geração já preparada para a fila.
-		outraInstalacao := novoUUIDDeTeste(t)
-		outroDestino := criarEnvelopeDeInscricao(t, endpointPushDeTeste(t))
-		if err := a.servico.Inscrever(t.Context(), titular, outraInstalacao, "vinculo-outra",
-			outroDestino, false); err != nil {
-			t.Fatalf("preparar a outra instalação: %v", err)
+		// O PostgreSQL compara installation_id como uuid, mas a chave de
+		// coordenação anterior ao INSERT não pode depender do texto bruto: o
+		// mesmo UUID precisa serializar igual quando escrito igual ou com as
+		// letras A-F em caixa diferente.
+		instalacaoFixa := "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+		casos := []struct {
+			nome        string
+			instalacaoA string
+			instalacaoB string
+		}{
+			{"UUID escrito igual", instalacaoFixa, instalacaoFixa},
+			{"UUID em caixa diferente", instalacaoFixa, "A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D"},
 		}
-		var outraInscricao string
-		var outraRevisao int
-		if err := a.pool.QueryRow(t.Context(), `
+
+		for _, caso := range casos {
+			t.Run(caso.nome, func(t *testing.T) {
+				a := novoAmbienteDeServico(t, configuracaoDeTeste(t, "fcm.googleapis.com"))
+				titular := criarTitularPush(t, a.pool,
+					"push.concorrencia.instalacao."+novoUUIDDeTeste(t)+"@siena.invalid", "athlete", "active")
+
+				// Outra instalação do mesmo titular fica fora da corrida e deve ser
+				// preservada, inclusive a geração já preparada para a fila.
+				outraInstalacao := novoUUIDDeTeste(t)
+				outroDestino := criarEnvelopeDeInscricao(t, endpointPushDeTeste(t))
+				if err := a.servico.Inscrever(t.Context(), titular, outraInstalacao, "vinculo-outra",
+					outroDestino, false); err != nil {
+					t.Fatalf("preparar a outra instalação: %v", err)
+				}
+				var outraInscricao string
+				var outraRevisao int
+				if err := a.pool.QueryRow(t.Context(), `
 SELECT id::text, revision
 FROM push_subscriptions
 WHERE installation_id = $1::uuid AND status = 'active'`,
-			outraInstalacao).Scan(&outraInscricao, &outraRevisao); err != nil {
-			t.Fatalf("consultar a outra instalação: %v", err)
-		}
+					outraInstalacao).Scan(&outraInscricao, &outraRevisao); err != nil {
+					t.Fatalf("consultar a outra instalação: %v", err)
+				}
 
-		endpointA := endpointPushDeTeste(t)
-		endpointB := endpointPushDeTeste(t)
-		destinoA := criarEnvelopeDeInscricao(t, endpointA)
-		destinoB := criarEnvelopeDeInscricao(t, endpointB)
-		montarBarreiraDeInscricoes(t, a.pool, []alvoDaBarreiraDePush{
-			{Endpoint: endpointA},
-			{Endpoint: endpointB},
-		})
+				endpointA := endpointPushDeTeste(t)
+				endpointB := endpointPushDeTeste(t)
+				destinoA := criarEnvelopeDeInscricao(t, endpointA)
+				destinoB := criarEnvelopeDeInscricao(t, endpointB)
+				montarBarreiraDeInscricoes(t, a.pool, []alvoDaBarreiraDePush{
+					{Endpoint: endpointA},
+					{Endpoint: endpointB},
+				})
 
-		ctx := t.Context()
-		erros := make([]error, 2)
-		var espera sync.WaitGroup
-		largada := make(chan struct{})
-		espera.Add(2)
-		go func() {
-			defer espera.Done()
-			<-largada
-			erros[0] = a.servico.Inscrever(ctx, titular, instalacaoDaCorrida, "", destinoA, false)
-		}()
-		go func() {
-			defer espera.Done()
-			<-largada
-			erros[1] = a.servico.Inscrever(ctx, titular, instalacaoDaCorrida, "", destinoB, false)
-		}()
-		close(largada)
-		liberarBarreiraDeInscricoes(t, a.pool)
-		aguardarAtivacoesConcorrentes(t, &espera)
+				ctx := t.Context()
+				erros := make([]error, 2)
+				var espera sync.WaitGroup
+				largada := make(chan struct{})
+				espera.Add(2)
+				go func() {
+					defer espera.Done()
+					<-largada
+					erros[0] = a.servico.Inscrever(ctx, titular, caso.instalacaoA, "", destinoA, false)
+				}()
+				go func() {
+					defer espera.Done()
+					<-largada
+					erros[1] = a.servico.Inscrever(ctx, titular, caso.instalacaoB, "", destinoB, false)
+				}()
+				close(largada)
+				liberarBarreiraDeInscricoes(t, a.pool)
+				aguardarAtivacoesConcorrentes(t, &espera)
 
-		if erros[0] != nil {
-			t.Errorf("primeira ativação concorrente devolveu erro interno: %v", erros[0])
-		}
-		if erros[1] != nil {
-			t.Errorf("segunda ativação concorrente devolveu erro interno: %v", erros[1])
-		}
+				if erros[0] != nil {
+					t.Errorf("primeira ativação concorrente devolveu erro interno: %v", erros[0])
+				}
+				if erros[1] != nil {
+					t.Errorf("segunda ativação concorrente devolveu erro interno: %v", erros[1])
+				}
 
-		var ativas int
-		var revisaoAtiva int
-		if err := a.pool.QueryRow(t.Context(), `
+				var ativas int
+				var revisaoAtiva int
+				if err := a.pool.QueryRow(t.Context(), `
 SELECT count(*), COALESCE(max(revision), 0)
 FROM push_subscriptions
 WHERE installation_id = $1::uuid AND status = 'active'`,
-			instalacaoDaCorrida).Scan(&ativas, &revisaoAtiva); err != nil {
-			t.Fatalf("consultar a instalação da corrida: %v", err)
-		}
-		if ativas != 1 {
-			t.Errorf("a instalação da corrida ficou com %d inscrições ativas; querer 1", ativas)
-		}
-		if revisaoAtiva <= 0 {
-			t.Errorf("a inscrição ativa da corrida ficou com revision = %d; querer positiva", revisaoAtiva)
-		}
-		var titularAtivo string
-		if err := a.pool.QueryRow(t.Context(), `
+					caso.instalacaoA).Scan(&ativas, &revisaoAtiva); err != nil {
+					t.Fatalf("consultar a instalação da corrida: %v", err)
+				}
+				if ativas != 1 {
+					t.Errorf("a instalação da corrida ficou com %d inscrições ativas; querer 1", ativas)
+				}
+				if revisaoAtiva <= 0 {
+					t.Errorf("a inscrição ativa da corrida ficou com revision = %d; querer positiva", revisaoAtiva)
+				}
+				var titularAtivo string
+				if err := a.pool.QueryRow(t.Context(), `
 SELECT user_id::text
 FROM push_subscriptions
 WHERE installation_id = $1::uuid AND status = 'active'`,
-			instalacaoDaCorrida).Scan(&titularAtivo); err != nil {
-			t.Fatalf("consultar o titular ativo da instalação da corrida: %v", err)
+					caso.instalacaoA).Scan(&titularAtivo); err != nil {
+					t.Fatalf("consultar o titular ativo da instalação da corrida: %v", err)
+				}
+				if titularAtivo != titular {
+					t.Errorf("o titular ativo da instalação da corrida = %s; querer %s", titularAtivo, titular)
+				}
+				exigirOutraInstalacaoPreservada(t, a.pool, outraInscricao, outraRevisao)
+			})
 		}
-		if titularAtivo != titular {
-			t.Errorf("o titular ativo da instalação da corrida = %s; querer %s", titularAtivo, titular)
-		}
-		exigirOutraInstalacaoPreservada(t, a.pool, outraInscricao, outraRevisao)
 	})
 
 	t.Run("mesmo endpoint", func(t *testing.T) {

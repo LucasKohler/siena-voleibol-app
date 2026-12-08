@@ -404,6 +404,16 @@ function ConteudoDaFila() {
     const vigente = () => ativo && pedido === pedidoDaFila.current;
 
     async function carregar() {
+      // A falha é da fila de pendentes, não da página inteira: a tela continua
+      // na fila para manter as abas, Buscar conta e a recuperação acessíveis.
+      // Estados terminais de sessão e permissão continuam prevalecendo.
+      function registrarFalha() {
+        setErroDaFila({ categoria: categoriaDaFila });
+        setTela((atual) =>
+          atual === 'sessao' || atual === 'restrito' ? atual : 'fila',
+        );
+      }
+
       try {
         const parametros = new URLSearchParams({ status: FILTRO_DA_FILA });
         if (categoriaDaFila !== null) {
@@ -434,7 +444,7 @@ function ConteudoDaFila() {
           return;
         }
         if (!resposta.ok) {
-          setErroDaFila({ categoria: categoriaDaFila });
+          registrarFalha();
           return;
         }
 
@@ -445,7 +455,7 @@ function ConteudoDaFila() {
           return;
         }
         if (dados === null || !Array.isArray(dados.registrations)) {
-          setErroDaFila({ categoria: categoriaDaFila });
+          registrarFalha();
           return;
         }
         // O recorte devolvido precisa continuar sendo o da categoria atual:
@@ -457,7 +467,7 @@ function ConteudoDaFila() {
             (cadastro) => cadastro.category_id !== categoriaDaFila,
           )
         ) {
-          setErroDaFila({ categoria: categoriaDaFila });
+          registrarFalha();
           return;
         }
 
@@ -470,7 +480,7 @@ function ConteudoDaFila() {
         setFichaDesatualizada(null);
       } catch {
         if (vigente()) {
-          setErroDaFila({ categoria: categoriaDaFila });
+          registrarFalha();
         }
       } finally {
         if (pedido === pedidoDaFila.current) {
@@ -710,15 +720,22 @@ function ConteudoDaFila() {
     if (nova === 'recusadas') {
       setRecarregandoRecusados(true);
       setErroDosRecusados(null);
-    } else if (
-      cadastros.length === 0 &&
-      (!emContextoDoPainel || categoriaDoPainelPronta)
-    ) {
-      // Ao voltar para a fila sem dados (por exemplo, a primeira leitura foi
-      // interrompida pela troca de aba), não mostre um vazio falso enquanto a
-      // consulta é refeita. Sem o catálogo do painel pronto, a tela continua no
-      // erro/retentativa em vez de ficar presa em "Carregando".
-      setTela('carregando');
+    } else {
+      // Abrir Pendentes sempre inicia uma leitura nova. O aviso da tentativa
+      // anterior não pode permanecer durante a consulta: ele ocuparia o lugar
+      // do carregamento e, se a nova leitura falhasse, esconderia as abas,
+      // Buscar conta e a recuperação.
+      setErroDaFila(null);
+      if (
+        cadastros.length === 0 &&
+        (!emContextoDoPainel || categoriaDoPainelPronta)
+      ) {
+        // Ao voltar para a fila sem dados (por exemplo, a primeira leitura foi
+        // interrompida pela troca de aba), não mostre um vazio falso enquanto a
+        // consulta é refeita. Sem o catálogo do painel pronto, a tela continua
+        // no erro/retentativa em vez de ficar presa em "Carregando".
+        setTela('carregando');
+      }
     }
   }
 

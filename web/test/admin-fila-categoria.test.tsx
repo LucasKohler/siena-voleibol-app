@@ -159,6 +159,9 @@ const cenario = vi.hoisted(() => ({
   parametros: new URLSearchParams(),
   chamadas: [] as Chamada[],
   adiadas: new Map<string, (corpo: Fila) => void>(),
+  // Falha cuja resposta só é liberada depois: permite observar o estado de
+  // carregamento da nova tentativa sem depender do tempo das microtarefas.
+  falhasAdiadas: new Map<string, () => void>(),
   falhar: new Set<string>(),
   categoriaDoFem: 'fem_base',
   revisaoDoFem: 1,
@@ -236,6 +239,7 @@ beforeEach(() => {
   cenario.parametros = new URLSearchParams();
   cenario.chamadas.length = 0;
   cenario.adiadas.clear();
+  cenario.falhasAdiadas.clear();
   cenario.falhar.clear();
   cenario.categoriaDoFem = 'fem_base';
   cenario.revisaoDoFem = 1;
@@ -259,6 +263,13 @@ beforeEach(() => {
         }
         const categoria = url.searchParams.get('category_id');
         const recorte = categoria ?? '';
+        if (cenario.falhasAdiadas.has(recorte)) {
+          return await new Promise<Response>((resolver) => {
+            cenario.falhasAdiadas.set(recorte, () =>
+              resolver(new Response(null, { status: 500 })),
+            );
+          });
+        }
         if (cenario.falhar.has(recorte)) {
           return new Response(null, { status: 500 });
         }
@@ -345,6 +356,17 @@ function urlDaFila(categoria?: string): URL | undefined {
     );
   });
   return chamada === undefined ? undefined : urlDaChamada(chamada);
+}
+
+function consultasPendentes(categoria: string): Chamada[] {
+  return cenario.chamadas.filter((item) => {
+    const url = urlDaChamada(item);
+    return (
+      url.pathname === '/api/admin/cadastros' &&
+      url.searchParams.get('status') === 'pending_approval' &&
+      url.searchParams.get('category_id') === categoria
+    );
+  });
 }
 
 function cartaoDoAtleta(nome: string): HTMLElement {
@@ -816,5 +838,138 @@ describe('B02 · correções da revisão web', () => {
       within(cartao).getByText('Masculino Competição'),
     ).toBeInTheDocument();
     expect(within(cartao).queryByText('Feminino Base')).toBeNull();
+  });
+});
+
+describe('B02 · achados residuais da rodada 2', () => {
+  // Achado residual da revisão web da rodada 2: ao falhar o GET de pendentes
+  // de uma categoria ativa (lista visível vazia), abrir Contas recusadas e
+  // voltar a Pendentes iniciava uma nova leitura sem limpar erroDaFila. O erro
+  // antigo ocupava o lugar do carregamento e, se a nova tentativa falhasse, a
+  // tela ficava presa em "carregando": as abas, Buscar conta e a recuperação
+  // desapareciam. A regressão abaixo fixa o comportamento esperado sem mexer
+  // nos casos já aceitos de isolamento de categoria e recusadas.
+  it('mostra o carregamento e mantém abas e busca após falhar de novo ao voltar para Pendentes', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+
+    // A fila de Masculino Competição falha e a lista visível fica vazia.
+    cenario.falhar.add('masc_comp');
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole('button', { name: 'Masculino Competição' }),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Atleta Fem Base')).toBeNull();
+
+    // Abrir Contas recusadas não herda a falha da fila de pendentes.
+    await usuario.click(
+      screen.getByRole('button', { name: 'Contas recusadas' }),
+    );
+    expect(
+      await screen.findByText(/contas recusadas aparecem aqui/i),
+    ).toBeInTheDocument();
+
+    // Voltar a Pendentes começa uma nova leitura. Enquanto ela corre, o erro
+    // anterior precisa sumir e dar lugar ao carregamento.
+    cenario.falhar.delete('masc_comp');
+    cenario.falhasAdiadas.set('masc_comp', () => undefined);
+    await usuario.click(screen.getByRole('button', { name: 'Pendentes' }));
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeNull();
+    expect(screen.getByText('Carregando os cadastros…')).toBeInTheDocument();
+    // Uma única leitura nova, com o recorte e o filtro controlados.
+    expect(consultasPendentes('masc_comp')).toHaveLength(2);
+
+    await act(async () => {
+      cenario.falhasAdiadas.get('masc_comp')?.();
+    });
+
+    // A falha atual aparece, mas a tela continua navegável.
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Tente novamente em instantes.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Pendentes' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Contas recusadas' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Buscar conta' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mail ou telefone')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buscar' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Tentar novamente' }),
+    ).toBeInTheDocument();
+    // O vazio não pode ser anunciado sem uma leitura bem-sucedida.
+    expect(
+      screen.queryByText('Nenhum cadastro aguardando aprovação'),
+    ).toBeNull();
+  });
+
+  it('mostra a lista correta quando a nova tentativa ao voltar para Pendentes recupera', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    cenario.falhar.add('masc_comp');
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole('button', { name: 'Masculino Competição' }),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeInTheDocument();
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Contas recusadas' }),
+    );
+    await screen.findByText(/contas recusadas aparecem aqui/i);
+
+    // A nova tentativa devolve a fila da categoria atual; a lista anterior de
+    // Feminino Base não pode vazar para o recorte novo.
+    cenario.falhar.delete('masc_comp');
+    cenario.adiadas.set('masc_comp', () => {});
+    await usuario.click(screen.getByRole('button', { name: 'Pendentes' }));
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeNull();
+    expect(screen.getByText('Carregando os cadastros…')).toBeInTheDocument();
+    expect(consultasPendentes('masc_comp')).toHaveLength(2);
+
+    await act(async () => {
+      cenario.adiadas.get('masc_comp')?.(fila(CADASTRO_MASC));
+    });
+
+    expect(await screen.findByText('Atleta Masc Comp')).toBeInTheDocument();
+    expect(screen.queryByText('Atleta Fem Base')).toBeNull();
+    expect(screen.getByText(/1 aguardando aprovação/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeNull();
   });
 });

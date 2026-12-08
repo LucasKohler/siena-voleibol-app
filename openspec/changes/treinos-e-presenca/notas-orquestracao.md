@@ -50,5 +50,8 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 
 - 6.1 aceita no código de 42d3800. PostgreSQL 17.12 com SIENA_EXIGIR_BANCO_TESTE=1, suíte completa do gate 5.5 e 105 testes/subtestes focados Go sem skips em 4 pacotes. Sem branch local da Change 7, TestMigracoesTreinosForaDeOrdem passou com fixture em ordem inversa, prontidão e preservação do marcador. Build Next de produção e binário Go passaram. OpenSpec estrito 13/13. Logs TEMP/siena-change4-6.1-{postgres.jsonl,build.log,openspec.log} e TEMP/siena-change4-5.5-final.log.
 
+- 6.1 registrada no Run em task_2e413f93d521, checkpoint bf7d764. O filho c4-lembrete-b03 foi removido após confirmar incorporação do patch e liberar o dispatch.
+- 6.2 primeira execução no build 42d3800: A03–A06, B02, Home, série e edição B03, confirmação/desfazer A13, captura A14 e gravação de ausência passaram até a asserção com rótulo do estado errado. O CTA de ausência é Revisar justificativa. Correção do roteiro encaminhada ao worker. Capturas TEMP/siena-change4-app-responses e referências TEMP/siena-change4-references. Edge 158.0.4370.61, Windows 11: gesto e permissão concedida, PushManager.subscribe pendente após 35s e nenhum PUT. Logs TEMP/siena-change4-6.2-{respostas,edge-baseline}.log. Chrome 158.0.8127.108 disponível como alternativa.
+
 ## Workers em andamento
 - 6.2 preparação de jornada de produção: ctx_92cbadf59e31, task_15ae020a5cf0, OpenCode somente para roteiro no TEMP, no worktree principal.

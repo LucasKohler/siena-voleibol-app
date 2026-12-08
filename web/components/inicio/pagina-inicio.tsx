@@ -6,9 +6,9 @@ import { useEffect, useState } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
 import { CabecalhoDaHome } from './cabecalho-da-home';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
-import { useContagemDeNaoLidas } from './use-contagem-de-nao-lidas';
 import {
   CardDaAgenda,
   CardDaEtapaAberta,

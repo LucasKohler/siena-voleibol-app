@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BotaoSair } from '@/components/sessao/botao-sair';
+import { SinoDeNotificacoes } from '@/components/notificacoes/sino-de-notificacoes';
+import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
@@ -24,6 +26,7 @@ type Tela = 'carregando' | 'painel' | 'restrito' | 'sessao' | 'erro';
 export function PaginaAdminPainel() {
   const router = useRouter();
   const adminId = useAdminId();
+  const naoLidas = useContagemDeNaoLidas();
   const [tela, setTela] = useState<Tela>('carregando');
   const [linhas, setLinhas] = useState<LinhaDoPainel[]>([]);
   const [tentativa, setTentativa] = useState(0);
@@ -178,11 +181,17 @@ export function PaginaAdminPainel() {
               Painel
             </h1>
           </div>
-          <div
-            aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-noite text-on-secondary"
-          >
-            <Icone nome="admin_panel_settings" className="text-[22px]" />
+          <div className="flex shrink-0 items-center gap-space-2">
+            <div
+              aria-hidden="true"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite text-on-secondary"
+            >
+              <Icone nome="admin_panel_settings" className="text-[22px]" />
+            </div>
+            <SinoDeNotificacoes
+              href="/admin/notificacoes"
+              naoLidas={naoLidas}
+            />
           </div>
         </header>
 

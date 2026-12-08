@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 19 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `e809ed8` e a tarefa 6.3 em `a419546`. Próxima: 5.3 (A21 nos dois contextos). Depois seguem 7.1 (verificação integrada) e 7.2 (OpenSpec e revisão cruzada).
+O OpenSpec registra 20 de 22 tarefas aceitas. A21 está integrada. Seguem 7.1 (verificação integrada), 7.2 (OpenSpec e inspeção do diff) e revisão cruzada.
 
 ## Decisões
 
@@ -62,9 +62,10 @@ O OpenSpec registra 19 de 22 tarefas aceitas. O par 6.1/6.2 está integrado em `
 - Primeira parte de 7.1: `go test -count=1 -v ./...` com PostgreSQL obrigatório passou com 161 testes de topo, incluindo `TestMigracoesForaDeOrdem`. O único skip de topo é o auxiliar chamado por esse teste via overlay. No banco de navegação, Lia entrou em A06, foi aprovada em B02 e passou a A08 no próximo login. Antes, o acesso direto ao admin voltou a A06. No diálogo de B02, Tab manteve o foco e a emulação de movimento reduzido aplicou `sienaReducedFade` em 120 ms. A08 mostrou foco e alvos de 44 px, o Clube devolveu 404 em categoria alheia e A22 persistiu a preferência de treino, restaurada em seguida. A outra conta pendente segue disponível. As evidências preliminares estão em `preflight-7.1`.
 - Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
 
-## Workers em andamento
+## Gate web da caixa de notificações
 
 - 5.3, ajuste `ctx_29ae70507c85` em `c3-central-web` sobre `c7cfecf`. `ctx_c6ce193c656d` passou no validador com PostgreSQL obrigatório e 310 testes web. No navegador, as caixas vazias e os retornos de atleta e admin funcionaram. Com 22 avisos e os 20 mais recentes lidos, a API devolveu uma não lida fora da página, mas a ação em lote sumiu. Paginação e leitura individual funcionaram, e o sino atualizou ao voltar. Os 25 avisos de fixture foram removidos do banco de navegação. A primeira entrega ficou em stash. O ajuste cobre fronteira da marcação, concorrência com releitura/paginação e resolução de destino interno.
+- Na correção `ctx_29ae70507c85`, os 15 arquivos passaram nas cinco checagens em Work3 com PostgreSQL obrigatório, 316 testes web e build de produção. No Orca, a ação em lote permaneceu visível com a primeira página totalmente lida, leu o aviso antigo e preservou o aviso que chegou após a fronteira. A paginação trouxe 22 avisos, a leitura individual atualizou o sino e voltou a Início. O admin viu apenas o aviso pessoal, a leitura atualizou o sino da outra aba e o retorno abriu B01. A suíte web cobre erro recuperável, resposta tardia, destino inválido e espera da leitura antes de navegar.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações

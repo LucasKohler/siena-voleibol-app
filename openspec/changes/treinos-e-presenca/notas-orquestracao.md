@@ -1,6 +1,6 @@
 # Notas de orquestração: treinos-e-presenca
 Sessão 2 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
-Próxima tarefa: 5.1 testes da agenda de lembretes, disparo manual e fila persistida.
+Próxima tarefa: 5.2 job, fila e endpoint manual. Validar 5.1 e 5.2 juntas antes do aceite.
 Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
 ## Decisões (com o porquê)
@@ -28,5 +28,9 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 - Roteiros %TEMP%/siena-change4-journey.cjs com --responses (B03/Home/A13/A14) e --push (opt-in, preferência e logout no Edge). Faça build Next com API_URL=http://127.0.0.1:8104 e binário Go %TEMP%/siena-change4-journey-api.exe, sem carregar dotenv. Use nome de banco descartável novo por execução. Bancos siena_change4_jornada_optin e siena_change4_jornada_optin2 já usados. siena_change4_jornada_respostas está reservado à primeira prova de respostas. Roteiros usam identidades e VAPID efêmeros em memória. Amplie com B03 manual, A21 automático e clique real quando 5.x estiver aceita.
 - Confira filhos antigos antes da limpeza final. Preserve qualquer diff pendente, rejeitado ou não incorporado. Sem apagar trabalho alheio.
 
+## Lote 2
+- 5.1, ctx_271ceff12786: três arquivos de teste revisados, patch TEMP/siena-change4-5.1.patch SHA-256 5E6FA5CBAC06B57E563220DE110F5DE5B870C77BE2842DC9E1A2114DECCE73F6. Gate obrigatório parou no vermelho de compilação de ExecutorDeLembretes e AgendarLembreteManual. TestPublicarLembretesDeTreinoPorSessaoEFase passou isolado no PostgreSQL. Evidência TEMP/siena-change4-5.1-red.log.
+- 5.2: complemento TEMP/siena-change4-5.2-handoff.md. A leitura que carrega o destino do provedor deve exigir o titular e a revisão esperados na fila na própria query, para proteger troca de conta concorrente.
+
 ## Workers em andamento
-- Nenhum no momento desta passagem.
+- Em preparação: tarefa Orca task_c685a3b23d2d, worker 5.2 em c4-lembretes.

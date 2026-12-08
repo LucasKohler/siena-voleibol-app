@@ -128,3 +128,4 @@
 2026-12-08 | 4.2 API de Meu Perfil | rejeitada | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | D4 requer identificar o campo inválido na resposta 422 | 1 | ctx_e2940dcacdde | Codex
 2026-12-08 | 4.1 testes da API de Meu Perfil | aceita | ok (gate vermelho esperado e 12 testes focados verdes após 4.2 com PostgreSQL obrigatório) | - | 1 | ctx_ab90f054f8d2 | Codex
 2026-12-08 | 4.2 API de Meu Perfil | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 2 | ctx_242d209c6c73 | Codex
+2026-12-08 | 5.1 testes da caixa de notificações | rejeitada | falhou | vermelho HTTP confirmado com PostgreSQL, teste de deduplicação exercita SQL da fixture em vez do produtor real | 1 | ctx_49c2126d7e39 | Codex

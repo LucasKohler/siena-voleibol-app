@@ -1,3 +1,6 @@
+# Teto de contexto das sessoes de orquestracao (Orca roda sempre neste repo); fica aqui e nao no ~/.codex para nao valer em outros chats
+model_auto_compact_token_limit = 160000
+
 # Hindsight: bank deste repositório (eng-<repo>)
 [mcp_servers.hindsight]
 url = "http://127.0.0.1:8888/mcp/eng-siena-app/"

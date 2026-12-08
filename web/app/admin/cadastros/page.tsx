@@ -10,7 +10,10 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import { useCategoriaDoAdmin } from '@/components/admin/categoria-compartilhada';
+import {
+  chaveDaCategoriaDoAdmin,
+  useCategoriaDoAdmin,
+} from '@/components/admin/categoria-compartilhada';
 import { useAdminId } from '@/components/admin/contexto-admin';
 import {
   lerLinhasDoPainel,
@@ -301,7 +304,10 @@ function ConteudoDaFila() {
     fichaDesatualizada !== null &&
     fichaDesatualizada.categoria === categoriaDaFila;
   const acaoVisivel =
-    acao !== null && acao.categoria === categoriaDaFila ? acao : null;
+    acao !== null &&
+    (acao.tipo === 'liberar' || acao.categoria === categoriaDaFila)
+      ? acao
+      : null;
   const categoriaValida = categorias.some(
     (categoria) => categoria.id === categoriaEscolhida,
   );
@@ -488,6 +494,33 @@ function ConteudoDaFila() {
     categoriaDoPainelPronta,
     categoriaDaFila,
   ]);
+
+  // Uma troca de recorte vinda de outra aba invalida definitivamente a ficha
+  // de pendentes aberta, inclusive quando a seleção volta à categoria anterior
+  // (A → B → A). A liberação de recusadas não pertence ao recorte e continua
+  // aberta. O evento storage é o mesmo canal que sincroniza a seleção em B01 e
+  // B02; ele não dispara na própria aba, então a troca local tem o seu próprio
+  // caminho em selecionarCategoriaDaFila.
+  useEffect(() => {
+    if (!emContextoDoPainel || adminId === null) {
+      return;
+    }
+    const chave = chaveDaCategoriaDoAdmin(adminId);
+    function aoMudarCategoriaEmOutraAba(evento: StorageEvent) {
+      if (evento.key !== null && evento.key !== chave) {
+        return;
+      }
+      setAcao((atual) =>
+        atual !== null && atual.tipo !== 'liberar' ? null : atual,
+      );
+      setFichaDesatualizada(null);
+      setErroDaFila(null);
+    }
+    window.addEventListener('storage', aoMudarCategoriaEmOutraAba);
+    return () => {
+      window.removeEventListener('storage', aoMudarCategoriaEmOutraAba);
+    };
+  }, [adminId, emContextoDoPainel]);
 
   // A área de contas recusadas usa o mesmo caminho da fila com o filtro
   // "rejected". A consulta só acontece na aba correspondente e é refeita
@@ -687,6 +720,20 @@ function ConteudoDaFila() {
       // erro/retentativa em vez de ficar presa em "Carregando".
       setTela('carregando');
     }
+  }
+
+  // A troca local também invalida a ficha pendente na hora. Só a liberação de
+  // recusadas sobrevive ao recorte, porque ela não depende da categoria da
+  // fila de pendentes.
+  function selecionarCategoriaDaFila(categoriaId: string) {
+    if (categoriaId !== categoriaDaFila) {
+      setAcao((atual) =>
+        atual !== null && atual.tipo !== 'liberar' ? null : atual,
+      );
+      setFichaDesatualizada(null);
+      setErroDaFila(null);
+    }
+    selecionarCategoriaDoPainel(categoriaId);
   }
 
   // Depois de um conflito a ficha é relida antes de uma nova decisão: nenhuma
@@ -1004,24 +1051,40 @@ function ConteudoDaFila() {
             typeof revisao === 'number' &&
             typeof status === 'string'
           ) {
-            setRespostaDaFila((atual) =>
-              atual !== null && atual.categoria === categoriaDaAcao
-                ? {
-                    ...atual,
-                    registrations: atual.registrations.map((item) =>
-                      item.user_id === cadastro.user_id
-                        ? {
-                            ...item,
-                            category_id: categoriaID,
-                            category_name: categoriaNome,
-                            revision: revisao,
-                            status,
-                          }
-                        : item,
-                    ),
-                  }
-                : atual,
-            );
+            setRespostaDaFila((atual) => {
+              if (atual === null || atual.categoria !== categoriaDaAcao) {
+                return atual;
+              }
+              // No recorte filtrado, a categoria nova tira a ficha desta fila
+              // na hora, sem esperar a releitura: mesmo um refetch lento ou
+              // com falha não pode manter o item no recorte de origem. A fila
+              // sem filtro continua atualizando a mesma ficha.
+              if (
+                categoriaDaAcao !== null &&
+                categoriaID !== categoriaDaAcao
+              ) {
+                return {
+                  ...atual,
+                  registrations: atual.registrations.filter(
+                    (item) => item.user_id !== cadastro.user_id,
+                  ),
+                };
+              }
+              return {
+                ...atual,
+                registrations: atual.registrations.map((item) =>
+                  item.user_id === cadastro.user_id
+                    ? {
+                        ...item,
+                        category_id: categoriaID,
+                        category_name: categoriaNome,
+                        revision: revisao,
+                        status,
+                      }
+                    : item,
+                ),
+              };
+            });
           }
         }
 
@@ -1124,7 +1187,7 @@ function ConteudoDaFila() {
             <SeletorDeCategoria
               categorias={categoriasDoPainelComContagem}
               selecionada={categoriaDoPainel}
-              aoSelecionar={selecionarCategoriaDoPainel}
+              aoSelecionar={selecionarCategoriaDaFila}
             />
             <span className="font-body text-body-sm text-on-surface-variant">
               A categoria selecionada também vale para o Painel.
@@ -1179,7 +1242,7 @@ function ConteudoDaFila() {
         </Card>
       )}
 
-      {(tela === 'erro' || erroDaFilaDaCategoria) && (
+      {(tela === 'erro' || (aba === 'pendentes' && erroDaFilaDaCategoria)) && (
         <Card className="flex flex-col gap-space-3">
           <h2 className="font-title text-title-lg text-on-surface">
             Não foi possível carregar os cadastros
@@ -1308,9 +1371,11 @@ function ConteudoDaFila() {
           >
             {carregandoDaFila
               ? 'Carregando cadastros'
-              : pendentes === 0
-                ? 'Nenhum cadastro aguardando aprovação'
-                : `${pendentes} aguardando aprovação`}
+              : erroDaFilaDaCategoria
+                ? 'Cadastros pendentes'
+                : pendentes === 0
+                  ? 'Nenhum cadastro aguardando aprovação'
+                  : `${pendentes} aguardando aprovação`}
           </h2>
 
           {emContextoDoPainel && nomeDaCategoriaDoPainel !== null && (

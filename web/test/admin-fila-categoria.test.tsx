@@ -41,6 +41,45 @@ type Linha = {
   pending_total: number;
 };
 
+type Categoria = {
+  id: string;
+  name: string;
+  gender: string;
+  level: string;
+  sort_order: number;
+};
+
+const CATEGORIAS: Categoria[] = [
+  {
+    id: 'masc_comp',
+    name: 'Masculino Competição',
+    gender: 'male',
+    level: 'competition',
+    sort_order: 1,
+  },
+  {
+    id: 'masc_base',
+    name: 'Masculino Base',
+    gender: 'male',
+    level: 'base',
+    sort_order: 2,
+  },
+  {
+    id: 'fem_comp',
+    name: 'Feminino Competição',
+    gender: 'female',
+    level: 'competition',
+    sort_order: 3,
+  },
+  {
+    id: 'fem_base',
+    name: 'Feminino Base',
+    gender: 'female',
+    level: 'base',
+    sort_order: 4,
+  },
+];
+
 const PAINEL: Linha[] = [
   {
     category_id: 'masc_comp',
@@ -100,12 +139,30 @@ const CADASTRO_MASC: Cadastro = {
   submitted_at: '2026-12-07T11:00:00Z',
 };
 
+const RECUSADO: Cadastro = {
+  user_id: 'c1d2e3f4-5678-4901-bcde-f0123456789a',
+  name: 'Atleta Recusada',
+  birth_date: '2000-05-18',
+  primary_position: 'Oposta',
+  secondary_position: null,
+  jersey_number: null,
+  category_id: 'fem_base',
+  category_name: 'Feminino Base',
+  status: 'rejected',
+  revision: 3,
+  submitted_at: '2026-12-06T09:00:00Z',
+};
+
 type Chamada = { url: string; init?: RequestInit };
 
 const cenario = vi.hoisted(() => ({
   parametros: new URLSearchParams(),
   chamadas: [] as Chamada[],
   adiadas: new Map<string, (corpo: Fila) => void>(),
+  falhar: new Set<string>(),
+  categoriaDoFem: 'fem_base',
+  revisaoDoFem: 1,
+  recusados: [] as Cadastro[],
   substituidoPor: undefined as string | undefined,
 }));
 
@@ -136,11 +193,53 @@ function fila(...registros: Cadastro[]): Fila {
   };
 }
 
+function resposta(corpo: unknown, status = 200): Response {
+  return new Response(JSON.stringify(corpo), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+// A ficha de fem_base é mutável porque a reclassificação muda a categoria e a
+// revisão no servidor sintético; assim a releitura enxerga o mesmo estado que a
+// decisão devolveu.
+function cadastroFem(): Cadastro {
+  return {
+    ...CADASTRO_FEM,
+    category_id: cenario.categoriaDoFem,
+    category_name:
+      cenario.categoriaDoFem === 'masc_comp'
+        ? 'Masculino Competição'
+        : 'Feminino Base',
+    revision: cenario.revisaoDoFem,
+  };
+}
+
+function filaDaCategoria(categoria: string | null): Fila {
+  if (categoria === 'fem_base') {
+    return fila(
+      ...(cenario.categoriaDoFem === 'fem_base' ? [cadastroFem()] : []),
+    );
+  }
+  if (categoria === 'masc_comp') {
+    return fila(
+      ...(cenario.categoriaDoFem === 'masc_comp'
+        ? [cadastroFem(), CADASTRO_MASC]
+        : [CADASTRO_MASC]),
+    );
+  }
+  return fila(cadastroFem(), CADASTRO_MASC);
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   cenario.parametros = new URLSearchParams();
   cenario.chamadas.length = 0;
   cenario.adiadas.clear();
+  cenario.falhar.clear();
+  cenario.categoriaDoFem = 'fem_base';
+  cenario.revisaoDoFem = 1;
+  cenario.recusados = [];
   cenario.substituidoPor = undefined;
 
   vi.stubGlobal(
@@ -151,34 +250,56 @@ beforeEach(() => {
       const metodo = (init?.method ?? 'GET').toUpperCase();
 
       if (url.pathname === '/api/admin/painel' && metodo === 'GET') {
-        return new Response(JSON.stringify({ categories: PAINEL }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return resposta({ categories: PAINEL });
       }
       if (url.pathname === '/api/admin/cadastros' && metodo === 'GET') {
+        const filtro = url.searchParams.get('status');
+        if (filtro === 'rejected') {
+          return resposta(fila(...cenario.recusados));
+        }
         const categoria = url.searchParams.get('category_id');
-        if (categoria !== null && cenario.adiadas.has(categoria)) {
+        const recorte = categoria ?? '';
+        if (cenario.falhar.has(recorte)) {
+          return new Response(null, { status: 500 });
+        }
+        if (cenario.adiadas.has(recorte)) {
           return await new Promise<Response>((resolver) => {
-            cenario.adiadas.set(categoria, (corpo) =>
-              resolver(
-                new Response(JSON.stringify(corpo), {
-                  status: 200,
-                  headers: { 'Content-Type': 'application/json' },
-                }),
-              ),
+            cenario.adiadas.set(recorte, (corpo) =>
+              resolver(resposta(corpo)),
             );
           });
         }
-        const corpo =
-          categoria === 'fem_base'
-            ? fila(CADASTRO_FEM)
-            : categoria === 'masc_comp'
-              ? fila(CADASTRO_MASC)
-              : fila(CADASTRO_FEM, CADASTRO_MASC);
-        return new Response(JSON.stringify(corpo), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
+        return resposta(filaDaCategoria(categoria));
+      }
+      if (url.pathname === '/api/cadastro/categorias' && metodo === 'GET') {
+        return resposta({ categories: CATEGORIAS });
+      }
+      const reclassificacao = url.pathname.match(
+        /^\/api\/admin\/cadastros\/([^/]+)\/categoria$/,
+      );
+      if (reclassificacao !== null && metodo === 'PUT') {
+        const corpo = JSON.parse(String(init?.body ?? '{}')) as {
+          category_id?: string;
+          revision?: number;
+        };
+        if (
+          reclassificacao[1] !== CADASTRO_FEM.user_id ||
+          corpo.category_id !== 'masc_comp' ||
+          corpo.revision !== cenario.revisaoDoFem
+        ) {
+          return resposta(
+            { error: { code: 'revision_conflict' } },
+            409,
+          );
+        }
+        cenario.categoriaDoFem = 'masc_comp';
+        cenario.revisaoDoFem += 1;
+        return resposta({
+          user_id: CADASTRO_FEM.user_id,
+          status: 'pending_approval',
+          category_id: 'masc_comp',
+          category_name: 'Masculino Competição',
+          revision: cenario.revisaoDoFem,
         });
       }
       if (url.pathname === '/api/auth/logout' && metodo === 'POST') {
@@ -224,6 +345,28 @@ function urlDaFila(categoria?: string): URL | undefined {
     );
   });
   return chamada === undefined ? undefined : urlDaChamada(chamada);
+}
+
+function cartaoDoAtleta(nome: string): HTMLElement {
+  const cartao = screen
+    .getAllByRole('article')
+    .find((elemento) => elemento.textContent?.includes(nome));
+  if (cartao === undefined) {
+    throw new Error(`cartão de ${nome} não encontrado`);
+  }
+  return cartao;
+}
+
+// Simula a troca de recorte feita em outra aba da mesma conta: o evento
+// storage é o mesmo canal que a categoria compartilhada escuta.
+function trocarCategoriaEmOutraAba(valor: string, adminId = 'admin-a') {
+  const chave = chaveDaCategoriaDoAdmin(adminId);
+  window.localStorage.setItem(chave, valor);
+  act(() => {
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: chave, newValue: valor }),
+    );
+  });
 }
 
 describe('B02 · categoria compartilhada com B01', () => {
@@ -442,5 +585,236 @@ describe('B02 · categoria compartilhada sem localStorage', () => {
     } finally {
       gravar.mockRestore();
     }
+  });
+});
+
+describe('B02 · correções da revisão web', () => {
+  it('mostra o erro do novo recorte sem vazio falso e sem vazar para recusadas', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    cenario.falhar.add('masc_comp');
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Masculino Competição' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeInTheDocument();
+    // O título da aba não pode anunciar um vazio que a API ainda não confirmou.
+    expect(
+      screen.getByRole('heading', { name: 'Cadastros pendentes' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Nenhum cadastro aguardando aprovação'),
+    ).toBeNull();
+    expect(
+      screen.queryByText(/todos os cadastros enviados já foram revisados/i),
+    ).toBeNull();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Contas recusadas' }));
+
+    expect(
+      await screen.findByText(/contas recusadas aparecem aqui/i),
+    ).toBeInTheDocument();
+    // A falha da fila de pendentes pertence à aba de pendentes.
+    expect(
+      screen.queryByText('Não foi possível carregar os cadastros'),
+    ).toBeNull();
+  });
+
+  it('mantém a liberação de recusadas aberta quando o recorte muda', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    cenario.recusados = [RECUSADO];
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    const usuario = userEvent.setup();
+    await usuario.click(
+      screen.getByRole('button', { name: 'Contas recusadas' }),
+    );
+    expect(await screen.findByText('Atleta Recusada')).toBeInTheDocument();
+
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Recusada')).getByRole('button', {
+        name: /liberar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    expect(
+      within(revisao).getByRole('heading', { name: /liberar conta/i }),
+    ).toBeInTheDocument();
+
+    // A categoria compartilhada muda em outra aba; a liberação não depende do
+    // recorte da fila de pendentes e não pode fechar.
+    trocarCategoriaEmOutraAba('masc_comp');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('dialog')).getByRole('heading', {
+        name: /liberar conta/i,
+      }),
+    ).toBeInTheDocument();
+
+    // Confirma que a seleção realmente acompanhou a outra aba: ao voltar para
+    // pendentes, o seletor já mostra a categoria nova.
+    await usuario.click(
+      within(revisao).getAllByRole('button', { name: 'Fechar' })[0],
+    );
+    await usuario.click(screen.getByRole('button', { name: 'Pendentes' }));
+    const seletor = await screen.findByRole('group', { name: 'Categorias' });
+    expect(
+      within(seletor).getByRole('button', {
+        name: 'Masculino Competição',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('invalida a ficha pendente após A → B → A e não reabre a revisão antiga', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    const usuario = userEvent.setup();
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Fem Base')).getByRole('button', {
+        name: /alterar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    expect(
+      within(revisao).getByRole('heading', { name: /alterar categoria/i }),
+    ).toBeInTheDocument();
+
+    trocarCategoriaEmOutraAba('masc_comp');
+    expect(await screen.findByText('Atleta Masc Comp')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Voltar à categoria de origem não pode ressuscitar a ficha com a revisão
+    // anterior: a ação foi invalidada na primeira troca de recorte.
+    trocarCategoriaEmOutraAba('fem_base');
+    expect(await screen.findByText('Atleta Fem Base')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('remove a ficha do recorte de origem antes do refetch da reclassificação', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    // A releitura da categoria de origem fica pendente: a remoção não pode
+    // depender dela para esconder a ficha reclassificada.
+    cenario.adiadas.set('fem_base', () => {});
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Fem Base')).getByRole('button', {
+        name: /alterar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    await usuario.click(
+      await within(revisao).findByRole('button', {
+        name: 'Masculino Competição',
+      }),
+    );
+    await usuario.click(
+      within(revisao).getByRole('button', { name: /confirmar alteração/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.queryByText('Atleta Fem Base')).toBeNull();
+
+    await waitFor(() => {
+      const consultas = cenario.chamadas.filter((item) => {
+        const url = urlDaChamada(item);
+        return (
+          url.pathname === '/api/admin/cadastros' &&
+          url.searchParams.get('category_id') === 'fem_base'
+        );
+      });
+      expect(consultas.length).toBeGreaterThan(1);
+    });
+    const resolver = cenario.adiadas.get('fem_base');
+    await act(async () => {
+      resolver?.(fila());
+    });
+
+    expect(screen.queryByText('Atleta Fem Base')).toBeNull();
+    expect(
+      await screen.findByText(/todos os cadastros enviados já foram revisados/i),
+    ).toBeInTheDocument();
+  });
+
+  it('não devolve a ficha removida quando o refetch do recorte falha', async () => {
+    cenario.parametros = new URLSearchParams({ category_id: 'fem_base' });
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    cenario.falhar.add('fem_base');
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Fem Base')).getByRole('button', {
+        name: /alterar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    await usuario.click(
+      await within(revisao).findByRole('button', {
+        name: 'Masculino Competição',
+      }),
+    );
+    await usuario.click(
+      within(revisao).getByRole('button', { name: /confirmar alteração/i }),
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar os cadastros',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Atleta Fem Base')).toBeNull();
+  });
+
+  it('mantém a ficha atualizada na fila sem filtro após reclassificar', async () => {
+    // Sem category_id não há recorte: o item continua na fila, com a categoria
+    // nova, em vez de ser removido como no recorte filtrado.
+    renderizarFila();
+
+    await screen.findByText('Atleta Fem Base');
+    cenario.adiadas.set('', () => {});
+
+    const usuario = userEvent.setup();
+    await usuario.click(
+      within(cartaoDoAtleta('Atleta Fem Base')).getByRole('button', {
+        name: /alterar/i,
+      }),
+    );
+    const revisao = await screen.findByRole('dialog');
+    await usuario.click(
+      await within(revisao).findByRole('button', {
+        name: 'Masculino Competição',
+      }),
+    );
+    await usuario.click(
+      within(revisao).getByRole('button', { name: /confirmar alteração/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const cartao = cartaoDoAtleta('Atleta Fem Base');
+    expect(
+      within(cartao).getByText('Masculino Competição'),
+    ).toBeInTheDocument();
+    expect(within(cartao).queryByText('Feminino Base')).toBeNull();
   });
 });

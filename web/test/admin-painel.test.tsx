@@ -180,6 +180,31 @@ describe('B01 · painel administrativo', () => {
     expect(within(baseFem).queryByLabelText(/pendência/i)).toBeNull();
   });
 
+  it('descreve ativos e pendências mantendo nome, papel e seleção', async () => {
+    renderizarPainel();
+    const seletor = await abrirSeletor();
+
+    const mascComp = within(seletor).getByRole('button', {
+      name: 'Masculino Competição',
+    });
+    expect(mascComp).toHaveAttribute('aria-pressed', 'true');
+    expect(mascComp).toHaveAccessibleDescription(
+      '6 atletas ativos e 2 pendências',
+    );
+    // O badge visual continua só com valor positivo, mesmo quando a descrição
+    // acessível anuncia zero pendências.
+    expect(within(mascComp).getByLabelText('2 pendências')).toBeInTheDocument();
+
+    const femBase = within(seletor).getByRole('button', {
+      name: 'Feminino Base',
+    });
+    expect(femBase).toHaveAttribute('aria-pressed', 'false');
+    expect(femBase).toHaveAccessibleDescription(
+      '2 atletas ativos e 0 pendências',
+    );
+    expect(within(femBase).queryByLabelText(/pendência/i)).toBeNull();
+  });
+
   it('troca a categoria e guarda a escolha pela conta administrativa', async () => {
     const usuario = userEvent.setup();
     const primeira = renderizarPainel('admin-a');

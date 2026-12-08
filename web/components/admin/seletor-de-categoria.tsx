@@ -49,10 +49,18 @@ export function SeletorDeCategoria({
           categoria.atletasAtivos === 1
             ? '1 atleta'
             : `${categoria.atletasAtivos} atletas`;
+        const atletasAtivos =
+          categoria.atletasAtivos === 1
+            ? '1 atleta ativo'
+            : `${categoria.atletasAtivos} atletas ativos`;
         const pendencia =
           categoria.pendentes === 1
             ? '1 pendência'
             : `${categoria.pendentes} pendências`;
+        // A descrição reúne os mesmos números exibidos no controle. O nome
+        // acessível continua sendo só a categoria e o estado é anunciado por
+        // aria-pressed; o badge visual só aparece quando há pendência.
+        const descricaoId = `seletor-categoria-${categoria.id}-descricao`;
 
         return (
           <button
@@ -60,6 +68,7 @@ export function SeletorDeCategoria({
             type="button"
             aria-label={categoria.nome}
             aria-pressed={ativa}
+            aria-describedby={descricaoId}
             onClick={() => aoSelecionar(categoria.id)}
             className={cx(
               'siena-press relative z-10 flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-center transition-colors duration-micro',
@@ -87,6 +96,9 @@ export function SeletorDeCategoria({
                 {categoria.pendentes}
               </span>
             )}
+            <span id={descricaoId} className="sr-only">
+              {atletasAtivos} e {pendencia}
+            </span>
           </button>
         );
       })}

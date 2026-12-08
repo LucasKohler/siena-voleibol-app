@@ -1,0 +1,253 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import PaginaAdminTreinos from '../app/admin/treinos/page';
+import { chaveDaCategoriaDoAdmin } from '../components/admin/categoria-compartilhada';
+import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
+import {
+  consultasDaLista,
+  criarCenario,
+  detalheDoTreinoAAtualizado,
+  idsConsultadosNoDetalhe,
+  instalarFetch,
+  TREINO_A,
+  urlDaChamada,
+  type Cenario,
+} from './b03-treinos-ajuda';
+
+// Testes de B03 (D2): a categoria compartilhada com B01/B02, a seleção estável
+// do treino, o descarte de leituras atrasadas, a revalidação por foco e o
+// acompanhamento com contadores, abas e justificativas. O fetch é sintético e
+// devolve somente o contrato HTTP combinado.
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => '/admin/treinos',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+let cenario: Cenario;
+
+beforeEach(() => {
+  window.localStorage.clear();
+  cenario = criarCenario();
+  instalarFetch(cenario);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function renderizar() {
+  return render(
+    <ProvedorDoAdmin adminId="admin-a">
+      <PaginaAdminTreinos />
+    </ProvedorDoAdmin>,
+  );
+}
+
+function definirCategoriaCompartilhada(categoria: string) {
+  window.localStorage.setItem(chaveDaCategoriaDoAdmin('admin-a'), categoria);
+}
+
+function categoriaDaListaConsultada(categoria: string) {
+  return consultasDaLista(cenario).some(
+    (chamada) => urlDaChamada(chamada).searchParams.get('categoria') === categoria,
+  );
+}
+
+describe('B03 · treinos da administração', () => {
+  it('preserva a categoria compartilhada e consulta somente o recorte escolhido', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByRole('heading', { name: 'Treino técnico-tático' });
+    const seletor = await screen.findByRole('group', { name: 'Categorias' });
+    expect(
+      within(seletor).getByRole('button', { name: 'Feminino Base' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(categoriaDaListaConsultada('fem_base')).toBe(true);
+
+    await usuario.click(
+      within(seletor).getByRole('button', {
+        name: 'Masculino Competição',
+      }),
+    );
+
+    await screen.findByRole('heading', { name: 'Treino masculino' });
+    await screen.findByText('0 vão · 0 não vão · 0 sem resposta');
+    expect(
+      window.localStorage.getItem(chaveDaCategoriaDoAdmin('admin-a')),
+    ).toBe('masc_comp');
+    expect(categoriaDaListaConsultada('masc_comp')).toBe(true);
+    expect(screen.queryByText('Treino técnico-tático')).not.toBeInTheDocument();
+    expect(
+      within(seletor).getByRole('button', { name: 'Masculino Competição' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('descarta a lista atrasada da categoria anterior', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    cenario.listasAdiadas.set('fem_base', () => undefined);
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await waitFor(() =>
+      expect(categoriaDaListaConsultada('fem_base')).toBe(true),
+    );
+    const seletor = await screen.findByRole('group', { name: 'Categorias' });
+    await usuario.click(
+      within(seletor).getByRole('button', {
+        name: 'Masculino Competição',
+      }),
+    );
+
+    await screen.findByRole('heading', { name: 'Treino masculino' });
+    const resolver = cenario.listasAdiadas.get('fem_base');
+    act(() => {
+      resolver?.({ treinos: [TREINO_A] });
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Treino técnico-tático'),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Treino masculino')).toBeInTheDocument();
+    expect(idsConsultadosNoDetalhe(cenario)).not.toContain(TREINO_A.id);
+    expect(
+      screen.queryByText('Não foi possível carregar os treinos desta categoria.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('descarta o detalhe atrasado ao trocar de treino', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    cenario.detalhesAdiados.set(TREINO_A.id, () => undefined);
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByRole('group', { name: 'Treinos da categoria' });
+    await waitFor(() =>
+      expect(idsConsultadosNoDetalhe(cenario)).toContain(TREINO_A.id),
+    );
+
+    await usuario.click(
+      screen.getByRole('button', { name: /Treino de fundamentos/ }),
+    );
+    await screen.findByText('2 vão · 0 não vão · 1 sem resposta');
+
+    const resolver = cenario.detalhesAdiados.get(TREINO_A.id);
+    act(() => {
+      resolver?.(detalheDoTreinoAAtualizado());
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('1 vai · 2 não vão · 1 sem resposta'),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('2 vão · 0 não vão · 1 sem resposta'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Treino de fundamentos' }),
+    ).toBeInTheDocument();
+  });
+
+  it('revalida ao recuperar o foco e atualiza contadores e justificativas', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    renderizar();
+
+    await screen.findByText('2 vão · 1 não vai · 1 sem resposta');
+    const consultasAntes = idsConsultadosNoDetalhe(cenario).filter(
+      (id) => id === TREINO_A.id,
+    ).length;
+
+    cenario.detalhes[TREINO_A.id] = detalheDoTreinoAAtualizado();
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    await screen.findByText('1 vai · 2 não vão · 1 sem resposta');
+    await waitFor(() => {
+      const consultasDepois = idsConsultadosNoDetalhe(cenario).filter(
+        (id) => id === TREINO_A.id,
+      ).length;
+      expect(consultasDepois).toBeGreaterThan(consultasAntes);
+    });
+
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole('button', { name: 'Não vão (2)' }));
+    expect(screen.getByText('Lucas Ferreira')).toBeInTheDocument();
+    expect(screen.getByText('Trabalho')).toBeInTheDocument();
+    expect(
+      screen.getByText('“Plantão até 21h.”'),
+    ).toBeInTheDocument();
+  });
+
+  it('mostra contadores e as listas de confirmados, ausentes e pendentes', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByText('2 vão · 1 não vai · 1 sem resposta');
+    // A referência abre em "Não vão", com a justificativa administrativa.
+    expect(
+      screen.getByRole('button', { name: 'Não vão (1)' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Pedro Henrique')).toBeInTheDocument();
+    expect(screen.getByText('Estudos')).toBeInTheDocument();
+    expect(
+      screen.getByText('“Prova final da faculdade, saio às 20h30.”'),
+    ).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Vão (2)' }));
+    expect(screen.getByText('Bruno Reis')).toBeInTheDocument();
+    expect(screen.getByText('Ponteiro')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Pedro Henrique'),
+    ).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Sem resp. (1)' }));
+    expect(screen.getByText('Rafael Moura')).toBeInTheDocument();
+    expect(screen.getByText('Pendente')).toBeInTheDocument();
+  });
+
+  it('mostra o estado vazio da categoria sem inventar treino', async () => {
+    definirCategoriaCompartilhada('fem_comp');
+    renderizar();
+
+    await screen.findByText(
+      'Nenhum treino cadastrado nesta categoria. Crie o primeiro treino para começar o acompanhamento.',
+    );
+    expect(
+      screen.queryByRole('group', { name: 'Treinos da categoria' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/vão · .*não vão/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('oferece nova tentativa quando a lista da categoria falha', async () => {
+    definirCategoriaCompartilhada('fem_base');
+    cenario.falharLista.add('fem_base');
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByText(
+      'Não foi possível carregar os treinos desta categoria.',
+    );
+    cenario.falharLista.delete('fem_base');
+    await usuario.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    await screen.findByRole('heading', { name: 'Treino técnico-tático' });
+  });
+});

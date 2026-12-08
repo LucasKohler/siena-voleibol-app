@@ -163,3 +163,4 @@
 2026-12-08 | revisão web r2 residual A21 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 351 testes web e build) | - | 1 | ctx_bd4e81644be5 | Codex
 2026-12-08 | 4.3 handlers Web Push | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 359 testes web) | - | 1 | ctx_a17bac7ca6df | Codex
 2026-12-08 | 3.2 card Próximo treino | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 363 testes web) | - | 1 | ctx_00ad0958d928 | Codex
+2026-12-08 | 3.3 B03 criação, edição e acompanhamento | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 383 testes web) | npm ci no filho recuperou o validador | 1 | ctx_d8f1cdc653de | Codex

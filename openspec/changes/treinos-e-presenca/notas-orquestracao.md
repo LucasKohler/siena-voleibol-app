@@ -40,5 +40,7 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 
 - 5.3, ctx_1e797e53a5df: testes revisados e congelados em TEMP/siena-change4-5.3.patch SHA-256 6BCCBC2BA32B9338C60823838B9C0FF7B3CC0E78D6D1AA924C56D4BBAB216666. Validador com PostgreSQL obrigatório parou no vermelho esperado: B02 sem aviso e sem fila transacional, e A21 sem destinos de treino. Evidência TEMP/siena-change4-5.3-red.log. O teste focado de A21 no web passou porque o link já usa o destino fornecido pela API.
 
+- 5.3 e 5.4 aceitas no commit 6b17e2c. Testes congelados confirmados pelo SHA-256 do patch. A decisão B02 publica o aviso e enfileira instalações consentidas na mesma transação. A21 valida o UUID do treino e resolve os destinos. Validador local com PostgreSQL obrigatório, cinco checagens e 435 testes web. Sete testes Go focados, zero pulos. Evidências TEMP/siena-change4-5.3-5.4-final.log e TEMP/siena-change4-5.3-5.4-focused.jsonl. O complemento do briefing abriu o follow-up ctx_ed6d04b356dc, que confirmou a mesma entrega. Ambos os filhos foram liberados e removidos após conferir os diffs.
+
 ## Workers em andamento
-- 5.4 (task_1a1ba947666f, ctx_38177373cccf) iniciou no filho c4-boas-vindas com o patch de testes de 5.3 já aplicado. Terminal da 5.3 liberado, filho preservado até integrar. 5.5 no filho c4-lembrete-b03 (task_0f24302bfea5).
+- 5.5 no filho c4-lembrete-b03 (task_0f24302bfea5, ctx_b08db1f3f16a).

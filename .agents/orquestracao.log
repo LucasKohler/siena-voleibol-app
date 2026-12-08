@@ -181,3 +181,4 @@
 2026-12-08 | 5.2 job, fila e lembrete manual | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | - | 3 | ctx_5ef908e265cd | Codex
 2026-12-08T17:44:40-03:00 | treinos-e-presenca | 5.3 | ctx_1e797e53a5df | patch congelado e gate vermelho esperado; aguarda 5.4 para aceite.
 2026-12-08T17:44:40-03:00 | treinos-e-presenca | 5.4 | ctx_38177373cccf | OpenCode em filho separado com os testes de 5.3.
+2026-12-08T17:53:08-03:00 | treinos-e-presenca | 5.3/5.4 | ctx_38177373cccf / ctx_ed6d04b356dc | aceitas no commit 6b17e2c; PostgreSQL obrigatório e cinco gates verdes.

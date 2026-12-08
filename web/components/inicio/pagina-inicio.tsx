@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
 import { CabecalhoDaHome } from './cabecalho-da-home';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
+import { useContagemDeNaoLidas } from './use-contagem-de-nao-lidas';
 import {
   CardDaAgenda,
   CardDaEtapaAberta,
@@ -59,6 +60,7 @@ export function PaginaInicio() {
   const [tela, setTela] = useState<Tela>('carregando');
   const [resumo, setResumo] = useState<ResumoDaHome | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  const naoLidas = useContagemDeNaoLidas();
 
   useEffect(() => {
     let ativo = true;
@@ -210,7 +212,7 @@ export function PaginaInicio() {
 
   return (
     <main className="siena-stagger flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
-      <CabecalhoDaHome nome={resumo.athlete.name} />
+      <CabecalhoDaHome nome={resumo.athlete.name} naoLidas={naoLidas} />
       <ResumoDoAtleta
         atleta={resumo.athlete}
         categoria={resumo.category}

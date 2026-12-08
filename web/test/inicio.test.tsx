@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,6 +105,8 @@ const cenario = vi.hoisted(() => ({
   substituidoPor: undefined as string | undefined,
   status: 200,
   resposta: undefined as unknown,
+  notificacoesStatus: 200,
+  naoLidas: 0,
   chamadas: [] as Chamada[],
 }));
 
@@ -137,6 +139,8 @@ beforeEach(() => {
   cenario.substituidoPor = undefined;
   cenario.status = 200;
   cenario.resposta = responderHome(CATEGORIAS[0].categoria);
+  cenario.notificacoesStatus = 200;
+  cenario.naoLidas = 0;
   cenario.chamadas.length = 0;
 
   vi.stubGlobal(
@@ -151,6 +155,23 @@ beforeEach(() => {
           cenario.status === 200 ? JSON.stringify(cenario.resposta) : null,
           {
             status: cenario.status,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      if (url.pathname === '/api/notificacoes' && metodo === 'GET') {
+        return new Response(
+          cenario.notificacoesStatus === 200
+            ? JSON.stringify({
+                notifications: [],
+                next_cursor: null,
+                latest_id: null,
+                unread_count: cenario.naoLidas,
+              })
+            : null,
+          {
+            status: cenario.notificacoesStatus,
             headers: { 'Content-Type': 'application/json' },
           },
         );
@@ -261,6 +282,56 @@ describe('A07/A08 · Início', () => {
     expect(escudo.className.split(' ')).toEqual(
       expect.arrayContaining(['h-11', 'w-11']),
     );
+  });
+
+  it.each([
+    { naoLidas: 0, rotulo: 'Notificações', badge: null },
+    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', badge: '1' },
+    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', badge: '3' },
+  ])(
+    'o sino reflete $naoLidas não lidas sem simular pendência',
+    async ({ naoLidas, rotulo, badge }) => {
+      cenario.naoLidas = naoLidas;
+      render(<PaginaInicio />);
+      await screen.findByText('Rafael Moura');
+
+      const sino = await screen.findByRole('link', { name: rotulo });
+      expect(sino).toHaveAttribute('href', '/notificacoes');
+      if (badge === null) {
+        expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      } else {
+        expect(within(sino).getByText(badge)).toBeInTheDocument();
+      }
+    },
+  );
+
+  it('consulta a contagem no contrato de A21 com a menor página', async () => {
+    cenario.naoLidas = 3;
+    render(<PaginaInicio />);
+    await screen.findByRole('link', { name: 'Notificações, 3 não lidas' });
+
+    const chamada = cenario.chamadas.find(
+      (item) => urlDaChamada(item).pathname === '/api/notificacoes',
+    );
+    expect(chamada).toBeDefined();
+    if (chamada === undefined) {
+      throw new Error('A Home não consultou a contagem de notificações');
+    }
+
+    const url = urlDaChamada(chamada);
+    expect(url.searchParams.get('limit')).toBe('1');
+    expect(chamada.init?.cache).toBe('no-store');
+    expect(chamada.init?.credentials ?? 'same-origin').not.toBe('omit');
+  });
+
+  it('falha da contagem não impede a Home nem inventa badge', async () => {
+    cenario.notificacoesStatus = 500;
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+    const sino = await screen.findByRole('link', { name: 'Notificações' });
+    expect(sino).toHaveAttribute('href', '/notificacoes');
+    expect(within(sino).queryByText(/^\d+$/)).toBeNull();
   });
 
   it('sessão recusada volta ao login sem renderizar a Home', async () => {

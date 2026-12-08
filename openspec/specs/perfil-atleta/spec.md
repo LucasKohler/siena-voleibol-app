@@ -24,12 +24,24 @@ A22 SHALL permitir ao atleta ativo editar nome, data de nascimento, posições, 
 - **THEN** a API preserva o último estado válido e A22 informa erro de validação ou orienta recarregar em caso de conflito
 
 ### Requirement: Preferências de push persistidas
-A22 SHALL permitir ao atleta salvar as preferências de lembretes de treino e de alertas de liga e cobranças. As preferências MUST pertencer à conta e ser carregadas em sessões posteriores. A22 MUST informar que os controles salvam escolhas e que a entrega será habilitada em change posterior.
+A22 SHALL permitir ao atleta salvar as preferências de lembretes de treino e de alertas de liga e cobranças. As preferências MUST pertencer à conta e ser carregadas em sessões posteriores. A22 SHALL distinguir a preferência salva do estado da instalação atual e oferecer ação explícita para ativar ou desativar push nessa instalação. A entrega de lembretes de treino MUST exigir a preferência ativa e uma inscrição elegível.
 
 #### Scenario: Preferências iniciais e verificação em outra sessão
 - **WHEN** uma conta abre A22 pela primeira vez, ativa apenas lembretes de treino e salva
 - **THEN** inicialmente as duas opções aparecem desligadas e, em outra sessão, apenas lembretes de treino está ligado
-- **AND** a edição não chama a solicitação de permissão do navegador ou APIs de inscrição em push
+- **AND** salvar a edição do formulário não solicita permissão nem inscreve o navegador automaticamente
+
+#### Scenario: Ativação ou desativação na instalação atual
+- **WHEN** o atleta ativa explicitamente push em uma instalação compatível e depois desativa push só nessa instalação
+- **THEN** A22 reflete a inscrição confirmada e sua posterior desativação sem alterar as preferências da conta nem as inscrições dos outros dispositivos
+
+#### Scenario: Desativar lembretes para a conta
+- **WHEN** um atleta inscrito em dois dispositivos salva a preferência de treino como desligada
+- **THEN** ambos deixam de receber novos pushes de treino e A22 continua mostrando o estado da inscrição em cada dispositivo
+
+#### Scenario: Preferência de liga e cobranças
+- **WHEN** o atleta salva a opção de liga e cobranças
+- **THEN** A22 preserva a escolha da conta e informa que esses alertas serão habilitados em seus próprios módulos
 
 ### Requirement: Saída em A22
 A22 SHALL encerrar a sessão atual pela operação de logout da Change 2 e retornar a A01 após o encerramento.

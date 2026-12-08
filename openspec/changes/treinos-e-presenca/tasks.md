@@ -4,8 +4,8 @@ Executar após aprovação, em sessão de implementação conduzida por Codex. N
 
 ## 1. Esquema PostgreSQL
 
-- [ ] 1.1 [opencode] Escrever os testes de migração e restrições de sessões, respostas, inscrições e disparos. ALVOS `api/internal/db/*_test.go` e fixtures de testes de migração. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [D1, D3, D4 e Migration Plan](design.md). Cobrir base anterior, banco vazio, integridade referencial, unicidade, estado/motivo, `up` repetido, `down` e timestamps independentes fora de ordem.
-- [ ] 1.2 [opencode] Implementar migrações timestampadas com `Up` e `Down`. ALVOS `api/internal/db/migrations/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL e testes de 1.1. REF [Migration Plan](design.md). Preservar migrações e registros publicados e a independência da Change 7.
+- [x] 1.1 [opencode] Escrever os testes de migração e restrições de sessões, respostas, inscrições e disparos. ALVOS `api/internal/db/*_test.go` e fixtures de testes de migração. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [D1, D3, D4 e Migration Plan](design.md). Cobrir base anterior, banco vazio, integridade referencial, unicidade, estado/motivo, `up` repetido, `down` e timestamps independentes fora de ordem.
+- [x] 1.2 [opencode] Implementar migrações timestampadas com `Up` e `Down`. ALVOS `api/internal/db/migrations/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL e testes de 1.1. REF [Migration Plan](design.md). Preservar migrações e registros publicados e a independência da Change 7.
 
 ## 2. Sessões e respostas
 

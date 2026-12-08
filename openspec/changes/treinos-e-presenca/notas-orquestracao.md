@@ -1,6 +1,6 @@
 # Notas de orquestração: treinos-e-presenca
 Sessão 3 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
-Próxima tarefa: 6.1, gate integrado, build e migração em ordem inversa. Lote 3 com 18/21 aceitas após 5.5. Depois, 6.2 e 6.3.
+Próxima tarefa: 6.2, jornadas de produção e comparação visual. Lote 3 com 19/21 aceitas. Build e testes validados sobre 42d3800. Depois, 6.3.
 Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
 ## Decisões (com o porquê)
@@ -47,6 +47,8 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 - Task task_0f24302bfea5 marcada failed. Terminal liberado, filho c4-lembrete-b03 mantido com os cinco arquivos da tentativa. O lote 3 deve despachar um OpenCode novo no filho existente usando worker-start --agent opencode --worktree path:<filho> --spec-file TEMP/siena-change4-5.5-retry2.md --parent task_0f24302bfea5, com o Run reassociado. Depois do gate e do aceite, atualizar a tarefa original no Run. Retome o retry pelo briefing, confirmando que o 409 de prazo fica ligado ao horário que o gerou e que edição/releitura reabre o botão. Preserve a vaga manual consumida para o mesmo ID.
 
 - 5.5 aceita na segunda tentativa, ctx_6fbb4033db99. O prazo do 409 vale para a revisão/horário do POST. A edição com janela aberta torna possível tentar de novo e preserva a vaga já consumida. B03 informa atletas agendados. Patch TEMP/siena-change4-5.5-attempt2.patch SHA-256 AD19B42E83C11B8F62C097D35048A76F081D6E149B34C773400356D6A42AFE75. Gate local TEMP/siena-change4-5.5-final.log, PostgreSQL obrigatório, cinco checagens e 449 testes web.
+
+- 6.1 aceita no código de 42d3800. PostgreSQL 17.12 com SIENA_EXIGIR_BANCO_TESTE=1, suíte completa do gate 5.5 e 105 testes/subtestes focados Go sem skips em 4 pacotes. Sem branch local da Change 7, TestMigracoesTreinosForaDeOrdem passou com fixture em ordem inversa, prontidão e preservação do marcador. Build Next de produção e binário Go passaram. OpenSpec estrito 13/13. Logs TEMP/siena-change4-6.1-{postgres.jsonl,build.log,openspec.log} e TEMP/siena-change4-5.5-final.log.
 
 ## Workers em andamento
 - 6.2 preparação de jornada de produção: ctx_92cbadf59e31, task_15ae020a5cf0, OpenCode somente para roteiro no TEMP, no worktree principal.

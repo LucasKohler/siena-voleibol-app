@@ -53,3 +53,63 @@
 2026-12-06 | revisão r2 web: toast longo quebra em vez de vazar (min-w-0, shrink-0) e alça do sheet shrink-0 | assumida | ok (scripts/validar.ps1; toast curto e longo medidos a 360px) | correção pequena | 1 | - | Claude
 2026-12-06 | revisão Gemini rodada 2 web | revisão | - | 2 achados (1 média, 1 baixa), corrigidos | 2 | ctx_7637e5c59d9c | Claude
 2026-12-06 | revisão Gemini encerrada (2 rodadas) | revisão | ok (CI run 47670941713) | 23 achados: 22 corrigidos, 1 justificado | 2 | ctx_3a50dc97edae, ctx_84c7f3873e71, ctx_4d8d12df5c98, ctx_7637e5c59d9c | Claude
+2026-12-07 | 1.1 testes de migrações | aceita | ok (scripts/validar.ps1 com PostgreSQL, falha esperada somente na lacuna) | - | 1 | ctx_880f95a300ea | Codex
+2026-12-07 | 1.2 esquema base e migrações por timestamp | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | ctx_e7f387c4aeda | Codex
+2026-12-07 | 2.1 testes de sessão, cookie e origem | aceita | ok (go test -overlay contra a base, falhas esperadas de status e cache) | - | 1 | ctx_207c1f402a3b | Codex
+2026-12-07 | 2.2 preparação das dependências SCS e pgxstore | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
+2026-12-07 | 2.2 sessão revogável e proteção de origem | rejeitada | ok (go test ./internal/httpapi com PostgreSQL obrigatório) | validação parcial de Origin, exceção Secure e ordem da promoção | 1 | ctx_634e9903c51f | Codex
+2026-12-07 | 2.2 sessão revogável e proteção de origem | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e verificação de Origin) | - | 2 | ctx_9ed72ef521d0 | Codex
+2026-12-07 | 3.1 testes de acesso administrativo | aceita | ok (go test -overlay com PostgreSQL e Vitest com layout sem proteção, falhas esperadas) | - | 1 | ctx_01200d72532b | Codex
+2026-12-07 | 3.2 validação da identidade no layout | assumida | ok (Vitest com resposta sem user_id) | correção pequena | 1 | - | Codex
+2026-12-07 | 3.2 proteção administrativa na API e no Next | aceita | ok (scripts/validar.ps1 com PostgreSQL e verificação da fachada Next) | - | 1 | ctx_882544750c01 | Codex
+2026-12-07 | 4.1 testes de credenciais locais e A02 | aceita | ok (go test -overlay com PostgreSQL e Vitest com página vazia, falhas esperadas) | - | 1 | ctx_e00de35fe0a7 | Codex
+2026-12-07 | 4.2 preparação de golang.org/x/crypto/argon2 | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
+2026-12-07 | 4.2 credenciais locais e A02 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | perfil Argon2id, política de símbolo e normalização divergentes | 1 | ctx_8703d5d00e58 | Codex
+2026-12-07 | 4.2 credenciais locais e A02 | aceita | ok (scripts/validar.ps1 com PostgreSQL e comparação visual A02 no Orca) | - | 2 | ctx_8aae1fe9b996 | Codex
+2026-12-07 | 5.1 testes do limite de login | aceita | ok (go test -overlay com PostgreSQL e Vitest, falhas esperadas) | - | 1 | ctx_756a3a8f9e5a | Codex
+2026-12-07 | 5.2 persistência do limite de login | rejeitada | ok (cenários de API com PostgreSQL passaram) | conferência e reset em transações separadas, limpeza cruza bloqueios | 1 | ctx_78f56d284774 | Codex
+2026-12-07 | 5.2 persistência do limite de login | aceita | ok (scripts/validar.ps1 com PostgreSQL e duas ordens de concorrência repetidas 3 vezes) | - | 2 | ctx_09bca17b6f27 | Codex
+2026-12-07 | 6.1 testes do login Google | aceita | ok (go vet e go test -overlay com PostgreSQL, Vitest, falhas esperadas) | - | 1 | ctx_6230a46e3af0 | Codex
+2026-12-07 | 6.2 preparação de OAuth2 e verificador OIDC | assumida | ok (go mod verify) | sem acesso | 1 | - | Codex
+2026-12-07 | 6.2 login Google | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | consumo concorrente do fluxo e rascunho com identidade anterior | 1 | ctx_bbc37ad3369e | Codex
+2026-12-07 | 6.2 consumo no cancelamento e precisão do prazo | assumida | ok (go test -overlay com PostgreSQL) | correção pequena | 1 | - | Codex
+2026-12-07 | 6.2 login Google | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e reivindicação única) | - | 2 | ctx_29d088f968e0 | Codex
+2026-12-07 | 7.1 testes do seed do primeiro admin | aceita | ok (go vet e go test com PostgreSQL, quatro falhas esperadas do comando ausente) | - | 1 | ctx_2ccfab602115 | Codex
+2026-12-07 | 7.2 isolamento do seed e saída mínima da CLI | assumida | ok (go test com PostgreSQL e default Repeatable Read) | correção pequena | 1 | - | Codex
+2026-12-07 | 7.2 seed do primeiro administrador | aceita | ok (scripts/validar.ps1 com PostgreSQL e testes adicionais da CLI) | - | 1 | ctx_4daad2103d50 | Codex
+2026-12-07 | 8.1 testes da entrada A01 | aceita | ok (Vitest na página provisória, sete falhas esperadas) | - | 1 | ctx_872685dc8b87 | Codex
+2026-12-07 | 8.2 entrada A01 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | fundo desktop, guarda do status e falha de logout | 1 | ctx_c24423462da6 | Codex
+2026-12-07 | 8.2 entrada A01 | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e conferência visual) | - | 2 | ctx_b7aa1407cc78 | Codex
+2026-12-07 | 9.1 testes do cadastro A03-A05 | aceita | ok (10 cenários Go com PostgreSQL e 17 asserções web em falha esperada) | - | 1 | ctx_bb6fdd04e155 | Codex
+2026-12-07 | 9.2 cadastro A03-A05 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | isolamento de rascunho, idempotência e requisitos A03-A05 | 1 | ctx_f6ad157537bb | Codex
+2026-12-07 | 9.2 ajuda do Google e domínio da data de nascimento | assumida | ok (scripts/validar.ps1 com PostgreSQL) | correção pequena de texto e de limite sem requisito | 2 | - | Codex
+2026-12-07 | 9.2 cadastro A03-A05 | aceita | ok (scripts/validar.ps1 com PostgreSQL, build Next e confirmação no navegador) | - | 2 | ctx_ed0e753c452d | Codex
+2026-12-07 | 10.1 testes de A06, edição de categoria e proteção do atleta | aceita | ok (seis testes Go com PostgreSQL e 23 asserções web em falha esperada) | - | 1 | ctx_eb1be893dfd1 | Codex
+2026-12-07 | 10.2 A06, edição e proteção do atleta | rejeitada | ok (scripts/validar.ps1 com PostgreSQL e build Next) | versão e papel precisam ser revalidados sob lock da conta e A06 promete aviso fora do escopo | 1 | ctx_f7ee334f1eb6 | Codex
+2026-12-07 | 10.2 A06, edição e proteção do atleta | aceita | ok (PostgreSQL obrigatório, teste de espera pelo lock, build Next e jornada no navegador) | - | 2 | ctx_2e43146adb95 | Codex
+2026-12-07 | 11.1 testes da fila administrativa B02 | aceita | ok (quatro testes Go com PostgreSQL e cinco asserções web em falha esperada) | - | 1 | ctx_8c05c0293af0 | Codex
+2026-12-07 | 11.2 fila administrativa B02 | aceita | ok (PostgreSQL obrigatório, build Next e conferência da fila e permissões no navegador) | - | 1 | ctx_8bd5ea2348dd | Codex
+2026-12-07 | 12.1 testes de aprovação e reclassificação | aceita | ok (oito testes Go com PostgreSQL e três testes web em falha esperada) | - | 1 | ctx_d510ab19fab0 | Codex
+2026-12-07 | 12.2 aprovação e reclassificação | rejeitada | ok (scripts/validar.ps1 com PostgreSQL, 126 testes web) | revalidação do admin na transação, UUID inválido e atualização da ficha após conflito | 1 | ctx_f45a8a4b6ad9 | Codex
+2026-12-07 | 12.2 separadores do UUID em B02 | assumida | ok (404 na fachada e testes de decisão com PostgreSQL) | correção pequena de validação | 2 | - | Codex
+2026-12-07 | 12.2 aprovação e reclassificação | aceita | ok (PostgreSQL obrigatório, três execuções de decisão, build Next e jornada no navegador) | - | 2 | ctx_c6e7f473041c | Codex
+2026-12-07 | 13.1 testes de recusa e liberação | aceita | ok (sete testes Go com PostgreSQL e cinco testes web em falha esperada) | - | 1 | ctx_6179368f2cfc | Codex
+2026-12-07 | 13.2 reversão da auditoria sem perda de histórico | assumida | ok (down e up com registros de recusa e liberação no PostgreSQL) | correção pequena na migração | 1 | - | Codex
+2026-12-07 | 13.2 recusa e liberação | aceita | ok (PostgreSQL obrigatório, 132 testes web, build Next e jornada no navegador) | - | 1 | ctx_b10062d75bfa | Codex
+2026-12-07 | 14.1 testes da recuperação assistida | aceita | ok (oito testes Go com PostgreSQL e seis testes web em falha esperada com página provisória) | - | 1 | ctx_42838cb52370 | Codex
+2026-12-07 | 14.2 recuperação assistida | rejeitada | ok (scripts/validar.ps1 com PostgreSQL, 139 testes web e build Next) | política Unicode, início da validade do link e ação de copiar | 1 | ctx_c63ec5899299 | Codex
+2026-12-07 | 14.2 recuperação assistida | aceita | ok (PostgreSQL obrigatório, 139 testes web, build, concorrência de login e jornada A20) | - | 2 | ctx_9766133b2e34 | Codex
+2026-12-07 | 15.1 testes dos destinos após aprovação | aceita | ok (quatro falhas esperadas em A02, cinco casos novos já verdes) | - | 1 | ctx_de524c8c8d83 | Codex
+2026-12-07 | 15.2 destinos após autenticação e aprovação | aceita | ok (PostgreSQL obrigatório, 148 testes Vitest e build Next) | - | 1 | ctx_72209d175544 | Codex
+2026-12-07 | 16.1 validação integrada | aceita | ok (PostgreSQL obrigatório, 148 testes web, build, validação estrita, oito capturas e jornada no Next) | - | 1 | run_2299950635a5 | Codex
+2026-12-07 | revisão cruzada web em 457ab64...6e9bcac | revisão | ok (revisão estática e oito capturas) | oito achados, cinco médios e três baixos, correções em andamento | 1 | ctx_88fe03beccf4 | Codex
+2026-12-07 | revisão cruzada API em 457ab64...6e9bcac | revisão | ok (revisão estática) | três achados, um médio e dois baixos, correções em andamento | 1 | ctx_ac1f739fb05f | Codex
+2026-12-07 | testes da revisão web | aceita | ok (lint, types e 18 falhas funcionais esperadas, 149 testes verdes) | - | 1 | ctx_85e367f42504 | Codex
+2026-12-07 | testes da revisão API | aceita | ok (Go com PostgreSQL obrigatório e três grupos de falhas esperadas) | - | 1 | ctx_0234185b77ae | Codex
+2026-12-07 | correções da revisão web | aceita | ok (lint, typecheck, 167 testes, build e navegador) | - | 1 | ctx_367457bd28fc | Codex
+2026-12-07 | revisão web · ajustes de integração | assumida | ok (167 testes e navegador) | correções pequenas na captura de fragmento, recarga da fila e validação redundante | 1 | - | Codex
+2026-12-07 | correções da revisão API | rejeitada | ok (Go com PostgreSQL relatado pelo worker) | retirada do recibo não distingue sessões da mesma conta | 1 | ctx_50f38871f21a | Codex
+2026-12-07 | revisão API · teste de isolamento no logout | assumida | ok (PostgreSQL obrigatório, três execuções) | correção pequena de cobertura para logout de sessão independente | 1 | - | Codex
+2026-12-07 | correções da revisão API | aceita | ok (PostgreSQL obrigatório, concorrência e reversão, 167 testes web, build e OpenSpec) | - | 2 | ctx_3a6f93380179 | Codex
+2026-12-07 | revisão cruzada web em 6e9bcac..115eccc | revisão | ok (revisão estática, 167 testes e capturas) | seis tópicos resolvidos, dois residuais de baixa severidade para decisão no PR | 2 | ctx_7c9916bbf986 | Codex
+2026-12-07 | revisão cruzada API em 6e9bcac..1e101af | revisão | ok (revisão estática, validação PostgreSQL e migração documentadas) | três pontos endereçados no fluxo principal, dois residuais para decisão no PR, um médio e um baixo | 2 | ctx_732cf293cb54 | Codex

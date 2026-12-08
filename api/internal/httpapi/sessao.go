@@ -1,0 +1,137 @@
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
+)
+
+// Caminhos da sessão expostos ao Next: a consulta do estado decide a etapa do
+// usuário e o logout encerra só a sessão do pedido.
+const (
+	caminhoDaSessao = "/api/auth/session"
+	caminhoDoLogout = "/api/auth/logout"
+)
+
+// NovoRoteadorComSessao monta as rotas da API com as rotas de sessão do SCS
+// ligadas ao roteador real, preservando a saúde e o formato de erro.
+func NovoRoteadorComSessao(
+	log *slog.Logger,
+	pronto func(context.Context) error,
+	sessoes *autenticacao.Sessoes,
+) http.Handler {
+	mux := novoMux(pronto)
+	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
+	// rotas de A03–A05 quanto a retirada do recibo no logout.
+	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
+
+	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
+	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
+	mux.Handle("POST "+caminhoDoLogout, privada(protegerOrigem(sessoes, sessoes.Carregar(encerrarSessao(sessoes, servicoDeCadastro)))))
+	// O início do Google é uma mutação e exige a origem do app antes de emitir
+	// o cookie do fluxo; o retorno é um GET de navegação do provedor e usa só o
+	// vínculo guardado na sessão.
+	mux.Handle("POST "+caminhoDoInicioGoogle, privada(protegerOrigem(sessoes, sessoes.Carregar(iniciarGoogle(sessoes)))))
+	mux.Handle("GET "+autenticacao.CaminhoGoogleRetorno, privada(sessoes.Carregar(retornarGoogle(sessoes))))
+
+	// Cadastro A03–A05: as mutações exigem a origem do app e as consultas
+	// mantêm o rascunho privado.
+	mux.Handle("POST "+caminhoDoCadastroAcesso, privada(protegerOrigem(sessoes, sessoes.Carregar(iniciarCadastroAcesso(sessoes, servicoDeCadastro)))))
+	mux.Handle("GET "+caminhoDoCadastroRascunho, privada(sessoes.Carregar(consultarRascunhoCadastro(sessoes))))
+	mux.Handle("POST "+caminhoDoCadastroDados, privada(protegerOrigem(sessoes, sessoes.Carregar(salvarDadosCadastro(sessoes)))))
+	mux.Handle("GET "+caminhoDoCadastroCategorias, privada(sessoes.Carregar(listarCategoriasCadastro(servicoDeCadastro))))
+	mux.Handle("POST "+caminhoDoCadastroCategoria, privada(protegerOrigem(sessoes, sessoes.Carregar(confirmarCadastroCategoria(sessoes, servicoDeCadastro)))))
+
+	// A06 e a correção de categoria do atleta pendente. A leitura do resumo é
+	// privada; a correção é uma mutação e exige a origem do app. O POST de A05
+	// continua sendo o único caminho que cria a pendência.
+	mux.Handle("GET "+caminhoDaEmAnalise, privada(sessoes.Carregar(consultarEmAnalise(sessoes, servicoDeCadastro))))
+	mux.Handle("PUT "+caminhoDoCadastroCategoria, privada(protegerOrigem(sessoes, sessoes.Carregar(corrigirCategoriaPendente(sessoes, servicoDeCadastro)))))
+
+	// B02: a fila administrativa de cadastros pendentes e as decisões de
+	// revisão. Tudo reutiliza a autorização administrativa de 3.2; as mutações
+	// exigem a origem do app e o identificador do caminho é o do cadastro.
+	mux.Handle("GET "+caminhoDaFilaDeCadastros, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarFilaDeCadastros(servicoDeCadastro)))))
+	mux.Handle("POST "+caminhoDaAprovacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, aprovarCadastro(servicoDeCadastro))))))
+	mux.Handle("PUT "+caminhoDaReclassificacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, reclassificarCadastro(servicoDeCadastro))))))
+	mux.Handle("POST "+caminhoDaRecusaDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarCadastro(servicoDeCadastro))))))
+	mux.Handle("POST "+caminhoDaLiberacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, liberarCadastro(servicoDeCadastro))))))
+
+	// A20: recuperação assistida. A busca e a emissão são administrativas e
+	// reutilizam a autorização de B02; o consumo é anônimo e recebe o segredo
+	// somente no corpo do POST, protegido pela origem do app.
+	mux.Handle("POST "+caminhoDaBuscaDeConta, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, buscarContaParaRecuperacao(sessoes))))))
+	mux.Handle("POST "+caminhoDaEmissaoDaRecuperacao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, emitirAcessoDaRecuperacao(sessoes))))))
+	mux.Handle("POST "+caminhoDoConsumoDaRecuperacao, privada(protegerOrigem(sessoes, concluirRecuperacao(sessoes))))
+
+	return ComMiddlewares(comErrosJSON(mux), log)
+}
+
+// privada mantém identidade e sessão fora de cache compartilhado, inclusive nas
+// respostas de erro.
+func privada(proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		proximo.ServeHTTP(w, r)
+	})
+}
+
+// protegerOrigem recusa as mutações cujo Origin não é o do app web, sem tocar
+// na sessão.
+func protegerOrigem(sessoes *autenticacao.Sessoes, proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sessoes.OrigemPermitida(r) {
+			proximo.ServeHTTP(w, r)
+			return
+		}
+		EscreverErro(w, http.StatusForbidden, "forbidden", "origem não permitida")
+	})
+}
+
+// consultarSessao devolve identidade, papel e status da sessão atual. O Next usa
+// a resposta para decidir a etapa do usuário.
+func consultarSessao(sessoes *autenticacao.Sessoes) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		estado, autenticado, err := sessoes.Estado(r.Context())
+		if err != nil {
+			EscreverErro(w, http.StatusInternalServerError, "internal", "consultar a sessão")
+			return
+		}
+		if !autenticado {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+			return
+		}
+		escreverJSON(w, http.StatusOK, estado)
+	})
+}
+
+// encerrarSessao revoga a sessão do pedido. Se esta sessão promoveu A05, ela
+// guarda o hash do recibo criado na promoção; antes de destruir a sessão, o
+// logout apaga só essa chave. As outras sessões da mesma conta continuam
+// válidas e um erro na retirada mantém a sessão para nova tentativa. Sessão sem
+// vínculo não consulta a tabela de recibos. Sem sessão, responde 401.
+func encerrarSessao(sessoes *autenticacao.Sessoes, servico *cadastro.Servico) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		usuarioID, versao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
+		if !autenticado {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente")
+			return
+		}
+		if hashDoRecibo, vinculado := sessoes.ReciboDeCadastro(r.Context()); vinculado {
+			// A retirada vem antes da destruição: se falhar, o logout pode ser
+			// repetido com a mesma sessão e o vínculo ainda existe.
+			if err := servico.RetirarRecibo(r.Context(), hashDoRecibo, usuarioID, versao); err != nil {
+				EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
+				return
+			}
+		}
+		if err := sessoes.Encerrar(r.Context()); err != nil {
+			EscreverErro(w, http.StatusInternalServerError, "internal", "encerrar a sessão")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}

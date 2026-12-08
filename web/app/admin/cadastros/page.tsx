@@ -1,0 +1,1691 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { BotaoSair } from '@/components/sessao/botao-sair';
+import { BarraInferior } from '@/components/ui/barra-inferior';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { Botao } from '@/components/ui/botao';
+import { Card } from '@/components/ui/card';
+import { Icone } from '@/components/ui/icone';
+
+// B02 · Fila de cadastros, conforme screens/b02-admin-cadastros/
+// AdminCadastros.html e D5/D7. A página cliente lê a fila real em
+// GET /api/admin/cadastros?status=pending_approval, de mesma origem e sem
+// cache, e o grupo /admin já garantiu que a sessão é de um admin ativo. A API
+// continua sendo a autoridade: 401 volta ao login, 403 apresenta o bloqueio
+// sem dados e a fila só mostra pendências. As decisões de revisão confirmam a
+// revisão exibida na ficha e, em conflito, pedem a atualização antes de uma
+// nova tentativa. A área de gestão de contas recusadas usa o mesmo caminho
+// com ?status=rejected e permite liberar a conta na categoria confirmada.
+
+const FILTRO_DA_FILA = 'pending_approval';
+const FILTRO_DOS_RECUSADOS = 'rejected';
+
+type CadastroDaFila = {
+  user_id: string;
+  name: string;
+  birth_date: string;
+  primary_position: string;
+  secondary_position: string | null;
+  jersey_number: number | null;
+  category_id: string;
+  category_name: string;
+  status: string;
+  revision: number;
+  submitted_at: string;
+  rejection_reason?: string | null;
+};
+
+type RespostaDaFila = {
+  filter?: string;
+  total?: number;
+  registrations?: CadastroDaFila[];
+};
+
+type Categoria = {
+  id: string;
+  name: string;
+  gender: string;
+  level: string;
+  sort_order: number;
+};
+
+type RespostaDoCatalogo = {
+  categories?: Categoria[];
+};
+
+type AcaoDeRevisao = 'aprovar' | 'alterar' | 'recusar' | 'liberar';
+
+type Aba = 'pendentes' | 'recusadas';
+
+type Tela = 'carregando' | 'fila' | 'restrito' | 'sessao' | 'erro';
+
+// O atendimento de A20 localiza a conta por e-mail ou telefone e pode emitir o
+// link tanto para uma pendência quanto para uma conta recusada ou ativa.
+type AlvoDeRecuperacao = {
+  user_id: string;
+  name: string;
+  status: string;
+};
+
+type ContaLocalizada = {
+  user_id: string;
+  name: string;
+  status: string;
+};
+
+const CORES_DO_AVATAR = [
+  'bg-avatar-roxo text-on-primary',
+  'bg-atencao text-on-atencao',
+  'bg-avatar-petroleo text-on-primary',
+  'bg-carmim-600 text-on-primary',
+];
+
+const TITULOS_DA_ACAO: Record<AcaoDeRevisao, string> = {
+  aprovar: 'Aprovar cadastro',
+  alterar: 'Alterar categoria',
+  recusar: 'Recusar cadastro',
+  liberar: 'Liberar conta',
+};
+
+const ROTULOS_DE_STATUS: Record<string, string> = {
+  active: 'Conta ativa',
+  pending_approval: 'Aguardando aprovação',
+  rejected: 'Conta recusada',
+};
+
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) {
+    return '?';
+  }
+  const primeira = partes[0][0] ?? '';
+  const ultima = partes.length > 1 ? (partes[partes.length - 1][0] ?? '') : '';
+  return `${primeira}${ultima}`.toUpperCase();
+}
+
+function corDoAvatar(nome: string): string {
+  const soma = Array.from(nome).reduce((total, letra) => total + letra.codePointAt(0)!, 0);
+  return CORES_DO_AVATAR[soma % CORES_DO_AVATAR.length];
+}
+
+function idadeEmAnos(nascimento: string): number | null {
+  const data = new Date(`${nascimento}T00:00:00Z`);
+  if (Number.isNaN(data.getTime())) {
+    return null;
+  }
+  const agora = new Date();
+  let idade = agora.getUTCFullYear() - data.getUTCFullYear();
+  const aindaNaoFezAniversario =
+    agora.getUTCMonth() < data.getUTCMonth() ||
+    (agora.getUTCMonth() === data.getUTCMonth() && agora.getUTCDate() < data.getUTCDate());
+  if (aindaNaoFezAniversario) {
+    idade -= 1;
+  }
+  return idade >= 0 ? idade : null;
+}
+
+function tempoDesdeEnvio(enviadoEm: string): string {
+  const instante = new Date(enviadoEm);
+  if (Number.isNaN(instante.getTime())) {
+    return 'recém-enviado';
+  }
+  const minutos = Math.max(0, Math.floor((Date.now() - instante.getTime()) / 60000));
+  if (minutos < 1) {
+    return 'agora';
+  }
+  if (minutos < 60) {
+    return `há ${minutos}min`;
+  }
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) {
+    return `há ${horas}h`;
+  }
+  const dias = Math.floor(horas / 24);
+  return dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+
+function resumoDoAtleta(cadastro: CadastroDaFila): string {
+  const posicoes = [cadastro.primary_position, cadastro.secondary_position]
+    .filter((posicao): posicao is string => typeof posicao === 'string' && posicao !== '')
+    .join(' · ');
+  const idade = idadeEmAnos(cadastro.birth_date);
+  if (idade === null) {
+    return posicoes;
+  }
+  return posicoes === '' ? `${idade} anos` : `${posicoes} · ${idade} anos`;
+}
+
+export default function PaginaAdminCadastros() {
+  const router = useRouter();
+  const [tela, setTela] = useState<Tela>('carregando');
+  const [aba, setAba] = useState<Aba>('pendentes');
+  const [cadastros, setCadastros] = useState<CadastroDaFila[]>([]);
+  const [recusados, setRecusados] = useState<CadastroDaFila[]>([]);
+  const [recusadosCarregados, setRecusadosCarregados] = useState(false);
+  const [recarregandoRecusados, setRecarregandoRecusados] = useState(false);
+  const [erroDosRecusados, setErroDosRecusados] = useState<string | null>(null);
+  const [tentativaDosRecusados, setTentativaDosRecusados] = useState(0);
+  const [acao, setAcao] = useState<{
+    tipo: AcaoDeRevisao;
+    cadastro: CadastroDaFila;
+  } | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [carregandoCategorias, setCarregandoCategorias] = useState(false);
+  const [erroDoCatalogo, setErroDoCatalogo] = useState<string | null>(null);
+  const [tentativaDoCatalogo, setTentativaDoCatalogo] = useState(0);
+  const [categoriaEscolhida, setCategoriaEscolhida] = useState('');
+  const [motivoDaRecusa, setMotivoDaRecusa] = useState('');
+  const [decidindo, setDecidindo] = useState(false);
+  const [erroDaDecisao, setErroDaDecisao] = useState<string | null>(null);
+  const [conflitoDaFicha, setConflitoDaFicha] = useState<string | null>(null);
+  // A revisão desatualizada pertence à aba em que o conflito aconteceu. Cada
+  // aba só é liberada pela própria releitura bem-sucedida; a outra continua
+  // utilizável com os dados que já carregou.
+  const [fichaDesatualizada, setFichaDesatualizada] = useState(false);
+  const [fichaRecusadaDesatualizada, setFichaRecusadaDesatualizada] =
+    useState(false);
+  const [recarregando, setRecarregando] = useState(false);
+  const [recuperacao, setRecuperacao] = useState<AlvoDeRecuperacao | null>(
+    null,
+  );
+  const [gerandoLink, setGerandoLink] = useState(false);
+  const [erroDaRecuperacao, setErroDaRecuperacao] = useState<string | null>(
+    null,
+  );
+  const [linkDeRecuperacao, setLinkDeRecuperacao] = useState('');
+  const [linkCopiado, setLinkCopiado] = useState<
+    'copiado' | 'manual' | null
+  >(null);
+  const linkDeRecuperacaoRef = useRef<HTMLInputElement>(null);
+  const pedidoDeRecuperacao = useRef(0);
+  const [identificadorDaBusca, setIdentificadorDaBusca] = useState('');
+  const [buscandoConta, setBuscandoConta] = useState(false);
+  const [resultadoDaBusca, setResultadoDaBusca] =
+    useState<ContaLocalizada | null>(null);
+  const [erroDaBusca, setErroDaBusca] = useState<string | null>(null);
+  const categoriaValida = categorias.some(
+    (categoria) => categoria.id === categoriaEscolhida,
+  );
+  const desatualizadaDaAba =
+    aba === 'pendentes' ? fichaDesatualizada : fichaRecusadaDesatualizada;
+  const recarregandoDaAba =
+    aba === 'pendentes' ? recarregando : recarregandoRecusados;
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregar() {
+      try {
+        const resposta = await fetch(
+          `/api/admin/cadastros?status=${FILTRO_DA_FILA}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          },
+        );
+        if (!ativo) {
+          return;
+        }
+
+        // Sessão recusada: nenhum dado de conta é renderizado e o admin
+        // volta ao login para autenticar de novo.
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        // Sessão válida sem permissão: a tela apresenta o bloqueio sem
+        // exibir a fila nem sugerir que há uma sessão administrativa.
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (!resposta.ok) {
+          setTela('erro');
+          return;
+        }
+
+        const dados = (await resposta.json().catch(() => null)) as
+          | RespostaDaFila
+          | null;
+        if (!ativo) {
+          return;
+        }
+        if (dados === null || !Array.isArray(dados.registrations)) {
+          setTela('erro');
+          return;
+        }
+
+        setCadastros(dados.registrations);
+        setTela('fila');
+        setFichaDesatualizada(false);
+      } catch {
+        if (ativo) {
+          setTela('erro');
+        }
+      } finally {
+        if (ativo) {
+          setRecarregando(false);
+        }
+      }
+    }
+
+    void carregar();
+    return () => {
+      ativo = false;
+    };
+    // A releitura acontece pelo botão "Tentar novamente" e depois de cada
+    // decisão confirmada; o router não entra nas dependências para não
+    // repetir a consulta a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tentativa]);
+
+  // A área de contas recusadas usa o mesmo caminho da fila com o filtro
+  // "rejected". A consulta só acontece na aba correspondente e é refeita
+  // depois de uma liberação confirmada. As respostas de sessão e permissão
+  // seguem a mesma autoridade da fila de pendências.
+  useEffect(() => {
+    if (aba !== 'recusadas') {
+      return;
+    }
+
+    let ativo = true;
+
+    async function carregarRecusados() {
+      try {
+        const resposta = await fetch(
+          `/api/admin/cadastros?status=${FILTRO_DOS_RECUSADOS}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          },
+        );
+        if (!ativo) {
+          return;
+        }
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (!resposta.ok) {
+          setErroDosRecusados(
+            'Não foi possível carregar as contas recusadas.',
+          );
+          return;
+        }
+
+        const dados = (await resposta.json().catch(() => null)) as
+          | RespostaDaFila
+          | null;
+        if (!ativo) {
+          return;
+        }
+        if (dados === null || !Array.isArray(dados.registrations)) {
+          setErroDosRecusados(
+            'Não foi possível carregar as contas recusadas.',
+          );
+          return;
+        }
+        setRecusados(dados.registrations);
+        setErroDosRecusados(null);
+        // Só uma leitura bem-sucedida libera a aba e autoriza o vazio.
+        setRecusadosCarregados(true);
+        setFichaRecusadaDesatualizada(false);
+      } catch {
+        if (ativo) {
+          setErroDosRecusados(
+            'Não foi possível carregar as contas recusadas.',
+          );
+        }
+      } finally {
+        if (ativo) {
+          setRecarregandoRecusados(false);
+        }
+      }
+    }
+
+    void carregarRecusados();
+    return () => {
+      ativo = false;
+    };
+    // A releitura acontece ao abrir a aba, pelo botão de nova tentativa e
+    // depois de cada liberação confirmada.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba, tentativaDosRecusados]);
+
+  // A alteração de categoria e a liberação de conta leem o catálogo real, a
+  // mesma fonte de A05. A consulta só acontece enquanto a revisão
+  // correspondente está aberta.
+  useEffect(() => {
+    if (acao?.tipo !== 'alterar' && acao?.tipo !== 'liberar') {
+      return;
+    }
+
+    let ativo = true;
+
+    async function carregarCategorias() {
+      try {
+        const resposta = await fetch('/api/cadastro/categorias', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!ativo) {
+          return;
+        }
+        if (!resposta.ok) {
+          setErroDoCatalogo('Não foi possível carregar o catálogo de categorias.');
+          return;
+        }
+        const dados = (await resposta.json().catch(() => null)) as
+          | RespostaDoCatalogo
+          | null;
+        if (!ativo) {
+          return;
+        }
+        if (dados === null || !Array.isArray(dados.categories)) {
+          setErroDoCatalogo('Não foi possível carregar o catálogo de categorias.');
+          return;
+        }
+        setCategorias(dados.categories);
+      } catch {
+        if (ativo) {
+          setErroDoCatalogo('Não foi possível carregar o catálogo de categorias.');
+        }
+      } finally {
+        if (ativo) {
+          setCarregandoCategorias(false);
+        }
+      }
+    }
+
+    void carregarCategorias();
+    return () => {
+      ativo = false;
+    };
+  }, [acao, tentativaDoCatalogo]);
+
+  function tentarNovamente() {
+    setCadastros([]);
+    setTela('carregando');
+    setRecarregando(true);
+    setTentativa((valor) => valor + 1);
+  }
+
+  function abrirRevisao(tipo: AcaoDeRevisao, cadastro: CadastroDaFila) {
+    // O bloqueio é da aba ativa. Um conflito em recusadas não impede abrir a
+    // ficha de pendentes, e vice-versa.
+    if (recarregandoDaAba || desatualizadaDaAba) {
+      return;
+    }
+    setErroDaDecisao(null);
+    setConflitoDaFicha(null);
+    setErroDoCatalogo(null);
+    setCarregandoCategorias(tipo === 'alterar' || tipo === 'liberar');
+    setCategorias([]);
+    setCategoriaEscolhida(cadastro.category_id);
+    setMotivoDaRecusa('');
+    setAcao({ tipo, cadastro });
+  }
+
+  function fecharRevisao() {
+    setAcao(null);
+  }
+
+  function trocarAba(nova: Aba) {
+    if (nova === aba) {
+      return;
+    }
+    setAba(nova);
+    setAcao(null);
+    setConflitoDaFicha(null);
+    setErroDaDecisao(null);
+    if (nova === 'recusadas') {
+      setRecarregandoRecusados(true);
+      setErroDosRecusados(null);
+    }
+  }
+
+  // Depois de um conflito a ficha é relida antes de uma nova decisão: nenhuma
+  // requisição de decisão é repetida automaticamente e a lista antiga fica
+  // bloqueada enquanto a leitura nova não chega.
+  function atualizarFicha() {
+    setAcao(null);
+    setConflitoDaFicha(null);
+    setErroDaDecisao(null);
+    // Relê só a aba afetada; o bloqueio continua até a resposta bem-sucedida.
+    if (aba === 'pendentes') {
+      setRecarregando(true);
+      setTentativa((valor) => valor + 1);
+    } else {
+      setRecarregandoRecusados(true);
+      setTentativaDosRecusados((valor) => valor + 1);
+    }
+  }
+
+  function tentarCarregarCategorias() {
+    setErroDoCatalogo(null);
+    setCarregandoCategorias(true);
+    setTentativaDoCatalogo((valor) => valor + 1);
+  }
+
+  function tentarNovamenteRecusados() {
+    setErroDosRecusados(null);
+    setRecarregandoRecusados(true);
+    setTentativaDosRecusados((valor) => valor + 1);
+  }
+
+  function limparRecuperacao() {
+    // Invalida uma emissão em andamento: uma resposta atrasada não reabre um
+    // link que o atendimento já fechou nem guarda o segredo na tela.
+    pedidoDeRecuperacao.current += 1;
+    setRecuperacao(null);
+    setErroDaRecuperacao(null);
+    setLinkDeRecuperacao('');
+    setLinkCopiado(null);
+    setGerandoLink(false);
+  }
+
+  function abrirRecuperacao(cadastro: AlvoDeRecuperacao) {
+    pedidoDeRecuperacao.current += 1;
+    setErroDaRecuperacao(null);
+    setLinkDeRecuperacao('');
+    setLinkCopiado(null);
+    setRecuperacao(cadastro);
+  }
+
+  function fecharRecuperacao() {
+    limparRecuperacao();
+  }
+
+  // A entrega é manual: a emissão só devolve a URL para o atendimento copiar e
+  // entregar ao titular. Nenhum envio automático de e-mail ou WhatsApp parte
+  // do app, como D4 exige.
+  async function gerarLinkDeRecuperacao() {
+    if (recuperacao === null || gerandoLink) {
+      return;
+    }
+
+    const pedido = pedidoDeRecuperacao.current;
+    setGerandoLink(true);
+    setErroDaRecuperacao(null);
+    // A reemissão invalida o link anterior no servidor; ele não pode continuar
+    // visível enquanto o substituto é gerado.
+    setLinkDeRecuperacao('');
+    setLinkCopiado(null);
+    try {
+      const resposta = await fetch(
+        `/api/admin/cadastros/${recuperacao.user_id}/recuperacao`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+      );
+
+      if (resposta.status === 401) {
+        limparRecuperacao();
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (resposta.status === 403) {
+        limparRecuperacao();
+        setTela('restrito');
+        return;
+      }
+      if (pedido !== pedidoDeRecuperacao.current) {
+        return;
+      }
+      if (!resposta.ok) {
+        setErroDaRecuperacao(
+          'Não foi possível gerar o link de recuperação. Tente novamente.',
+        );
+        return;
+      }
+
+      const dados = (await resposta.json().catch(() => null)) as {
+        url?: string;
+      } | null;
+      if (pedido !== pedidoDeRecuperacao.current) {
+        return;
+      }
+      if (dados === null || typeof dados.url !== 'string' || dados.url === '') {
+        setErroDaRecuperacao(
+          'Não foi possível gerar o link de recuperação. Tente novamente.',
+        );
+        return;
+      }
+      setLinkDeRecuperacao(dados.url);
+    } catch {
+      if (pedido === pedidoDeRecuperacao.current) {
+        setErroDaRecuperacao(
+          'Não foi possível gerar o link de recuperação. Tente novamente.',
+        );
+      }
+    } finally {
+      if (pedido === pedidoDeRecuperacao.current) {
+        setGerandoLink(false);
+      }
+    }
+  }
+
+  // Copia o link para a entrega manual. Sem a API de área de transferência, o
+  // campo somente leitura é selecionado para a cópia manual.
+  async function copiarLinkDeRecuperacao() {
+    if (linkDeRecuperacao === '') {
+      return;
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(linkDeRecuperacao);
+        setLinkCopiado('copiado');
+        return;
+      }
+    } catch {
+      // Segue para o fallback do campo somente leitura.
+    }
+    linkDeRecuperacaoRef.current?.focus();
+    linkDeRecuperacaoRef.current?.select();
+    setLinkCopiado('manual');
+  }
+
+  // A busca localiza a conta pelo identificador exato e normalizado, inclusive
+  // uma conta ativa, para o atendimento verificar a identidade do titular antes
+  // de emitir o acesso de A20.
+  async function buscarConta(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (buscandoConta || identificadorDaBusca.trim() === '') {
+      return;
+    }
+
+    setBuscandoConta(true);
+    setErroDaBusca(null);
+    setResultadoDaBusca(null);
+    try {
+      const resposta = await fetch('/api/admin/contas/buscar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identificadorDaBusca.trim() }),
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+
+      if (resposta.status === 401) {
+        limparRecuperacao();
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (resposta.status === 403) {
+        limparRecuperacao();
+        setTela('restrito');
+        return;
+      }
+      if (resposta.status === 422) {
+        // A API recusa um identificador fora do formato de e-mail ou telefone
+        // com 422; o atendimento deve conferir o dado antes de buscar de novo.
+        setErroDaBusca(
+          'Informe um e-mail ou telefone válido para localizar a conta.',
+        );
+        return;
+      }
+      if (resposta.status === 404) {
+        setErroDaBusca(
+          'Nenhuma conta de atleta encontrada com esse e-mail ou telefone.',
+        );
+        return;
+      }
+      if (!resposta.ok) {
+        setErroDaBusca('Não foi possível buscar a conta. Tente novamente.');
+        return;
+      }
+
+      const dados = (await resposta.json().catch(() => null)) as
+        | ContaLocalizada
+        | null;
+      if (dados === null || typeof dados.user_id !== 'string') {
+        setErroDaBusca('Não foi possível buscar a conta. Tente novamente.');
+        return;
+      }
+      setResultadoDaBusca(dados);
+    } catch {
+      setErroDaBusca('Não foi possível buscar a conta. Tente novamente.');
+    } finally {
+      setBuscandoConta(false);
+    }
+  }
+
+  async function confirmarDecisao() {
+    if (
+      acao === null ||
+      decidindo ||
+      recarregandoDaAba ||
+      desatualizadaDaAba
+    ) {
+      return;
+    }
+    if (
+      (acao.tipo === 'alterar' || acao.tipo === 'liberar') &&
+      !categoriaValida
+    ) {
+      return;
+    }
+
+    const { tipo, cadastro } = acao;
+    const abaDaAcao: Aba = tipo === 'liberar' ? 'recusadas' : 'pendentes';
+    setDecidindo(true);
+    setErroDaDecisao(null);
+    setConflitoDaFicha(null);
+
+    // A recusa envia o motivo só quando há texto; a liberação confirma a
+    // categoria escolhida no catálogo. As duas mantêm a revisão exibida na
+    // ficha como precondição.
+    const corpoDoPedido =
+      tipo === 'recusar'
+        ? {
+            revision: cadastro.revision,
+            ...(motivoDaRecusa.trim() === ''
+              ? {}
+              : { reason: motivoDaRecusa.trim() }),
+          }
+        : tipo === 'aprovar'
+          ? { revision: cadastro.revision }
+          : { category_id: categoriaEscolhida, revision: cadastro.revision };
+    const caminho =
+      tipo === 'aprovar'
+        ? 'aprovar'
+        : tipo === 'alterar'
+          ? 'categoria'
+          : tipo === 'recusar'
+            ? 'recusar'
+            : 'liberar';
+
+    try {
+      const resposta = await fetch(
+        `/api/admin/cadastros/${cadastro.user_id}/${caminho}`,
+        {
+          method: tipo === 'alterar' ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(corpoDoPedido),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+      );
+
+      if (resposta.ok) {
+        // A resposta da decisão já atualiza o cartão localmente; a releitura
+        // da lista em seguida confirma o estado autoritativo da API.
+        const resultado = (await resposta.json().catch(() => null)) as
+          | {
+              status?: string;
+              category_id?: string;
+              category_name?: string;
+              revision?: number;
+            }
+          | null;
+
+        if (tipo === 'aprovar' || tipo === 'recusar') {
+          setCadastros((atuais) =>
+            atuais.filter((item) => item.user_id !== cadastro.user_id),
+          );
+          if (tipo === 'recusar') {
+            setMotivoDaRecusa('');
+          }
+        } else if (tipo === 'liberar') {
+          setRecusados((atuais) =>
+            atuais.filter((item) => item.user_id !== cadastro.user_id),
+          );
+        } else {
+          const categoriaID = resultado?.category_id;
+          const categoriaNome = resultado?.category_name;
+          const revisao = resultado?.revision;
+          const status = resultado?.status;
+          if (
+            typeof categoriaID === 'string' &&
+            typeof categoriaNome === 'string' &&
+            typeof revisao === 'number' &&
+            typeof status === 'string'
+          ) {
+            setCadastros((atuais) =>
+              atuais.map((item) =>
+                item.user_id === cadastro.user_id
+                  ? {
+                      ...item,
+                      category_id: categoriaID,
+                      category_name: categoriaNome,
+                      revision: revisao,
+                      status,
+                    }
+                  : item,
+              ),
+            );
+          }
+        }
+
+        setConflitoDaFicha(null);
+        if (abaDaAcao === 'pendentes') {
+          setFichaDesatualizada(false);
+        } else {
+          setFichaRecusadaDesatualizada(false);
+        }
+        setErroDaDecisao(null);
+        setAcao(null);
+        if (tipo === 'liberar') {
+          setRecarregandoRecusados(true);
+          setTentativaDosRecusados((valor) => valor + 1);
+        } else {
+          setTentativa((valor) => valor + 1);
+        }
+        return;
+      }
+
+      const corpo = (await resposta.json().catch(() => null)) as
+        | { error?: { code?: string } }
+        | null;
+
+      if (resposta.status === 401) {
+        setAcao(null);
+        limparRecuperacao();
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (resposta.status === 403) {
+        setAcao(null);
+        limparRecuperacao();
+        setTela('restrito');
+        return;
+      }
+      if (resposta.status === 409) {
+        if (abaDaAcao === 'pendentes') {
+          setFichaDesatualizada(true);
+        } else {
+          setFichaRecusadaDesatualizada(true);
+        }
+        setErroDaDecisao(null);
+        setConflitoDaFicha(
+          'A ficha do cadastro mudou desde a abertura. Atualize a ficha para ver a revisão atual antes de decidir de novo.',
+        );
+        return;
+      }
+      if (corpo?.error?.code === 'invalid_category') {
+        setErroDaDecisao('Escolha uma categoria válida do catálogo.');
+        return;
+      }
+      setErroDaDecisao('Não foi possível aplicar a decisão. Tente novamente.');
+    } catch {
+      setErroDaDecisao('Não foi possível aplicar a decisão. Tente novamente.');
+    } finally {
+      setDecidindo(false);
+    }
+  }
+
+  const pendentes = cadastros.length;
+
+  return (
+    <div className="min-h-dvh w-full max-w-[390px] mx-auto bg-surface flex flex-col">
+      <main className="w-full flex-1 px-space-5 pt-space-5 pb-space-5 flex flex-col gap-space-4">
+        <header className="flex flex-col gap-space-1">
+        <span className="font-label text-label-sm uppercase text-carmim-600">
+          Gestão · Atletas
+        </span>
+        <h1 className="font-headline text-headline-lg text-on-surface">
+          Cadastros
+        </h1>
+      </header>
+
+      {tela === 'carregando' && (
+        <p
+          role="status"
+          className="font-body text-body-lg text-on-surface-variant"
+        >
+          Carregando os cadastros…
+        </p>
+      )}
+
+      {tela === 'restrito' && (
+        <Card className="flex flex-col gap-space-3">
+          <div className="flex items-center gap-space-2 text-on-surface">
+            <Icone nome="lock" className="text-[22px] text-carmim-600" />
+            <h2 className="font-title text-title-lg">
+              Acesso restrito à administração
+            </h2>
+          </div>
+          <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+            Esta área é reservada aos administradores ativos do clube. A sua
+            sessão não tem permissão para revisar cadastros.
+          </p>
+          <Link
+            href="/"
+            className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          >
+            Voltar à entrada
+          </Link>
+        </Card>
+      )}
+
+      {tela === 'sessao' && (
+        <Card className="flex flex-col gap-space-3">
+          <h2 className="font-title text-title-lg text-on-surface">
+            Sua sessão expirou
+          </h2>
+          <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+            Entre novamente para revisar os cadastros do clube.
+          </p>
+          <Link
+            href="/login"
+            className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          >
+            Entrar
+          </Link>
+        </Card>
+      )}
+
+      {tela === 'erro' && (
+        <Card className="flex flex-col gap-space-3">
+          <h2 className="font-title text-title-lg text-on-surface">
+            Não foi possível carregar os cadastros
+          </h2>
+          <p
+            role="alert"
+            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+          >
+            Tente novamente em instantes.
+          </p>
+          <Botao
+            variante="secundario"
+            type="button"
+            onClick={tentarNovamente}
+            className="rounded"
+          >
+            Tentar novamente
+          </Botao>
+        </Card>
+      )}
+
+      {tela === 'fila' && (
+        <>
+          <Card className="flex flex-col gap-space-3">
+            <div className="flex items-center gap-space-2 text-on-surface">
+              <Icone nome="person_search" className="text-[22px] text-carmim-600" />
+              <h2 className="font-title text-title-lg">Buscar conta</h2>
+            </div>
+            <p className="font-body text-body-sm text-on-surface-variant text-pretty">
+              Localize pelo e-mail ou telefone cadastrado para atender a
+              recuperação de acesso de A20, inclusive de uma conta ativa.
+            </p>
+            <form className="flex flex-col gap-space-2" onSubmit={buscarConta}>
+              <label
+                htmlFor="busca-conta"
+                className="font-label text-label-lg text-on-surface"
+              >
+                E-mail ou telefone
+              </label>
+              <input
+                id="busca-conta"
+                name="identifier"
+                type="text"
+                autoComplete="off"
+                value={identificadorDaBusca}
+                onChange={(evento) =>
+                  setIdentificadorDaBusca(evento.target.value)
+                }
+                className="w-full min-h-[44px] rounded bg-surface-container border border-outline px-space-3 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+              />
+              <Botao
+                variante="secundario"
+                type="submit"
+                carregando={buscandoConta}
+                className="w-full rounded"
+              >
+                Buscar
+              </Botao>
+            </form>
+            {erroDaBusca !== null && (
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDaBusca}
+              </p>
+            )}
+            {resultadoDaBusca !== null && (
+              <div className="rounded-lg border border-outline bg-surface-container-low p-space-3 flex flex-col gap-space-2">
+                <span className="font-title text-[16px] text-on-surface">
+                  {resultadoDaBusca.name === ''
+                    ? 'Titular sem ficha'
+                    : resultadoDaBusca.name}
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  {ROTULOS_DE_STATUS[resultadoDaBusca.status] ??
+                    resultadoDaBusca.status}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => abrirRecuperacao(resultadoDaBusca)}
+                  className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Recuperar acesso
+                </button>
+              </div>
+            )}
+          </Card>
+
+          <div
+            role="group"
+            aria-label="Filtros da fila"
+            className="grid grid-cols-2 gap-space-2"
+          >
+            <button
+              type="button"
+              aria-pressed={aba === 'pendentes'}
+              onClick={() => trocarAba('pendentes')}
+              className={`siena-press min-h-[44px] rounded border px-space-3 font-label text-label-lg ${
+                aba === 'pendentes'
+                  ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
+                  : 'border-outline bg-surface-container text-on-surface'
+              }`}
+            >
+              Pendentes
+            </button>
+            <button
+              type="button"
+              aria-pressed={aba === 'recusadas'}
+              onClick={() => trocarAba('recusadas')}
+              className={`siena-press min-h-[44px] rounded border px-space-3 font-label text-label-lg ${
+                aba === 'recusadas'
+                  ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
+                  : 'border-outline bg-surface-container text-on-surface'
+              }`}
+            >
+              Contas recusadas
+            </button>
+          </div>
+
+          {aba === 'pendentes' && (
+            <>
+          <h2
+            id="pending-title"
+            className="font-title text-title-lg text-on-surface tabular-nums"
+          >
+            {pendentes === 0
+              ? 'Nenhum cadastro aguardando aprovação'
+              : `${pendentes} aguardando aprovação`}
+          </h2>
+
+          {recarregando && (
+            <p
+              role="status"
+              className="font-body text-body-lg text-on-surface-variant"
+            >
+              Atualizando a ficha…
+            </p>
+          )}
+
+          {fichaDesatualizada && acao === null && !recarregando && (
+            <Card className="flex flex-col gap-space-3">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                A ficha do cadastro mudou desde a abertura. Atualize a ficha
+                antes de decidir de novo.
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                onClick={atualizarFicha}
+                className="rounded"
+              >
+                Atualizar ficha
+              </Botao>
+            </Card>
+          )}
+
+          {pendentes === 0 ? (
+            <Card className="flex flex-col items-center gap-space-3 text-center">
+              <div className="w-14 h-14 rounded-full bg-sucesso-suave flex items-center justify-center">
+                <Icone nome="check" className="text-[26px] text-sucesso" />
+              </div>
+              <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                Todos os cadastros enviados já foram revisados. Quando um novo
+                atleta concluir o cadastro, ele aparece nesta fila.
+              </p>
+            </Card>
+          ) : (
+            <div
+              className="flex flex-col gap-space-3"
+              aria-labelledby="pending-title"
+            >
+              {cadastros.map((cadastro) => (
+                <article
+                  key={cadastro.user_id}
+                  className="siena-fade-slide rounded-lg bg-surface-container border border-outline p-space-4 flex flex-col gap-space-3"
+                >
+                  <div className="flex items-center justify-between gap-space-3">
+                    <div className="flex items-center gap-space-3 min-w-0">
+                      <div
+                        aria-hidden="true"
+                        className={`w-12 h-12 rounded-full flex items-center justify-center font-label text-label-lg shrink-0 ${corDoAvatar(cadastro.name)}`}
+                      >
+                        {iniciais(cadastro.name)}
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-title text-[16px] text-on-surface truncate">
+                          {cadastro.name}
+                        </span>
+                        <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                          {resumoDoAtleta(cadastro)}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="font-body text-[12px] text-on-surface-variant shrink-0">
+                      {tempoDesdeEnvio(cadastro.submitted_at)}
+                    </span>
+                  </div>
+
+                  <div className="rounded bg-surface-container-low px-space-3 py-space-2 flex items-center justify-between gap-space-2">
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      Declarou:{' '}
+                      <strong className="text-on-surface">
+                        {cadastro.category_name}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={recarregando || fichaDesatualizada}
+                      onClick={() => abrirRevisao('alterar', cadastro)}
+                      className="siena-press min-h-[44px] px-space-2 font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      Alterar
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-space-3">
+                    <button
+                      type="button"
+                      disabled={recarregando || fichaDesatualizada}
+                      onClick={() => abrirRevisao('recusar', cadastro)}
+                      className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      Recusar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={recarregando || fichaDesatualizada}
+                      onClick={() => abrirRevisao('aprovar', cadastro)}
+                      className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <Icone nome="check" className="text-[18px]" />
+                      Aprovar
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => abrirRecuperacao(cadastro)}
+                    className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                  >
+                    Recuperar acesso
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+            </>
+          )}
+
+          {aba === 'recusadas' && (
+            <>
+          <h2
+            id="rejected-title"
+            className="font-title text-title-lg text-on-surface tabular-nums"
+          >
+            {recusados.length === 0
+              ? recusadosCarregados &&
+                !recarregandoRecusados &&
+                erroDosRecusados === null
+                ? 'Nenhuma conta recusada'
+                : 'Contas recusadas'
+              : recusados.length === 1
+                ? '1 conta recusada'
+                : `${recusados.length} contas recusadas`}
+          </h2>
+
+          {recarregandoRecusados && (
+            <p
+              role="status"
+              className="font-body text-body-lg text-on-surface-variant"
+            >
+              Carregando as contas recusadas…
+            </p>
+          )}
+
+          {fichaRecusadaDesatualizada &&
+            acao === null &&
+            !recarregandoRecusados && (
+            <Card className="flex flex-col gap-space-3">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                A ficha da conta mudou desde a abertura. Atualize a ficha antes
+                de decidir de novo.
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                onClick={atualizarFicha}
+                className="rounded"
+              >
+                Atualizar ficha
+              </Botao>
+            </Card>
+          )}
+
+          {erroDosRecusados !== null && (
+            <Card className="flex flex-col gap-space-3">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDosRecusados}
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                onClick={tentarNovamenteRecusados}
+                className="rounded"
+              >
+                Tentar novamente
+              </Botao>
+            </Card>
+          )}
+
+          {recusadosCarregados &&
+          !recarregandoRecusados &&
+          erroDosRecusados === null &&
+          recusados.length === 0 ? (
+            <Card className="flex flex-col items-center gap-space-3 text-center">
+              <div className="w-14 h-14 rounded-full bg-sucesso-suave flex items-center justify-center">
+                <Icone nome="check" className="text-[26px] text-sucesso" />
+              </div>
+              <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                Nenhuma conta recusada. Contas recusadas aparecem aqui para a
+                liberação do acesso.
+              </p>
+            </Card>
+          ) : (
+            <div
+              className="flex flex-col gap-space-3"
+              aria-labelledby="rejected-title"
+            >
+              {recusados.map((cadastro) => (
+                <article
+                  key={cadastro.user_id}
+                  className="siena-fade-slide rounded-lg bg-surface-container border border-outline p-space-4 flex flex-col gap-space-3"
+                >
+                  <div className="flex items-center justify-between gap-space-3">
+                    <div className="flex items-center gap-space-3 min-w-0">
+                      <div
+                        aria-hidden="true"
+                        className={`w-12 h-12 rounded-full flex items-center justify-center font-label text-label-lg shrink-0 ${corDoAvatar(cadastro.name)}`}
+                      >
+                        {iniciais(cadastro.name)}
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-title text-[16px] text-on-surface truncate">
+                          {cadastro.name}
+                        </span>
+                        <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                          {resumoDoAtleta(cadastro)}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="font-body text-[12px] text-on-surface-variant shrink-0">
+                      {tempoDesdeEnvio(cadastro.submitted_at)}
+                    </span>
+                  </div>
+
+                  <div className="rounded bg-surface-container-low px-space-3 py-space-2 flex flex-col gap-space-1">
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      Categoria:{' '}
+                      <strong className="text-on-surface">
+                        {cadastro.category_name}
+                      </strong>
+                    </span>
+                    {cadastro.rejection_reason ? (
+                      <span className="font-body text-body-sm text-on-surface-variant">
+                        Motivo:{' '}
+                        <strong className="text-on-surface">
+                          {cadastro.rejection_reason}
+                        </strong>
+                      </span>
+                    ) : (
+                      <span className="font-body text-body-sm text-on-surface-variant">
+                        Recusada sem motivo informado.
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={
+                      recarregandoRecusados || fichaRecusadaDesatualizada
+                    }
+                    onClick={() => abrirRevisao('liberar', cadastro)}
+                    className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <Icone nome="lock_open" className="text-[18px]" />
+                    Liberar
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => abrirRecuperacao(cadastro)}
+                    className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                  >
+                    Recuperar acesso
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+            </>
+          )}
+        </>
+      )}
+
+      <BottomSheet
+        aberto={acao !== null}
+        titulo={acao === null ? 'Revisão do cadastro' : TITULOS_DA_ACAO[acao.tipo]}
+        aoFechar={fecharRevisao}
+      >
+        {acao !== null && (
+          <>
+            <div className="flex flex-col gap-space-2 rounded bg-surface-container-low px-space-3 py-space-3">
+              <span className="font-title text-[16px] text-on-surface">
+                {acao.cadastro.name}
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                {resumoDoAtleta(acao.cadastro)}
+              </span>
+              {acao.cadastro.jersey_number !== null && (
+                <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                  Camisa {acao.cadastro.jersey_number}
+                </span>
+              )}
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Declarou:{' '}
+                <strong className="text-on-surface">
+                  {acao.cadastro.category_name}
+                </strong>
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                Revisão {acao.cadastro.revision}
+              </span>
+            </div>
+
+            {acao.tipo === 'aprovar' && (
+              <>
+                <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                  A conta passa a ativa na categoria revisada da ficha e sai da
+                  fila de pendências.
+                </p>
+                {conflitoDaFicha !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {conflitoDaFicha}
+                  </p>
+                ) : (
+                  erroDaDecisao !== null && (
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDaDecisao}
+                    </p>
+                  )
+                )}
+                <Botao
+                  variante="primario"
+                  type="button"
+                  onClick={confirmarDecisao}
+                  carregando={decidindo}
+                  disabled={desatualizadaDaAba || conflitoDaFicha !== null}
+                  className="w-full rounded"
+                >
+                  Confirmar aprovação
+                </Botao>
+                {(desatualizadaDaAba || conflitoDaFicha !== null) && (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={atualizarFicha}
+                    className="w-full rounded"
+                  >
+                    Atualizar ficha
+                  </Botao>
+                )}
+                <Botao
+                  variante="fantasma"
+                  type="button"
+                  onClick={fecharRevisao}
+                  className="w-full rounded"
+                >
+                  Fechar
+                </Botao>
+              </>
+            )}
+
+            {(acao.tipo === 'alterar' || acao.tipo === 'liberar') && (
+              <>
+                <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                  {acao.tipo === 'alterar'
+                    ? 'A conta continua pendente e as sessões anteriores deixam de autorizar chamadas protegidas.'
+                    : 'A conta passa a ativa na categoria confirmada e as sessões anteriores são revogadas. O titular entra em uma nova sessão.'}
+                </p>
+                {carregandoCategorias && (
+                  <p
+                    role="status"
+                    className="font-body text-body-lg text-on-surface-variant"
+                  >
+                    Carregando categorias…
+                  </p>
+                )}
+                {erroDoCatalogo !== null && (
+                  <>
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDoCatalogo}
+                    </p>
+                    <Botao
+                      variante="secundario"
+                      type="button"
+                      onClick={tentarCarregarCategorias}
+                      className="w-full rounded"
+                    >
+                      Tentar carregar de novo
+                    </Botao>
+                  </>
+                )}
+                {!carregandoCategorias && erroDoCatalogo === null && (
+                  <div
+                    role="group"
+                    aria-label="Categorias"
+                    className="flex flex-col gap-space-2"
+                  >
+                    {categorias.map((categoria) => (
+                      <button
+                        key={categoria.id}
+                        type="button"
+                        aria-pressed={categoriaEscolhida === categoria.id}
+                        onClick={() => setCategoriaEscolhida(categoria.id)}
+                        className={`siena-press min-h-[44px] rounded border px-space-3 text-left font-label text-label-lg ${
+                          categoriaEscolhida === categoria.id
+                            ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
+                            : 'border-outline bg-surface-container text-on-surface'
+                        }`}
+                      >
+                        {categoria.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {conflitoDaFicha !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {conflitoDaFicha}
+                  </p>
+                ) : (
+                  erroDaDecisao !== null && (
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDaDecisao}
+                    </p>
+                  )
+                )}
+                <Botao
+                  variante="primario"
+                  type="button"
+                  onClick={confirmarDecisao}
+                  carregando={decidindo}
+                  disabled={
+                    carregandoCategorias ||
+                    erroDoCatalogo !== null ||
+                    !categoriaValida ||
+                    desatualizadaDaAba ||
+                    conflitoDaFicha !== null
+                  }
+                  className="w-full rounded"
+                >
+                  {acao.tipo === 'liberar'
+                    ? 'Confirmar liberação'
+                    : 'Confirmar alteração'}
+                </Botao>
+                {(desatualizadaDaAba || conflitoDaFicha !== null) && (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={atualizarFicha}
+                    className="w-full rounded"
+                  >
+                    Atualizar ficha
+                  </Botao>
+                )}
+                <Botao
+                  variante="fantasma"
+                  type="button"
+                  onClick={fecharRevisao}
+                  className="w-full rounded"
+                >
+                  Fechar
+                </Botao>
+              </>
+            )}
+
+            {acao.tipo === 'recusar' && (
+              <>
+                <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+                  A conta fica bloqueada e sai da fila de pendências. O titular
+                  só volta a entrar depois de uma liberação explícita da
+                  administração.
+                </p>
+                <div className="flex flex-col gap-space-2">
+                  <label
+                    htmlFor="motivo-da-recusa"
+                    className="font-label text-label-lg text-on-surface"
+                  >
+                    Motivo (opcional)
+                  </label>
+                  <textarea
+                    id="motivo-da-recusa"
+                    value={motivoDaRecusa}
+                    onChange={(evento) =>
+                      setMotivoDaRecusa(evento.target.value)
+                    }
+                    rows={3}
+                    className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+                  />
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    O motivo aparece na área de contas recusadas; deixe em
+                    branco quando não houver justificativa.
+                  </span>
+                </div>
+                {conflitoDaFicha !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {conflitoDaFicha}
+                  </p>
+                ) : (
+                  erroDaDecisao !== null && (
+                    <p
+                      role="alert"
+                      className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                    >
+                      {erroDaDecisao}
+                    </p>
+                  )
+                )}
+                <Botao
+                  variante="primario"
+                  type="button"
+                  onClick={confirmarDecisao}
+                  carregando={decidindo}
+                  disabled={desatualizadaDaAba || conflitoDaFicha !== null}
+                  className="w-full rounded"
+                >
+                  Confirmar recusa
+                </Botao>
+                {(desatualizadaDaAba || conflitoDaFicha !== null) && (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={atualizarFicha}
+                    className="w-full rounded"
+                  >
+                    Atualizar ficha
+                  </Botao>
+                )}
+                <Botao
+                  variante="fantasma"
+                  type="button"
+                  onClick={fecharRevisao}
+                  className="w-full rounded"
+                >
+                  Fechar
+                </Botao>
+              </>
+            )}
+          </>
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        aberto={recuperacao !== null}
+        titulo="Recuperar acesso"
+        aoFechar={fecharRecuperacao}
+      >
+        {recuperacao !== null && (
+          <>
+            <div className="flex flex-col gap-space-2 rounded bg-surface-container-low px-space-3 py-space-3">
+              <span className="font-title text-[16px] text-on-surface">
+                {recuperacao.name === ''
+                  ? 'Titular sem ficha'
+                  : recuperacao.name}
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                {ROTULOS_DE_STATUS[recuperacao.status] ?? recuperacao.status}
+              </span>
+            </div>
+
+            <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+              Antes de gerar, confirme a identidade do titular pelos meios que o
+              clube já usa. O link vale por <strong>30 minutos</strong>, é de
+              uso único e deve ser entregue <strong>manualmente</strong> ao
+              titular. O app não envia e-mail nem WhatsApp.
+            </p>
+
+            {erroDaRecuperacao !== null && (
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                {erroDaRecuperacao}
+              </p>
+            )}
+
+            <Botao
+              variante="primario"
+              type="button"
+              onClick={gerarLinkDeRecuperacao}
+              carregando={gerandoLink}
+              className="w-full rounded"
+            >
+              Gerar link de recuperação
+            </Botao>
+
+            {linkDeRecuperacao !== '' && (
+              <div className="flex flex-col gap-space-2">
+                <label
+                  htmlFor="link-de-recuperacao"
+                  className="font-label text-label-lg text-on-surface"
+                >
+                  Link de recuperação
+                </label>
+                <input
+                  id="link-de-recuperacao"
+                  ref={linkDeRecuperacaoRef}
+                  type="text"
+                  readOnly
+                  value={linkDeRecuperacao}
+                  onFocus={(evento) => evento.currentTarget.select()}
+                  className="w-full min-h-[44px] rounded bg-surface-container border border-outline px-space-3 font-body text-body-sm text-on-surface"
+                />
+                <Botao
+                  variante="secundario"
+                  type="button"
+                  onClick={copiarLinkDeRecuperacao}
+                  icone="content_copy"
+                  className="w-full rounded"
+                >
+                  Copiar link
+                </Botao>
+                {linkCopiado !== null && (
+                  <p
+                    role="status"
+                    className="rounded-sm bg-sucesso-suave px-space-3 py-space-2 font-body text-body-sm text-sucesso"
+                  >
+                    {linkCopiado === 'copiado'
+                      ? 'Link copiado.'
+                      : 'Não foi possível copiar automaticamente. O campo está selecionado; copie manualmente.'}
+                  </p>
+                )}
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Entregue o link manualmente ao titular depois de conferir a
+                  identidade. Ele expira em 30 minutos, serve uma única vez e
+                  revoga qualquer link anterior da mesma conta.
+                </span>
+              </div>
+            )}
+
+            <Botao
+              variante="fantasma"
+              type="button"
+              onClick={fecharRecuperacao}
+              className="w-full rounded"
+            >
+              Fechar
+            </Botao>
+          </>
+        )}
+      </BottomSheet>
+
+        <BotaoSair className="w-full rounded" />
+      </main>
+
+      <BarraInferior variante="admin" />
+    </div>
+  );
+}

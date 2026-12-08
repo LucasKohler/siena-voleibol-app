@@ -1,0 +1,180 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import PaginaEmAnalise from '../app/cadastro/em-analise/page';
+
+// Testes da tela A06 (spec onboarding-atleta → "Acesso durante a análise e
+// saída de A06"; design D2/D7 e screens/a06-cadastro-analise/CadastroAnalise.html)
+// e do contrato esperado de 10.2 em web/app/cadastro/em-analise/page.tsx:
+//
+//   - a página exporta o componente cliente de A06, com "Cadastro enviado!",
+//     o resumo da própria conta (categoria e status "Em análise") e as ações
+//     "Errei minha categoria · editar" para /cadastro/categoria?editar=1 e
+//     "Sair da conta";
+//   - o resumo vem de GET /api/cadastro/em-analise, de mesma origem e sem
+//     cache; a resposta traz user_id, name, status, category_id,
+//     category_name e revision;
+//   - "Sair da conta" faz POST para /api/auth/logout e volta a A01 (/);
+//   - sessão recusada (401) pede nova autenticação, sem renderizar dados de
+//     outra conta.
+//
+// A conta, a sessão e as respostas abaixo são sintéticas; a API não é chamada
+// de verdade.
+
+type Chamada = { url: string; init?: RequestInit };
+
+const cenario = vi.hoisted(() => ({
+  empurrar: vi.fn(),
+  substituir: vi.fn(),
+  atualizar: vi.fn(),
+  statusDoResumo: 200,
+  resumo: {
+    user_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Atleta Em Análise Sintético',
+    status: 'pending_approval',
+    category_id: 'masc_comp',
+    category_name: 'Masculino Competição',
+    revision: 3,
+  } as Record<string, unknown> | null,
+  statusDoLogout: 204,
+  chamadas: [] as Chamada[],
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: cenario.empurrar,
+    replace: cenario.substituir,
+    refresh: cenario.atualizar,
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => '/cadastro/em-analise',
+  useSearchParams: () => new URLSearchParams(),
+  redirect: vi.fn(),
+}));
+
+function urlDaChamada(chamada: Chamada): URL {
+  return new URL(chamada.url, 'http://localhost:3000');
+}
+
+function orientouPara(destino: string): boolean {
+  const navegou = [...cenario.empurrar.mock.calls, ...cenario.substituir.mock.calls]
+    .some(([alvo]) => alvo === destino);
+  if (navegou) {
+    return true;
+  }
+  return screen
+    .queryAllByRole('link')
+    .some((link) => link.getAttribute('href') === destino);
+}
+
+beforeEach(() => {
+  cenario.empurrar.mockReset();
+  cenario.substituir.mockReset();
+  cenario.atualizar.mockReset();
+  cenario.statusDoResumo = 200;
+  cenario.statusDoLogout = 204;
+  cenario.resumo = {
+    user_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Atleta Em Análise Sintético',
+    status: 'pending_approval',
+    category_id: 'masc_comp',
+    category_name: 'Masculino Competição',
+    revision: 3,
+  };
+  cenario.chamadas.length = 0;
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      cenario.chamadas.push({ url: String(entrada), init });
+      const url = new URL(String(entrada), 'http://localhost:3000');
+      const metodo = (init?.method ?? 'GET').toUpperCase();
+
+      if (url.pathname === '/api/cadastro/em-analise' && metodo === 'GET') {
+        return new Response(
+          cenario.resumo === null ? null : JSON.stringify(cenario.resumo),
+          {
+            status: cenario.statusDoResumo,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+      if (url.pathname === '/api/auth/logout' && metodo === 'POST') {
+        return new Response(null, { status: cenario.statusDoLogout });
+      }
+      throw new Error(`chamada inesperada em A06: ${metodo} ${url.pathname}`);
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('A06 · cadastro em análise', () => {
+  it('mostra o resumo da própria conta pendente', async () => {
+    render(<PaginaEmAnalise />);
+
+    expect(
+      await screen.findByRole('heading', { name: /cadastro enviado/i }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Masculino Competição'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/em análise/i).length).toBeGreaterThan(0);
+
+    const chamada = cenario.chamadas.find(
+      (item) =>
+        urlDaChamada(item).pathname === '/api/cadastro/em-analise' &&
+        (item.init?.method ?? 'GET').toUpperCase() === 'GET',
+    );
+    expect(chamada).toBeDefined();
+    expect(chamada?.init?.cache).toBe('no-store');
+    expect(chamada?.init?.credentials ?? 'same-origin').not.toBe('omit');
+  });
+
+  it('oferece a edição da categoria e a saída de A06', async () => {
+    render(<PaginaEmAnalise />);
+
+    const editar = await screen.findByRole('link', {
+      name: /categoria.*editar|errei minha categoria|alterar categoria/i,
+    });
+    expect(editar).toHaveAttribute('href', '/cadastro/categoria?editar=1');
+
+    expect(
+      screen.getByRole('button', { name: 'Sair da conta' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sair encerra a sessão e volta a A01', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaEmAnalise />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Sair da conta' }),
+    );
+
+    await waitFor(() => {
+      const logout = cenario.chamadas.find(
+        (item) =>
+          urlDaChamada(item).pathname === '/api/auth/logout' &&
+          (item.init?.method ?? '').toUpperCase() === 'POST',
+      );
+      expect(logout).toBeDefined();
+    });
+
+    expect(orientouPara('/')).toBe(true);
+  });
+
+  it('sessão recusada ao carregar A06 pede nova autenticação', async () => {
+    cenario.statusDoResumo = 401;
+    cenario.resumo = null;
+
+    render(<PaginaEmAnalise />);
+
+    await waitFor(() => expect(orientouPara('/login')).toBe(true));
+    expect(screen.queryByText('Masculino Competição')).not.toBeInTheDocument();
+  });
+});

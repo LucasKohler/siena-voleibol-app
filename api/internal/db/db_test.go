@@ -18,10 +18,11 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/dbtest"
 )
 
-// TestBancoDeDados cobre os cenários do requisito "banco-de-dados" e a
-// prontidão do servidor (design D3).
+// TestBancoDeDados cobre os cenários do requisito "banco-de-dados", a
+// prontidão do servidor (design D3) e as migrações por timestamp (D6).
 func TestBancoDeDados(t *testing.T) {
 	t.Run("Banco vazio recebe todas as migrações", cenarioBancoVazioRecebeTodasAsMigracoes)
+	t.Run("Banco com a 0001 recebe as migrações por timestamp", cenarioBancoCom0001RecebeNovasMigracoes)
 	t.Run("Toda migração é reversível", cenarioTodaMigracaoEReversivel)
 	t.Run("Segunda execução do up", cenarioSegundaExecucaoDoUp)
 	t.Run("Status lista as migrações", cenarioStatusListaAsMigracoes)
@@ -56,6 +57,50 @@ func cenarioBancoVazioRecebeTodasAsMigracoes(t *testing.T) {
 	}
 	if versao, ultima := versaoAplicada(t, pool), esperadas[len(esperadas)-1]; versao != ultima {
 		t.Fatalf("versão registrada = %d; esperada = %d (última migração)", versao, ultima)
+	}
+}
+
+func cenarioBancoCom0001RecebeNovasMigracoes(t *testing.T) {
+	pool := bancoDeTeste(t)
+	nomes := migracoesNoDisco(t)
+	if nomes[0] != "0001_categories.sql" {
+		t.Fatalf("primeira migração = %q; esperada %q", nomes[0], "0001_categories.sql")
+	}
+
+	subir(t, pool)
+
+	// Volta a base ao estado anterior às migrações por timestamp, como se só a
+	// 0001 estivesse aplicada.
+	for i := len(nomes) - 1; i >= 1; i-- {
+		if err := db.MigrarDescer(t.Context(), pool); err != nil {
+			t.Fatalf("reverter %q para simular a base na 0001: %v", nomes[i], err)
+		}
+	}
+	versaoBase := versaoDe(t, "0001_categories.sql")
+	if versao := versaoAplicada(t, pool); versao != versaoBase {
+		t.Fatalf("versão após voltar à base = %d; esperada = %d", versao, versaoBase)
+	}
+
+	// Uma categoria cadastrada depois da 0001 precisa sobreviver à chegada das
+	// novas migrações.
+	if _, err := pool.Exec(t.Context(), `
+INSERT INTO categories (id, name, gender, level, sort_order)
+VALUES ('cat_legada', 'Categoria Legada', 'female', 'base', 99)`); err != nil {
+		t.Fatalf("cadastrar categoria na base antiga: %v", err)
+	}
+	antes := categorias(t, pool)
+
+	subir(t, pool)
+
+	esperadas := make([]int64, 0, len(nomes))
+	for _, nome := range nomes {
+		esperadas = append(esperadas, versaoDe(t, nome))
+	}
+	if obtidas := versoesAplicadas(t, pool); !reflect.DeepEqual(obtidas, esperadas) {
+		t.Fatalf("versões aplicadas depois de atualizar a base = %v; esperadas = %v", obtidas, esperadas)
+	}
+	if depois := categorias(t, pool); !reflect.DeepEqual(depois, antes) {
+		t.Fatalf("categorias mudaram ao aplicar as novas migrações sobre a 0001:\nantes = %+v\ndepois = %+v", antes, depois)
 	}
 }
 

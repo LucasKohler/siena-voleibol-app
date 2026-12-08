@@ -1,4 +1,5 @@
-// Command api sobe o servidor HTTP da API e roda as migrações do banco.
+// Command api sobe o servidor HTTP da API e roda as operações explícitas de
+// manutenção do banco.
 //
 // Uso:
 //
@@ -6,6 +7,25 @@
 //	api migrate up       aplica as migrações pendentes
 //	api migrate down     reverte a última migração aplicada
 //	api migrate status   lista as migrações aplicadas e pendentes
+//	api seed admin       cria a primeira conta admin ativa
+//
+// O servidor não migra ao subir. A preparação de um banco novo é
+// `api migrate up` e depois `api seed admin`.
+//
+// `api seed admin` não recebe credenciais na linha de comando: a identidade e a
+// senha vêm somente do ambiente da própria operação, e o banco apontado por
+// DATABASE_URL precisa estar migrado.
+//
+//	SIENA_ADMIN_IDENTIFIER  e-mail ou telefone do administrador, como digitado em A02
+//	SIENA_ADMIN_PASSWORD    senha inicial, sujeita à política de senha do app
+//	DATABASE_URL            banco já migrado por `api migrate up`
+//
+// A conta criada é `admin`, `active`, com a identidade normalizada e o mesmo
+// hash Argon2id do login. Com um administrador já existente a operação é
+// idempotente e não altera contas, papéis nem senhas; sem administrador prévio,
+// uma identidade já usada por outra conta faz a operação falhar sem modificar
+// nada. A saída nunca repete a senha nem o hash gravado. `api seed help` mostra
+// a ajuda da operação.
 package main
 
 import (
@@ -17,6 +37,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
@@ -25,11 +46,17 @@ import (
 
 func main() {
 	if len(os.Args) > 1 {
-		if os.Args[1] != "migrate" {
-			fmt.Fprintln(os.Stderr, "uso: api [migrate up|down|status]")
+		var err error
+		switch os.Args[1] {
+		case "migrate":
+			err = migrar(os.Args[2:])
+		case "seed":
+			err = semear(os.Args[2:])
+		default:
+			fmt.Fprintln(os.Stderr, "uso: api [migrate up|down|status] | api seed admin")
 			os.Exit(2)
 		}
-		if err := migrar(os.Args[2:]); err != nil {
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -52,6 +79,13 @@ func servir() error {
 		return err
 	}
 
+	// A origem do Next é a única aceita nas mutações e decide o Secure do
+	// cookie: fora de localhost o cookie só trafega por https.
+	origemWeb, seguro, err := autenticacao.InterpretarOrigemWeb(os.Getenv("SIENA_WEB_ORIGIN"))
+	if err != nil {
+		return err
+	}
+
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
 
@@ -63,7 +97,15 @@ func servir() error {
 
 	pronto := func(ctx context.Context) error { return db.Pronto(ctx, pool) }
 
-	return servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteador(log, pronto), log)
+	// A entrada com Google é opcional no bootstrap: sem as variáveis do
+	// cliente, o fluxo fica indisponível e o login local segue funcionando.
+	opcoes := make([]autenticacao.OpcaoDeSessao, 0, 1)
+	if google, ok := autenticacao.ConfigGoogleDoAmbiente(os.Getenv, origemWeb); ok {
+		opcoes = append(opcoes, autenticacao.ComGoogle(google))
+	}
+	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro, opcoes...)
+
+	return servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes), log)
 }
 
 // migrar roda o subcomando de migração com a mesma configuração do servidor.
@@ -96,4 +138,69 @@ func migrar(args []string) error {
 	default:
 		return fmt.Errorf("subcomando desconhecido: %q (use up, down ou status)", args[0])
 	}
+}
+
+// ajudaDoSeed é a ajuda de `api seed admin`, também disponível no binário por
+// `api seed help`. Ela documenta as variáveis de ambiente e a ordem em relação
+// às migrações sem sugerir credenciais em argumentos.
+const ajudaDoSeed = `uso: api seed admin
+
+Cria a primeira conta admin ativa em um banco já migrado por api migrate up.
+A operação não aceita credenciais na linha de comando: elas vêm do ambiente
+do próprio processo.
+
+  SIENA_ADMIN_IDENTIFIER  e-mail ou telefone do administrador
+  SIENA_ADMIN_PASSWORD    senha inicial, sujeita à política de senha
+  DATABASE_URL            banco já migrado
+
+Reexecutar com um administrador existente não duplica contas, não muda papéis
+e não redefine senhas. A saída nunca repete a senha nem o hash gravado.
+`
+
+// semear roda o subcomando de seed. `seed admin` é a única forma de criar a
+// primeira conta administradora: a operação fica fora das rotas públicas e das
+// migrações de esquema, e as credenciais chegam somente pelo ambiente.
+func semear(args []string) error {
+	if len(args) == 1 && (args[0] == "help" || args[0] == "-h" || args[0] == "--help") {
+		fmt.Fprint(os.Stdout, ajudaDoSeed)
+		return nil
+	}
+	if len(args) != 1 || args[0] != "admin" {
+		return errors.New("uso: api seed admin (consulte api seed help)")
+	}
+
+	identificador := os.Getenv("SIENA_ADMIN_IDENTIFIER")
+	if identificador == "" {
+		return errors.New("variável obrigatória ausente: SIENA_ADMIN_IDENTIFIER")
+	}
+	senha := os.Getenv("SIENA_ADMIN_PASSWORD")
+	if senha == "" {
+		return errors.New("variável obrigatória ausente: SIENA_ADMIN_PASSWORD")
+	}
+
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+
+	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer parar()
+
+	pool, err := db.Abrir(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	criado, err := autenticacao.ProvisionarAdminInicial(ctx, pool, identificador, senha)
+	if err != nil {
+		return fmt.Errorf("seed admin: %w", err)
+	}
+
+	if criado {
+		fmt.Fprintln(os.Stdout, "seed admin: administrador inicial criado")
+	} else {
+		fmt.Fprintln(os.Stdout, "seed admin: administrador já existe")
+	}
+	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,7 +24,9 @@ const diretorioMigracoes = "migrations"
 // prazoPronto limita a verificação de prontidão feita pelo readyz.
 const prazoPronto = 2 * time.Second
 
-// migracoes embute os arquivos SQL no binário da API.
+// migracoes embute os arquivos SQL no binário da API. A 0001_categories.sql
+// mantém a versão original; as migrações novas usam timestamp UTC
+// (YYYYMMDDHHMMSS_descricao.sql), único no conjunto embutido.
 //
 //go:embed migrations/*.sql
 var migracoes embed.FS
@@ -102,7 +105,8 @@ func MigrarStatus(ctx context.Context, pool *pgxpool.Pool, saida io.Writer) erro
 	return nil
 }
 
-// Pronto informa se o banco está acessível e com todas as migrações aplicadas.
+// Pronto informa se o banco está acessível e com todas as migrações embutidas
+// aplicadas, inclusive as independentes que ficaram abaixo da maior versão.
 // A verificação é só de leitura: não cria a tabela de versões do goose nem
 // executa o initialize/ensureVersionTable do provider.
 func Pronto(ctx context.Context, pool *pgxpool.Pool) error {
@@ -121,39 +125,88 @@ func Pronto(ctx context.Context, pool *pgxpool.Pool) error {
 		return errors.New("migrações não aplicadas (rode `api migrate up`)")
 	}
 
-	var versao int64
-	if err := pool.QueryRow(ctx, `SELECT coalesce(max(version_id), 0) FROM goose_db_version WHERE is_applied`).Scan(&versao); err != nil {
-		return fmt.Errorf("versão do banco indisponível: %w", err)
-	}
-
-	alvo, err := versaoAlvo(pool)
+	aplicadas, err := versoesAplicadas(ctx, pool)
 	if err != nil {
 		return err
+	}
+	fontes, err := fontesEmbutidas(pool)
+	if err != nil {
+		return err
+	}
+
+	// A maior versão registrada precisa ser a maior embutida. Isso pega tanto um
+	// banco atrasado quanto um binário mais antigo sobre um banco já migrado.
+	alvo := fontes[len(fontes)-1].Version
+	var versao int64
+	for aplicada := range aplicadas {
+		versao = max(versao, aplicada)
 	}
 	if versao != alvo {
 		return fmt.Errorf("banco na versão %d; esperada %d (rode `api migrate up`)", versao, alvo)
 	}
+
+	// Uma lacuna abaixo da maior versão não muda a versão máxima, por isso a
+	// presença de cada migração embutida é conferida separadamente.
+	var pendentes []string
+	for _, fonte := range fontes {
+		if _, aplicada := aplicadas[fonte.Version]; !aplicada {
+			pendentes = append(pendentes, fonte.Path)
+		}
+	}
+	if len(pendentes) > 0 {
+		return fmt.Errorf("migrações embutidas pendentes: %s (rode `api migrate up`)", strings.Join(pendentes, ", "))
+	}
 	return nil
 }
 
-// versaoAlvo devolve a maior versão embutida. O provider é montado apenas para
-// ler a lista de fontes; a construção não toca no banco.
-func versaoAlvo(pool *pgxpool.Pool) (int64, error) {
+// versoesAplicadas devolve as versões registradas como aplicadas na tabela do
+// goose. A versão zero, criada junto com a tabela, é ignorada.
+func versoesAplicadas(ctx context.Context, pool *pgxpool.Pool) (map[int64]struct{}, error) {
+	linhas, err := pool.Query(ctx, `
+SELECT version_id
+FROM goose_db_version
+WHERE is_applied AND version_id > 0`)
+	if err != nil {
+		return nil, fmt.Errorf("consultar as versões aplicadas: %w", err)
+	}
+	defer linhas.Close()
+
+	versoes := make(map[int64]struct{})
+	for linhas.Next() {
+		var versao int64
+		if err := linhas.Scan(&versao); err != nil {
+			return nil, fmt.Errorf("ler a versão aplicada: %w", err)
+		}
+		versoes[versao] = struct{}{}
+	}
+	if err := linhas.Err(); err != nil {
+		return nil, fmt.Errorf("ler as versões aplicadas: %w", err)
+	}
+	return versoes, nil
+}
+
+// fontesEmbutidas devolve as migrações embutidas em ordem crescente de versão.
+// O provider é montado apenas para ler a lista de fontes; a construção não toca
+// no banco.
+func fontesEmbutidas(pool *pgxpool.Pool) ([]*goose.Source, error) {
 	provedor, conexao, err := novoProvedor(pool)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer conexao.Close()
 
 	fontes := provedor.ListSources()
 	if len(fontes) == 0 {
-		return 0, errors.New("nenhuma migração embutida")
+		return nil, errors.New("nenhuma migração embutida")
 	}
-	return fontes[len(fontes)-1].Version, nil
+	return fontes, nil
 }
 
-// novoProvedor monta o goose sobre o pool, com as migrações embutidas. A
-// conexão devolvida deve ser fechada por quem chamou; fechá-la não fecha o pool.
+// novoProvedor monta o goose sobre o pool, com as migrações embutidas. As
+// migrações independentes de branches paralelos podem chegar com uma versão
+// anterior à maior já aplicada; WithAllowOutofOrder as aplica sem repetir as
+// demais. A conexão devolvida deve ser fechada por quem chamou; fechá-la não
+// fecha o pool.
 func novoProvedor(pool *pgxpool.Pool) (*goose.Provider, *sql.DB, error) {
 	conexao := stdlib.OpenDBFromPool(pool)
 
@@ -163,7 +216,9 @@ func novoProvedor(pool *pgxpool.Pool) (*goose.Provider, *sql.DB, error) {
 		return nil, nil, fmt.Errorf("abrir as migrações embutidas: %w", err)
 	}
 
-	provedor, err := goose.NewProvider(goose.DialectPostgres, conexao, arquivos)
+	provedor, err := goose.NewProvider(goose.DialectPostgres, conexao, arquivos,
+		goose.WithAllowOutofOrder(true),
+	)
 	if err != nil {
 		conexao.Close()
 		return nil, nil, fmt.Errorf("preparar as migrações: %w", err)

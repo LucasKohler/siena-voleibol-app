@@ -9,10 +9,16 @@ import (
 
 // NovoRoteador monta as rotas da API com o formato de erro padronizado e os middlewares.
 func NovoRoteador(log *slog.Logger, pronto func(context.Context) error) http.Handler {
+	return ComMiddlewares(comErrosJSON(novoMux(pronto)), log)
+}
+
+// novoMux registra as rotas que não dependem de sessão. O roteador com sessão
+// parte deste mesmo conjunto e acrescenta as rotas de autenticação.
+func novoMux(pronto func(context.Context) error) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/healthz", saude)
 	mux.HandleFunc("GET /api/readyz", prontidao(pronto))
-	return ComMiddlewares(comErrosJSON(mux), log)
+	return mux
 }
 
 // comErrosJSON troca o texto puro do ServeMux nos 404 e 405 pelo erro JSON da API.

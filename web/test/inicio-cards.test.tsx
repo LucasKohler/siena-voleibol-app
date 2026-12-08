@@ -103,6 +103,7 @@ describe('Cards da Home', () => {
       <CardDoProximoTreino estado={{ estado: 'vazio' }} />,
     );
     expect(screen.getByText('Nenhum treino para mostrar.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Próximo treino' })).toBeNull();
 
     rerender(
       <CardDoProximoTreino
@@ -114,7 +115,7 @@ describe('Cards da Home', () => {
     expect(screen.getByText('Confirmado')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Próximo treino' }),
-    ).toHaveAttribute('href', '/treino');
+    ).toHaveAttribute('href', `/treino?treino=${TREINO.id}`);
 
     const tentarNovamente = vi.fn();
     rerender(

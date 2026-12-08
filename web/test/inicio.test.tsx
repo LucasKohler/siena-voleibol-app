@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,8 +14,11 @@ import { PaginaInicio } from '../components/inicio/pagina-inicio';
 //     corretos, com a variante Competição (A07) ou Base (A08);
 //   - a Home lê GET /api/atleta/inicio de mesma origem, sem cache e sem enviar
 //     categoria na URL;
-//   - na Change 3 os quatro cards aparecem na ordem estável e cada um mostra o
-//     seu estado vazio, sem métricas, datas ou ações simuladas;
+//   - os quatro cards aparecem na ordem estável; as posições sem módulo seguem
+//     vazias e o card Próximo treino lê a fonte própria, com estados de
+//     carregamento, vazio, disponível com o ID no destino e erro isolado;
+//   - o card Próximo treino revalida ao voltar de A13 e atualiza a resposta do
+//     mesmo treino;
 //   - o sino abre A21, o escudo abre A18 e o resumo abre A22, com alvos de
 //     44×44 px;
 //   - sessão recusada volta ao login, sessão sem o papel de atleta ativo mostra
@@ -50,6 +53,14 @@ const ATLETA = {
   primary_position: 'Levantador',
   secondary_position: 'Central',
   jersey_number: 7,
+};
+
+const TREINO_DA_HOME = {
+  id: '11111111-1111-4111-8111-111111111111',
+  inicio: '2026-11-18T22:30:00Z',
+  fim: '2026-11-19T00:30:00Z',
+  local: 'Ginásio Siena · Quadra 1',
+  resposta: 'pending' as const,
 };
 
 const CATEGORIAS: Array<{
@@ -108,6 +119,8 @@ const cenario = vi.hoisted(() => ({
   substituidoPor: undefined as string | undefined,
   status: 200,
   resposta: undefined as unknown,
+  proximoStatus: 200,
+  proximoResposta: null as unknown,
   notificacoesStatus: 200,
   naoLidas: 0,
   chamadas: [] as Chamada[],
@@ -138,10 +151,18 @@ function urlDaChamada(chamada: Chamada): URL {
   return new URL(chamada.url, 'http://localhost:3000');
 }
 
+function chamadasPara(caminho: string): Chamada[] {
+  return cenario.chamadas.filter(
+    (chamada) => urlDaChamada(chamada).pathname === caminho,
+  );
+}
+
 beforeEach(() => {
   cenario.substituidoPor = undefined;
   cenario.status = 200;
   cenario.resposta = responderHome(CATEGORIAS[0].categoria);
+  cenario.proximoStatus = 200;
+  cenario.proximoResposta = null;
   cenario.notificacoesStatus = 200;
   cenario.naoLidas = 0;
   cenario.chamadas.length = 0;
@@ -158,6 +179,18 @@ beforeEach(() => {
           cenario.status === 200 ? JSON.stringify(cenario.resposta) : null,
           {
             status: cenario.status,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      if (url.pathname === '/api/atleta/treinos/proximo' && metodo === 'GET') {
+        return new Response(
+          cenario.proximoStatus === 200
+            ? JSON.stringify(cenario.proximoResposta)
+            : null,
+          {
+            status: cenario.proximoStatus,
             headers: { 'Content-Type': 'application/json' },
           },
         );
@@ -234,9 +267,10 @@ describe('A07/A08 · Início', () => {
     expect(chamada.init?.credentials ?? 'same-origin').not.toBe('omit');
   });
 
-  it('na Change 3 mostra os quatro cards na ordem estável, todos vazios', async () => {
+  it('mostra os quatro cards na ordem estável, com as posições sem módulo vazias', async () => {
     const { container } = render(<PaginaInicio />);
     await screen.findByText('Rafael Moura');
+    await screen.findByText('Nenhum treino para mostrar.');
 
     const cards = Array.from(container.querySelectorAll('[data-card]'));
     expect(cards.map((card) => card.getAttribute('data-card'))).toEqual([
@@ -264,6 +298,98 @@ describe('A07/A08 · Início', () => {
     expect(screen.queryByText(/Liga Gaúcha/)).toBeNull();
     expect(screen.queryByText(/19h30/)).toBeNull();
     expect(screen.queryByText('Tentar novamente')).toBeNull();
+  });
+
+  it('Próximo treino: consulta a fonte própria e abre o ID exibido', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText(/18\/11 · 19h30 – 21h30/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Ginásio Siena · Quadra 1')).toBeInTheDocument();
+    expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
+
+    const chamada = chamadasPara('/api/atleta/treinos/proximo')[0];
+    expect(chamada).toBeDefined();
+    if (chamada === undefined) {
+      throw new Error('A Home não consultou o próximo treino');
+    }
+    expect(urlDaChamada(chamada).search).toBe('');
+    expect(chamada.init?.cache).toBe('no-store');
+    expect(chamada.init?.credentials ?? 'same-origin').not.toBe('omit');
+  });
+
+  it('Próximo treino: sucesso sem treino futuro fica vazio e sem link', async () => {
+    cenario.proximoResposta = null;
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Nenhum treino para mostrar.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Próximo treino' })).toBeNull();
+    expect(
+      screen.queryByText('Não foi possível carregar este card agora.'),
+    ).toBeNull();
+    expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(1);
+  });
+
+  it('Próximo treino: falha do módulo fica isolada e a nova tentativa não recarrega a Home', async () => {
+    cenario.proximoStatus = 500;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Não foi possível carregar este card agora.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum evento para mostrar.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Próximo treino' })).toBeNull();
+
+    const resumosAntes = chamadasPara('/api/atleta/inicio').length;
+    expect(resumosAntes).toBe(1);
+
+    cenario.proximoStatus = 200;
+    cenario.proximoResposta = TREINO_DA_HOME;
+    await usuario.click(
+      screen.getByRole('button', { name: 'Tentar novamente' }),
+    );
+
+    expect(
+      await screen.findByText(/18\/11 · 19h30 – 21h30/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
+    expect(chamadasPara('/api/atleta/inicio')).toHaveLength(resumosAntes);
+    expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
+  });
+
+  it('Próximo treino: revalida ao voltar do treino e atualiza a resposta do mesmo ID', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Aguardando resposta')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
+    expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(1);
+
+    cenario.proximoResposta = { ...TREINO_DA_HOME, resposta: 'going' as const };
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    expect(screen.queryByText('Aguardando resposta')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
+    expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(2);
   });
 
   it('o sino abre A21, o escudo abre A18 e o resumo abre A22', async () => {

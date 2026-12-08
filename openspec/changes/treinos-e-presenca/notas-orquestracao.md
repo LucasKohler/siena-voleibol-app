@@ -40,7 +40,8 @@ Lote 6 em 2026-12-08, com 20/21 tarefas aceitas. Codex no worktree `LucasKohler/
 - As correções da rodada 1 estão em `99d3716`, `535218f`, `ea2a846`, `d9e5e49` e `12398f7`. O teto de recorrência continua como risco residual baixo. A spec aprovada prevê final inclusivo e deixa a duração a cargo do admin. Registre a decisão na segunda revisão.
 - A caixa do Run preserva o relatório API da rodada 1 em `msg_909b20b2d5b5` e o resumo web/PWA em `msg_80c13712dabe`. Ambos foram copiados para `evidencias/lote-5/gemini-r1-{api,web}-d0f8016.md` no backup. O arquivo detalhado do worker web saiu da pasta temporária do Orca.
 - Testes de PWA de `ctx_fef578cdd527` congelados em `TEMP/siena-change4-l4-pwa-red.patch`, SHA-256 `00F68BE45863A64DA4784EFF26009D122B2CC9BBB815A9C68F3759B719F4DA56`. Vitest no principal deu 3 falhas esperadas e 37 verdes, em `TEMP/siena-change4-l4-pwa-red.log`. Outro worker implementou os ajustes em `ea2a846`.
-- Rodada 2 Gemini local conforme `~/eng-home/REVIEW.md`, API/Web em paralelo e em modo leitura, apenas `d0f8016..HEAD`. Use os relatórios da rodada 1 como referência, anote o mesmo SHA para ambos e trate os achados antes de concluir 6.3.
+- Rodada 2 Gemini local em paralelo, em modo leitura, no intervalo `d0f801624dfa29049be2457f071904c8733dce37..a681cc967c1f277c10281ec3970193edccb5a4a1`. API (`ctx_a84f914edc63`, 15 arquivos) e web (`ctx_9f046749337a`, 17 arquivos) aprovaram com uma ressalva baixa cada. Foi confirmada a integridade dos testes de regressão da revisão anterior. Veredito da revisão e correções serão fechados após os gates.
+- Achados da rodada 2. O `popstate` com o mesmo ID em A13 reinicializa o detalhe sem disparar nova leitura (`pagina-treino.tsx:299`). A chave do lock de instalação Web Push pode distinguir duas grafias do mesmo UUID (`servico.go:321`). Corrigir os dois pontos, com regressões e workers separados para teste e implementação na API.
 
 ## Preservação e limpeza ao final do change
 

@@ -235,25 +235,36 @@ WHERE recipient_user_id = $1::uuid
 }
 
 // listarPagina lê uma linha além do limite para saber se há próxima página.
-// O cursor usa o instante e o id exatos da última linha entregue.
+// O cursor usa o instante e o id exatos da última linha entregue. A primeira
+// página e a página com cursor são consultas estáticas distintas; nenhum valor
+// do cliente entra no texto do SQL.
 func listarPagina(ctx context.Context, leitor leitorSQL, escopo recorte, posicao *cursorDaCaixa, limite int) ([]Aviso, *string, error) {
-	consulta := `
+	const paginaInicial = `
 SELECT id::text, type, title, body, created_at, read_at
 FROM notifications
 WHERE recipient_user_id = $1::uuid
-  AND ($2::text IS NULL OR category_id = $2)`
-	argumentos := []any{escopo.usuarioID, escopo.categoriaID}
-	if posicao != nil {
-		consulta += `
-  AND (created_at, id) < ($3::timestamptz, $4::uuid)`
-		argumentos = append(argumentos, posicao.criadoEm, posicao.id)
-	}
-	consulta += `
+  AND ($2::text IS NULL OR category_id = $2)
 ORDER BY created_at DESC, id DESC
-LIMIT $` + fmt.Sprint(len(argumentos)+1)
-	argumentos = append(argumentos, limite+1)
+LIMIT $3`
 
-	linhas, err := leitor.Query(ctx, consulta, argumentos...)
+	const paginaComCursor = `
+SELECT id::text, type, title, body, created_at, read_at
+FROM notifications
+WHERE recipient_user_id = $1::uuid
+  AND ($2::text IS NULL OR category_id = $2)
+  AND (created_at, id) < ($3::timestamptz, $4::uuid)
+ORDER BY created_at DESC, id DESC
+LIMIT $5`
+
+	var (
+		linhas pgx.Rows
+		err    error
+	)
+	if posicao == nil {
+		linhas, err = leitor.Query(ctx, paginaInicial, escopo.usuarioID, escopo.categoriaID, limite+1)
+	} else {
+		linhas, err = leitor.Query(ctx, paginaComCursor, escopo.usuarioID, escopo.categoriaID, posicao.criadoEm, posicao.id, limite+1)
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("consultar a caixa de notificações: %w", err)
 	}
@@ -332,13 +343,32 @@ func recorteDaSessaoCom(ctx context.Context, leitor leitorSQL, usuarioID string,
 		return recorte{}, ErrSessaoRevogada
 	}
 
-	conta := `
+	// As variantes com bloqueio são SQL estático, não texto montado em tempo
+	// de execução: a sessão só escolhe uma das duas consultas parametrizadas.
+	const (
+		contaSemBloqueio = `
 SELECT role, status, session_version
 FROM users
 WHERE id = $1::uuid`
-	if bloquear {
-		conta += `
+		contaComBloqueio = `
+SELECT role, status, session_version
+FROM users
+WHERE id = $1::uuid
 FOR SHARE`
+		fichaSemBloqueio = `
+SELECT category_id
+FROM athlete_profiles
+WHERE user_id = $1::uuid`
+		fichaComBloqueio = `
+SELECT category_id
+FROM athlete_profiles
+WHERE user_id = $1::uuid
+FOR SHARE`
+	)
+
+	conta := contaSemBloqueio
+	if bloquear {
+		conta = contaComBloqueio
 	}
 	var (
 		papel       string
@@ -360,13 +390,9 @@ FOR SHARE`
 	case papel == "admin" && status == "active":
 		return recorte{usuarioID: usuarioID}, nil
 	case papel == "athlete" && status == "active":
-		ficha := `
-SELECT category_id
-FROM athlete_profiles
-WHERE user_id = $1::uuid`
+		ficha := fichaSemBloqueio
 		if bloquear {
-			ficha += `
-FOR SHARE`
+			ficha = fichaComBloqueio
 		}
 		var categoria string
 		err := leitor.QueryRow(ctx, ficha, usuarioID).Scan(&categoria)
@@ -417,9 +443,11 @@ func (c *Consulta) numaVisaoLida(ctx context.Context, operacao func(leitorSQL) e
 }
 
 // numaTransacao executa a revalidação, a gravação e a contagem no mesmo
-// commit, para a resposta refletir exatamente o estado persistido.
+// commit, para a resposta refletir exatamente o estado persistido. O Read
+// Committed explícito garante que, depois de esperar os locks da conta e da
+// ficha, a releitura enxergue a decisão administrativa já confirmada.
 func (c *Consulta) numaTransacao(ctx context.Context, operacao func(pgx.Tx) error) error {
-	transacao, err := c.pool.Begin(ctx)
+	transacao, err := c.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("abrir a transação das notificações: %w", err)
 	}

@@ -134,3 +134,4 @@
 2026-12-08 | 5.2 API da caixa de notificações | rejeitada | não rodou (rejeição na inspeção de diff) | as mutações não bloqueiam conta e ficha durante reclassificação ou revogação concorrente | 1 | ctx_22f050db10ca | Codex
 2026-12-08 | 5.1 testes da caixa e publicação | aceita | ok (vermelho isolado e dez testes focados verdes após 5.2 com PostgreSQL obrigatório) | - | 2 | ctx_db4b3c09abe9 | Codex
 2026-12-08 | 5.2 API da caixa de notificações | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 2 | ctx_3faca9fc9e86 | Codex
+2026-12-08 | 5.2 consultas estáticas e isolamento explícito | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 3 | ctx_7a0387ec01ab | Codex

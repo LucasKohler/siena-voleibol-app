@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 14 de 22 tarefas aceitas. A correção de 4.3 (tela A22) segue em andamento. A integração de 5.1 e 5.2 libera 2.4 (Home) e 6.1 (testes de painel e fila).
+O OpenSpec registra 14 de 22 tarefas aceitas. Estão em andamento 4.3 (tela A22), 2.4 (Home) e 6.1 (testes de painel e fila).
 
 ## Decisões
 
@@ -61,9 +61,12 @@ O OpenSpec registra 14 de 22 tarefas aceitas. A correção de 4.3 (tela A22) seg
 ## Workers em andamento
 
 - 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Entrega inicial preservada na worktree. O gate de diff encontrou perda de edições durante o PATCH ou a releitura e a remoção do botão de recarregar se o GET de recuperação falhar. Correção despachada na mesma worktree em `ctx_1e1c0c2f41e6`, com testes focados. O gate web será executado em Work3, que já tem as dependências.
+- 2.4, `ctx_8f0674782409`, em `c3-home-a07-a08`. Home A07/A08 e testes, usando a contagem da caixa integrada em `f23d623`. A central A21 e sua integração final entre as áreas ficam em 5.3.
+- 6.1, `ctx_e5cb76ac2fb4`, em `c3-painel-testes`. Parte de `f23d623`. Conferir o gate vermelho focado em PostgreSQL e preparar a base auxiliar com os testes para 6.2.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações
 
 - 5.1 (`ctx_49c2126d7e39` e `ctx_0ce90085b05c`): primeira tentativa preservada em stash porque a deduplicação exercitava apenas a fixture. A correção `ctx_db4b3c09abe9` chama `notificacoes.Publicar` e confirma conteúdo original, leitura preservada e escopo da chave. Em Work3, nove testes HTTP falharam pelo 404 esperado (22 asserções, zero skips) com PostgreSQL obrigatório. O teste do publicador falhou por ausência do pacote. A base auxiliar `87a09a6` preserva os dois arquivos, com uma linha final em branco removida pela coordenação.
 - 5.2 (`ctx_22f050db10ca`, correção `ctx_3faca9fc9e86`): o GET autoriza e lê em REPEATABLE READ. A correção mantém `FOR SHARE` nas duas mutações, primeiro em `users` e depois na ficha aplicável, até o commit. Em Work3, passaram nove testes HTTP e um de publicação sem skips, além das cinco checagens do validador com PostgreSQL obrigatório e 242 testes web. Os dois testes de `87a09a6`, o validador e `opencode.jsonc` ficaram intactos. O banco descartável de navegação segue com zero notificações e a Change 3 não conecta produtores.
+- 5.2, refinamento `ctx_7a0387ec01ab`: as variantes de paginação e bloqueio usam consultas SQL estáticas parametrizadas. As duas marcações usam READ COMMITTED explícito. Apenas `caixa.go` mudou após `f23d623`, sem alteração no contrato ou nos testes que formam a base de 2.4 e 6.1. Em Work3, passaram novamente os dez testes focados sem skips e as cinco checagens do validador com PostgreSQL obrigatório e 242 testes web.

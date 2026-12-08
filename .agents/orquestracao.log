@@ -169,3 +169,5 @@
 2026-12-08 | 3.1 A13/A14 e navegação do atleta | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | - | 1 | ctx_61f7113e323c | Codex
 2026-12-08 | 2.1 testes do contrato de treinos | aceita | vermelho previsto e dez testes verdes em PostgreSQL obrigatório | patch congelado preservado | 1 | ctx_1f24bed05d97 | Codex
 2026-12-08 | 2.2 cadastro, edição e consulta de treinos | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | - | 1 | ctx_4742fcfdb250 | Codex
+2026-12-08 | 4.1 testes de inscrições e transporte Web Push | aceita | vermelho previsto e verde no par com PostgreSQL obrigatório | patch congelado preservado | 1 | ctx_9279c45d2658 | Codex
+2026-12-08 | 4.2 API e transporte Web Push | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | DNS no dial, WNS e geração do destino corrigidos | 3 | ctx_dae6908b316a | Codex

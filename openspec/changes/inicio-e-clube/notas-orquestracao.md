@@ -2,7 +2,7 @@
 
 Lote 2 (retomada) | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: validar a correção de 3.2 e integrar o par com 3.1 após o gate verde. O OpenSpec registra 7 de 22 tarefas aceitas.
+Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O OpenSpec registra 9 de 22 tarefas aceitas. O OpenSpec registra 7 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -31,6 +31,8 @@ Próxima tarefa: validar a correção de 3.2 e integrar o par com 3.1 após o ga
 
 - A primeira entrega de 3.2 passou nas cinco checagens (PostgreSQL obrigatório, 229 testes web). O gate de diff detectou que a autorização por categoria e a projeção podiam observar estados diferentes durante reclassificação concorrente. O worker recebeu pedido de correção para usar uma visão consistente do banco.
 
+- A correção de 3.2 mantém autorização, projeções e contato na mesma transação somente leitura com isolamento repeatable read. A coordenação conferiu os quatro caminhos e confirmou que clube_test.go ficou intacto. O validador passou nas cinco checagens com PostgreSQL obrigatório e 229 testes web. O código validado em cafe0d7 e os testes de db2cec7 foram integrados em Work3 com equivalência de api/ e web/.
+
 ## Pendências
 
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
@@ -38,5 +40,5 @@ Próxima tarefa: validar a correção de 3.2 e integrar o par com 3.1 após o ga
 
 ## Workers em andamento
 
-- 3.1 entregue pelo dispatch `ctx_fc0a4727dd1c`.
-- `ctx_61d03b1a2003` — 3.2, correção do gate de escopo na mesma worktree de `ctx_d26242ee9cd1`.
+- 3.1 entregue por `ctx_fc0a4727dd1c` e integrado.
+- 3.2 corrigida por `ctx_61d03b1a2003` e integrada.

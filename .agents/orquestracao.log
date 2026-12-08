@@ -121,3 +121,5 @@
 2026-12-08 | 2.1 testes da API de Início | aceita | ok (gate vermelho esperado e validador verde após 2.2 com PostgreSQL obrigatório) | - | 1 | ctx_31f68b643277 | Codex
 2026-12-08 | 2.2 API de Início | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web na branch integrada) | - | 1 | ctx_61b2f241e183 | Codex
 2026-12-08 | 3.2 API do Clube e contato | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web) | autorização e projeção podem ler estados incompatíveis sob reclassificação concorrente | 1 | ctx_d26242ee9cd1 | Codex
+2026-12-08 | 3.1 testes do diretório do Clube | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 3.2 com PostgreSQL obrigatório) | - | 2 | ctx_fc0a4727dd1c | Codex
+2026-12-08 | 3.2 API do Clube e contato | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 229 testes web) | - | 2 | ctx_61d03b1a2003 | Codex

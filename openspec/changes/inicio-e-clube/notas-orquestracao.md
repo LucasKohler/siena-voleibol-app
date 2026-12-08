@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próximas tarefas: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSpec registra 12 de 22 tarefas aceitas.
+Em andamento: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSpec registra 12 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -58,4 +58,6 @@ Próximas tarefas: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O O
 
 ## Workers em andamento
 
-Próximo despacho: 4.3 e 5.1 em worktrees independentes, com a ponta integrada de `LucasKohler/Change-3`.
+- 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Usa o contrato de `e4494b4`, incluindo `error.field` no 422 e `revision_conflict` no 409.
+- 5.1, `ctx_49c2126d7e39`, em `c3-notificacoes-testes`. Entrega só testes. Confirmar o vermelho isolado antes de iniciar 5.2.
+- As duas worktrees partiram de `e4494b4` com `opencode.jsonc` de `30fdf11`. A worktree de 4.2 foi removida após confirmar todos os arquivos integrados.

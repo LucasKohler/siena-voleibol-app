@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { ControleDePush } from '@/components/pwa/controle-de-push';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
@@ -22,8 +23,9 @@ import { AvatarDoPerfil } from './avatar-do-perfil';
 // precondição do próximo salvamento. Dados e preferências são enviados em um
 // único PATCH, com feedback após a confirmação. Um 409 bloqueia o envio e
 // oferece recarregar os dados; uma releitura malsucedida mantém o conflito e o
-// rascunho. As opções de push só persistem a escolha: a inscrição do navegador
-// e a entrega pertencem ao change do transporte.
+// rascunho. As opções de push do formulário salvam a preferência da conta; a
+// inscrição da instalação é uma ação explícita e separada, oferecida pelo
+// ControleDePush abaixo do formulário. Salvar A22 nunca inscreve o navegador.
 // "Sair da conta" reutiliza o BotaoSair da Change 2, que encerra a sessão e
 // volta a A01. O atalho "Modo Admin" da referência fica fora da experiência de
 // atleta pelo RBAC publicado.
@@ -871,7 +873,7 @@ export function PaginaMeuPerfil() {
                         Lembretes de treino
                       </span>
                       <span className="font-body text-body-sm text-on-surface-variant">
-                        Avisos 24h e 3h antes do treino, se você ainda não
+                        Avisos 24h e 5h antes do treino, se você ainda não
                         respondeu.
                       </span>
                     </span>
@@ -917,9 +919,8 @@ export function PaginaMeuPerfil() {
                   </label>
                 </div>
                 <p className="font-body text-body-sm text-on-surface-variant text-pretty">
-                  Estas opções salvam as suas escolhas. A entrega de
-                  notificações push será habilitada em uma próxima atualização
-                  do app.
+                  Estas opções valem para a sua conta. Ativar as notificações
+                  neste dispositivo é uma ação separada, no bloco abaixo.
                 </p>
               </section>
 
@@ -967,6 +968,8 @@ export function PaginaMeuPerfil() {
                 Salvar alterações
               </Botao>
             </form>
+
+            <ControleDePush finalidade="treinos" />
 
             {/* A referência de A22 usa a saída em carmim claro; o BotaoSair da
                 Change 2 mantém o comportamento e os tons avulsos sobrescrevem

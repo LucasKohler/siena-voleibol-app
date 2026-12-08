@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. Os ajustes da primeira rodada de revisão cruzada estão em andamento no Run. A change permanece aberta.
+O OpenSpec registra 22 de 22 tarefas. A validação integrada e os gates das correções passaram. A segunda rodada do Gemini está em andamento no Run. A change permanece aberta.
 
 ## Decisões
 
@@ -104,3 +104,11 @@ O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. Os ajust
 - B01/B02 web, `ctx_e06334918e20`, em `c3-rev-admin`. Isolar estados da fila pendente, invalidar ação antiga, retirar imediatamente a ficha reclassificada do recorte e anunciar os totais do seletor.
 - Agenda web, `ctx_41de319747d5`, em `c3-rev-agenda`. Confirmar a origem dos destinos internos após normalização.
 - No teste adicional de B01 a 390 × 470, o seletor permaneceu clicável após rolar 133 px e ficou a 12 px da borda superior. A altura dos botões foi de 52 px.
+
+### Correções validadas e segunda rodada
+
+- Agenda em `1edfe0a` (`ctx_41de319747d5`). Os 16 cenários adicionais passaram e o validador registrou 332 testes web.
+- API em `083d0bd` (`ctx_8bf376b130ae`). Os seis arquivos passaram no validador com PostgreSQL obrigatório. Em nova execução sem cache houve 167 testes Go de topo aprovados. O único skip explícito foi o auxiliar de migração que roda dentro de TestMigracoesForaDeOrdem. O teste da caixa confirmou a expiração do cookie na revalidação concorrente.
+- A21 em `7c2aa21` (`ctx_134c4eb60a4c`). O validador registrou 339 testes web. No Orca a 390 px, a lista paginou de 20 para 22 avisos, o foco foi mantido na linha na leitura individual e enviado ao status na leitura em lote. O sino voltou a zero. O cache do service worker do ambiente local foi limpo para carregar o JavaScript de desenvolvimento atualizado.
+- B01/B02 em `5bd1c94` (`ctx_e06334918e20`). O validador registrou 346 testes web. No Orca a 390 px, as quatro categorias anunciaram os totais, a troca se propagou à segunda aba e B02 abriu no recorte escolhido. As evidências desta regressão e de A21 estão em %LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/revisao-r1. O build de produção passou com as correções integradas.
+- Rodada 2 no intervalo `ef3d04482c50e9ccd911535e2c310e37caa7224e..5bd1c94db47f7c99f1ac35845287050feeaa9b98`, com o mesmo Gemini 4 Neon em esforço alto. API `ctx_05a2167432a9` e web `ctx_f450b428ef95`. Próximo passo: registrar o resultado das duas áreas e liberar os workers concluídos.

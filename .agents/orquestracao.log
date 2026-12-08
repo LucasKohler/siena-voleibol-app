@@ -177,3 +177,5 @@
 2026-12-08 | 2.4 gravação de presença e ausência | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | - | 1 | ctx_03038c153ab3 | Codex
 2026-12-08 | 5.2 job, fila e lembrete manual | rejeitada | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | relógio congelado no dreno, elegibilidade ausente na leitura final e contagem manual não atômica | 1 | ctx_de439dca4c8e | Codex
 2026-12-08 | 5.2 job, fila e lembrete manual | rejeitada | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | consulta ou DNS pode consumir a validade restante antes do POST | 2 | ctx_58223d5e0e38 | Codex
+2026-12-08 | 5.1 testes de lembretes e fila | aceita | ok (vermelho previsto e verde com PostgreSQL obrigatório, 55 testes/subtestes focados no par) | patch congelado intacto | 1 | ctx_271ceff12786 | Codex
+2026-12-08 | 5.2 job, fila e lembrete manual | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | - | 3 | ctx_5ef908e265cd | Codex

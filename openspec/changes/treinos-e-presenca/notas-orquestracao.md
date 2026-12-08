@@ -36,7 +36,7 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 
 - 5.2 tentativa 2, ctx_58223d5e0e38: os três pontos foram corrigidos. Gate local com PostgreSQL obrigatório e 434 testes web passou. Patch TEMP/siena-change4-5.1-5.2-attempt2.patch SHA-256 35D45D6CF3A8F550E6F345AE8789F25124ED403F4577BB19CAC562AE020F4D31, também em stash. Retorno pontual por TTL envelhecer durante SELECT/DNS, com POST possível após expiração. Briefing TEMP/siena-change4-5.2-retry3.md.
 
-- 5.1/5.2 aceitas após a tentativa 3 (ctx_5ef908e265cd). Reserva individual, revalidação na consulta que carrega o destino, prazo no transporte e contagem de entregas inseridas. Patch 5.1 intacto. Gate local com PostgreSQL obrigatório, cinco checagens e 434 testes web. Foco: 55 testes/subtestes Go, 0 pulados, 3 pacotes. Evidências TEMP/siena-change4-5.1-5.2-final.log e TEMP/siena-change4-5.1-5.2-focused.jsonl.
+- 5.1/5.2 aceitas no commit 3da6e8b após a tentativa 3 (ctx_5ef908e265cd). Reserva individual, revalidação na consulta que carrega o destino, prazo no transporte e contagem de entregas inseridas. Patch 5.1 intacto. Gate local com PostgreSQL obrigatório, cinco checagens e 434 testes web. Foco: 55 testes/subtestes Go, 0 pulados, 3 pacotes. Evidências TEMP/siena-change4-5.1-5.2-final.log e TEMP/siena-change4-5.1-5.2-focused.jsonl.
 
 ## Workers em andamento
 - Em preparação: 5.3 no filho c4-boas-vindas-test (task_c94424e29595) e 5.5 no filho c4-lembrete-b03 (task_0f24302bfea5).

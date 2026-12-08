@@ -32,5 +32,7 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 - 5.1, ctx_271ceff12786: três arquivos de teste revisados, patch TEMP/siena-change4-5.1.patch SHA-256 5E6FA5CBAC06B57E563220DE110F5DE5B870C77BE2842DC9E1A2114DECCE73F6. Gate obrigatório parou no vermelho de compilação de ExecutorDeLembretes e AgendarLembreteManual. TestPublicarLembretesDeTreinoPorSessaoEFase passou isolado no PostgreSQL. Evidência TEMP/siena-change4-5.1-red.log.
 - 5.2: complemento TEMP/siena-change4-5.2-handoff.md. A leitura que carrega o destino do provedor deve exigir o titular e a revisão esperados na fila na própria query, para proteger troca de conta concorrente.
 
+- 5.2 primeira tentativa, ctx_de439dca4c8e: cinco gates locais com PostgreSQL obrigatório e 434 testes web passaram, mas o diff foi rejeitado. Relógio do início reaproveitado por todo o dreno, leitura final sem revalidar critérios de treino e contagem manual separada da inserção podem gerar envio fora da janela ou sucesso com zero entregas. Tentativa em stash e patch TEMP/siena-change4-5.1-5.2-attempt1.patch. Log de gate TEMP/siena-change4-5.1-5.2-attempt1.log. Correção detalhada em TEMP/siena-change4-5.2-retry2.md.
+
 ## Workers em andamento
-- Em preparação: tarefa Orca task_c685a3b23d2d, worker 5.2 em c4-lembretes.
+- 5.2 em correção, tarefa Orca task_c685a3b23d2d. 5.3 e 5.5 aguardam aceite local do par.

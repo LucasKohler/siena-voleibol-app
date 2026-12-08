@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6.2 (API do painel e filtro da fila). O vermelho de 6.1 foi confirmado e o aceite depende do verde de 6.2.
+O OpenSpec registra 16 de 22 tarefas aceitas. Está em andamento 6.2 (API do painel e filtro da fila). O vermelho de 6.1 foi confirmado e o aceite depende do verde de 6.2.
 
 ## Decisões
 
@@ -62,7 +62,6 @@ O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6
 
 ## Workers em andamento
 
-- 2.4, `ctx_8f0674782409`, em `c3-home-a07-a08`. Home A07/A08 e testes, usando a contagem da caixa integrada em `f23d623`. A central A21 e sua integração final entre as áreas ficam em 5.3.
 - 6.2, `ctx_00172feb06c1`, em `c3-painel-api`. Parte de `4146462`, base auxiliar `LucasKohler/siena-c3-painel-base`, com os três testes de 6.1 e a configuração de `30fdf11`.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
@@ -75,3 +74,7 @@ O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6
 ## Gate do painel e da fila
 
 - 6.1 (`ctx_e5cb76ac2fb4`, conferência `ctx_16fff2159eae`): a coordenação confirmou em Work3 seis falhas esperadas nos testes focados com PostgreSQL obrigatório, sem testes pulados. O painel retornou 404, o filtro por categoria foi ignorado, a categoria inválida retornou 200 e o método de fila filtrada estava ausente. O validador passou em Go vet e parou nos mesmos seis testes Go. Os três arquivos de `abe23af` ficaram idênticos na base auxiliar `4146462`. O worker relatou ampliação temporária de permissões na primeira tentativa e reversão posterior. A configuração versionada e o validador ficaram intactos. Para 6.2, a coordenação reforçou que executará os comandos barrados na worktree.
+
+## Gate da Home
+
+- 2.4 (`ctx_8f0674782409`, entrega `684cfae`): os 14 arquivos da Home e dos testes foram integrados em Work3 e passaram nas cinco checagens com PostgreSQL obrigatório e 272 testes web. No Orca, as contas sintéticas de Competição Masculino e Base Feminino chegaram a A07/A08 com a variante correta, quatro cards vazios, largura de 390 px sem rolagem horizontal e sino e escudo com alvos de 44 × 44 px. As capturas preliminares estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/preflight-65a3113`. As referências incluem frequência e módulos preenchidos, substituídos pelos estados definidos em D2 nesta change. O escudo abriu A18 pela Home. O sino aponta para A21 e recebe a contagem junto da entrega 5.3.

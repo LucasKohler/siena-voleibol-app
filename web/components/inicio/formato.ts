@@ -1,0 +1,104 @@
+// Formatação de apresentação da Home. Os instantes chegam em UTC da API e são
+// mostrados no fuso do clube, como em D2; nome, nível e naipe viram os rótulos
+// de A07/A08 sem repetir a regra em cada card.
+
+const FUSO_DO_CLUBE = 'America/Sao_Paulo';
+
+const dia = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: FUSO_DO_CLUBE,
+});
+
+const hora = new Intl.DateTimeFormat('pt-BR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: FUSO_DO_CLUBE,
+});
+
+const horaCheia = new Intl.DateTimeFormat('pt-BR', {
+  hour: 'numeric',
+  hourCycle: 'h23',
+  timeZone: FUSO_DO_CLUBE,
+});
+
+const moeda = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
+function comoData(instante: string): Date | null {
+  const data = new Date(instante);
+  return Number.isNaN(data.getTime()) ? null : data;
+}
+
+export function formatarDia(instante: string): string {
+  const data = comoData(instante);
+  return data === null ? 'Data a confirmar' : dia.format(data);
+}
+
+export function formatarHora(instante: string): string {
+  const data = comoData(instante);
+  return data === null ? 'Horário a confirmar' : hora.format(data).replace(':', 'h');
+}
+
+/** "18/11 · 19h30 – 21h30", com o fim opcional. */
+export function formatarPeriodo(inicio: string, fim: string | null): string {
+  const inicioFormatado = `${formatarDia(inicio)} · ${formatarHora(inicio)}`;
+  if (fim === null) {
+    return inicioFormatado;
+  }
+  return `${inicioFormatado} – ${formatarHora(fim)}`;
+}
+
+export function formatarMoeda(centavos: number): string {
+  return moeda.format(centavos / 100);
+}
+
+export function iniciaisDoNome(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter((parte) => parte !== '');
+  if (partes.length === 0) {
+    return '?';
+  }
+  if (partes.length === 1) {
+    return partes[0].slice(0, 2).toUpperCase();
+  }
+  return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+}
+
+export function primeiroNome(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter((parte) => parte !== '');
+  return partes[0] ?? '';
+}
+
+export function saudacaoDoDia(agora: Date = new Date()): string {
+  const horaAtual = Number(horaCheia.format(agora));
+  if (horaAtual < 12) {
+    return 'Bom dia,';
+  }
+  if (horaAtual < 18) {
+    return 'Boa tarde,';
+  }
+  return 'Boa noite,';
+}
+
+export function rotuloDaCategoria(categoria: {
+  name: string;
+  gender: string;
+  level: string;
+}): string {
+  const nivel =
+    categoria.level === 'competition'
+      ? 'Competição'
+      : categoria.level === 'base'
+        ? 'Base'
+        : categoria.name;
+  const genero =
+    categoria.gender === 'male'
+      ? 'Masculino'
+      : categoria.gender === 'female'
+        ? 'Feminino'
+        : '';
+  return genero === '' ? nivel : `${nivel} · ${genero}`;
+}

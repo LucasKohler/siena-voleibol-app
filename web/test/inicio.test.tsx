@@ -1,0 +1,316 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import InicioDaCategoria from '../app/(atleta)/inicio/page';
+import { PaginaInicio } from '../components/inicio/pagina-inicio';
+
+// Testes de A07/A08 (spec inicio-atleta → "Home da categoria aprovada" e
+// "Atalhos da Home"; design D2 e screens/a07-inicio-competicao/ e
+// screens/a08-inicio-base/):
+//
+//   - as quatro categorias veem a própria identidade, o naipe e o nível
+//     corretos, com a variante Competição (A07) ou Base (A08);
+//   - a Home lê GET /api/atleta/inicio de mesma origem, sem cache e sem enviar
+//     categoria na URL;
+//   - na Change 3 os quatro cards aparecem na ordem estável e cada um mostra o
+//     seu estado vazio, sem métricas, datas ou ações simuladas;
+//   - o sino abre A21, o escudo abre A18 e o resumo abre A22, com alvos de
+//     44×44 px;
+//   - sessão recusada volta ao login, sessão sem o papel de atleta ativo mostra
+//     o bloqueio e uma falha de consulta é distinguível do vazio, com nova
+//     tentativa.
+//
+// As respostas abaixo são sintéticas; a API não é chamada de verdade.
+
+type CategoriaDaHome = {
+  id: string;
+  name: string;
+  gender: string;
+  level: string;
+};
+
+type ResumoDaHome = {
+  athlete: {
+    name: string;
+    primary_position: string;
+    secondary_position: string | null;
+    jersey_number: number | null;
+  };
+  category: CategoriaDaHome;
+};
+
+type Chamada = { url: string; init?: RequestInit };
+
+const ATLETA = {
+  name: 'Rafael Moura',
+  primary_position: 'Levantador',
+  secondary_position: 'Central',
+  jersey_number: 7,
+};
+
+const CATEGORIAS: Array<{
+  categoria: CategoriaDaHome;
+  variante: 'competicao' | 'base';
+  rotulo: string;
+  avatar: string;
+}> = [
+  {
+    categoria: {
+      id: 'masc_comp',
+      name: 'Masculino Competição',
+      gender: 'male',
+      level: 'competition',
+    },
+    variante: 'competicao',
+    rotulo: 'Competição · Masculino',
+    avatar: 'bg-carmim-600',
+  },
+  {
+    categoria: {
+      id: 'masc_base',
+      name: 'Masculino Base',
+      gender: 'male',
+      level: 'base',
+    },
+    variante: 'base',
+    rotulo: 'Base · Masculino',
+    avatar: 'bg-avatar-petroleo',
+  },
+  {
+    categoria: {
+      id: 'fem_comp',
+      name: 'Feminino Competição',
+      gender: 'female',
+      level: 'competition',
+    },
+    variante: 'competicao',
+    rotulo: 'Competição · Feminino',
+    avatar: 'bg-carmim-600',
+  },
+  {
+    categoria: {
+      id: 'fem_base',
+      name: 'Feminino Base',
+      gender: 'female',
+      level: 'base',
+    },
+    variante: 'base',
+    rotulo: 'Base · Feminino',
+    avatar: 'bg-avatar-petroleo',
+  },
+];
+
+const cenario = vi.hoisted(() => ({
+  substituidoPor: undefined as string | undefined,
+  status: 200,
+  resposta: undefined as unknown,
+  chamadas: [] as Chamada[],
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: (destino: string) => {
+      cenario.substituidoPor = destino;
+    },
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => '/inicio',
+}));
+
+function responderHome(categoria: CategoriaDaHome): ResumoDaHome {
+  return {
+    athlete: ATLETA,
+    category: categoria,
+  };
+}
+
+function urlDaChamada(chamada: Chamada): URL {
+  return new URL(chamada.url, 'http://localhost:3000');
+}
+
+beforeEach(() => {
+  cenario.substituidoPor = undefined;
+  cenario.status = 200;
+  cenario.resposta = responderHome(CATEGORIAS[0].categoria);
+  cenario.chamadas.length = 0;
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      cenario.chamadas.push({ url: String(entrada), init });
+      const url = urlDaChamada({ url: String(entrada) });
+      const metodo = (init?.method ?? 'GET').toUpperCase();
+
+      if (url.pathname === '/api/atleta/inicio' && metodo === 'GET') {
+        return new Response(
+          cenario.status === 200 ? JSON.stringify(cenario.resposta) : null,
+          {
+            status: cenario.status,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      throw new Error(
+        `chamada inesperada na Home: ${metodo} ${url.pathname}`,
+      );
+    }),
+  );
+});
+
+describe('A07/A08 · Início', () => {
+  it('a rota /inicio monta a Home do atleta', () => {
+    const html = renderToStaticMarkup(<InicioDaCategoria />);
+    expect(html).toContain('Carregando sua Home');
+  });
+
+  it.each(CATEGORIAS)(
+    'mostra a identidade e a variante de $categoria.name',
+    async ({ categoria, variante, rotulo, avatar }) => {
+      cenario.resposta = responderHome(categoria);
+      const { container } = render(<PaginaInicio />);
+
+      expect(
+        await screen.findByRole('heading', { name: 'Rafael' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Rafael Moura' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(rotulo)).toBeInTheDocument();
+      expect(screen.getByText('Levantador · Central · #7')).toBeInTheDocument();
+
+      const resumo = container.querySelector('[data-variante]');
+      expect(resumo).not.toBeNull();
+      expect(resumo).toHaveAttribute('data-variante', variante);
+
+      const iniciais = screen.getByText('RM');
+      expect(iniciais.className.split(' ')).toContain(avatar);
+    },
+  );
+
+  it('pede o resumo de mesma origem, sem categoria no pedido e sem cache', async () => {
+    render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    const chamada = cenario.chamadas.find(
+      (item) => urlDaChamada(item).pathname === '/api/atleta/inicio',
+    );
+    expect(chamada).toBeDefined();
+    if (chamada === undefined) {
+      throw new Error('A Home não consultou o resumo do atleta');
+    }
+
+    expect(urlDaChamada(chamada).search).toBe('');
+    expect(chamada.init?.cache).toBe('no-store');
+    expect(chamada.init?.credentials ?? 'same-origin').not.toBe('omit');
+  });
+
+  it('na Change 3 mostra os quatro cards na ordem estável, todos vazios', async () => {
+    const { container } = render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    const cards = Array.from(container.querySelectorAll('[data-card]'));
+    expect(cards.map((card) => card.getAttribute('data-card'))).toEqual([
+      'cobrancas',
+      'proximo-treino',
+      'etapa-aberta',
+      'agenda',
+    ]);
+
+    expect(
+      screen.getByRole('heading', { name: 'Próximo treino' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Etapa aberta' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum treino para mostrar.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Nenhuma etapa aberta para mostrar.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Nenhum evento para mostrar.')).toBeInTheDocument();
+
+    // Nada do protótipo é simulado no estado vazio.
+    expect(screen.queryByText(/R\$/)).toBeNull();
+    expect(screen.queryByText(/Liga Gaúcha/)).toBeNull();
+    expect(screen.queryByText(/19h30/)).toBeNull();
+    expect(screen.queryByText('Tentar novamente')).toBeNull();
+  });
+
+  it('o sino abre A21, o escudo abre A18 e o resumo abre A22', async () => {
+    render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    const sino = screen.getByRole('link', { name: 'Notificações' });
+    const escudo = screen.getByRole('link', { name: 'Abrir O Clube' });
+    const resumo = screen.getByRole('link', { name: 'Abrir Meu Perfil' });
+
+    expect(sino).toHaveAttribute('href', '/notificacoes');
+    expect(escudo).toHaveAttribute('href', '/clube');
+    expect(resumo).toHaveAttribute('href', '/meu-perfil');
+
+    // Alvos de toque da referência: 44×44 px no cabeçalho.
+    expect(sino.className.split(' ')).toEqual(
+      expect.arrayContaining(['h-11', 'w-11']),
+    );
+    expect(escudo.className.split(' ')).toEqual(
+      expect.arrayContaining(['h-11', 'w-11']),
+    );
+  });
+
+  it('sessão recusada volta ao login sem renderizar a Home', async () => {
+    cenario.status = 401;
+    render(<PaginaInicio />);
+
+    await waitFor(() => {
+      expect(cenario.substituidoPor).toBe('/login');
+    });
+    expect(screen.queryByText('Rafael Moura')).toBeNull();
+    expect(screen.queryByText('Cobranças ainda indisponíveis.')).toBeNull();
+  });
+
+  it('sessão sem o papel de atleta ativo apresenta o bloqueio', async () => {
+    cenario.status = 403;
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Acesso restrito à Home'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Rafael Moura')).toBeNull();
+  });
+
+  it('falha de consulta é distinguível do vazio e permite tentar de novo', async () => {
+    cenario.status = 500;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Não foi possível carregar sua Home'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Cobranças ainda indisponíveis.'),
+    ).toBeNull();
+
+    cenario.status = 200;
+    cenario.resposta = responderHome(CATEGORIAS[3].categoria);
+    await usuario.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+    expect(screen.getByText('Base · Feminino')).toBeInTheDocument();
+  });
+
+  it('resposta fora do contrato falha fechado, sem identidade parcial', async () => {
+    cenario.resposta = { athlete: ATLETA };
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Não foi possível carregar sua Home'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Rafael Moura')).toBeNull();
+  });
+});

@@ -1,0 +1,216 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CardDaAgenda,
+  CardDaEtapaAberta,
+  CardDeCobrancas,
+  CardDoProximoTreino,
+} from '../components/inicio/cards';
+
+// Testes dos quatro cards conectáveis da Home (spec inicio-atleta → "Estados e
+// pontos de integração dos cards"; design D2). Cada posição tem um componente
+// próprio em web/components/inicio/cards/ e recebe:
+//
+//   - `vazio` na Change 3, com o texto de ausência de dados e sem ação;
+//   - `disponivel` com o resumo tipado do módulo e o link do fluxo;
+//   - `indisponivel` para falha de consulta, com nova tentativa;
+//   - `carregando` na transição.
+//
+// As fixtures abaixo são sintéticas e representam o que os módulos futuros
+// publicarão; nenhuma consulta real é feita.
+
+const TREINO = {
+  id: '11111111-1111-4111-8111-111111111111',
+  inicio: '2026-11-18T22:30:00Z',
+  fim: '2026-11-19T00:30:00Z',
+  local: 'Ginásio Siena · Quadra 1',
+  resposta: 'going' as const,
+};
+
+const ETAPA = {
+  id: '22222222-2222-4222-8222-222222222222',
+  titulo: 'Liga Gaúcha · Etapa 3',
+  inicio: '2026-11-22T13:00:00Z',
+  local: 'Canoas',
+  prazo: '2026-11-20T23:59:00Z',
+  situacao: 'pendente' as const,
+};
+
+const AGENDA = {
+  itens: [
+    {
+      id: '33333333-3333-4333-8333-333333333333',
+      tipo: 'competicao' as const,
+      titulo: 'Liga Gaúcha · Etapa 3',
+      inicio: '2026-11-22T13:00:00Z',
+      local: 'Canoas',
+      destino: '/convocacoes',
+    },
+    {
+      id: '44444444-4444-4444-8444-444444444444',
+      tipo: 'aniversario' as const,
+      titulo: 'Aniversário da Ana Lima',
+      inicio: '2026-11-27T12:00:00Z',
+      local: null,
+      destino: '/agenda',
+    },
+  ],
+};
+
+describe('Cards da Home', () => {
+  it('Cobranças: vazio, disponível com fixture e indisponível', async () => {
+    const { rerender } = render(
+      <CardDeCobrancas estado={{ estado: 'vazio' }} />,
+    );
+    expect(
+      screen.getByText('Cobranças ainda indisponíveis.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cobranças' })).toBeNull();
+
+    rerender(
+      <CardDeCobrancas
+        estado={{
+          estado: 'disponivel',
+          dados: { quantidadeEmAberto: 2, totalEmCentavos: 14000 },
+        }}
+      />,
+    );
+    expect(screen.getByText('2 cobranças em aberto')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*140,00/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cobranças' })).toHaveAttribute(
+      'href',
+      '/cobrancas',
+    );
+
+    const tentarNovamente = vi.fn();
+    rerender(
+      <CardDeCobrancas
+        estado={{ estado: 'indisponivel', aoTentarNovamente: tentarNovamente }}
+      />,
+    );
+    expect(
+      screen.getByText('Não foi possível carregar este card agora.'),
+    ).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(tentarNovamente).toHaveBeenCalledTimes(1);
+  });
+
+  it('Próximo treino: vazio, disponível com fixture e indisponível', async () => {
+    const { rerender } = render(
+      <CardDoProximoTreino estado={{ estado: 'vazio' }} />,
+    );
+    expect(screen.getByText('Nenhum treino para mostrar.')).toBeInTheDocument();
+
+    rerender(
+      <CardDoProximoTreino
+        estado={{ estado: 'disponivel', dados: TREINO }}
+      />,
+    );
+    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(screen.getByText('Ginásio Siena · Quadra 1')).toBeInTheDocument();
+    expect(screen.getByText('Confirmado')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', '/treino');
+
+    const tentarNovamente = vi.fn();
+    rerender(
+      <CardDoProximoTreino
+        estado={{ estado: 'indisponivel', aoTentarNovamente: tentarNovamente }}
+      />,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(tentarNovamente).toHaveBeenCalledTimes(1);
+  });
+
+  it('Etapa aberta: vazio, disponível com fixture e indisponível', async () => {
+    const { rerender } = render(
+      <CardDaEtapaAberta estado={{ estado: 'vazio' }} />,
+    );
+    expect(
+      screen.getByText('Nenhuma etapa aberta para mostrar.'),
+    ).toBeInTheDocument();
+
+    rerender(
+      <CardDaEtapaAberta
+        estado={{ estado: 'disponivel', dados: ETAPA }}
+      />,
+    );
+    expect(screen.getByText('Liga Gaúcha · Etapa 3')).toBeInTheDocument();
+    expect(screen.getByText(/Canoas · 22\/11/)).toBeInTheDocument();
+    expect(screen.getByText(/Responda até 20\/11/)).toBeInTheDocument();
+    expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Etapa aberta' }),
+    ).toHaveAttribute('href', '/convocacoes');
+
+    const tentarNovamente = vi.fn();
+    rerender(
+      <CardDaEtapaAberta
+        estado={{ estado: 'indisponivel', aoTentarNovamente: tentarNovamente }}
+      />,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(tentarNovamente).toHaveBeenCalledTimes(1);
+  });
+
+  it('Agenda: vazio, disponível com fixture e indisponível', async () => {
+    const { rerender } = render(<CardDaAgenda estado={{ estado: 'vazio' }} />);
+    expect(screen.getByText('Nenhum evento para mostrar.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ver agenda' })).toBeNull();
+
+    rerender(
+      <CardDaAgenda estado={{ estado: 'disponivel', dados: AGENDA }} />,
+    );
+    expect(screen.getByText('Liga Gaúcha · Etapa 3')).toBeInTheDocument();
+    expect(screen.getByText('Aniversário da Ana Lima')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Liga Gaúcha/ }),
+    ).toHaveAttribute('href', '/convocacoes');
+    expect(screen.getByRole('link', { name: /Aniversário da Ana Lima/ })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+
+    const tentarNovamente = vi.fn();
+    rerender(
+      <CardDaAgenda
+        estado={{ estado: 'indisponivel', aoTentarNovamente: tentarNovamente }}
+      />,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(tentarNovamente).toHaveBeenCalledTimes(1);
+  });
+
+  it('aceita os quatro estados de carregamento sem inventar conteúdo', () => {
+    const cards = [
+      <CardDeCobrancas key="cobrancas" estado={{ estado: 'carregando' }} />,
+      <CardDoProximoTreino
+        key="proximo-treino"
+        estado={{ estado: 'carregando' }}
+      />,
+      <CardDaEtapaAberta key="etapa-aberta" estado={{ estado: 'carregando' }} />,
+      <CardDaAgenda key="agenda" estado={{ estado: 'carregando' }} />,
+    ];
+    for (const card of cards) {
+      const { unmount } = render(card);
+      expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+      expect(screen.queryByText(/R\$/)).toBeNull();
+      unmount();
+    }
+    cleanup();
+  });
+});

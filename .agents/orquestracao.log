@@ -137,3 +137,4 @@
 2026-12-08 | 5.2 consultas estáticas e isolamento explícito | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 3 | ctx_7a0387ec01ab | Codex
 2026-12-08 | 4.3 tela A22 Meu Perfil | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório, 255 testes web e 13 de perfil) | - | 2 | ctx_1e1c0c2f41e6 | Codex
 2026-12-08 | 6.1 testes do painel e da fila por categoria | pendente | falhou | seis falhas esperadas com PostgreSQL obrigatório, zero skips no gate focado, aguarda gate verde de 6.2 | 1 | ctx_e5cb76ac2fb4 | Codex
+2026-12-08 | 2.4 Home A07 e A08 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 272 testes web e duas variantes conferidas no Orca a 390 × 844) | - | 1 | ctx_8f0674782409 | Codex

@@ -1,8 +1,8 @@
 # Notas de orquestração de inicio-e-clube
 
-Lote 1 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
+Lote 1 encerrado | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: verificar a barra inferior (2.3) e o gate vermelho da API de Início (2.1). O OpenSpec registra 4 de 22 tarefas aceitas.
+Próxima tarefa: verificar o gate vermelho da API de Início (2.1), em andamento. O OpenSpec registra 5 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -17,6 +17,7 @@ Próxima tarefa: verificar a barra inferior (2.3) e o gate vermelho da API de In
 - Gate verde de 1.2 conferido na worktree filha com PostgreSQL obrigatório, oito cenários do par e as cinco checagens do validador passando. Em banco descartável separado, `api migrate up` e `api migrate status` registraram as três migrações como aplicadas, e `/api/readyz` retornou HTTP 200. O par 1.1/1.2 foi integrado em `59202de` e `96ac972`. Na branch integrada, o validador passou com PostgreSQL obrigatório e 222 testes web.
 - Par 1.3/1.4 integrado em `033a0d7` e `7b18107`. O validador independente passou com PostgreSQL obrigatório e 222 testes web. O worker relatou ampliação temporária das regras OpenCode para commitar e reversão posterior. A árvore filha ficou limpa e o diff de `opencode.jsonc` está vazio. Para os próximos workers, a coordenação assume os comandos indisponíveis sem mudar permissões.
 - O destino administrativo agora aponta a `/admin`. A página B01 será entregue por 6.3, antes da verificação integrada.
+- Barra inferior (2.3) integrada em `ad04d37`, com PostgreSQL obrigatório e 229 testes web verdes na worktree filha e na branch integrada. Os testes cobrem links e itens indisponíveis, contexto ativo e classes da barra aderente e da área segura. A rolagem em tela real será verificada em 7.1. As próximas páginas do atleta ficam no grupo `web/app/(atleta)/` para herdar a barra.
 
 ## Pendências
 
@@ -26,4 +27,3 @@ Próxima tarefa: verificar a barra inferior (2.3) e o gate vermelho da API de In
 ## Workers em andamento
 
 - `ctx_31f68b643277` — 2.1, testes da API de Início e recorte da categoria da sessão.
-- `ctx_351ec0b07816` — 2.3, barra inferior e layouts funcionais.

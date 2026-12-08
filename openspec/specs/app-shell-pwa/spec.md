@@ -17,13 +17,6 @@ Toda página SHALL ser servida com `<html lang="pt-BR">`, viewport `width=device
 - **WHEN** a página `/` é renderizada numa tela de 1280px
 - **THEN** o conteúdo fica num contêiner com `max-w-[390px]` e `mx-auto`
 
-### Requirement: Página inicial provisória
-Enquanto as telas do change de autenticação não existem, a rota `/` SHALL mostrar o escudo do clube com texto alternativo "Escudo do A.E. Siena Voleibol" e o nome "A.E. Siena Voleibol".
-
-#### Scenario: Página inicial
-- **WHEN** o usuário abre `/`
-- **THEN** a página mostra uma imagem com texto alternativo "Escudo do A.E. Siena Voleibol" e o texto "A.E. Siena Voleibol"
-
 ### Requirement: Manifest do PWA
 O app SHALL publicar um web app manifest com `name` "A.E. Siena Voleibol", `short_name` "Siena", `lang` "pt-BR", `start_url` "/", `scope` "/", `display` "standalone", `background_color` "#F7F3EF", `theme_color` "#F7F3EF" e ícones PNG de 192×192 e 512×512, sendo o de 512 também `maskable`.
 

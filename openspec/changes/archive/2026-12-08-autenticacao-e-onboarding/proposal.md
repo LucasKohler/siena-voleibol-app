@@ -31,7 +31,7 @@ A fundação já serve a PWA e a API. O Siena precisa identificar o atleta, vali
 
 - API Go em `api/`, incluindo roteamento HTTP, autenticação, autorização e persistência PostgreSQL de contas, sessões e decisões de cadastro. O Next continua encaminhando `/api/*` pela mesma origem.
 - Rotas Next em `web/app/`, com reaproveitamento de `Botao`, `Card`, `BottomSheet`, `Toast` e `BarraInferior` em `web/components/ui/`.
-- Referência visual local em `screens/` — [A01](../../../screens/a01-boas-vindas/BoasVindas.html), [A02](../../../screens/a02-login/Login.html), [A03](../../../screens/a03-cadastro-acesso/CadastroAcesso.html), [A04](../../../screens/a04-cadastro-dados/CadastroDados.html), [A05](../../../screens/a05-cadastro-categoria/CadastroCategoria.html), [A06](../../../screens/a06-cadastro-analise/CadastroAnalise.html), [A20](../../../screens/a20-recuperar-senha/RecuperarSenha.html) e [B02](../../../screens/b02-admin-cadastros/AdminCadastros.html). O design detalha os ajustes de conteúdo necessários para as regras aprovadas.
+- Referência visual local em `screens/` — [A01](../../../../screens/a01-boas-vindas/BoasVindas.html), [A02](../../../../screens/a02-login/Login.html), [A03](../../../../screens/a03-cadastro-acesso/CadastroAcesso.html), [A04](../../../../screens/a04-cadastro-dados/CadastroDados.html), [A05](../../../../screens/a05-cadastro-categoria/CadastroCategoria.html), [A06](../../../../screens/a06-cadastro-analise/CadastroAnalise.html), [A20](../../../../screens/a20-recuperar-senha/RecuperarSenha.html) e [B02](../../../../screens/b02-admin-cadastros/AdminCadastros.html). O design detalha os ajustes de conteúdo necessários para as regras aprovadas.
 
 ## Out of Scope
 

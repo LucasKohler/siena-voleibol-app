@@ -192,3 +192,8 @@
 2026-12-08 | 6.3 Gemini web rodada 1 | revisão | ok (gate integrado em d0f8016) | solicitou correções: 5 médias e 3 baixas | 1 | ctx_a7f34743ba5b | Codex
 2026-12-08 | 6.3 Gemini API rodada 1 | revisão | ok (gate integrado em d0f8016) | recomendou ajustes: 3 médios e 2 baixos | 1 | ctx_a1b0ee3a4c28 | Codex
 2026-12-08 | 6.3 correções A13 e A14 | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 451 testes web) | - | 1 | ctx_af888099fa2d | Codex
+2026-12-08 | 6.3 correções B03 | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 458 testes web), 535218f | Identidade estável da lista segue separada | 1 | ctx_c16b3ca47c37 | Codex
+2026-12-08 | 6.3 regressões PWA | testes congelados | Vitest focado, 3 falhas esperadas e 37 testes verdes | Outro worker implementará | 1 | ctx_fef578cdd527 | Codex
+2026-12-08 | 6.2 prova do service worker por CDP | roteiro aceito | ok (notificação registrada e destino aberto via evento sintético no build de produção) | clique nativo sem prova, WNS/FCM/iOS pendentes | 1 | ctx_af66a3d47979 | Codex
+2026-12-08 | 6.3 regressões API Web Push | testes congelados | 4 vermelhos esperados, PostgreSQL obrigatório sem skips | Ajustar barreira de concorrência e cobrir logout antes de outro worker implementar | 1 | ctx_7276a94149dd | Codex
+2026-12-08 | Fechamento do lote 4 | 19/21 aceitas | PostgreSQL obrigatório, 458 web, build, OpenSpec estrito 13/13, visual e jornada em 535218f | Próxima: correções de revisão e nova rodada Gemini | - | run_eedc9634783a | Codex

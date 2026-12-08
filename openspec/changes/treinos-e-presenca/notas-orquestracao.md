@@ -1,5 +1,5 @@
 # Notas de orquestração: treinos-e-presenca
-Sessão 2 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
+Sessão 3 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
 Próxima tarefa: 5.5, correção do estado de prazo do lembrete manual em B03. Fechamento do lote 2: 17/21 aceitas. HEAD de implementação 6b17e2c, último checkpoint de aceite 3e0fd1c. Em seguida, 6.1 a 6.3.
 Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
@@ -47,4 +47,4 @@ Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, chec
 - Task task_0f24302bfea5 marcada failed. Terminal liberado, filho c4-lembrete-b03 mantido com os cinco arquivos da tentativa. O lote 3 deve despachar um OpenCode novo no filho existente usando worker-start --agent opencode --worktree path:<filho> --spec-file TEMP/siena-change4-5.5-retry2.md --parent task_0f24302bfea5, com o Run reassociado. Depois do gate e do aceite, atualizar a tarefa original no Run. Retome o retry pelo briefing, confirmando que o 409 de prazo fica ligado ao horário que o gerou e que edição/releitura reabre o botão. Preserve a vaga manual consumida para o mesmo ID.
 
 ## Workers em andamento
-- Nenhum. Run confirmou zero terminais ativos ao fechar este lote.
+- 5.5 tentativa 2: ctx_6fbb4033db99, tarefa task_527a31698e21, filho c4-lembrete-b03. Run reassociado sem mensagens no início do lote 3, checkpoint fbcb2a7 (17/21). O SHA-256 da tentativa 1 foi confirmado antes do despacho.

@@ -2,7 +2,7 @@
 
 Lote 2 (retomada) | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: implementar as consultas e rotas do Clube (3.2) sobre os testes isolados de 3.1. Integrar o par após o gate verde. O OpenSpec registra 7 de 22 tarefas aceitas.
+Próxima tarefa: validar a correção de 3.2 e integrar o par com 3.1 após o gate verde. O OpenSpec registra 7 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -29,6 +29,8 @@ Próxima tarefa: implementar as consultas e rotas do Clube (3.2) sobre os testes
 
 - A coordenação confirmou o gate vermelho de 3.1 com PostgreSQL obrigatório. Go vet passou e nove testes novos falharam pelo HTTP 404 das rotas ausentes. O validador encerrou em Go antes de lint, tipos e testes web. O commit isolado db2cec7 contém só api/internal/httpapi/clube_test.go e é a base de 3.2. A branch de integração fica verde até o aceite do par.
 
+- A primeira entrega de 3.2 passou nas cinco checagens (PostgreSQL obrigatório, 229 testes web). O gate de diff detectou que a autorização por categoria e a projeção podiam observar estados diferentes durante reclassificação concorrente. O worker recebeu pedido de correção para usar uma visão consistente do banco.
+
 ## Pendências
 
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
@@ -37,3 +39,4 @@ Próxima tarefa: implementar as consultas e rotas do Clube (3.2) sobre os testes
 ## Workers em andamento
 
 - 3.1 entregue pelo dispatch `ctx_fc0a4727dd1c`.
+- `ctx_61d03b1a2003` — 3.2, correção do gate de escopo na mesma worktree de `ctx_d26242ee9cd1`.

@@ -55,6 +55,7 @@ Em andamento: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSp
 
 - 5.1 (`ctx_49c2126d7e39` e relato complementar `ctx_0ce90085b05c`): Go vet passou em Work3 com PostgreSQL obrigatório e os dez testes HTTP falharam com 404 esperado. Gate rejeitou o teste de deduplicação por executar o `ON CONFLICT` da fixture sem chamar a produção. A primeira entrega foi preservada em stash. O novo teste deve chamar `notificacoes.Publicar` com `NovoAviso` e um executor compatível com pool e transação. A coordenação confere separadamente o vermelho HTTP e a ausência esperada do contrato de publicação.
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
+- Para 7.1, o banco descartável `siena_c3_browser_6eb4dc5` no container `siena-change3-pg` já está migrado, com oito contas `qa.*@siena.invalid`, sete fichas, duas pessoas de comissão e caixa inicialmente vazia. Use a porta `55625`. As contas são fixtures e o banco fica isolado do banco do validador.
 - Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
 
 ## Workers em andamento

@@ -362,6 +362,46 @@ describe('Web Push no service worker', () => {
     expect(servico.abrirJanela).not.toHaveBeenCalled();
   });
 
+  it('Janela em outra rota sem navigate abre o destino permitido em vez de só focar', async () => {
+    const servico = criarServico();
+    const janela = servico.janela('/inicio');
+    // WindowClient.navigate pode não existir; a janela aberta em outra rota
+    // não pode ser só focada, senão o deep link se perde.
+    Reflect.deleteProperty(janela, 'navigate');
+    await servico.disparar(
+      'push',
+      servico.eventoPush(push('training_reminder_24h', { training_id: TREINO })),
+    );
+
+    await servico.disparar(
+      'notificationclick',
+      servico.eventoClique(servico.notificacaoExibida()),
+    );
+
+    expect(janela.focus).not.toHaveBeenCalled();
+    expect(servico.abrirJanela).toHaveBeenCalledWith(
+      `${ORIGEM}/treino?treino=${TREINO}`,
+    );
+  });
+
+  it('Janela já no destino sem navigate ainda é focada sem abrir outra', async () => {
+    const servico = criarServico();
+    const janela = servico.janela('/inicio');
+    Reflect.deleteProperty(janela, 'navigate');
+    await servico.disparar(
+      'push',
+      servico.eventoPush(push('registration_approved')),
+    );
+
+    await servico.disparar(
+      'notificationclick',
+      servico.eventoClique(servico.notificacaoExibida()),
+    );
+
+    expect(janela.focus).toHaveBeenCalledOnce();
+    expect(servico.abrirJanela).not.toHaveBeenCalled();
+  });
+
   it('URL externa no payload não vira destino e o clique abre só a rota interna', async () => {
     const servico = criarServico();
     await servico.disparar(

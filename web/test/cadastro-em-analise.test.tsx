@@ -292,6 +292,47 @@ describe('A06 · cadastro em análise', () => {
     ).toBe(false);
   });
 
+  it('fechar o prompt nativo em A06 não inscreve e mantém o gesto disponível', async () => {
+    // Fechar o prompt sem escolher resolve requestPermission com "default":
+    // não é consentimento nem bloqueio.
+    push.permissao.mockResolvedValueOnce('default');
+    const usuario = userEvent.setup();
+    render(<PaginaEmAnalise />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Ativar notificações' }),
+    );
+
+    await waitFor(() => expect(push.permissao).toHaveBeenCalledTimes(1));
+    expect(push.inscrever).not.toHaveBeenCalled();
+    expect(
+      cenario.chamadas.some(
+        (chamada) =>
+          urlDaChamada(chamada).pathname === '/api/push/subscription' &&
+          (chamada.init?.method ?? 'GET').toUpperCase() === 'PUT',
+      ),
+    ).toBe(false);
+    expect(
+      screen.queryByText(/permissão de notificações está bloqueada/i),
+    ).toBeNull();
+
+    // O controle continua acionável e um novo gesto pode pedir de novo.
+    const tentarDeNovo = await screen.findByRole('button', {
+      name: /ativar notificações|tentar novamente|tentar de novo/i,
+    });
+    expect(tentarDeNovo).toBeEnabled();
+
+    await usuario.click(tentarDeNovo);
+
+    expect(
+      await screen.findByText(
+        /notificações ativadas neste dispositivo para o aviso de aprovação/i,
+      ),
+    ).toBeInTheDocument();
+    expect(push.permissao).toHaveBeenCalledTimes(2);
+    expect(push.inscrever).toHaveBeenCalledTimes(1);
+  });
+
   it('permissão negada em A06 informa o estado sem inscrever', async () => {
     push.permissao.mockResolvedValue('denied');
     const usuario = userEvent.setup();
@@ -312,6 +353,12 @@ describe('A06 · cadastro em análise', () => {
           (chamada.init?.method ?? 'GET').toUpperCase() === 'PUT',
       ),
     ).toBe(false);
+    // Denied é bloqueio: não há gesto de ativação para repetir no app.
+    expect(
+      screen.queryByRole('button', {
+        name: /ativar notificações|tentar novamente|tentar de novo/i,
+      }),
+    ).toBeNull();
     // A tela principal de A06 continua disponível.
     expect(
       screen.getByRole('heading', { name: /cadastro enviado/i }),

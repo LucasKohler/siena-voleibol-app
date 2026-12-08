@@ -129,10 +129,20 @@ function destinoPermitido(valor) {
   return `${TREINO}?treino=${ids[0].toLowerCase()}`;
 }
 
-// Foca e navega a primeira janela da mesma origem; sem janela, abre uma nova.
-// A URL final é sempre montada a partir de um destino já validado.
+// Normaliza o caminho de uma URL interna para comparar janela e destino:
+// sem barra final e sem hash, preservando a query.
+function caminhoNormalizado(url) {
+  const caminho = url.pathname.replace(/\/+$/, '') || '/';
+  return `${caminho}${url.search}`;
+}
+
+// Foca a primeira janela já no destino e navega uma janela em outra rota.
+// Focar sem navegar perderia o deep link, então uma janela que não pode ser
+// navegada (sem WindowClient.navigate ou com falha) é ignorada; sem nenhuma
+// janela elegível, o destino interno é aberto em uma nova.
 async function abrirNoDestino(destino) {
   const url = new URL(destino, self.location.origin);
+  const alvo = caminhoNormalizado(url);
 
   let janelas = [];
   try {
@@ -142,21 +152,40 @@ async function abrirNoDestino(destino) {
   }
 
   for (const janela of janelas) {
-    let origem;
+    let urlDaJanela;
     try {
-      origem = new URL(janela.url).origin;
+      urlDaJanela = new URL(janela.url);
     } catch {
       continue;
     }
-    if (origem !== self.location.origin) continue;
+    if (urlDaJanela.origin !== self.location.origin) continue;
 
-    try {
-      if (typeof janela.navigate === 'function') await janela.navigate(url.href);
-      if (typeof janela.focus === 'function') await janela.focus();
+    // Já está no destino: trazer para frente basta.
+    if (caminhoNormalizado(urlDaJanela) === alvo) {
+      try {
+        if (typeof janela.focus === 'function') await janela.focus();
+      } catch {
+        // A janela fechou no meio do caminho; tenta a próxima.
+        continue;
+      }
       return;
-    } catch {
-      // A janela fechou no meio do caminho; tenta a próxima.
     }
+
+    // Em outra rota, só foca depois de uma navegação bem-sucedida.
+    if (typeof janela.navigate !== 'function') continue;
+    let navegada;
+    try {
+      navegada = await janela.navigate(url.href);
+    } catch {
+      continue;
+    }
+    if (navegada === null) continue;
+    try {
+      if (typeof janela.focus === 'function') await janela.focus();
+    } catch {
+      // A navegação já aconteceu; o foco é melhor esforço.
+    }
+    return;
   }
 
   await self.clients.openWindow(url.href);

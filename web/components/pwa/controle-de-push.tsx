@@ -102,6 +102,10 @@ function faseDoResultado(resultado: ResultadoDaAtivacao): Fase {
       return 'inscrito';
     case 'negada':
       return 'negada';
+    case 'dispensado':
+      // O prompt foi fechado sem escolha: não é bloqueio. O estado volta a
+      // oferecer o gesto de ativação para uma nova tentativa.
+      return 'disponivel';
     case 'sem-suporte':
       return 'sem-suporte';
     case 'incerta':

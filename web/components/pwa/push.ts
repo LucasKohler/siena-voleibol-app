@@ -22,6 +22,7 @@ const FORMATO_CHAVE_PUBLICA = /^[A-Za-z0-9_=-]{8,}$/;
 export type ResultadoDaAtivacao =
   | 'inscrito'
   | 'negada'
+  | 'dispensado'
   | 'sem-suporte'
   | 'incerta'
   | 'falha';
@@ -425,8 +426,14 @@ export async function ativarPushNoDispositivo(entrada: {
       return 'falha';
     }
   }
-  if (permissao !== 'granted') {
+  // Fechar o prompt sem escolher devolve "default": não é consentimento nem
+  // bloqueio persistente, então o gesto continua disponível para outra
+  // tentativa e nenhuma inscrição é criada.
+  if (permissao === 'denied') {
     return 'negada';
+  }
+  if (permissao !== 'granted') {
+    return 'dispensado';
   }
 
   const registro = entrada.registro;

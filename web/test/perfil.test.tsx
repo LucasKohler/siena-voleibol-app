@@ -532,6 +532,43 @@ describe('A22 · Meu Perfil', () => {
     ).toBeChecked();
   });
 
+  it('fechar o prompt nativo em A22 não inscreve e mantém o gesto disponível', async () => {
+    // Fechar o prompt sem escolher resolve requestPermission com "default":
+    // não é consentimento nem bloqueio.
+    push.permissao.mockResolvedValueOnce('default');
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByDisplayValue('Rafael Moura');
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Ativar notificações' }),
+    );
+
+    await waitFor(() => expect(push.permissao).toHaveBeenCalledTimes(1));
+    expect(push.inscricaoDePush).not.toHaveBeenCalled();
+    expect(chamadasDe('PUT', '/api/push/subscription')).toHaveLength(0);
+    expect(
+      screen.queryByText(/permissão de notificações está bloqueada/i),
+    ).toBeNull();
+
+    // O controle continua acionável e um novo gesto pode pedir de novo.
+    const tentarDeNovo = await screen.findByRole('button', {
+      name: /ativar notificações|tentar novamente|tentar de novo/i,
+    });
+    expect(tentarDeNovo).toBeEnabled();
+
+    await usuario.click(tentarDeNovo);
+
+    expect(
+      await screen.findByText(
+        'Notificações ativadas neste dispositivo para os lembretes de treino.',
+      ),
+    ).toBeInTheDocument();
+    expect(push.permissao).toHaveBeenCalledTimes(2);
+    expect(push.inscricaoDePush).toHaveBeenCalledTimes(1);
+    expect(chamadasDe('PUT', '/api/push/subscription')).toHaveLength(1);
+  });
+
   it('desativa neste dispositivo sem alterar a preferência da conta', async () => {
     cenario.pushInscrito = true;
     push.lerInscricaoLocal.mockResolvedValue(criarInscricao());

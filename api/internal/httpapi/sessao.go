@@ -7,6 +7,7 @@ import (
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
 )
 
@@ -65,6 +66,15 @@ func NovoRoteadorComSessao(
 	// ao atleta ativo; o recorte sai da ficha da sessão, nunca do pedido.
 	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())
 	mux.Handle("GET "+caminhoDoInicio, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarInicio(sessoes, consultaDePerfil)))))
+
+	// A18/A19: o diretório do Clube e o destino de WhatsApp da ficha. As três
+	// leituras são privadas, reservadas ao atleta ativo e recortadas pela
+	// categoria da ficha da sessão; o contato só é resolvido no destino
+	// explícito do botão.
+	consultaDoClube := clube.NovaConsulta(sessoes.Pool())
+	mux.Handle("GET "+caminhoDosMembrosDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarMembrosDoClube(sessoes, consultaDoClube)))))
+	mux.Handle("GET "+caminhoDoMembroDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarMembroDoClube(sessoes, consultaDoClube)))))
+	mux.Handle("GET "+caminhoDoWhatsappDoClube, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, redirecionarWhatsappDoClube(sessoes, consultaDoClube)))))
 
 	// A20: recuperação assistida. A busca e a emissão são administrativas e
 	// reutilizam a autorização de B02; o consumo é anônimo e recebe o segredo

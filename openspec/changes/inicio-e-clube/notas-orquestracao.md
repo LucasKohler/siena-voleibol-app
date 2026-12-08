@@ -42,3 +42,5 @@ Próximas entregas: telas do Clube (3.3) e testes da API de Meu Perfil (4.1). O 
 
 - 3.1 entregue por `ctx_fc0a4727dd1c` e integrado.
 - 3.2 corrigida por `ctx_61d03b1a2003` e integrada.
+- `ctx_303681851cf1` — 3.3, telas A18/A19 do Clube.
+- `ctx_ab90f054f8d2` — 4.1, testes Go da API de Meu Perfil.

@@ -907,6 +907,34 @@ describe('A13/A14 · Treino', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('popstate que mantém o treino selecionado preserva o detalhe carregado', async () => {
+    const inicio = emDias(2);
+    prepararTreino(inicio);
+
+    montar();
+    await screen.findByRole('heading', { name: 'Treino técnico' });
+    const detalhesAntes = chamadasDeDetalhe(PRINCIPAL).length;
+
+    await act(async () => {
+      window.history.replaceState(
+        {},
+        '',
+        `/treino?treino=${encodeURIComponent(PRINCIPAL)}#detalhes`,
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Treino técnico' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Carregando o treino…')).toBeNull();
+    expect(chamadasDeDetalhe(PRINCIPAL)).toHaveLength(detalhesAntes);
+    expect(window.location.search).toContain(
+      `treino=${encodeURIComponent(PRINCIPAL)}`,
+    );
+    expect(window.location.hash).toBe('#detalhes');
+  });
+
   it('um deep link válido abre o treino e usa a semana da sessão', async () => {
     const inicio = emDias(9);
     const semana = semanaDeInstante(inicio);

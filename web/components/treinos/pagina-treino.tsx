@@ -292,12 +292,17 @@ export function PaginaTreino() {
   }, []);
 
   // A URL também é lida no histórico: o deep link continua valendo ao voltar e
-  // ao avançar, sem depender do roteador para interpretar a query. Se A14
-  // estiver aberta, a navegação a fecha; a folha nunca reaparece sobre o
-  // treino que o histórico acabou de selecionar.
+  // ao avançar, sem depender do roteador para interpretar a query. Se o
+  // histórico mantém o treino já selecionado (por exemplo, só o hash mudou), o
+  // detalhe carregado continua válido; limpá-lo deixaria a tela presa, pois o
+  // efeito do detalhe depende apenas do ID e da tentativa. Se a seleção mudar,
+  // A14 aberta é fechada e a folha nunca reaparece sobre o novo treino.
   useEffect(() => {
     function aoNavegarNoHistorico() {
       const id = lerTreinoDaUrl();
+      if (id !== null && id === idSelecionadoRef.current) {
+        return;
+      }
       fecharAusenciaNaNavegacao();
       definirIndisponivel(null);
       setErroDoDetalhe(null);

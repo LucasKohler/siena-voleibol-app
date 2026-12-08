@@ -6,6 +6,8 @@
   "agents": {
     "build": { "model": "opencode-go/deepseek-v4.1-flash#max" }
   },
+  // Compacta a conversa do worker com ~20% da janela ocupada (~200k no DeepSeek), para tarefa longa não reenviar 400k+ a cada chamada
+  "compaction": { "buffer": "80%" },
   // OpenCode 2.x: lista de regras {action, resource, effect}; a última regra que casa vence
   "permissions": [
     { "action": "edit", "resource": "*", "effect": "allow" },

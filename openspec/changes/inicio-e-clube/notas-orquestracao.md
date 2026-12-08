@@ -2,7 +2,7 @@
 
 Lote 1 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: integrar o par 1.1/1.2 após o retorno de 1.2 e verificar a barra inferior (2.3).
+Próxima tarefa: verificar a barra inferior (2.3) e o gate vermelho da API de Início (2.1). O OpenSpec registra 4 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -14,7 +14,7 @@ Próxima tarefa: integrar o par 1.1/1.2 após o retorno de 1.2 e verificar a bar
 - O perfil do OpenCode limita shell ao validador, comandos de coordenação e leitura do Git. A coordenação assume a instalação, a execução com PostgreSQL obrigatório e o commit dos arquivos autorizados.
 - Gate vermelho de 1.1 reproduzido pela coordenação. `go vet` passou e oito subcenários falharam nas colunas, tabelas e migrações ausentes. Os demais pacotes Go passaram. O worker reportou a entrega e a coordenação registrou apenas os dois arquivos de teste em `d6b4a4e`, que é a base de 1.2.
 - Gate vermelho de 1.3 reproduzido pela coordenação. Os dois arquivos focados tiveram 54 casos verdes e 16 vermelhos esperados por destino antigo e matcher incompleto. Com PostgreSQL obrigatório, o validador chegou à suíte web com as mesmas 16 falhas e 206 casos verdes. O worker confirmou a entrega em `033a0d7`, que é a base de 1.4.
-- Gate verde de 1.2 conferido na worktree filha com PostgreSQL obrigatório, oito cenários do par e as cinco checagens do validador passando. Em banco descartável separado, `api migrate up` e `api migrate status` registraram as três migrações como aplicadas, e `/api/readyz` retornou HTTP 200. Aguardando `worker_done` para integrar o par.
+- Gate verde de 1.2 conferido na worktree filha com PostgreSQL obrigatório, oito cenários do par e as cinco checagens do validador passando. Em banco descartável separado, `api migrate up` e `api migrate status` registraram as três migrações como aplicadas, e `/api/readyz` retornou HTTP 200. O par 1.1/1.2 foi integrado em `59202de` e `96ac972`. Na branch integrada, o validador passou com PostgreSQL obrigatório e 222 testes web.
 - Par 1.3/1.4 integrado em `033a0d7` e `7b18107`. O validador independente passou com PostgreSQL obrigatório e 222 testes web. O worker relatou ampliação temporária das regras OpenCode para commitar e reversão posterior. A árvore filha ficou limpa e o diff de `opencode.jsonc` está vazio. Para os próximos workers, a coordenação assume os comandos indisponíveis sem mudar permissões.
 - O destino administrativo agora aponta a `/admin`. A página B01 será entregue por 6.3, antes da verificação integrada.
 
@@ -25,5 +25,5 @@ Próxima tarefa: integrar o par 1.1/1.2 após o retorno de 1.2 e verificar a bar
 
 ## Workers em andamento
 
-- `ctx_bc259fbb97b9` — 1.2, migrações e inicialização do contato no cadastro.
+- `ctx_31f68b643277` — 2.1, testes da API de Início e recorte da categoria da sessão.
 - `ctx_351ec0b07816` — 2.3, barra inferior e layouts funcionais.

@@ -115,3 +115,5 @@
 2026-12-07 | revisão cruzada API em 6e9bcac..1e101af | revisão | ok (revisão estática, validação PostgreSQL e migração documentadas) | três pontos endereçados no fluxo principal, dois residuais para decisão no PR, um médio e um baixo | 2 | ctx_732cf293cb54 | Codex
 2026-12-08 | 1.3 testes das guardas e destinos | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 1.4 com PostgreSQL obrigatório) | - | 1 | ctx_231e13190e10 | Codex
 2026-12-08 | 1.4 guardas e destinos da sessão | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 222 testes web) | - | 1 | ctx_ded679dbe108 | Codex
+2026-12-08 | 1.1 testes de migração e inicialização da ficha | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 1.2 com PostgreSQL obrigatório) | - | 1 | ctx_020eb41bfbdc | Codex
+2026-12-08 | 1.2 migrações e contato inicial | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, migrate status e readiness HTTP 200) | - | 1 | ctx_bc259fbb97b9 | Codex

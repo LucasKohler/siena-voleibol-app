@@ -88,6 +88,24 @@ func listarTreinosDoAtleta(sessoes *autenticacao.Sessoes, servico *treinos.Servi
 	})
 }
 
+// respostaDeTreinoHTTP é o corpo de PUT /api/atleta/treinos/{id}/resposta: o
+// mesmo objeto da resposta no detalhe. O titular nunca vem do corpo.
+type respostaDeTreinoHTTP struct {
+	Estado     string `json:"estado"`
+	Revisao    *int   `json:"revisao"`
+	Motivo     string `json:"motivo,omitempty"`
+	Observacao string `json:"observacao,omitempty"`
+}
+
+func (p respostaDeTreinoHTTP) paraPedido() treinos.PedidoDeResposta {
+	return treinos.PedidoDeResposta{
+		Estado:     p.Estado,
+		Revisao:    p.Revisao,
+		Motivo:     p.Motivo,
+		Observacao: p.Observacao,
+	}
+}
+
 // consultarTreinoDoAtleta devolve a sessão, o prazo, a distribuição e os
 // confirmados, sempre recortados pela categoria da própria ficha.
 func consultarTreinoDoAtleta(sessoes *autenticacao.Sessoes, servico *treinos.Servico) http.Handler {
@@ -104,6 +122,32 @@ func consultarTreinoDoAtleta(sessoes *autenticacao.Sessoes, servico *treinos.Ser
 			return
 		}
 		escreverJSON(w, http.StatusOK, detalhe)
+	})
+}
+
+// responderTreino grava a resposta do titular com a revisão esperada. A rota
+// é uma mutação do atleta ativo: exige a origem do app, a categoria vigente da
+// ficha e o prazo aberto, conferidos novamente na transação do serviço.
+func responderTreino(sessoes *autenticacao.Sessoes, servico *treinos.Servico) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		usuarioID, versaoDaSessao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
+		if !autenticado {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+			return
+		}
+
+		pedido, ok := lerRespostaDeTreino(w, r)
+		if !ok {
+			return
+		}
+
+		resposta, err := servico.Responder(r.Context(), usuarioID, versaoDaSessao,
+			r.PathValue("id"), pedido.paraPedido())
+		if err != nil {
+			falhaDeTreino(w, err)
+			return
+		}
+		escreverJSON(w, http.StatusOK, resposta)
 	})
 }
 
@@ -220,6 +264,31 @@ func lerEscritaDeTreino(w http.ResponseWriter, r *http.Request) (escritaDeTreino
 	return pedido, true
 }
 
+// lerRespostaDeTreino decodifica o corpo fechado da resposta do atleta. A
+// revisão esperada é obrigatória, inclusive zero; ausente, null, campo fora do
+// contrato, corpo malformado, tipo errado ou excesso de tamanho respondem 400
+// antes de qualquer acesso ao banco.
+func lerRespostaDeTreino(w http.ResponseWriter, r *http.Request) (respostaDeTreinoHTTP, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	decodificador := json.NewDecoder(r.Body)
+	decodificador.DisallowUnknownFields()
+
+	var pedido respostaDeTreinoHTTP
+	if err := decodificador.Decode(&pedido); err != nil {
+		EscreverErro(w, http.StatusBadRequest, "invalid_request", "corpo inválido")
+		return respostaDeTreinoHTTP{}, false
+	}
+	if err := decodificador.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		EscreverErro(w, http.StatusBadRequest, "invalid_request", "corpo inválido")
+		return respostaDeTreinoHTTP{}, false
+	}
+	if pedido.Revisao == nil {
+		EscreverErro(w, http.StatusBadRequest, "invalid_request", "revisão obrigatória")
+		return respostaDeTreinoHTTP{}, false
+	}
+	return pedido, true
+}
+
 // escreverListaDeTreinos garante o envelope {treinos:[]} com lista não nula.
 func escreverListaDeTreinos(w http.ResponseWriter, status int, sessoes []treinos.Sessao) {
 	if sessoes == nil {
@@ -245,6 +314,8 @@ func falhaDeTreino(w http.ResponseWriter, err error) {
 		EscreverErro(w, http.StatusConflict, "conflict", "o treino foi alterado por outra operação")
 	case errors.Is(err, treinos.ErrConflitoIdempotencia):
 		EscreverErro(w, http.StatusConflict, "conflict", "chave de idempotência reutilizada com outro conteúdo")
+	case errors.Is(err, treinos.ErrPrazoEncerrado):
+		EscreverErro(w, http.StatusForbidden, "forbidden", "o prazo para responder a este treino encerrou")
 	case errors.Is(err, treinos.ErrFichaAusente):
 		EscreverErro(w, http.StatusInternalServerError, "internal", "ficha do atleta ausente")
 	default:

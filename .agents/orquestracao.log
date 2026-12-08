@@ -173,3 +173,5 @@
 2026-12-08 | 4.2 API e transporte Web Push | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 410 testes web) | DNS no dial, WNS e geração do destino corrigidos | 3 | ctx_dae6908b316a | Codex
 2026-12-08 | 4.4 opt-in push A06/A22 | rejeitada | falhou | TS2322, reconciliação após erro de leitura e retry de desativação | 1 | ctx_4694e1b66e1a | Codex
 2026-12-08 | 4.4 opt-in push A06/A22 | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | - | 2 | ctx_4426704a7283 | Codex
+2026-12-08 | 2.3 testes de resposta do atleta | aceita | ok (dois unitários e oito testes HTTP com PostgreSQL obrigatório, vermelho antes da implementação) | - | 1 | ctx_b8d851e69238 | Codex
+2026-12-08 | 2.4 gravação de presença e ausência | aceita | ok (scripts/validar.ps1, PostgreSQL obrigatório, 434 testes web) | - | 1 | ctx_03038c153ab3 | Codex

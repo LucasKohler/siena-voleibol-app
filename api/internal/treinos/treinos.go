@@ -40,6 +40,10 @@ var (
 	// ErrConflitoIdempotencia indica a mesma chave de criação reutilizada com
 	// conteúdo diferente.
 	ErrConflitoIdempotencia = errors.New("chave de idempotência com outro conteúdo")
+	// ErrPrazoEncerrado indica uma gravação de resposta depois de início − 3h,
+	// pelo relógio do servidor derivado depois do lock da sessão. O chamador
+	// responde 403.
+	ErrPrazoEncerrado = errors.New("prazo da resposta encerrado")
 )
 
 // Servico atende as rotas de treino sobre o pool da API.
@@ -275,55 +279,85 @@ func (s *Servico) numaVisaoLida(ctx context.Context, operacao func(leitorSQL) er
 }
 
 // categoriaDoAtleta resolve a categoria aprovada da ficha vinculada ao papel,
-// ao status e à versão de sessão confirmados na autorização.
+// ao status e à versão de sessão confirmados na autorização. As leituras não
+// travam as linhas; a escrita usa categoriaDoAtletaParaEscrita.
 func categoriaDoAtleta(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) (string, error) {
+	return categoriaDoAtletaComBloqueio(ctx, leitor, usuarioID, versaoDaSessao, false)
+}
+
+// categoriaDoAtletaParaEscrita compartilha a checagem da autorização com
+// FOR SHARE na conta e depois na ficha. As duas linhas ficam protegidas até o
+// commit, então papel, status, versão de sessão e categoria não mudam entre a
+// conferência e a gravação da resposta. A ordem users antes de
+// athlete_profiles é a mesma das decisões administrativas e evita deadlock.
+func categoriaDoAtletaParaEscrita(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) (string, error) {
+	return categoriaDoAtletaComBloqueio(ctx, leitor, usuarioID, versaoDaSessao, true)
+}
+
+// categoriaDoAtletaComBloqueio usa SQL estático nas duas variantes, como a
+// revalidação da caixa de notificações. O modo de lock só entra na transação
+// de gravação.
+func categoriaDoAtletaComBloqueio(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int, travar bool) (string, error) {
 	if strings.TrimSpace(usuarioID) == "" || versaoDaSessao <= 0 {
 		return "", ErrSessaoRevogada
 	}
 
-	var categoria string
-	err := leitor.QueryRow(ctx, `
-SELECT p.category_id
-FROM users u
-JOIN athlete_profiles p ON p.user_id = u.id
-WHERE u.id = $1::uuid
-  AND u.role = 'athlete'
-  AND u.status = 'active'
-  AND u.session_version = $2`, usuarioID, versaoDaSessao).Scan(&categoria)
-	if err == nil {
-		return categoria, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("consultar a categoria do atleta: %w", err)
-	}
-	return "", classificarContaDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
-}
+	const (
+		contaSemBloqueio = `
+SELECT role, status, session_version
+FROM users
+WHERE id = $1::uuid`
+		contaComBloqueio = `
+SELECT role, status, session_version
+FROM users
+WHERE id = $1::uuid
+FOR SHARE`
+		fichaSemBloqueio = `
+SELECT category_id
+FROM athlete_profiles
+WHERE user_id = $1::uuid`
+		fichaComBloqueio = `
+SELECT category_id
+FROM athlete_profiles
+WHERE user_id = $1::uuid
+FOR SHARE`
+	)
 
-// classificarContaDoAtleta relê a conta quando a ficha autorizada não foi
-// encontrada, distinguindo revogação, papel alterado e ficha realmente ausente.
-func classificarContaDoAtleta(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) error {
+	conta := contaSemBloqueio
+	ficha := fichaSemBloqueio
+	if travar {
+		conta = contaComBloqueio
+		ficha = fichaComBloqueio
+	}
+
 	var (
 		papel       string
 		status      string
 		versaoAtual int
 	)
-	err := leitor.QueryRow(ctx, `
-SELECT role, status, session_version
-FROM users
-WHERE id = $1::uuid`, usuarioID).Scan(&papel, &status, &versaoAtual)
+	err := leitor.QueryRow(ctx, conta, usuarioID).Scan(&papel, &status, &versaoAtual)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrSessaoRevogada
+		return "", ErrSessaoRevogada
 	}
 	if err != nil {
-		return fmt.Errorf("consultar a conta do atleta: %w", err)
+		return "", fmt.Errorf("consultar a conta do atleta: %w", err)
 	}
 	if versaoAtual != versaoDaSessao {
-		return ErrSessaoRevogada
+		return "", ErrSessaoRevogada
 	}
 	if papel != "athlete" || status != "active" {
-		return ErrPapelNaoAutorizado
+		return "", ErrPapelNaoAutorizado
 	}
-	return ErrFichaAusente
+
+	var categoria string
+	err = leitor.QueryRow(ctx, ficha, usuarioID).Scan(&categoria)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrFichaAusente
+	}
+	if err != nil {
+		return "", fmt.Errorf("consultar a categoria do atleta: %w", err)
+	}
+	return categoria, nil
 }
 
 // validarAdmin revalida dentro da transação a conta que o ExigirAdmin já

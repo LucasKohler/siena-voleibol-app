@@ -85,6 +85,7 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDoProximoTreino, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarProximoTreino(sessoes, servicoDeTreinos)))))
 	mux.Handle("GET "+caminhoDosTreinosDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarTreinosDoAtleta(sessoes, servicoDeTreinos)))))
 	mux.Handle("GET "+caminhoDosTreinosDoAtleta+"/{id}", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarTreinoDoAtleta(sessoes, servicoDeTreinos)))))
+	mux.Handle("PUT "+caminhoDosTreinosDoAtleta+"/{id}/resposta", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, responderTreino(sessoes, servicoDeTreinos))))))
 	// B03: a lista e o detalhe são privados e reservados ao admin ativo; a
 	// criação e a edição exigem a origem do app antes da sessão.
 	mux.Handle("GET "+caminhoDosTreinosDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarTreinosDoAdmin(sessoes, servicoDeTreinos)))))

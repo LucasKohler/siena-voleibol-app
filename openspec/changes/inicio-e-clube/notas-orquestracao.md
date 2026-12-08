@@ -2,18 +2,18 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 22 de 22 tarefas do plano original. A validação e as duas rodadas do Gemini foram concluídas. Os 12 achados iniciais foram corrigidos. Lucas autorizou corrigir os dois achados baixos da segunda rodada. A change permanece aberta.
+O OpenSpec registra 22 de 22 tarefas do plano original. A validação e as duas rodadas do Gemini foram concluídas. Os 12 achados iniciais e os dois achados baixos da segunda rodada foram corrigidos. A change permanece aberta.
 
 ## Correções autorizadas após a rodada 2
 
-- A21, `task_fc6f4edb5490` / `ctx_bd4e81644be5`. Corrigir uso de cursor antigo durante releitura da primeira página.
+- A21, `task_fc6f4edb5490` / `ctx_bd4e81644be5`, aceito em `8f70dd9`. Dois testes reproduziram a paginação antiga durante a releitura. Um terceiro cobre o retorno da paginação depois de uma falha. Com a correção, passaram os 43 testes focados de A21 e B02.
 - B02, `task_43613d466c75` / `ctx_3d557472eeb8`, aceito em `f5d042f`. Os dois novos testes reproduziram o erro antigo na base e passaram com a correção. As cinco checagens passaram com PostgreSQL obrigatório e 348 testes web. A worktree do worker foi removida após conferir os arquivos no commit.
-- Ambos os workers partiram de `a3b14dc`, com o `opencode.jsonc` de `30fdf11`. O container de teste foi republicado na porta `56706`, conforme `docker port siena-change3-pg`. Próximo passo: conferir o diff de A21 e suas regressões em Work3 antes de integrar.
+- Ambos os workers partiram de `a3b14dc`, com o `opencode.jsonc` de `30fdf11`. Work3 passou nas cinco checagens com PostgreSQL obrigatório e 351 testes web, no build do Next.js e na validação estrita do OpenSpec. As worktrees das duas correções foram removidas após conferir os arquivos nos commits. O gate da coordenação cobriu os dois achados autorizados após o encerramento da revisão cruzada.
 
 ## Decisões
 
 - Proposta aprovada em `b24b27b`, validada com `openspec validate inicio-e-clube --strict`. As 20 tarefas delegáveis estão cadastradas no Run. As tarefas 7.1 e 7.2 são verificações do orquestrador.
-- PostgreSQL 17 descartável em `siena-change3-pg`, publicado em `127.0.0.1:55625`. Nos testes que usam o banco, usar `SIENA_TEST_DATABASE_URL` com a porta publicada e `SIENA_EXIGIR_BANCO_TESTE=1`.
+- PostgreSQL 17 descartável em `siena-change3-pg`. Conferir a porta publicada com `docker port siena-change3-pg` a cada reativação. Nos testes que usam o banco, usar `SIENA_TEST_DATABASE_URL` com essa porta e `SIENA_EXIGIR_BANCO_TESTE=1`.
 - Validador da base `b24b27b` com PostgreSQL obrigatório passou nas cinco checagens, incluindo 167 testes web em 32 arquivos.
 - Para os pares sensíveis, verificar a falha esperada antes da implementação. A segunda sessão recebe os testes aceitos, preserva os arquivos de teste e precisa passar no validador. Só iniciar sucessores após conferir e integrar a base necessária, mesmo se o Run indicar a tarefa como pronta.
 - As tarefas 1.1 e 1.3 têm alvos separados e partiram de `b24b27b`. Manter o vermelho de cada par isolado até poder verificar a fase verde correspondente.

@@ -42,5 +42,5 @@ Cada execução de `VALIDADOR` usa `powershell -NoProfile -File scripts/validar.
 
 ## 7. Verificação integrada
 
-- [ ] 7.1 [codex] Conferir validador com os testes PostgreSQL ativos, build web e os percursos A02/A06 → A07/A08 → A18/A19/A21/A22 e B01 ↔ B02, com duas abas administrativas. Capturar evidências das sete telas em viewport móvel e confrontar com as referências e as adaptações da proposta. Conferir foco, impressão visual sem sobreposição, alvos de toque e movimento reduzido. Registrar a execução e as evidências para a revisão Gemini.
-- [ ] 7.2 [codex] Rodar `openspec validate inicio-e-clube --strict` e conferir o diff contra os cenários e contratos registrados. Verificar isolamento por papel e categoria, incompatibilidades de integração e a prontidão para revisão cruzada no fluxo do projeto.
+- [x] 7.1 [codex] Conferir validador com os testes PostgreSQL ativos, build web e os percursos A02/A06 → A07/A08 → A18/A19/A21/A22 e B01 ↔ B02, com duas abas administrativas. Capturar evidências das sete telas em viewport móvel e confrontar com as referências e as adaptações da proposta. Conferir foco, impressão visual sem sobreposição, alvos de toque e movimento reduzido. Registrar a execução e as evidências para a revisão Gemini.
+- [x] 7.2 [codex] Rodar `openspec validate inicio-e-clube --strict` e conferir o diff contra os cenários e contratos registrados. Verificar isolamento por papel e categoria, incompatibilidades de integração e a prontidão para revisão cruzada no fluxo do projeto.

@@ -149,3 +149,5 @@
 2026-12-08 | 6.3 painel B01 e categoria da fila B02 | assumida | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 293 testes web e duas abas Orca) | 3ª falha, correção no mock e fallback quando apenas a gravação é bloqueada | 3 | - | Codex
 2026-12-08 | 5.3 central A21 e sinos | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 310 testes web) | navegador reproduziu botão em lote ausente com aviso fora da página, diff aponta corrida de geração e normalização do destino | 1 | ctx_c6ce193c656d | Codex
 2026-12-08 | 5.3 central A21 e sinos | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 316 testes web e Orca nos dois papéis) | - | 2 | ctx_29ae70507c85 | Codex
+2026-12-08 | 7.1 verificação integrada | aceita | ok (validador com PostgreSQL obrigatório, build de produção e sete telas no Orca) | - | 1 | - | Codex
+2026-12-08 | 7.2 OpenSpec e contratos | aceita | ok (openspec validate inicio-e-clube --strict e git diff --check) | - | 1 | - | Codex

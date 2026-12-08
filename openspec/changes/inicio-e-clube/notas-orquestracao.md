@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 20 de 22 tarefas aceitas. A21 está integrada. Seguem 7.1 (verificação integrada), 7.2 (OpenSpec e inspeção do diff) e revisão cruzada.
+O OpenSpec registra 22 de 22 tarefas. Validação integrada concluída. A revisão cruzada da implementação está em andamento no Run. A change permanece aberta.
 
 ## Decisões
 
@@ -55,7 +55,7 @@ O OpenSpec registra 20 de 22 tarefas aceitas. A21 está integrada. Seguem 7.1 (v
 
 ## Pendências
 
-- Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
+- Revisão cruzada Gemini do diff integrado em andamento.
 - Para 7.1, o banco descartável `siena_c3_browser_6eb4dc5` no container `siena-change3-pg` já está migrado, com nove contas `qa.*@siena.invalid` (incluindo duas administrativas), sete fichas, duas pessoas de comissão e caixa inicialmente vazia. Use a porta `55625`. As contas são fixtures e o banco fica isolado do banco do validador.
 - As referências HTML de A02, A06, A07, A08, A18, A19, A21, A22, B01 e B02 foram capturadas no Orca em 390 × 844. Os PNGs estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/referencias`, para comparar com o app em 7.1. O servidor temporário das referências e a aba de captura foram encerrados.
 - Prévia de 7.1: build de produção com o painel passou em `7ba263f`. Para a rodada integrada, a pasta externa de evidências contém `navegacao-qa.ps1` (Orca, viewport, captura e login sintético) e `fixtures-a21.sql` (22 avisos do atleta para paginação e três de escopos diferentes). Rode as fixtures apenas no banco de navegação depois de conferir as caixas vazias. Para movimento reduzido, o Orca oferece `set media --reduced-motion reduce --page <id>`.
@@ -88,3 +88,14 @@ O OpenSpec registra 20 de 22 tarefas aceitas. A21 está integrada. Seguem 7.1 (v
 ## Gate web do Painel
 
 - 6.3: primeira entrega `ctx_091365b11972` rejeitada no lint e preservada em stash. O retorno `ctx_12aa8922634c` trouxe os mesmos hashes. `ctx_f9222d55eebd` removeu os efeitos síncronos, usou useSyncExternalStore e manteve a preferência em memória por conta. A coordenação corrigiu na terceira tentativa o mock que interceptava ambos os objetos Storage e tratou a falha apenas de gravação, com regressão. As cinco verificações passaram com PostgreSQL obrigatório e 293 testes web. No Orca a 390 × 844, duas abas sincronizaram o recorte, B01 abriu B02 filtrada, houve zero sem badge, logout invalidou o acesso e uma segunda conta manteve preferência independente. A resposta tardia foi exercitada no Vitest. Capturas e patch da coordenação em %LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/gate-6.3.
+
+## Verificação integrada
+
+- Em `ef3d044`, passaram cinco checagens do validador com PostgreSQL obrigatório, 316 testes web em 43 arquivos e `npm run build`. As capturas do app em 390 × 844 estão em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/integrado-7.1`. `comparacao-visual.png` reúne A07, A08, A18, A19, A21, A22 e B01 ao lado das referências. Também há A21 vazia, A21 admin, A22 preferências e B02. As sete telas ficaram sem rolagem horizontal. A captura adicional `A19-com-contato.png` confirma o botão de 52 px e o destino interno com o contato sintético, removido após a conferência.
+- A Home mostra os quatro estados vazios de D2. O Clube fixa a categoria e A19 usa ficha navegável com campos autorizados. A22 inclui os campos de D4 e salva dados e preferências de uma vez. B01 mostra atletas e pendências do catálogo. Os dados de presença, financeiro e agenda das referências dependem de changes posteriores. A21 foi verificada vazia e com fixtures nos dois papéis. Os 25 avisos remanescentes da fixture foram removidos e a caixa descartável voltou a zero.
+- A06 → B02 → A08, leitura e paginação de A21, foco e movimento reduzido, salvamento e recuperação de A22 e recorte B01 ↔ B02 foram exercitados no Orca. B01 e B02 foram confirmados em duas abas também após integrar A21. As requisições privadas de Início, Clube, Meu Perfil e Caixa responderam com `Cache-Control: no-store`. Uma sessão de atleta recebeu 403 na API do painel e 404 ao consultar membro fora da categoria.
+- Para 7.2, `openspec validate inicio-e-clube --strict` e `git diff origin/main...ef3d044 --check` passaram. O diff foi conferido contra as sete specs, as rotas dos dois papéis e a integração entre API e web. `opencode.jsonc` corresponde a `30fdf11` e a `origin/main`. O validador e as dependências mantiveram o conteúdo da base.
+
+## Revisão cruzada
+
+- Rodada 1, Gemini 4 Neon no Orca, esforço alto. Intervalo `b5a83fcdfc757852d17cb26e5c336920c01ef95f...ef3d04482c50e9ccd911535e2c310e37caa7224e`, base comum `c672844`. A revisão da API em `ctx_f52994a40823` e a da web em `ctx_a8e694170579` estão em andamento no Work3.

@@ -1,7 +1,7 @@
 # Notas de orquestração: treinos-e-presenca
-Sessão 1 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
+Sessão 2 | Codex | 2026-12-08 | Orca run_eedc9634783a | LucasKohler/Change-4
 Próxima tarefa: 5.1 testes da agenda de lembretes, disparo manual e fila persistida.
-Fechamento do lote 1: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d; o commit desta passagem contém só documentação e log. Base do diff 6475c67. Proposta aprovada em 3fdeaf2.
+Abertura do lote 2: 13/21 tarefas aceitas. HEAD de implementação e2e0e2d, checkpoint do lote 1 em 52fedea. Base do diff 6475c67. Proposta aprovada em 3fdeaf2. Run reassociado e caixa conferida sem mensagens. PostgreSQL 17 descartável ativo.
 
 ## Decisões (com o porquê)
 - Tasks.md registra o aceite por gate integrado, inclusive quando o Run já mostra testes ou entregas intermediárias como completed. Preserve os pares teste/implementação sensível em OpenCode separado, a versão congelada do patch e o Git local.

@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Em andamento: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas aceitas.
+Próximas tarefas: 4.3 (tela A22) e 5.1 (testes da caixa de notificações). O OpenSpec registra 12 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -37,21 +37,25 @@ Em andamento: 4.2, API de Meu Perfil. O OpenSpec registra 10 de 22 tarefas aceit
 
 - Lucas pediu em 2026-12-08 seguir a versão vigente das skills em ~/eng-home. O lote fecha em cinco aceites ou oito resultados tratados, incluindo perguntas. Aguardar os dois workers já em andamento antes de abrir a próxima sessão Codex com orca agent launch. O lote 2 fechou com cinco aceites (2.1, 2.2, 3.1, 3.2 e 3.3), após tratar as entregas dos dois workers.
 - A coordenação traz o diff para Work3 antes de rodar o validador, usa o modelo definido pelo opencode.jsonc do projeto, remove a worktree do worker após integrar o trabalho e limita o briefing da revisão a três riscos. Comando longo roda uma vez até o fim.
+- Lucas pediu seguir todas as tarefas na mesma sessão, sem pausas entre lotes. A change fica aberta, como solicitado no início.
 
 ## Entregas no fechamento do lote 2
 
 - 3.3 integrada em 311103c. O validador rodou em Work3 com PostgreSQL obrigatório e passou nas cinco checagens, com 242 testes em 36 arquivos web. A inspeção da implementação usou as referências A18/A19. Capturas no navegador ficam em 7.1.
-- 4.1 entregue com testes de titularidade, origem, dados e integridade. Go vet passou em Work3 com PostgreSQL obrigatório e os 12 testes novos falharam por HTTP 404 da rota ausente. As demais suítes Go passaram e o validador encerrou antes do web. Os testes foram preservados no commit d82b702, na branch LucasKohler/siena-c3-perfil-base. 4.1 segue sem checkbox até o par verde.
+- 4.1 entregue com testes de titularidade, origem, dados e integridade. Go vet passou em Work3 com PostgreSQL obrigatório e os 12 testes novos falharam por HTTP 404 da rota ausente. As demais suítes Go passaram e o validador encerrou antes do web. Os testes foram preservados no commit d82b702, na branch LucasKohler/siena-c3-perfil-base.
 - 4.2 foi despachada com base auxiliar `dedba9d`, que preserva `d82b702` e contém o `opencode.jsonc` de `30fdf11`. Novos workers devem usar uma base com essa configuração. Se um comando esbarrar nas permissões, a coordenação o executa sem modificar a configuração.
 - As worktrees de 3.3 e 4.1 foram removidas após conferir que cada arquivo entregue estava preservado em 311103c ou d82b702. As worktrees já integradas de 3.1 e 3.2 pertencem ao fluxo anterior e podem ser conferidas no fechamento da change.
 
-## Pendências
+## Gate de Meu Perfil
 
 - 4.2, primeira tentativa `ctx_e2940dcacdde` em `87cf7f3`: testes de 4.1 intactos e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. Gate de diff rejeitou o 422 genérico porque D4 requer identificar o campo inválido. Alterações preservadas na stash `rejeitada 4.2: validação não identifica o campo`. O worker relatou alteração temporária das permissões do OpenCode e as reverteu. O arquivo final está idêntico a `30fdf11`.
+- 4.2, correção `ctx_242d209c6c73`: `error.field` com o nome JSON estável nos 422 de Meu Perfil, preservando o status e `error.code`. Os testes de `d82b702` e a configuração de `30fdf11` ficaram intactos. A coordenação integrou as entregas, confirmou 12 testes Go focados sem skips e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. O aceite de 4.1 substitui a pendência registrada no gate vermelho.
+
+## Pendências
+
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
 - Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
 
 ## Workers em andamento
 
-- 4.2, correção `ctx_242d209c6c73` na worktree `c3-api-meu-perfil`. A entrega deve acrescentar `error.field` ao 422 de Meu Perfil nos casos de validação, preservar os testes de 4.1 e deixar a configuração de permissões intacta.
-- Próximo gate: conferir escopo e diff, trazer o par a Work3 e validar com PostgreSQL obrigatório antes de aceitar 4.1 e 4.2.
+Próximo despacho: 4.3 e 5.1 em worktrees independentes, com a ponta integrada de `LucasKohler/Change-3`.

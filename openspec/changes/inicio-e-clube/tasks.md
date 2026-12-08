@@ -24,8 +24,8 @@ Cada execução de `VALIDADOR` usa `powershell -NoProfile -File scripts/validar.
 
 ## 4. Meu Perfil e preferências
 
-- [ ] 4.1 [opencode] Escrever testes da API de leitura e edição do próprio perfil. ALVOS — testes de `api/internal/httpapi/` e da persistência de perfil. TESTES — spec `perfil-atleta` e D4, titularidade, origem, campos protegidos, dados inválidos, conflito concorrente, remoção de contato, login preservado e preferências persistidas. VALIDADOR — demonstrar falha nos cenários novos.
-- [ ] 4.2 [opencode] Implementar leitura e edição atômica com precondições da sessão e revisão. ALVOS — `api/internal/httpapi/` e persistência/validação de perfil. REF — D4. TESTES — 4.1. VALIDADOR — cenários de sucesso, validação e concorrência verdes com PostgreSQL.
+- [x] 4.1 [opencode] Escrever testes da API de leitura e edição do próprio perfil. ALVOS — testes de `api/internal/httpapi/` e da persistência de perfil. TESTES — spec `perfil-atleta` e D4, titularidade, origem, campos protegidos, dados inválidos, conflito concorrente, remoção de contato, login preservado e preferências persistidas. VALIDADOR — demonstrar falha nos cenários novos.
+- [x] 4.2 [opencode] Implementar leitura e edição atômica com precondições da sessão e revisão. ALVOS — `api/internal/httpapi/` e persistência/validação de perfil. REF — D4. TESTES — 4.1. VALIDADOR — cenários de sucesso, validação e concorrência verdes com PostgreSQL.
 - [ ] 4.3 [opencode] Entregar A22 com formulário, feedback, controles de preferências e `BotaoSair`. ALVOS — rota `/meu-perfil`, componentes e testes de perfil. REF — [A22](../../../screens/a22-meu-perfil/MeuPerfil.html) e D4. VALIDADOR — verificar persistência após recarregar, conflito com opção de recuperar, logout em A01 e ausência de prompt de push.
 
 ## 5. Central de notificações

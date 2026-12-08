@@ -67,6 +67,12 @@ func NovoRoteadorComSessao(
 	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())
 	mux.Handle("GET "+caminhoDoInicio, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarInicio(sessoes, consultaDePerfil)))))
 
+	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
+	// mutação e exige a origem do app antes da sessão. As duas revalidam a
+	// conta e a versão da sessão na consulta ou na transação de gravação.
+	mux.Handle("GET "+caminhoDoMeuPerfil, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarMeuPerfil(sessoes, consultaDePerfil)))))
+	mux.Handle("PATCH "+caminhoDoMeuPerfil, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, editarMeuPerfil(sessoes, consultaDePerfil))))))
+
 	// A18/A19: o diretório do Clube e o destino de WhatsApp da ficha. As três
 	// leituras são privadas, reservadas ao atleta ativo e recortadas pela
 	// categoria da ficha da sessão; o contato só é resolvido no destino

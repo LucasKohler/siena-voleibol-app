@@ -121,26 +121,42 @@ WHERE u.id = $1::uuid
 	// alterado da falha de persistência (ficha ausente). A versão vem antes do
 	// papel, como na autorização: uma sessão revogada responde 401 mesmo que o
 	// papel também tenha mudado.
+	if err := classificarFichaAusente(ctx, c.pool, usuarioID, versaoDaSessao); err != nil {
+		return ResumoDaHome{}, err
+	}
+	return ResumoDaHome{}, ErrFichaAusente
+}
+
+// consultadorDeConta é satisfeito pelo pool e pela transação da edição.
+type consultadorDeConta interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// classificarFichaAusente relê a conta quando a consulta da ficha não achou
+// linha. Devolve ErrSessaoRevogada para conta removida ou versão antiga,
+// ErrPapelNaoAutorizado para conta que deixou de ser atleta ativa e nil quando
+// a conta continua autorizada, mas a ficha realmente não existe.
+func classificarFichaAusente(ctx context.Context, consulta consultadorDeConta, usuarioID string, versaoDaSessao int) error {
 	var (
 		papel       string
 		status      string
 		versaoAtual int
 	)
-	err = c.pool.QueryRow(ctx, `
+	err := consulta.QueryRow(ctx, `
 SELECT role, status, session_version
 FROM users
 WHERE id = $1::uuid`, usuarioID).Scan(&papel, &status, &versaoAtual)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ResumoDaHome{}, ErrSessaoRevogada
+		return ErrSessaoRevogada
 	}
 	if err != nil {
-		return ResumoDaHome{}, fmt.Errorf("consultar a conta do resumo da Home: %w", err)
+		return fmt.Errorf("consultar a conta do perfil: %w", err)
 	}
 	if versaoAtual != versaoDaSessao {
-		return ResumoDaHome{}, ErrSessaoRevogada
+		return ErrSessaoRevogada
 	}
 	if papel != "athlete" || status != "active" {
-		return ResumoDaHome{}, ErrPapelNaoAutorizado
+		return ErrPapelNaoAutorizado
 	}
-	return ResumoDaHome{}, ErrFichaAusente
+	return nil
 }

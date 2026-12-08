@@ -63,6 +63,11 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDaRecusaDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarCadastro(servicoDeCadastro))))))
 	mux.Handle("POST "+caminhoDaLiberacaoDoCadastro, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, liberarCadastro(servicoDeCadastro))))))
 
+	// B01: a visão agregada do painel. É uma leitura privada, reservada ao
+	// admin ativo e montada sobre o mesmo catálogo e as mesmas fichas de B02,
+	// para o badge e o atalho da fila concordarem com as decisões.
+	mux.Handle("GET "+caminhoDoPainelB01, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarPainelB01(servicoDeCadastro)))))
+
 	// A07/A08: a Home da categoria aprovada. A leitura é privada e reservada
 	// ao atleta ativo; o recorte sai da ficha da sessão, nunca do pedido.
 	consultaDePerfil := perfil.NovaConsulta(sessoes.Pool())

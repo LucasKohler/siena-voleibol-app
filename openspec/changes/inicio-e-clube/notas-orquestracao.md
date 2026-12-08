@@ -2,7 +2,7 @@
 
 Lote 2 (retomada) | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: conferir a entrega do novo worker e verificar a falha esperada nos testes do diretório e do contato do Clube (3.1). O OpenSpec registra 7 de 22 tarefas aceitas.
+Próxima tarefa: implementar as consultas e rotas do Clube (3.2) sobre os testes isolados de 3.1. Integrar o par após o gate verde. O OpenSpec registra 7 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -27,6 +27,8 @@ Próxima tarefa: conferir a entrega do novo worker e verificar a falha esperada 
 - A coordenação rodou scripts/validar.ps1 em Work3 com PostgreSQL obrigatório. Go vet, testes Go, lint, tipos e 229 testes web passaram. A validação estrita OpenSpec passou e confirmou a estrutura da change. O progresso verificado permanece em 7 de 22 tarefas.
 - A primeira tentativa de 3.1, ctx_fe47c675f1cb, encerrou antes de worker_done. A worktree anterior não estava registrada no Git nem presente no disco. O Run foi reaproveitado com nova tentativa para a mesma tarefa. A coordenação executa os comandos de validação e integração que o worker não puder executar pelas permissões do projeto.
 
+- A coordenação confirmou o gate vermelho de 3.1 com PostgreSQL obrigatório. Go vet passou e nove testes novos falharam pelo HTTP 404 das rotas ausentes. O validador encerrou em Go antes de lint, tipos e testes web. O commit isolado db2cec7 contém só api/internal/httpapi/clube_test.go e é a base de 3.2. A branch de integração fica verde até o aceite do par.
+
 ## Pendências
 
 - Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
@@ -34,4 +36,4 @@ Próxima tarefa: conferir a entrega do novo worker e verificar a falha esperada 
 
 ## Workers em andamento
 
-- `ctx_fc0a4727dd1c` — 3.1, testes do diretório, fichas e revalidação de contato.
+- 3.1 entregue pelo dispatch `ctx_fc0a4727dd1c`.

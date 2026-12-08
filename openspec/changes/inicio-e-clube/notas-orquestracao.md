@@ -1,8 +1,8 @@
 # Notas de orquestração de inicio-e-clube
 
-Lote 1 encerrado | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
+Lote 2 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-Próxima tarefa: verificar o gate vermelho da API de Início (2.1), em andamento. O OpenSpec registra 5 de 22 tarefas aceitas.
+Próxima tarefa: verificar o gate vermelho do diretório e do contato do Clube (3.1). O OpenSpec registra 7 de 22 tarefas aceitas.
 
 ## Decisões
 
@@ -18,6 +18,8 @@ Próxima tarefa: verificar o gate vermelho da API de Início (2.1), em andamento
 - Par 1.3/1.4 integrado em `033a0d7` e `7b18107`. O validador independente passou com PostgreSQL obrigatório e 222 testes web. O worker relatou ampliação temporária das regras OpenCode para commitar e reversão posterior. A árvore filha ficou limpa e o diff de `opencode.jsonc` está vazio. Para os próximos workers, a coordenação assume os comandos indisponíveis sem mudar permissões.
 - O destino administrativo agora aponta a `/admin`. A página B01 será entregue por 6.3, antes da verificação integrada.
 - Barra inferior (2.3) integrada em `ad04d37`, com PostgreSQL obrigatório e 229 testes web verdes na worktree filha e na branch integrada. Os testes cobrem links e itens indisponíveis, contexto ativo e classes da barra aderente e da área segura. A rolagem em tela real será verificada em 7.1. As próximas páginas do atleta ficam no grupo `web/app/(atleta)/` para herdar a barra.
+- Gate vermelho de 2.1 confirmado em PostgreSQL obrigatório. `go vet` passou e os nove testes de Início falharam pela rota ausente. Os demais pacotes Go passaram. Testes isolados em `44fd06b`, base de 2.2. A projeção expõe o identificador `category_id` de D2 como `category.id`, junto de nome, naipe e nível.
+- Par 2.1/2.2 integrado em `a814528` e `d4e4164`. A coordenação conferiu que os testes ficaram intactos e executou nove testes focados com PostgreSQL e sem skips. O validador da branch integrada passou nas cinco checagens, incluindo 229 testes web.
 
 ## Pendências
 
@@ -26,4 +28,4 @@ Próxima tarefa: verificar o gate vermelho da API de Início (2.1), em andamento
 
 ## Workers em andamento
 
-- `ctx_31f68b643277` — 2.1, testes da API de Início e recorte da categoria da sessão.
+- `ctx_fe47c675f1cb` — 3.1, testes do diretório, fichas e revalidação de contato.

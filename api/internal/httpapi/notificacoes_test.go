@@ -970,3 +970,294 @@ WHERE id = $1::uuid`, revogado.ID); err != nil {
 		})
 	}
 }
+
+// exigirCookieEncerrado confere que o SCS mandou o navegador apagar o cookie da
+// sessão revogada, como no encerramento do fluxo existente.
+func exigirCookieEncerrado(t *testing.T, resp *http.Response) {
+	t.Helper()
+
+	cookie := cookieDaResposta(t, resp, nomeDoCookie)
+	if cookie == nil {
+		t.Fatalf("resposta sem Set-Cookie %q para encerrar a sessão revogada", nomeDoCookie)
+	}
+	if cookie.Value != "" || cookie.MaxAge >= 0 {
+		t.Errorf("cookie %q = %q (Max-Age %d); quer valor vazio e expiração",
+			cookie.Name, cookie.Value, cookie.MaxAge)
+	}
+	if cookie.Expires.IsZero() || !cookie.Expires.Before(time.Now()) {
+		t.Errorf("Expires do cookie encerrado = %v; quer um instante no passado", cookie.Expires)
+	}
+}
+
+// TestCaixaEntradaInvalidaNaoVenceAutorizacao cobre a ordem das três rotas da
+// caixa: papel, status e versão são decididos antes de limit, cursor, corpo ou
+// identificador. Uma sessão sem acesso recebe o mesmo 401/403 com entrada
+// inválida; atleta e admin ativos mantêm os códigos existentes (400/404).
+func TestCaixaEntradaInvalidaNaoVenceAutorizacao(t *testing.T) {
+	a := novoAmbienteDaCaixa(t)
+
+	pendente := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		Email: "caixa.invalida.pendente@siena.invalid", Nome: "Atleta Pendente da Entrada",
+		Categoria: "masc_comp", Status: "pending_approval",
+	})
+	recusado := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		Email: "caixa.invalida.recusado@siena.invalid", Nome: "Atleta Recusado da Entrada",
+		Categoria: "fem_base", Status: "rejected",
+	})
+	hash := hashDeSenhaDaCaixa(t)
+	coach := criarContaDeLogin(t, a.pool, "caixa.invalida.coach@siena.invalid", "", "coach", "active", hash)
+	adminInativo := criarContaDeLogin(t, a.pool, "caixa.invalida.admin.inativo@siena.invalid", "", "admin", "pending_approval", hash)
+	revogado := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		Email: "caixa.invalida.revogado@siena.invalid", Nome: "Atleta Revogado da Entrada",
+		Categoria: "masc_base",
+	})
+	ativo := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		Email: "caixa.invalida.ativo@siena.invalid", Nome: "Atleta Ativo da Entrada",
+		Categoria: "masc_comp",
+	})
+	adminAtivo := criarContaDeLogin(t, a.pool, "caixa.invalida.admin@siena.invalid", "", "admin", "active", hash)
+
+	cookieRevogado := a.abrirSessao(t, revogado)
+	if _, err := a.pool.Exec(t.Context(), `
+UPDATE users
+SET session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, revogado.ID); err != nil {
+		t.Fatalf("revogar a sessão sintética: %v", err)
+	}
+	cookieCoach := a.abrirSessao(t, coach)
+
+	idInexistente := "00000000-0000-0000-0000-000000000001"
+	entradas := []struct {
+		nome        string
+		statusAtivo int
+		codigoAtivo string
+		enviar      func(*http.Cookie) *http.Response
+	}{
+		{
+			nome: "limit zero", statusAtivo: http.StatusBadRequest, codigoAtivo: "invalid_request",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return buscar(t, a.servidor, caminhoDaCaixa+"?limit=0", cookie)
+			},
+		},
+		{
+			nome: "limit acima do máximo", statusAtivo: http.StatusBadRequest, codigoAtivo: "invalid_request",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return buscar(t, a.servidor, caminhoDaCaixa+"?limit=51", cookie)
+			},
+		},
+		{
+			nome: "cursor malformado", statusAtivo: http.StatusBadRequest, codigoAtivo: "invalid_request",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return buscar(t, a.servidor, caminhoDaCaixa+"?cursor=nao-e-cursor", cookie)
+			},
+		},
+		{
+			nome: "identificador do aviso malformado", statusAtivo: http.StatusNotFound, codigoAtivo: "not_found",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return patchJSONComSessao(t, a.servidor, caminhoDaCaixa+"/nao-e-uuid/ler", nil, origemDaWeb, cookie)
+			},
+		},
+		{
+			nome: "aviso inexistente", statusAtivo: http.StatusNotFound, codigoAtivo: "not_found",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return patchJSONComSessao(t, a.servidor, caminhoDoAvisoLido(idInexistente), nil, origemDaWeb, cookie)
+			},
+		},
+		{
+			nome: "lote sem identificador", statusAtivo: http.StatusBadRequest, codigoAtivo: "invalid_request",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return patchJSONComSessao(t, a.servidor, caminhoDaLerAte, map[string]string{"id": ""}, origemDaWeb, cookie)
+			},
+		},
+		{
+			nome: "lote com corpo malformado", statusAtivo: http.StatusBadRequest, codigoAtivo: "invalid_request",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return patchearCru(t, a.servidor, caminhoDaLerAte, []byte("{"), origemDaWeb, cookie)
+			},
+		},
+	}
+
+	acessos := []struct {
+		nome   string
+		cookie *http.Cookie
+		status int
+		codigo string
+	}{
+		{"sem sessão", nil, http.StatusUnauthorized, "unauthorized"},
+		{"cookie forjado", &http.Cookie{Name: nomeDoCookie, Value: "token-forjado"}, http.StatusUnauthorized, "unauthorized"},
+		{"atleta pendente", a.abrirSessao(t, pendente), http.StatusForbidden, "forbidden"},
+		{"atleta recusado", a.abrirSessao(t, recusado), http.StatusForbidden, "forbidden"},
+		{"coach ativo", cookieCoach, http.StatusForbidden, "forbidden"},
+		{"admin inativo", a.abrirSessao(t, adminInativo), http.StatusForbidden, "forbidden"},
+		{"sessão revogada", cookieRevogado, http.StatusUnauthorized, "unauthorized"},
+	}
+	for _, entrada := range entradas {
+		t.Run(entrada.nome+" sem acesso", func(t *testing.T) {
+			for _, acesso := range acessos {
+				t.Run(acesso.nome, func(t *testing.T) {
+					exigirErroDoCadastro(t, entrada.enviar(acesso.cookie), acesso.status, acesso.codigo)
+				})
+			}
+		})
+	}
+
+	for nome, conta := range map[string]contaSintetica{"atleta ativo": ativo, "admin ativo": adminAtivo} {
+		conta := conta
+		t.Run(nome+" mantém os códigos da entrada inválida", func(t *testing.T) {
+			cookie := a.abrirSessao(t, conta)
+			for _, entrada := range entradas {
+				t.Run(entrada.nome, func(t *testing.T) {
+					exigirErroDoCadastro(t, entrada.enviar(cookie), entrada.statusAtivo, entrada.codigoAtivo)
+				})
+			}
+		})
+	}
+}
+
+// TestCaixaSessaoRevogadaEncerraCookie cobre o encerramento da sessão atual nas
+// três rotas: a versão avançada depois da promoção responde 401 e o SCS expira
+// o cookie, como no logout. A negativa de papel (403) preserva a sessão.
+func TestCaixaSessaoRevogadaEncerraCookie(t *testing.T) {
+	a := novoAmbienteDaCaixa(t)
+	idInexistente := "00000000-0000-0000-0000-000000000002"
+
+	rotas := []struct {
+		nome   string
+		enviar func(*http.Cookie) *http.Response
+	}{
+		{
+			nome: "leitura",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return buscar(t, a.servidor, caminhoDaCaixa, cookie)
+			},
+		},
+		{
+			nome: "marcar aviso",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return patchJSONComSessao(t, a.servidor, caminhoDoAvisoLido(idInexistente), nil, origemDaWeb, cookie)
+			},
+		},
+		{
+			nome: "marcar em lote",
+			enviar: func(cookie *http.Cookie) *http.Response {
+				return patchJSONComSessao(t, a.servidor, caminhoDaLerAte, map[string]string{"id": idInexistente}, origemDaWeb, cookie)
+			},
+		},
+	}
+	for indice, rota := range rotas {
+		t.Run(rota.nome, func(t *testing.T) {
+			conta := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+				Email:     "caixa.cookie.revogado." + strconv.Itoa(indice) + "@siena.invalid",
+				Nome:      "Atleta do Cookie Revogado",
+				Categoria: "masc_base",
+			})
+			cookie := a.abrirSessao(t, conta)
+			if _, err := a.pool.Exec(t.Context(), `
+UPDATE users
+SET session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, conta.ID); err != nil {
+				t.Fatalf("revogar a sessão sintética: %v", err)
+			}
+
+			resp := rota.enviar(cookie)
+			exigirErroDoCadastro(t, resp, http.StatusUnauthorized, "unauthorized")
+			exigirCookieEncerrado(t, resp)
+		})
+	}
+
+	t.Run("papel sem acesso mantém a sessão", func(t *testing.T) {
+		pendente := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+			Email: "caixa.cookie.pendente@siena.invalid", Nome: "Atleta Pendente do Cookie",
+			Categoria: "fem_base", Status: "pending_approval",
+		})
+		cookie := a.abrirSessao(t, pendente)
+
+		resp := buscar(t, a.servidor, caminhoDaCaixa, cookie)
+		exigirErroDoCadastro(t, resp, http.StatusForbidden, "forbidden")
+		if encerrado := cookieDaResposta(t, resp, nomeDoCookie); encerrado != nil && encerrado.MaxAge < 0 {
+			t.Errorf("403 de papel encerrou o cookie %q; só a revogação encerra a sessão atual", nomeDoCookie)
+		}
+	})
+}
+
+// esperarRevalidacaoBloqueada espera a revalidação transacional da mutação
+// ficar presa no lock da conta que o teste segura. Assim a revogação acontece
+// depois do primeiro gate e antes da leitura protegida do serviço. A transação
+// do teste fica ociosa com o lock e a única espera possível no banco do cenário
+// é o FOR SHARE da mutação.
+func esperarRevalidacaoBloqueada(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+
+	prazo := time.Now().Add(10 * time.Second)
+	for time.Now().Before(prazo) {
+		var bloqueadas int
+		err := pool.QueryRow(t.Context(), `
+SELECT count(*)
+FROM pg_stat_activity
+WHERE datname = current_database()
+  AND pid <> pg_backend_pid()
+  AND wait_event_type = 'Lock'`).Scan(&bloqueadas)
+		if err != nil {
+			t.Fatalf("consultar a espera pelo lock da conta: %v", err)
+		}
+		if bloqueadas > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("a revalidação transacional da caixa não chegou a esperar o lock da conta")
+}
+
+// TestCaixaRevogacaoNaRevalidacaoConcorrente cobre a revogação que acontece
+// depois da autorização do handler e antes do FOR SHARE do serviço: a mutação
+// responde 401 e encerra a sessão atual, expirando o cookie.
+func TestCaixaRevogacaoNaRevalidacaoConcorrente(t *testing.T) {
+	a := novoAmbienteDaCaixa(t)
+
+	atleta := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		Email: "caixa.cookie.concorrente@siena.invalid", Nome: "Atleta da Revalidação",
+		Categoria: "masc_base",
+	})
+	cookie := a.abrirSessao(t, atleta)
+
+	conexao, err := a.pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatalf("adquirir a conexão que segura a conta: %v", err)
+	}
+	defer conexao.Release()
+
+	transacao, err := conexao.Begin(t.Context())
+	if err != nil {
+		t.Fatalf("abrir a transação que segura a conta: %v", err)
+	}
+	defer func() { _ = transacao.Rollback(t.Context()) }()
+
+	var segurada int
+	if err := transacao.QueryRow(t.Context(), `
+SELECT 1 FROM users WHERE id = $1::uuid FOR UPDATE`, atleta.ID).Scan(&segurada); err != nil {
+		t.Fatalf("segurar a conta para a revogação concorrente: %v", err)
+	}
+
+	respostas := make(chan *http.Response, 1)
+	go func() {
+		respostas <- patchJSONComSessao(t, a.servidor, caminhoDaLerAte,
+			map[string]string{"id": "00000000-0000-0000-0000-000000000003"}, origemDaWeb, cookie)
+	}()
+
+	// O primeiro gate lê a versão antiga sem bloquear; a mutação para no FOR
+	// SHARE da revalidação. A versão avança e é confirmada sob o mesmo lock.
+	esperarRevalidacaoBloqueada(t, a.pool)
+	if _, err := transacao.Exec(t.Context(), `
+UPDATE users
+SET session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, atleta.ID); err != nil {
+		t.Fatalf("revogar a sessão sob o lock: %v", err)
+	}
+	if err := transacao.Commit(t.Context()); err != nil {
+		t.Fatalf("confirmar a revogação concorrente: %v", err)
+	}
+
+	resp := <-respostas
+	exigirErroDoCadastro(t, resp, http.StatusUnauthorized, "unauthorized")
+	exigirCookieEncerrado(t, resp)
+}

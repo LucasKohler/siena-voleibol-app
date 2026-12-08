@@ -8,6 +8,7 @@ package notificacoes
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -38,7 +39,14 @@ type NovoAviso struct {
 // tipo já foi publicado para o mesmo destinatário. A chave estável é a do
 // evento de negócio: repetir a publicação preserva a linha, o conteúdo e o
 // read_at originais, sem devolver erro ao produtor.
+//
+// Tipo, chave do evento, título e corpo são obrigatórios: um valor vazio ou só
+// com espaços falha antes de qualquer escrita, sem chegar à restrição única.
 func Publicar(ctx context.Context, banco ExecutorDePublicacao, aviso NovoAviso) error {
+	if err := exigirConteudoDoAviso(aviso); err != nil {
+		return err
+	}
+
 	criadoEm := aviso.CriadoEm
 	if criadoEm.IsZero() {
 		criadoEm = time.Now().UTC()
@@ -71,6 +79,27 @@ ON CONFLICT (recipient_user_id, type, source_event_key) DO NOTHING`,
 	)
 	if err != nil {
 		return fmt.Errorf("publicar o aviso %q: %w", aviso.Tipo, err)
+	}
+	return nil
+}
+
+// exigirConteudoDoAviso recusa o aviso que não tem tipo, chave do evento,
+// título ou corpo legíveis. A checagem apara só para decidir a ausência: o
+// conteúdo gravado é exatamente o recebido do produtor.
+func exigirConteudoDoAviso(aviso NovoAviso) error {
+	campos := []struct {
+		nome  string
+		valor string
+	}{
+		{"tipo", aviso.Tipo},
+		{"chave do evento", aviso.ChaveEvento},
+		{"título", aviso.Titulo},
+		{"corpo", aviso.Corpo},
+	}
+	for _, campo := range campos {
+		if strings.TrimSpace(campo.valor) == "" {
+			return fmt.Errorf("publicar o aviso: %s obrigatório vazio", campo.nome)
+		}
 	}
 	return nil
 }

@@ -265,3 +265,57 @@ func TestPublicarDeduplicaPelaChaveDoEvento(t *testing.T) {
 		}
 	}
 }
+
+// TestPublicarRejeitaCamposObrigatoriosVazios cobre a validação do contrato
+// interno: tipo, chave do evento, título e corpo vazios, inclusive só com
+// espaços, falham antes de qualquer escrita. A repetição de um evento válido
+// continua idempotente e sem erro.
+func TestPublicarRejeitaCamposObrigatoriosVazios(t *testing.T) {
+	pool := bancoDaPublicacao(t)
+	atleta := criarContaDaPublicacao(t, pool, "publicacao.vazios@siena.invalid")
+	base := notificacoes.NovoAviso{
+		DestinatarioID: atleta,
+		Tipo:           "training_reminder_24h",
+		ChaveEvento:    "evento-de-campos-vazios",
+		Titulo:         "Título do evento",
+		Corpo:          "Corpo do evento",
+		CriadoEm:       time.Date(2026, 12, 8, 17, 0, 0, 0, time.UTC),
+	}
+
+	casos := []struct {
+		nome    string
+		ajustar func(*notificacoes.NovoAviso)
+	}{
+		{"tipo vazio", func(aviso *notificacoes.NovoAviso) { aviso.Tipo = "" }},
+		{"tipo só com espaços", func(aviso *notificacoes.NovoAviso) { aviso.Tipo = " \t " }},
+		{"chave do evento vazia", func(aviso *notificacoes.NovoAviso) { aviso.ChaveEvento = "" }},
+		{"chave do evento só com espaços", func(aviso *notificacoes.NovoAviso) { aviso.ChaveEvento = "   " }},
+		{"título vazio", func(aviso *notificacoes.NovoAviso) { aviso.Titulo = "" }},
+		{"título só com espaços", func(aviso *notificacoes.NovoAviso) { aviso.Titulo = " \n " }},
+		{"corpo vazio", func(aviso *notificacoes.NovoAviso) { aviso.Corpo = "" }},
+		{"corpo só com espaços", func(aviso *notificacoes.NovoAviso) { aviso.Corpo = "\t  " }},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nome, func(t *testing.T) {
+			aviso := base
+			caso.ajustar(&aviso)
+
+			if err := notificacoes.Publicar(t.Context(), pool, aviso); err == nil {
+				t.Fatalf("Publicar aceitou %s", caso.nome)
+			}
+			if total := contarAvisosDaPublicacao(t, pool); total != 0 {
+				t.Fatalf("total de avisos depois de %s = %d, quer 0", caso.nome, total)
+			}
+		})
+	}
+
+	// O evento válido continua publicável e a repetição preserva a linha.
+	for tentativa := 1; tentativa <= 2; tentativa++ {
+		if err := notificacoes.Publicar(t.Context(), pool, base); err != nil {
+			t.Fatalf("publicar o evento válido (tentativa %d): %v", tentativa, err)
+		}
+	}
+	if total := contarAvisosDaPublicacao(t, pool); total != 1 {
+		t.Errorf("total de avisos depois da repetição válida = %d, quer 1", total)
+	}
+}

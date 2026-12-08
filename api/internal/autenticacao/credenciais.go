@@ -30,9 +30,10 @@ func NormalizarIdentificador(valor string) string {
 // NormalizarTelefone valida um telefone de contato e devolve a forma E.164
 // usada em athlete_profiles.contact_phone. É a mesma regra do identificador de
 // login: aceita a formatação brasileira usual, exige um número com 8 a 15
-// dígitos e devolve vazio quando a entrada não é um telefone válido.
+// dígitos e devolve vazio quando a entrada não é um telefone válido. Os espaços
+// externos são aparados antes da normalização, sem mudar as regras do login.
 func NormalizarTelefone(valor string) string {
-	return normalizarTelefone(valor)
+	return normalizarTelefone(strings.TrimSpace(valor))
 }
 
 // normalizarEmail valida a sintaxe básica com net/mail e só aceita o endereço

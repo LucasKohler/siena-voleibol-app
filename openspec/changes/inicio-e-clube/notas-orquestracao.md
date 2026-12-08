@@ -2,7 +2,7 @@
 
 Sessão 3 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
 
-O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6.1 (testes de painel e fila).
+O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6.2 (API do painel e filtro da fila). O vermelho de 6.1 foi confirmado e o aceite depende do verde de 6.2.
 
 ## Decisões
 
@@ -51,6 +51,7 @@ O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6
 - 4.2, primeira tentativa `ctx_e2940dcacdde` em `87cf7f3`: testes de 4.1 intactos e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. Gate de diff rejeitou o 422 genérico porque D4 requer identificar o campo inválido. Alterações preservadas na stash `rejeitada 4.2: validação não identifica o campo`. O worker relatou alteração temporária das permissões do OpenCode e as reverteu. O arquivo final está idêntico a `30fdf11`.
 - 4.2, correção `ctx_242d209c6c73`: `error.field` com o nome JSON estável nos 422 de Meu Perfil, preservando o status e `error.code`. Os testes de `d82b702` e a configuração de `30fdf11` ficaram intactos. A coordenação integrou as entregas, confirmou 12 testes Go focados sem skips e cinco checagens verdes em Work3 com PostgreSQL obrigatório e 242 testes web. O aceite de 4.1 substitui a pendência registrada no gate vermelho.
 - 4.3, `ctx_d018809da8c2` e correção `ctx_1e1c0c2f41e6`: A22 bloqueia edição durante o PATCH e a releitura. Se a recuperação do 409 falha, o rascunho e a ação de recarregar permanecem, com indicação de erro. Os 13 testes web de perfil verificam preferências após reabrir, feedback, erro por campo, recuperação do 409, bloqueio durante pedidos, ausência de prompt de push e retorno ao A01 pelo logout. Work3 passou nas cinco checagens com PostgreSQL obrigatório e 255 testes web. A22 segue a adaptação de D4, com campos de nome, nascimento e posição secundária, salvamento único das preferências e acesso de atleta sem o atalho Modo Admin. A comparação em navegador fica em 7.1.
+- Em `5ed0dd5`, a verificação preliminar no Orca em 390 × 844 confirmou o salvamento de dados e preferências de uma conta sintética, um 409 real entre duas abas, recuperação dos dados atuais e retorno ao A01 pelo logout. A captura está em `%LOCALAPPDATA%/Siena-QA/inicio-e-clube-6eb4dc5/preflight-5ed0dd5/A22.png`. O botão de salvar permaneceu acessível após rolar até o final. No navegador en-US, a entrada nativa de data seguiu o formato do navegador e o resumo usou o formato pt-BR.
 
 ## Pendências
 
@@ -62,7 +63,7 @@ O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6
 ## Workers em andamento
 
 - 2.4, `ctx_8f0674782409`, em `c3-home-a07-a08`. Home A07/A08 e testes, usando a contagem da caixa integrada em `f23d623`. A central A21 e sua integração final entre as áreas ficam em 5.3.
-- 6.1, `ctx_e5cb76ac2fb4`, em `c3-painel-testes`. Parte de `f23d623`. Conferir o gate vermelho focado em PostgreSQL e preparar a base auxiliar com os testes para 6.2.
+- 6.2, `ctx_00172feb06c1`, em `c3-painel-api`. Parte de `4146462`, base auxiliar `LucasKohler/siena-c3-painel-base`, com os três testes de 6.1 e a configuração de `30fdf11`.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`.
 
 ## Gate da caixa de notificações
@@ -70,3 +71,7 @@ O OpenSpec registra 15 de 22 tarefas aceitas. Estão em andamento 2.4 (Home) e 6
 - 5.1 (`ctx_49c2126d7e39` e `ctx_0ce90085b05c`): primeira tentativa preservada em stash porque a deduplicação exercitava apenas a fixture. A correção `ctx_db4b3c09abe9` chama `notificacoes.Publicar` e confirma conteúdo original, leitura preservada e escopo da chave. Em Work3, nove testes HTTP falharam pelo 404 esperado (22 asserções, zero skips) com PostgreSQL obrigatório. O teste do publicador falhou por ausência do pacote. A base auxiliar `87a09a6` preserva os dois arquivos, com uma linha final em branco removida pela coordenação.
 - 5.2 (`ctx_22f050db10ca`, correção `ctx_3faca9fc9e86`): o GET autoriza e lê em REPEATABLE READ. A correção mantém `FOR SHARE` nas duas mutações, primeiro em `users` e depois na ficha aplicável, até o commit. Em Work3, passaram nove testes HTTP e um de publicação sem skips, além das cinco checagens do validador com PostgreSQL obrigatório e 242 testes web. Os dois testes de `87a09a6`, o validador e `opencode.jsonc` ficaram intactos. O banco descartável de navegação segue com zero notificações e a Change 3 não conecta produtores.
 - 5.2, refinamento `ctx_7a0387ec01ab`: as variantes de paginação e bloqueio usam consultas SQL estáticas parametrizadas. As duas marcações usam READ COMMITTED explícito. Apenas `caixa.go` mudou após `f23d623`, sem alteração no contrato ou nos testes que formam a base de 2.4 e 6.1. Em Work3, passaram novamente os dez testes focados sem skips e as cinco checagens do validador com PostgreSQL obrigatório e 242 testes web.
+
+## Gate do painel e da fila
+
+- 6.1 (`ctx_e5cb76ac2fb4`, conferência `ctx_16fff2159eae`): a coordenação confirmou em Work3 seis falhas esperadas nos testes focados com PostgreSQL obrigatório, sem testes pulados. O painel retornou 404, o filtro por categoria foi ignorado, a categoria inválida retornou 200 e o método de fila filtrada estava ausente. O validador passou em Go vet e parou nos mesmos seis testes Go. Os três arquivos de `abe23af` ficaram idênticos na base auxiliar `4146462`. O worker relatou ampliação temporária de permissões na primeira tentativa e reversão posterior. A configuração versionada e o validador ficaram intactos. Para 6.2, a coordenação reforçou que executará os comandos barrados na worktree.

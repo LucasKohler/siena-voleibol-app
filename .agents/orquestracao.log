@@ -191,3 +191,4 @@
 2026-12-08 | Fechamento do lote 3 | 19/21 aceitas | PostgreSQL obrigatório, build de produção e OpenSpec estrito | próxima: 6.2 push e 6.3 | - | run_eedc9634783a | Codex
 2026-12-08 | 6.3 Gemini web rodada 1 | revisão | ok (gate integrado em d0f8016) | solicitou correções: 5 médias e 3 baixas | 1 | ctx_a7f34743ba5b | Codex
 2026-12-08 | 6.3 Gemini API rodada 1 | revisão | ok (gate integrado em d0f8016) | recomendou ajustes: 3 médios e 2 baixos | 1 | ctx_a1b0ee3a4c28 | Codex
+2026-12-08 | 6.3 correções A13 e A14 | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 451 testes web) | - | 1 | ctx_af888099fa2d | Codex

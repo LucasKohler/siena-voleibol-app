@@ -56,7 +56,8 @@ function lerTreinoDaUrl(): string | null {
 // semana atual; a seleção e a resposta são revalidadas ao recuperar o foco e
 // antes de cada gravação. Respostas de uma seleção anterior são descartadas
 // pelo número de pedido e pelo ID corrente, e nenhuma distribuição é estimada
-// no cliente.
+// no cliente. Com mais de uma sessão no dia, a faixa permite escolher cada uma
+// pelo ID; trocar de treino pelo histórico fecha A14 em vez de reabri-la.
 export function PaginaTreino() {
   const router = useRouter();
   const { mostrar } = useToast();
@@ -86,13 +87,16 @@ export function PaginaTreino() {
 
   const idSelecionadoRef = useRef<string | null>(idSelecionado);
   const idIndisponivelRef = useRef<string | null>(null);
+  const ausenciaAbertaRef = useRef(false);
   const deveFocarStatus = useRef(false);
+  const deveFocarTitulo = useRef(false);
   const pedidoDaLista = useRef(0);
   const pedidoDoDetalhe = useRef(0);
   const pedidoInicial = useRef(0);
   const autoSelecao = useRef(false);
   const mutacaoEmAndamento = useRef(false);
   const statusRef = useRef<HTMLParagraphElement | null>(null);
+  const tituloRef = useRef<HTMLHeadingElement | null>(null);
   const ultimaRevalidacao = useRef(0);
 
   function definirSelecao(id: string | null) {
@@ -103,6 +107,23 @@ export function PaginaTreino() {
   function definirIndisponivel(id: string | null) {
     idIndisponivelRef.current = id;
     setIdIndisponivel(id);
+  }
+
+  function definirAusenciaAberta(aberta: boolean) {
+    ausenciaAbertaRef.current = aberta;
+    setAusenciaAberta(aberta);
+  }
+
+  // Ao trocar de treino com A14 aberta (inclusive pelo histórico), a folha
+  // fecha em vez de reaparecer sobre o novo treino. O foco vai para o título
+  // da página, um destino estável, e não para uma ação da sessão anterior.
+  function fecharAusenciaNaNavegacao() {
+    if (!ausenciaAbertaRef.current) {
+      return;
+    }
+    ausenciaAbertaRef.current = false;
+    setAusenciaAberta(false);
+    deveFocarTitulo.current = true;
   }
 
   function atualizarUrlDoTreino(id: string | null) {
@@ -130,6 +151,7 @@ export function PaginaTreino() {
     ) {
       return;
     }
+    fecharAusenciaNaNavegacao();
     definirIndisponivel(null);
     setCarregandoDetalhe(true);
     setErroDoDetalhe(null);
@@ -151,7 +173,7 @@ export function PaginaTreino() {
     setCarregandoDetalhe(false);
     setErroDoDetalhe(null);
     setErroDaAcao(null);
-    setAusenciaAberta(false);
+    fecharAusenciaNaNavegacao();
     atualizarUrlDoTreino(null);
   }
 
@@ -167,10 +189,23 @@ export function PaginaTreino() {
     );
 
     if (doDia.length === 0) {
+      fecharAusenciaNaNavegacao();
       definirSelecao(null);
       setDetalhe(null);
       setCarregandoDetalhe(false);
       atualizarUrlDoTreino(null);
+      return;
+    }
+
+    // A sessão já selecionada no dia (deep link ou escolha explícita) tem
+    // prioridade sobre a escolha automática; assim abrir outra sessão da mesma
+    // faixa não é desfeito ao tocar novamente no dia.
+    const atual = idSelecionadoRef.current;
+    if (atual !== null && doDia.some((treino) => treino.id === atual)) {
+      if (detalhe === null && !carregandoDetalhe) {
+        setCarregandoDetalhe(true);
+        setTentativaDoDetalhe((valor) => valor + 1);
+      }
       return;
     }
 
@@ -257,10 +292,13 @@ export function PaginaTreino() {
   }, []);
 
   // A URL também é lida no histórico: o deep link continua valendo ao voltar e
-  // ao avançar, sem depender do roteador para interpretar a query.
+  // ao avançar, sem depender do roteador para interpretar a query. Se A14
+  // estiver aberta, a navegação a fecha; a folha nunca reaparece sobre o
+  // treino que o histórico acabou de selecionar.
   useEffect(() => {
     function aoNavegarNoHistorico() {
       const id = lerTreinoDaUrl();
+      fecharAusenciaNaNavegacao();
       definirIndisponivel(null);
       setErroDoDetalhe(null);
       setErroDaAcao(null);
@@ -509,6 +547,14 @@ export function PaginaTreino() {
   }, []);
 
   useEffect(() => {
+    if (!deveFocarTitulo.current) {
+      return;
+    }
+    deveFocarTitulo.current = false;
+    tituloRef.current?.focus();
+  }, [idSelecionado, detalhe]);
+
+  useEffect(() => {
     if (!deveFocarStatus.current) {
       return;
     }
@@ -710,7 +756,7 @@ export function PaginaTreino() {
       resultado.resultado === 'ok' &&
       idSelecionadoRef.current === alvo
     ) {
-      setAusenciaAberta(false);
+      definirAusenciaAberta(false);
       deveFocarStatus.current = true;
       mostrar({ mensagem: 'Ausência justificada' });
     }
@@ -730,6 +776,7 @@ export function PaginaTreino() {
   }
 
   function verTreinosDaSemana() {
+    fecharAusenciaNaNavegacao();
     definirIndisponivel(null);
     definirSelecao(null);
     setDetalhe(null);
@@ -740,12 +787,12 @@ export function PaginaTreino() {
 
   function abrirAusencia() {
     setErroDaAcao(null);
-    setAusenciaAberta(true);
+    definirAusenciaAberta(true);
   }
 
   function revisarAusencia() {
     setErroDaAcao(null);
-    setAusenciaAberta(true);
+    definirAusenciaAberta(true);
   }
 
   function desfazerDaTela() {
@@ -826,7 +873,11 @@ export function PaginaTreino() {
   return (
     <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
       <header className="flex items-center justify-between">
-        <h1 className="font-headline text-headline-lg text-on-surface">
+        <h1
+          ref={tituloRef}
+          tabIndex={-1}
+          className="font-headline text-headline-lg text-on-surface focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600"
+        >
           Treino
         </h1>
         <Link
@@ -846,7 +897,9 @@ export function PaginaTreino() {
         semana={semana}
         treinos={treinos}
         diaSelecionado={diaSelecionado}
+        idSelecionado={idSelecionado}
         aoSelecionarDia={selecionarDia}
+        aoSelecionarTreino={selecionarTreino}
         aoMudarSemana={mudarSemana}
         carregando={carregandoLista}
       />
@@ -1025,7 +1078,7 @@ export function PaginaTreino() {
           aberta
           treino={detalhe.sessao}
           podeResponder={podeResponder}
-          aoFechar={() => setAusenciaAberta(false)}
+          aoFechar={() => definirAusenciaAberta(false)}
           aoEnviar={enviarAusencia}
         />
       )}

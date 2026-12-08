@@ -23,6 +23,9 @@ import { ToastProvider } from '../components/ui/toast';
 //     cancelar e só fecha depois da gravação confirmada;
 //   - o foco volta ao status da resposta depois de justificar a ausência;
 //   - trocar de treino descarta a resposta atrasada da seleção anterior;
+//   - cada sessão de um dia com mais de um treino é selecionável pelo ID,
+//     inclusive quando os horários empatam;
+//   - navegar pelo histórico fecha A14 e devolve o foco ao título da página;
 //   - a distribuição usa apenas os totais da API, inclusive zero elegíveis;
 //   - um deep link define a semana inicial e um ID indisponível tem estado
 //     próprio, sem inventar treino ou identidade de ausentes.
@@ -86,6 +89,7 @@ type RegistroDoDetalhe = {
 
 const PRINCIPAL = 'treino-principal';
 const OUTRO = 'treino-outro';
+const SEGUNDO = 'treino-segundo';
 const DEEP = 'treino-deep';
 const FORA = 'treino-fora';
 
@@ -373,6 +377,10 @@ describe('A13/A14 · Treino', () => {
     expect(screen.getByText('Ginásio do Siena')).toBeInTheDocument();
     expect(screen.getByText('Chegar 15 minutos antes.')).toBeInTheDocument();
     expect(screen.getByText(/^Responda até /)).toBeInTheDocument();
+    // Um único treino no dia não ganha um seletor redundante.
+    expect(
+      screen.queryByRole('group', { name: 'Treinos do dia' }),
+    ).toBeNull();
 
     expect(
       screen.getByRole('img', {
@@ -738,6 +746,167 @@ describe('A13/A14 · Treino', () => {
     );
   });
 
+  it('dia com mais de uma sessão escolhe cada treino pelo ID, inclusive com horário empatado', async () => {
+    const inicio = emDias(2);
+    const dia = dataCivilDe(inicio);
+    if (dia === null) throw new Error('dia do treino ausente');
+
+    window.history.replaceState({}, '', `/treino?treino=${SEGUNDO}`);
+    cenario.proximo = {
+      id: PRINCIPAL,
+      inicio,
+      fim: null,
+      local: 'Ginásio do Siena',
+      resposta: 'pending',
+    };
+    cenario.lista = [
+      treinoDaLista(PRINCIPAL, inicio),
+      treinoDaLista(SEGUNDO, inicio),
+    ];
+    cenario.detalhes[PRINCIPAL] = {
+      status: 200,
+      corpo: detalheDaApi(PRINCIPAL, inicio),
+    };
+    cenario.detalhes[SEGUNDO] = {
+      status: 200,
+      corpo: detalheDaApi(SEGUNDO, inicio, {
+        sessao: {
+          ...detalheDaApi(SEGUNDO, inicio).sessao,
+          titulo: 'Treino de defesa',
+        },
+      }),
+    };
+    const usuario = userEvent.setup();
+
+    montar();
+    await screen.findByRole('heading', { name: 'Treino de defesa' });
+
+    const grupo = await screen.findByRole('group', { name: 'Treinos do dia' });
+    const sessoes = within(grupo).getAllByRole('button');
+    expect(sessoes).toHaveLength(2);
+    // No empate, a ordem recebida (início e ID) é mantida e cada opção tem
+    // nome inequívoco, além do ID que a seleção usa.
+    expect(sessoes[0]).toHaveAttribute('data-treino', PRINCIPAL);
+    expect(sessoes[1]).toHaveAttribute('data-treino', SEGUNDO);
+    expect(sessoes[0]).toHaveAccessibleName('19h30 – 21h30, sessão 1 de 2');
+    expect(sessoes[1]).toHaveAccessibleName('19h30 – 21h30, sessão 2 de 2');
+    expect(sessoes[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(sessoes[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      document.querySelector('button[data-dia][aria-pressed="true"]'),
+    ).toHaveAttribute('data-dia', dia);
+
+    // Tocar de novo no dia preserva o deep link em vez de voltar à escolha
+    // automática da primeira sessão.
+    const botaoDoDia = document.querySelector<HTMLButtonElement>(
+      `button[data-dia="${dia}"]`,
+    );
+    if (botaoDoDia === null) throw new Error('botão do dia ausente');
+    await usuario.click(botaoDoDia);
+    expect(
+      within(grupo).getByRole('button', { name: /sessão 2 de 2/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await usuario.click(sessoes[0]);
+    expect(
+      await screen.findByRole('heading', { name: 'Treino técnico' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(window.location.search).toContain(
+        `treino=${encodeURIComponent(PRINCIPAL)}`,
+      );
+    });
+    expect(
+      within(grupo).getByRole('button', { name: /sessão 1 de 2/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(grupo).getByRole('button', { name: /sessão 2 de 2/ }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      document.querySelector('button[data-dia][aria-pressed="true"]'),
+    ).toHaveAttribute('data-dia', dia);
+
+    // Dia sem sessão não herda o seletor do dia anterior.
+    const diaVazio = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('button[data-dia]'),
+    ).find((botao) => botao.dataset.dia !== dia);
+    if (diaVazio === undefined) throw new Error('dia vazio ausente');
+    await usuario.click(diaVazio);
+    expect(
+      await screen.findByRole('heading', { name: 'Nenhum treino neste dia' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Treinos do dia' })).toBeNull();
+  });
+
+  it('popstate com A14 aberta fecha a folha, troca para o novo treino e foca o título', async () => {
+    const inicioA = emDias(2);
+    const inicioB = new Date(
+      Date.parse(inicioA) + 90 * 60 * 1000,
+    ).toISOString();
+    cenario.proximo = {
+      id: PRINCIPAL,
+      inicio: inicioA,
+      fim: null,
+      local: 'Ginásio do Siena',
+      resposta: 'pending',
+    };
+    cenario.lista = [
+      treinoDaLista(PRINCIPAL, inicioA),
+      treinoDaLista(OUTRO, inicioB),
+    ];
+    cenario.detalhes[PRINCIPAL] = {
+      status: 200,
+      corpo: detalheDaApi(PRINCIPAL, inicioA),
+    };
+    cenario.detalhes[OUTRO] = {
+      status: 200,
+      corpo: detalheDaApi(OUTRO, inicioB, {
+        sessao: {
+          ...detalheDaApi(OUTRO, inicioB).sessao,
+          titulo: 'Treino de defesa',
+        },
+      }),
+    };
+    const usuario = userEvent.setup();
+
+    montar();
+    await screen.findByRole('heading', { name: 'Treino técnico' });
+    await usuario.click(screen.getByRole('button', { name: 'Não vou' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Justificar ausência' }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      window.history.replaceState(
+        {},
+        '',
+        `/treino?treino=${encodeURIComponent(OUTRO)}`,
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Treino de defesa' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(chamadasDeGravacao()).toHaveLength(0);
+    expect(window.location.search).toContain(
+      `treino=${encodeURIComponent(OUTRO)}`,
+    );
+
+    const titulo = screen.getByRole('heading', { name: 'Treino', level: 1 });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(titulo);
+    });
+
+    const grupo = await screen.findByRole('group', {
+      name: 'Treinos do dia',
+    });
+    expect(
+      within(grupo).getByRole('button', { name: /sessão 2 de 2/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('um deep link válido abre o treino e usa a semana da sessão', async () => {
     const inicio = emDias(9);
     const semana = semanaDeInstante(inicio);
@@ -874,6 +1043,7 @@ describe('A13/A14 · Treino', () => {
     expect(
       screen.queryByRole('region', { name: 'Distribuição de respostas' }),
     ).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Treinos do dia' })).toBeNull();
     expect(screen.queryByText('Treino técnico')).toBeNull();
 
     const semana = semanaDeInstante(new Date().toISOString());

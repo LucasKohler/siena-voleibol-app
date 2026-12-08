@@ -1,0 +1,29 @@
+# Notas de orquestração de inicio-e-clube
+
+Lote 1 | Codex | 2026-12-08 | Orca `run_495c16d3666e` | branch `LucasKohler/Change-3`
+
+Próxima tarefa: integrar o par 1.1/1.2 após o retorno de 1.2 e verificar a barra inferior (2.3).
+
+## Decisões
+
+- Proposta aprovada em `b24b27b`, validada com `openspec validate inicio-e-clube --strict`. As 20 tarefas delegáveis estão cadastradas no Run. As tarefas 7.1 e 7.2 são verificações do orquestrador.
+- PostgreSQL 17 descartável em `siena-change3-pg`, publicado em `127.0.0.1:55625`. Nos testes que usam o banco, usar `SIENA_TEST_DATABASE_URL` com a porta publicada e `SIENA_EXIGIR_BANCO_TESTE=1`.
+- Validador da base `b24b27b` com PostgreSQL obrigatório passou nas cinco checagens, incluindo 167 testes web em 32 arquivos.
+- Para os pares sensíveis, verificar a falha esperada antes da implementação. A segunda sessão recebe os testes aceitos, preserva os arquivos de teste e precisa passar no validador. Só iniciar sucessores após conferir e integrar a base necessária, mesmo se o Run indicar a tarefa como pronta.
+- As tarefas 1.1 e 1.3 têm alvos separados e partiram de `b24b27b`. Manter o vermelho de cada par isolado até poder verificar a fase verde correspondente.
+- O perfil do OpenCode limita shell ao validador, comandos de coordenação e leitura do Git. A coordenação assume a instalação, a execução com PostgreSQL obrigatório e o commit dos arquivos autorizados.
+- Gate vermelho de 1.1 reproduzido pela coordenação. `go vet` passou e oito subcenários falharam nas colunas, tabelas e migrações ausentes. Os demais pacotes Go passaram. O worker reportou a entrega e a coordenação registrou apenas os dois arquivos de teste em `d6b4a4e`, que é a base de 1.2.
+- Gate vermelho de 1.3 reproduzido pela coordenação. Os dois arquivos focados tiveram 54 casos verdes e 16 vermelhos esperados por destino antigo e matcher incompleto. Com PostgreSQL obrigatório, o validador chegou à suíte web com as mesmas 16 falhas e 206 casos verdes. O worker confirmou a entrega em `033a0d7`, que é a base de 1.4.
+- Gate verde de 1.2 conferido na worktree filha com PostgreSQL obrigatório, oito cenários do par e as cinco checagens do validador passando. Em banco descartável separado, `api migrate up` e `api migrate status` registraram as três migrações como aplicadas, e `/api/readyz` retornou HTTP 200. Aguardando `worker_done` para integrar o par.
+- Par 1.3/1.4 integrado em `033a0d7` e `7b18107`. O validador independente passou com PostgreSQL obrigatório e 222 testes web. O worker relatou ampliação temporária das regras OpenCode para commitar e reversão posterior. A árvore filha ficou limpa e o diff de `opencode.jsonc` está vazio. Para os próximos workers, a coordenação assume os comandos indisponíveis sem mudar permissões.
+- O destino administrativo agora aponta a `/admin`. A página B01 será entregue por 6.3, antes da verificação integrada.
+
+## Pendências
+
+- Validação da implementação com PostgreSQL, evidências móveis de A07/A08/A18/A19/A21/A22/B01 e revisão cruzada Gemini do diff integrado.
+- Provisionamento posterior dos dados reais da comissão pelo clube, conforme D3.
+
+## Workers em andamento
+
+- `ctx_bc259fbb97b9` — 1.2, migrações e inicialização do contato no cadastro.
+- `ctx_351ec0b07816` — 2.3, barra inferior e layouts funcionais.

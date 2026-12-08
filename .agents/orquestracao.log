@@ -113,3 +113,5 @@
 2026-12-07 | correções da revisão API | aceita | ok (PostgreSQL obrigatório, concorrência e reversão, 167 testes web, build e OpenSpec) | - | 2 | ctx_3a6f93380179 | Codex
 2026-12-07 | revisão cruzada web em 6e9bcac..115eccc | revisão | ok (revisão estática, 167 testes e capturas) | seis tópicos resolvidos, dois residuais de baixa severidade para decisão no PR | 2 | ctx_7c9916bbf986 | Codex
 2026-12-07 | revisão cruzada API em 6e9bcac..1e101af | revisão | ok (revisão estática, validação PostgreSQL e migração documentadas) | três pontos endereçados no fluxo principal, dois residuais para decisão no PR, um médio e um baixo | 2 | ctx_732cf293cb54 | Codex
+2026-12-08 | 1.3 testes das guardas e destinos | aceita | ok (gate vermelho esperado e scripts/validar.ps1 verde após 1.4 com PostgreSQL obrigatório) | - | 1 | ctx_231e13190e10 | Codex
+2026-12-08 | 1.4 guardas e destinos da sessão | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e 222 testes web) | - | 1 | ctx_ded679dbe108 | Codex

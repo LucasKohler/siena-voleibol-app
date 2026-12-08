@@ -130,3 +130,4 @@
 2026-12-08 | 4.2 API de Meu Perfil | aceita | ok (scripts/validar.ps1 em Work3 com PostgreSQL obrigatório e 242 testes web) | - | 2 | ctx_242d209c6c73 | Codex
 2026-12-08 | 5.1 testes da caixa de notificações | rejeitada | falhou | vermelho HTTP confirmado com PostgreSQL, teste de deduplicação exercita SQL da fixture em vez do produtor real | 1 | ctx_49c2126d7e39 | Codex
 2026-12-08 | 5.1 testes da caixa e publicação | pendente | falhou | 9 testes HTTP em 404 sem skips e contrato de publicação ausente, aguarda gate verde de 5.2 | 2 | ctx_db4b3c09abe9 | Codex
+2026-12-08 | 4.3 tela A22 Meu Perfil | rejeitada | parcial (worker confirmou Go com banco, sem dependências web na worktree) | a resposta sobrescreve alterações durante o pedido e erro na recuperação remove ação de recarregar | 1 | ctx_d018809da8c2 | Codex

@@ -60,6 +60,6 @@ Em andamento: 4.3 (tela A22) e 5.2 (API da caixa de notificações). O OpenSpec 
 
 ## Workers em andamento
 
-- 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Usa o contrato de `e4494b4`, incluindo `error.field` no 422 e `revision_conflict` no 409.
+- 4.3, `ctx_d018809da8c2`, em `c3-a22-perfil`. Entrega inicial preservada na worktree. O gate de diff encontrou perda de edições durante o PATCH ou a releitura e a remoção do botão de recarregar se o GET de recuperação falhar. Correção despachada na mesma worktree em `ctx_1e1c0c2f41e6`, com testes focados. O gate web será executado em Work3, que já tem as dependências.
 - 5.2, `ctx_22f050db10ca`, em `c3-notificacoes-api`, com base auxiliar `87a09a6`. O gate deve preservar os dois testes de 5.1 e validar autorização e recorte na mesma visão do banco. Conferir limite `(created_at, id)` e serialização com decisões administrativas.
 - As bases dos workers contêm `opencode.jsonc` de `30fdf11`. As worktrees de 5.1 e 5.2 ficam até o gate verde do par.

@@ -14,6 +14,8 @@
     { "action": "read", "resource": "*.env", "effect": "deny" },
     { "action": "read", "resource": "**/*.env", "effect": "deny" },
     { "action": "read", "resource": "**/.env.*", "effect": "deny" },
+    // .env.example é modelo sem segredo: o worker precisa ler para documentar variáveis
+    { "action": "read", "resource": "**/.env.example", "effect": "allow" },
     { "action": "shell", "resource": "*", "effect": "deny" },
     { "action": "shell", "resource": "powershell -NoProfile -File scripts/validar.ps1*", "effect": "allow" },
     // workers do Orca reportam ao orquestrador (worker_done/ask) pelo CLI do Orca

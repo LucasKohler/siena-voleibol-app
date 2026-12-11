@@ -109,6 +109,13 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDasEtapasDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarEtapasDoAtleta(sessoes, servicoDeLigas)))))
 	mux.Handle("GET "+caminhoDasEtapasDoAtleta+"/{id}", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarEtapaDoAtleta(sessoes, servicoDeLigas)))))
 	mux.Handle("PUT "+caminhoDasEtapasDoAtleta+"/{id}/disponibilidade", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, responderDisponibilidadeDaEtapa(sessoes, servicoDeLigas))))))
+	// B05/A16 e agenda: a montagem e a publicação são do admin ativo, com a
+	// publicação exigindo a origem do app; a lista e a agenda são do atleta
+	// ativo, recortadas pela categoria da sessão no serviço.
+	mux.Handle("GET "+caminhoDasEtapasDoAdmin+"/{id}/candidatos", privada(sessoes.Carregar(ExigirAdmin(sessoes, listarCandidatosDaEtapa(sessoes, servicoDeLigas)))))
+	mux.Handle("POST "+caminhoDasEtapasDoAdmin+"/{id}/publicacao", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, publicarEtapa(sessoes, servicoDeLigas))))))
+	mux.Handle("GET "+caminhoDasEtapasDoAtleta+"/{id}/lista", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarListaDaEtapa(sessoes, servicoDeLigas)))))
+	mux.Handle("GET "+caminhoDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarAgendaDoAtleta(sessoes, servicoDeLigas)))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

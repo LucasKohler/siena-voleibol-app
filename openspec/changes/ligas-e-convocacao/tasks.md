@@ -12,8 +12,8 @@
 
 ## 3. Convocação
 
-- [ ] 3.1 [opencode] Testar candidatos por grupo, publicação e projeção da lista. ALVOS testes novos em `api/internal/ligas/` e `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Spec de liga](specs/ligas-e-convocacao/spec.md). Cobrir posição, vagas, concorrência, categoria e rollback.
-- [ ] 3.2 [opencode] Implementar montagem, publicação e leitura autorizada, incluindo contrato da agenda. ALVOS produção em `api/internal/ligas/`, handlers e rotas correspondentes em `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF testes de 3.1 e [contrato da agenda](design.md). Preservar os testes.
+- [x] 3.1 [opencode] Testar candidatos por grupo, publicação e projeção da lista. ALVOS testes novos em `api/internal/ligas/` e `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Spec de liga](specs/ligas-e-convocacao/spec.md). Cobrir posição, vagas, concorrência, categoria e rollback.
+- [x] 3.2 [opencode] Implementar montagem, publicação e leitura autorizada, incluindo contrato da agenda. ALVOS produção em `api/internal/ligas/`, handlers e rotas correspondentes em `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF testes de 3.1 e [contrato da agenda](design.md). Preservar os testes.
 
 ## 4. Avisos
 

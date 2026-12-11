@@ -838,14 +838,14 @@ func TestServicoConvocacaoPublicacaoConcorrente31(t *testing.T) {
 	resultados := make(chan error, 2)
 	inicio := make(chan struct{})
 	var espera sync.WaitGroup
-	for _, tentativa := range []tentativa{{admin1ID, versaoAdmin1}, {admin2ID, versaoAdmin2}} {
+	for _, rodada := range []tentativa{{admin1ID, versaoAdmin1}, {admin2ID, versaoAdmin2}} {
 		espera.Add(1)
 		go func(tentativa tentativa) {
 			defer espera.Done()
 			<-inicio
 			_, erro := a.servico.Publicar(t.Context(), tentativa.usuarioID, tentativa.versao, etapaID, pedido)
 			resultados <- erro
-		}(tentativa)
+		}(rodada)
 	}
 	close(inicio)
 	espera.Wait()
@@ -915,7 +915,16 @@ func TestServicoConvocacaoAgenda31(t *testing.T) {
 	})
 	canceladoEm := agora.Add(-time.Hour)
 	// Cancelada, antes e depois existem no banco e ficam fora do recorte.
-	novaEtapa("Agenda Cancelada", "fem_base", "cancelled", 2, janelaInicio.Add(24*time.Hour))
+	inserirEtapaDeLigasServico(t, a.pool, fixtureDeEtapaDeLigas{
+		Categoria:            "fem_base",
+		Titulo:               "Agenda Cancelada",
+		Inicio:               janelaInicio.Add(24 * time.Hour),
+		PrazoDisponibilidade: janelaInicio.Add(24*time.Hour).Add(-72 * time.Hour),
+		PrevisaoPublicacao:   janelaInicio.Add(24*time.Hour).Add(-48 * time.Hour),
+		Estado:               "cancelled",
+		Revisao:              2,
+		CanceladoEm:          &canceladoEm,
+	})
 	novaEtapa("Agenda Antes", "fem_base", "open_availability", 1, janelaInicio.Add(-time.Hour))
 	novaEtapa("Agenda Depois", "fem_base", "open_availability", 1, janelaFim)
 	outraCategoria := novaEtapa("Agenda Outra", "masc_comp", "open_availability", 1, janelaInicio.Add(24*time.Hour))

@@ -221,3 +221,5 @@
 2026-12-11 | 1.1 testes da migração de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório, após 1.2) | - | 2 | pi ctx_ebe2d8af77c0 | Codex
 2026-12-11 | 1.2 migração Goose de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_3c67160aeaa8 | Codex
 2026-12-11 | 2.1 testes de etapas e disponibilidade | pendente | ok (gate vermelho) | 9 cenários HTTP falharam por rotas ausentes com PostgreSQL obrigatório, sem skips. Serviço falhou na compilação por ausência da implementação | 1 | pi ctx_36a4699c71b0 | Codex
+2026-12-11 | 2.2 API de etapas e disponibilidade | pendente | go vet parou no helper de teste da 2.1 | Autorizado retirar a invocação extra do argumento de erroDe, preservando a asserção | 1 | pi ctx_97287c96aea2 | Codex
+2026-12-11 | 2.2 API de etapas e disponibilidade | rejeitada | não rodou na integração (revisão devolvida antes da cópia) | Vagas excedem integer, datas podem colidir na precisão de persistência e relógio da edição deve ser lido após as vagas | 1 | pi ctx_97287c96aea2 | Codex

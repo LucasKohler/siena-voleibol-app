@@ -220,3 +220,4 @@
 2026-12-11 | compatibilidade do teste de ordem de treinos | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_c2eb6e01492a | Codex
 2026-12-11 | 1.1 testes da migração de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório, após 1.2) | - | 2 | pi ctx_ebe2d8af77c0 | Codex
 2026-12-11 | 1.2 migração Goose de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_3c67160aeaa8 | Codex
+2026-12-11 | 2.1 testes de etapas e disponibilidade | pendente | ok (gate vermelho) | 9 cenários HTTP falharam por rotas ausentes com PostgreSQL obrigatório, sem skips. Serviço falhou na compilação por ausência da implementação | 1 | pi ctx_36a4699c71b0 | Codex

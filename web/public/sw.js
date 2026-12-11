@@ -10,6 +10,39 @@ const PRECACHE = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
+const ICONE = '/icons/icon-192.png';
+const INICIO = '/inicio';
+const TREINO = '/treino';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// O payload do push é dado externo e só traz type e training_id. O texto é
+// mínimo e o destino é montado aqui, nunca copiado do payload (D3).
+const LEMBRETES = {
+  training_reminder_24h: {
+    titulo: 'Treino amanhã',
+    corpo: 'Confirme sua presença no treino de amanhã.',
+  },
+  training_reminder_5h: {
+    titulo: 'Treino em 5 horas',
+    corpo: 'Confirme sua presença antes do treino.',
+  },
+  training_reminder_manual: {
+    titulo: 'Lembrete de treino',
+    corpo: 'Seu professor enviou um lembrete do treino.',
+  },
+};
+const AVISO_PADRAO = {
+  titulo: 'A.E. Siena Voleibol',
+  corpo: 'Você tem uma nova notificação.',
+  tag: 'aviso',
+  destino: INICIO,
+};
+const APROVACAO = {
+  titulo: 'Cadastro aprovado',
+  corpo: 'Seu cadastro foi aprovado. Toque para começar.',
+  tag: 'registration_approved',
+  destino: INICIO,
+};
 
 // Resolve o valor de um atributo ou de um url(...) e devolve só o caminho
 // estático de mesma origem, que é o que o cache guarda.
@@ -37,6 +70,125 @@ function extrairEstaticosDoHtml(html) {
 // O Next escreve url(../media/...) relativo ao próprio CSS.
 function extrairEstaticosDoCss(css, urlDoCss) {
   return extrairEstaticos(css, /url\(\s*["']?([^"')]+)["']?\s*\)/g, new URL(urlDoCss, self.location.origin));
+}
+
+// Lê somente o JSON do push. Ausente, ilegível ou de outro formato vira um
+// aviso genérico, sem interromper a exibição.
+function lerPayload(dados) {
+  if (!dados) return {};
+  let texto;
+  try {
+    texto = dados.text();
+  } catch {
+    return {};
+  }
+  if (typeof texto !== 'string' || texto === '') return {};
+  try {
+    const payload = JSON.parse(texto);
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return {};
+    return payload;
+  } catch {
+    return {};
+  }
+}
+
+// Resolve o tipo conhecido e a rota interna correspondente. Um training_id
+// que não seja UUID não vira destino: o lembrete abre a tela de treino sem
+// seleção, em vez de aceitar qualquer URL ou caminho externo.
+function resolverAviso(payload) {
+  const tipo = typeof payload.type === 'string' ? payload.type : '';
+
+  if (tipo === 'registration_approved') return APROVACAO;
+  if (!Object.prototype.hasOwnProperty.call(LEMBRETES, tipo)) return AVISO_PADRAO;
+
+  const id = typeof payload.training_id === 'string' ? payload.training_id.toLowerCase() : '';
+  if (!UUID.test(id)) {
+    return { ...LEMBRETES[tipo], tag: tipo, destino: TREINO };
+  }
+  return { ...LEMBRETES[tipo], tag: `${tipo}:${id}`, destino: `${TREINO}?treino=${id}` };
+}
+
+// Revalida o destino guardado na notificação antes de abrir qualquer janela.
+// Só /inicio e /treino com ID válido são aceitos; o resto cai na Home interna.
+function destinoPermitido(valor) {
+  if (typeof valor !== 'string' || valor === '') return INICIO;
+
+  let url;
+  try {
+    url = new URL(valor, self.location.origin);
+  } catch {
+    return INICIO;
+  }
+  if (url.origin !== self.location.origin) return INICIO;
+  if (url.pathname === INICIO) return INICIO;
+  if (url.pathname !== TREINO) return INICIO;
+  if (url.search === '') return TREINO;
+
+  const ids = url.searchParams.getAll('treino');
+  if (ids.length !== 1 || !UUID.test(ids[0])) return INICIO;
+  return `${TREINO}?treino=${ids[0].toLowerCase()}`;
+}
+
+// Normaliza o caminho de uma URL interna para comparar janela e destino:
+// sem barra final e sem hash, preservando a query.
+function caminhoNormalizado(url) {
+  const caminho = url.pathname.replace(/\/+$/, '') || '/';
+  return `${caminho}${url.search}`;
+}
+
+// Foca a primeira janela já no destino e navega uma janela em outra rota.
+// Focar sem navegar perderia o deep link, então uma janela que não pode ser
+// navegada (sem WindowClient.navigate ou com falha) é ignorada; sem nenhuma
+// janela elegível, o destino interno é aberto em uma nova.
+async function abrirNoDestino(destino) {
+  const url = new URL(destino, self.location.origin);
+  const alvo = caminhoNormalizado(url);
+
+  let janelas = [];
+  try {
+    janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  } catch {
+    janelas = [];
+  }
+
+  for (const janela of janelas) {
+    let urlDaJanela;
+    try {
+      urlDaJanela = new URL(janela.url);
+    } catch {
+      continue;
+    }
+    if (urlDaJanela.origin !== self.location.origin) continue;
+
+    // Já está no destino: trazer para frente basta.
+    if (caminhoNormalizado(urlDaJanela) === alvo) {
+      try {
+        if (typeof janela.focus === 'function') await janela.focus();
+      } catch {
+        // A janela fechou no meio do caminho; tenta a próxima.
+        continue;
+      }
+      return;
+    }
+
+    // Em outra rota, só foca depois de uma navegação bem-sucedida.
+    if (typeof janela.navigate !== 'function') continue;
+    let navegada;
+    try {
+      navegada = await janela.navigate(url.href);
+    } catch {
+      continue;
+    }
+    if (navegada === null) continue;
+    try {
+      if (typeof janela.focus === 'function') await janela.focus();
+    } catch {
+      // A navegação já aconteceu; o foco é melhor esforço.
+    }
+    return;
+  }
+
+  await self.clients.openWindow(url.href);
 }
 
 self.addEventListener('install', (evento) => {
@@ -117,4 +269,23 @@ self.addEventListener('fetch', (evento) => {
   }
 
   // O resto (incluindo documentos HTML) vai à rede sem gravar.
+});
+
+self.addEventListener('push', (evento) => {
+  const aviso = resolverAviso(lerPayload(evento.data));
+  evento.waitUntil(
+    self.registration.showNotification(aviso.titulo, {
+      body: aviso.corpo,
+      icon: ICONE,
+      lang: 'pt-BR',
+      tag: aviso.tag,
+      data: { destino: aviso.destino },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (evento) => {
+  evento.notification.close();
+  const dados = evento.notification.data;
+  evento.waitUntil(abrirNoDestino(destinoPermitido(dados && dados.destino)));
 });

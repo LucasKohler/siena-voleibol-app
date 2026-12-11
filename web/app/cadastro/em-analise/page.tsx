@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ControleDePush } from '@/components/pwa/controle-de-push';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
@@ -14,8 +15,9 @@ import { DESTINO_DO_INICIO } from '@/lib/sessao-api';
 // GET /api/cadastro/em-analise, de mesma origem e sem cache. Enquanto o
 // cadastro está pendente, A06 é a única tela funcional do atleta: a edição
 // reabre A05 no modo de correção, a saída encerra a sessão e volta a A01 e o
-// estado aprovado encaminha a /inicio. As notificações de A06 entram no Change
-// 4 e não fazem parte deste par.
+// estado aprovado encaminha a /inicio. O opt-in de push do Change 4 aparece
+// como ação explícita e independente, sem bloquear a tela quando o canal não
+// está disponível.
 
 type Resumo = {
   user_id: string;
@@ -262,6 +264,8 @@ export default function PaginaEmAnalise() {
               </span>
             </div>
           </Card>
+
+          <ControleDePush finalidade="aprovacao" className="w-full text-left" />
         </section>
       </div>
 

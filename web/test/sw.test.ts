@@ -4,7 +4,7 @@ import { URL } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import PaginaOffline from '../app/offline/page';
 
 const ORIGEM = 'https://app.exemplo';
@@ -25,8 +25,26 @@ type RespostaFalsa = {
 
 type EventoFalso = {
   request?: RequisicaoFalsa;
+  data?: DadosDoPush | null;
+  notification?: NotificacaoFalsa;
   respondWith: ReturnType<typeof vi.fn>;
   waitUntil: ReturnType<typeof vi.fn>;
+};
+
+type DadosDoPush = {
+  text(): string;
+};
+
+type NotificacaoFalsa = {
+  title: string;
+  data: { destino?: unknown } | undefined;
+  close: ReturnType<typeof vi.fn>;
+};
+
+type JanelaFalsa = {
+  url: string;
+  focus: Mock<() => Promise<void>>;
+  navigate: Mock<(url: string) => Promise<void>>;
 };
 
 function resposta(fonte: RespostaFalsa['fonte'], corpo = ''): RespostaFalsa {
@@ -52,6 +70,12 @@ function criarServico(conteudos: Record<string, string> = {}) {
   const armazenamento = new Map<string, Map<string, RespostaFalsa>>();
   const rede = vi.fn(async (): Promise<RespostaFalsa> => resposta('rede'));
   const claim = vi.fn(async () => undefined);
+  const exibicao = vi.fn<(titulo: string, opcoes: Record<string, unknown>) => Promise<void>>(
+    async () => undefined,
+  );
+  const janelas: JanelaFalsa[] = [];
+  const abrirJanela = vi.fn<(url: string) => Promise<void>>(async () => undefined);
+  const matchAll = vi.fn(async () => janelas);
 
   const caches = {
     async open(nome: string) {
@@ -90,7 +114,8 @@ function criarServico(conteudos: Record<string, string> = {}) {
 
   const self = {
     location: { origin: ORIGEM },
-    clients: { claim },
+    clients: { claim, matchAll, openWindow: abrirJanela },
+    registration: { showNotification: exibicao },
     addEventListener(tipo: string, ouvinte: (evento: EventoFalso) => void) {
       ouvintes.set(tipo, ouvinte);
     },
@@ -123,11 +148,59 @@ function criarServico(conteudos: Record<string, string> = {}) {
     return { request, respondWith: vi.fn(), waitUntil: vi.fn() };
   }
 
+  function eventoPush(conteudo: string | null): EventoFalso {
+    return {
+      data: conteudo === null ? null : { text: () => conteudo },
+      respondWith: vi.fn(),
+      waitUntil: vi.fn(),
+    };
+  }
+
+  function eventoClique(notificacao: NotificacaoFalsa): EventoFalso {
+    return { notification: notificacao, respondWith: vi.fn(), waitUntil: vi.fn() };
+  }
+
+  function notificacaoExibida(): NotificacaoFalsa {
+    if (exibicao.mock.calls.length === 0) {
+      throw new Error('O service worker não exibiu notificação');
+    }
+    const [titulo, opcoes] = exibicao.mock.calls[exibicao.mock.calls.length - 1];
+    return {
+      title: titulo,
+      data: opcoes.data as NotificacaoFalsa['data'],
+      close: vi.fn(),
+    };
+  }
+
+  function janela(caminho: string): JanelaFalsa {
+    const nova: JanelaFalsa = {
+      url: new URL(caminho, ORIGEM).href,
+      focus: vi.fn<() => Promise<void>>(async () => undefined),
+      navigate: vi.fn<(url: string) => Promise<void>>(async () => undefined),
+    };
+    janelas.push(nova);
+    return nova;
+  }
+
   function urlsArmazenadas(): string[] {
     return [...armazenamento.values()].flatMap((entradas) => [...entradas.keys()]);
   }
 
-  return { caches, rede, claim, disparar, eventoExtensivel, eventoFetch, urlsArmazenadas };
+  return {
+    caches,
+    rede,
+    claim,
+    exibicao,
+    abrirJanela,
+    disparar,
+    eventoExtensivel,
+    eventoFetch,
+    eventoPush,
+    eventoClique,
+    notificacaoExibida,
+    janela,
+    urlsArmazenadas,
+  };
 }
 
 describe('Service worker', () => {
@@ -215,6 +288,190 @@ describe('Service worker', () => {
 
     expect(await servico.caches.keys()).toEqual([atual]);
     expect(servico.claim).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Web Push no service worker', () => {
+  const TREINO = '3f2c1e0a-9b8d-4c7e-8a1b-2d3e4f5a6b7c';
+
+  function push(tipo: string, extra: Record<string, unknown> = {}): string {
+    return JSON.stringify({ type: tipo, ...extra });
+  }
+
+  it('Lembrete de treino exibe notificação visível com ícone interno e tag do evento', async () => {
+    const servico = criarServico();
+    await servico.disparar(
+      'push',
+      servico.eventoPush(push('training_reminder_24h', { training_id: TREINO })),
+    );
+
+    expect(servico.exibicao).toHaveBeenCalledOnce();
+    const [titulo, opcoes] = servico.exibicao.mock.calls[0];
+    expect(titulo).toBe('Treino amanhã');
+    expect(opcoes.body).toBe('Confirme sua presença no treino de amanhã.');
+    expect(opcoes.icon).toBe('/icons/icon-192.png');
+    expect(opcoes.tag).toBe(`training_reminder_24h:${TREINO}`);
+    expect(opcoes.data).toEqual({ destino: `/treino?treino=${TREINO}` });
+  });
+
+  it('Cada fase do mesmo treino usa uma tag própria', async () => {
+    const servico = criarServico();
+    for (const tipo of [
+      'training_reminder_24h',
+      'training_reminder_5h',
+      'training_reminder_manual',
+    ]) {
+      await servico.disparar('push', servico.eventoPush(push(tipo, { training_id: TREINO })));
+    }
+
+    const tags = servico.exibicao.mock.calls.map(([, opcoes]) => opcoes.tag);
+    expect(tags).toEqual([
+      `training_reminder_24h:${TREINO}`,
+      `training_reminder_5h:${TREINO}`,
+      `training_reminder_manual:${TREINO}`,
+    ]);
+  });
+
+  it('Aprovação mostra o aviso e o clique sem janela abre a Home', async () => {
+    const servico = criarServico();
+    await servico.disparar('push', servico.eventoPush(push('registration_approved')));
+    const notificacao = servico.notificacaoExibida();
+    expect(notificacao.data).toEqual({ destino: '/inicio' });
+
+    await servico.disparar('notificationclick', servico.eventoClique(notificacao));
+
+    expect(notificacao.close).toHaveBeenCalledOnce();
+    expect(servico.abrirJanela).toHaveBeenCalledWith(`${ORIGEM}/inicio`);
+  });
+
+  it('Clique em lembrete com janela aberta navega e foca a janela existente', async () => {
+    const servico = criarServico();
+    const janela = servico.janela('/inicio');
+    await servico.disparar(
+      'push',
+      servico.eventoPush(push('training_reminder_5h', { training_id: TREINO })),
+    );
+
+    await servico.disparar(
+      'notificationclick',
+      servico.eventoClique(servico.notificacaoExibida()),
+    );
+
+    expect(janela.navigate).toHaveBeenCalledWith(`${ORIGEM}/treino?treino=${TREINO}`);
+    expect(janela.focus).toHaveBeenCalledOnce();
+    expect(servico.abrirJanela).not.toHaveBeenCalled();
+  });
+
+  it('Janela em outra rota sem navigate abre o destino permitido em vez de só focar', async () => {
+    const servico = criarServico();
+    const janela = servico.janela('/inicio');
+    // WindowClient.navigate pode não existir; a janela aberta em outra rota
+    // não pode ser só focada, senão o deep link se perde.
+    Reflect.deleteProperty(janela, 'navigate');
+    await servico.disparar(
+      'push',
+      servico.eventoPush(push('training_reminder_24h', { training_id: TREINO })),
+    );
+
+    await servico.disparar(
+      'notificationclick',
+      servico.eventoClique(servico.notificacaoExibida()),
+    );
+
+    expect(janela.focus).not.toHaveBeenCalled();
+    expect(servico.abrirJanela).toHaveBeenCalledWith(
+      `${ORIGEM}/treino?treino=${TREINO}`,
+    );
+  });
+
+  it('Janela já no destino sem navigate ainda é focada sem abrir outra', async () => {
+    const servico = criarServico();
+    const janela = servico.janela('/inicio');
+    Reflect.deleteProperty(janela, 'navigate');
+    await servico.disparar(
+      'push',
+      servico.eventoPush(push('registration_approved')),
+    );
+
+    await servico.disparar(
+      'notificationclick',
+      servico.eventoClique(servico.notificacaoExibida()),
+    );
+
+    expect(janela.focus).toHaveBeenCalledOnce();
+    expect(servico.abrirJanela).not.toHaveBeenCalled();
+  });
+
+  it('URL externa no payload não vira destino e o clique abre só a rota interna', async () => {
+    const servico = criarServico();
+    await servico.disparar(
+      'push',
+      servico.eventoPush(
+        JSON.stringify({
+          type: 'training_reminder_24h',
+          training_id: 'https://malicioso.exemplo/treino',
+          url: 'https://malicioso.exemplo/fora',
+        }),
+      ),
+    );
+
+    const notificacao = servico.notificacaoExibida();
+    expect(notificacao.data).toEqual({ destino: '/treino' });
+
+    await servico.disparar('notificationclick', servico.eventoClique(notificacao));
+
+    expect(servico.abrirJanela).toHaveBeenCalledWith(`${ORIGEM}/treino`);
+    expect(servico.abrirJanela).not.toHaveBeenCalledWith(
+      expect.stringContaining('malicioso'),
+    );
+  });
+
+  it('Destino externo adulterado na notificação é descartado no clique', async () => {
+    const servico = criarServico();
+    const notificacao: NotificacaoFalsa = {
+      title: 'Treino',
+      data: { destino: 'https://malicioso.exemplo/treino' },
+      close: vi.fn(),
+    };
+
+    await servico.disparar('notificationclick', servico.eventoClique(notificacao));
+
+    expect(servico.abrirJanela).toHaveBeenCalledWith(`${ORIGEM}/inicio`);
+    expect(servico.abrirJanela).not.toHaveBeenCalledWith(
+      expect.stringContaining('malicioso'),
+    );
+  });
+
+  it('Payload ausente, ilegível ou de tipo desconhecido ainda exibe aviso interno', async () => {
+    for (const conteudo of [
+      null,
+      '',
+      '{',
+      'null',
+      '[]',
+      JSON.stringify({ type: 'outro_tipo', url: 'https://malicioso.exemplo/fora' }),
+    ]) {
+      const servico = criarServico();
+      await servico.disparar('push', servico.eventoPush(conteudo));
+
+      expect(servico.exibicao).toHaveBeenCalledOnce();
+      expect(servico.notificacaoExibida().data).toEqual({ destino: '/inicio' });
+    }
+  });
+
+  it('Push não interfere na navegação offline já armazenada', async () => {
+    const servico = criarServico();
+    await servico.disparar('install', servico.eventoExtensivel());
+    await servico.disparar('push', servico.eventoPush(push('registration_approved')));
+
+    servico.rede.mockImplementationOnce(async () => {
+      throw new TypeError('Falha de rede');
+    });
+    const evento = servico.eventoFetch(requisicao('/qualquer-pagina', { mode: 'navigate' }));
+    await servico.disparar('fetch', evento);
+
+    const servida = (await evento.respondWith.mock.calls[0][0]) as RespostaFalsa;
+    expect(servida.fonte).toBe('cache');
   });
 });
 

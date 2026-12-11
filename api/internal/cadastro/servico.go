@@ -142,11 +142,15 @@ RETURNING id::text, role, status, revision, session_version`,
 		return Confirmacao{}, fmt.Errorf("criar a conta do cadastro: %w", err)
 	}
 
+	// O contato de WhatsApp nasce copiado do identificador de login; a revisão
+	// da ficha e as preferências de push usam os padrões da migração da
+	// Change 3 (revisão 1 e ambas desligadas).
 	if _, err := tx.Exec(ctx, `
 INSERT INTO athlete_profiles (
-  user_id, name, birth_date, primary_position, secondary_position, jersey_number, category_id
+  user_id, name, birth_date, primary_position, secondary_position, jersey_number, category_id,
+  contact_phone
 )
-VALUES ($1::uuid, $2, $3::date, $4, NULLIF($5, '')::text, $6, $7)`,
+VALUES ($1::uuid, $2, $3::date, $4, NULLIF($5, '')::text, $6, $7, NULLIF($8, '')::text)`,
 		confirmacao.UsuarioID,
 		rascunho.Nome,
 		rascunho.Nascimento,
@@ -154,6 +158,7 @@ VALUES ($1::uuid, $2, $3::date, $4, NULLIF($5, '')::text, $6, $7)`,
 		rascunho.PosicaoSecundaria,
 		rascunho.NumeroDaCamisa,
 		categoriaID,
+		rascunho.Telefone,
 	); err != nil {
 		return Confirmacao{}, fmt.Errorf("criar o perfil do cadastro: %w", err)
 	}

@@ -330,17 +330,16 @@ describe('B02 · fila de cadastros', () => {
     await waitFor(() => expect(cenario.substituidoPor).toBe('/'));
   });
 
-  it('mantém a barra inferior como irmã do main', async () => {
+  it('não duplica a barra inferior, que pertence ao layout do grupo', async () => {
     render(<PaginaAdminCadastros />);
     await screen.findByText(/nenhum cadastro aguardando aprovação/i);
 
-    const principal = screen.getByRole('main');
-    const barra = screen.getByRole('navigation', {
-      name: 'Navegação principal',
-    });
-
-    expect(principal.contains(barra)).toBe(false);
-    expect(barra.parentElement).toBe(principal.parentElement);
+    // A partir da Change 3 a barra fica no layout administrativo, para também
+    // acompanhar B01 e as telas auxiliares. B02 não renderiza outra.
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegação principal' }),
+    ).toBeNull();
   });
 });
 

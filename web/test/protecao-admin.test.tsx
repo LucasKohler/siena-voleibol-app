@@ -43,6 +43,7 @@ vi.mock('next/navigation', () => ({
     cenario.redirecionadoPara = destino;
     throw new Error(`REDIRECIONAR:${destino}`);
   },
+  usePathname: () => '/admin',
 }));
 
 type Papel = 'athlete' | 'coach' | 'admin';
@@ -189,6 +190,15 @@ describe('Proteção do grupo administrativo', () => {
 
     expect(destino).toBeUndefined();
     expect(html).toContain('conteúdo administrativo');
+
+    // A barra do admin pertence ao layout: com B03, Painel e Treinos são os
+    // links entregues e as três posições futuras continuam visíveis e
+    // indisponíveis.
+    expect(html).toContain('aria-label="Navegação principal"');
+    expect(html).toContain('href="/admin"');
+    expect(html).toContain('href="/admin/treinos"');
+    expect(html).not.toContain('href="/admin/agenda"');
+    expect(html?.match(/aria-disabled="true"/g) ?? []).toHaveLength(3);
 
     expect(chamadas).toHaveLength(1);
     const chamada = chamadas[0];

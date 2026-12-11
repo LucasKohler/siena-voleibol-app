@@ -83,12 +83,33 @@ func ComRelogio(agora func() time.Time) OpcaoDeSessao {
 	}
 }
 
+// RevogacaoNoLogout é a escrita que acompanha a exclusão da sessão no logout
+// explícito, na mesma transação. O pacote de sessões não conhece Web Push: o
+// chamador fornece a função, que roda depois do DELETE de sessions e antes do
+// commit.
+type RevogacaoNoLogout func(context.Context, pgx.Tx) error
+
+// chaveDeRevogacaoNoLogout marca o contexto do logout explícito. O tipo vazio
+// evita colisão com qualquer outra chave de contexto.
+type chaveDeRevogacaoNoLogout struct{}
+
+// ComRevogacaoNoLogout devolve o contexto marcado para que o DeleteCtx do
+// armazenamento, chamado pelo Destroy do SCS, faça a exclusão da sessão e a
+// revogação no mesmo commit. Fora desse contexto o armazenamento mantém o
+// comportamento padrão, inclusive no RenewToken.
+func ComRevogacaoNoLogout(ctx context.Context, revogar RevogacaoNoLogout) context.Context {
+	if revogar == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, chaveDeRevogacaoNoLogout{}, revogar)
+}
+
 // NovasSessoes monta o gerenciador de sessões sobre o pool e configura o cookie
 // siena_sessao conforme D2/D4. origemWeb é a origem pública do app (ex.:
 // "https://app.exemplo"); seguro liga o atributo Secure do cookie.
 func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool, opcoes ...OpcaoDeSessao) *Sessoes {
 	gerenciador := scs.New()
-	gerenciador.Store = pgxstore.New(pool)
+	gerenciador.Store = novoArmazenamentoDeSessoes(pool)
 	gerenciador.Lifetime = duracaoDaSessao
 	// Guarda só o hash do token na tabela sessions: um vazamento do banco não
 	// entrega sessões válidas.
@@ -125,6 +146,45 @@ func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool, opcoes ...O
 		}
 	}
 	return sessoes
+}
+
+// armazenamentoDeSessoes envolve o pgxstore para o logout explícito agrupar a
+// remoção da sessão e a revogação de inscrições. Os demais métodos seguem o
+// pgxstore sem alteração.
+type armazenamentoDeSessoes struct {
+	*pgxstore.PostgresStore
+	pool *pgxpool.Pool
+}
+
+func novoArmazenamentoDeSessoes(pool *pgxpool.Pool) *armazenamentoDeSessoes {
+	return &armazenamentoDeSessoes{PostgresStore: pgxstore.New(pool), pool: pool}
+}
+
+// DeleteCtx substitui a exclusão padrão quando o contexto traz uma revogação
+// de logout. Nesse caminho a linha de sessions é apagada primeiro, a revogação
+// usa a mesma transação e o commit único deixa o SCS responsável por emitir o
+// cookie de exclusão. Sem a marca, delega ao pgxstore: Destroy fora do logout
+// e RenewToken continuam com uma única escrita e o mesmo comportamento.
+func (a *armazenamentoDeSessoes) DeleteCtx(ctx context.Context, token string) error {
+	revogar, _ := ctx.Value(chaveDeRevogacaoNoLogout{}).(RevogacaoNoLogout)
+	if revogar == nil {
+		return a.PostgresStore.DeleteCtx(ctx, token)
+	}
+	if a.pool == nil {
+		return errors.New("encerrar a sessão: pool ausente")
+	}
+	tx, err := a.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE token = $1`, token); err != nil {
+		return err
+	}
+	if err := revogar(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // Carregar carrega e salva a sessão do pedido (o LoadAndSave do SCS), inclusive

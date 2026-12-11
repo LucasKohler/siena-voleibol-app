@@ -36,12 +36,17 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/servidor"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/treinos"
 )
 
 func main() {
@@ -105,7 +110,84 @@ func servir() error {
 	}
 	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro, opcoes...)
 
-	return servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes), log)
+	// O ciclo de lembretes acompanha o processo da API: uma passagem ao iniciar
+	// e outra aproximadamente a cada minuto, ambas interrompidas pelo mesmo
+	// contexto de desligamento. O canal de push é montado fora do roteador para
+	// compartilhar a configuração VAPID e o pool com o dreno da fila.
+	servicoDePush := httpapi.NovoServicoDePush(sessoes)
+	jobCtx, pararJob := context.WithCancel(ctx)
+	encerrouJob := iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, log)
+
+	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes), log)
+
+	// O desligamento para o job antes de fechar o pool. Uma passagem em
+	// andamento termina ou é cancelada junto do contexto do processo.
+	pararJob()
+	<-encerrouJob
+	return err
+}
+
+// intervaloDoCicloDeLembretes é o período aproximado entre passagens do job.
+const intervaloDoCicloDeLembretes = time.Minute
+
+// iniciarCicloDeLembretes sobe a goroutine do job e devolve o canal que fecha
+// quando ela termina. A prontidão das tabelas é conferida antes de cada
+// passagem; enquanto o banco não estiver migrado, o ciclo é adiado sem derrubar
+// a API. O log agrega apenas contagens e duração, nunca material de inscrição.
+func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *push.Servico, log *slog.Logger) <-chan struct{} {
+	encerrou := make(chan struct{})
+	go func() {
+		defer close(encerrou)
+
+		executor := treinos.NovoExecutorDeLembretes(pool, servico)
+		executar := func() {
+			inicio := time.Now()
+			resumo, err := executor.ExecutarCicloAoVivo(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				log.Error("ciclo de lembretes falhou", "erro", err)
+				return
+			}
+			log.Info("ciclo de lembretes",
+				"fases", resumo.Fases,
+				"avisos", resumo.Avisos,
+				"entregas", resumo.Entregas,
+				"enviados", resumo.Enviados,
+				"falhas", resumo.Falhas,
+				"indeterminados", resumo.Indeterminados,
+				"duracao_ms", time.Since(inicio).Milliseconds(),
+			)
+		}
+		prontoParaExecutar := func() bool {
+			if err := db.Pronto(ctx, pool); err != nil {
+				if ctx.Err() == nil {
+					log.Warn("ciclo de lembretes adiado até o banco ficar pronto", "erro", err)
+				}
+				return false
+			}
+			return true
+		}
+
+		if prontoParaExecutar() {
+			executar()
+		}
+
+		relogio := time.NewTicker(intervaloDoCicloDeLembretes)
+		defer relogio.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-relogio.C:
+				if prontoParaExecutar() {
+					executar()
+				}
+			}
+		}
+	}()
+	return encerrou
 }
 
 // migrar roda o subcomando de migração com a mesma configuração do servidor.

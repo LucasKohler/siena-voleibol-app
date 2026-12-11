@@ -2,7 +2,7 @@
 
 Sessão 2 de aplicação iniciada em 2026-12-11. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
 
-Próxima tarefa: 4.1, testes de avisos de liga, antes da implementação da 4.2. Progresso atual: 6 de 15 tarefas aceitas.
+Próxima tarefa: 4.2, implementar avisos, fila e push de liga. Marcar 4.1 e 4.2 somente após o validador verde com PostgreSQL obrigatório. Progresso atual: 6 de 15 tarefas aceitas.
 
 ## Base e decisões
 
@@ -23,3 +23,5 @@ Próxima tarefa: 4.1, testes de avisos de liga, antes da implementação da 4.2.
 - 3.2: Pi em nova sessão (`task_97e6b075adfe` / `ctx_39e27aabc38b`). Implementou candidatos, publicação transacional, lista e agenda. A 4.2 registra os avisos dentro da transação da mutação.
 - Dois ajustes mecânicos autorizados no teste de serviço: renomear a variável que sombreava o tipo `tentativa` e usar `canceladoEm` na fixture de agenda. As asserções foram preservadas.
 - Aceite de 3.1 e 3.2 com 15 testes focados sem skips e as cinco checagens de `scripts/validar.ps1` na integração com PostgreSQL obrigatório, incluindo 465 testes web.
+
+- 4.1: Pi (`task_b5deef4733d6` / `ctx_f375b79ab32a`), ajustado em `task_15b095b88be5` / `ctx_f8c20af42e72` para exigir recusa de push de liga sem item de fila. Testes congelados após verificar o vermelho de 15 testes Go, com um aprovado, sem skips e com PostgreSQL obrigatório, e 21 falhas esperadas e três sucessos do service worker. Typecheck web passou.

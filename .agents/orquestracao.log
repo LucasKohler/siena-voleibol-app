@@ -230,3 +230,5 @@
 2026-12-11 | 3.1 testes de convocação | pendente | ok (gate vermelho, 9 testes HTTP por 404 com PostgreSQL obrigatório e sem skips) | Testes congelados após a correção. O serviço ainda falha ao compilar por ausência da API da 3.2 | 2 | pi ctx_75f101a21664 | Codex
 2026-12-11 | 3.1 testes de convocação | aceita | ok (15 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_75f101a21664 | Codex
 2026-12-11 | 3.2 montagem, publicação, lista e agenda | aceita | ok (15 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório, 465 testes web) | - | 1 | pi ctx_39e27aabc38b | Codex
+2026-12-11 | 4.1 testes de avisos | rejeitada | ok (gate vermelho Go PostgreSQL obrigatório e 21 falhas esperadas no service worker) | Teste exigia envio direto de liga sem fila ou etapa vinculada, contrariando revalidação no envio | 1 | pi ctx_f375b79ab32a | Codex
+2026-12-11 | 4.1 testes de avisos | pendente | ok (gate vermelho PostgreSQL obrigatório e SW, sem skips) | Testes congelados com o contrato de fila validado, aguardam a produção e o gate verde | 2 | pi ctx_f8c20af42e72 | Codex

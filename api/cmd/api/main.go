@@ -44,6 +44,7 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/servidor"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/treinos"
@@ -140,7 +141,25 @@ func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *p
 		defer close(encerrou)
 
 		executor := treinos.NovoExecutorDeLembretes(pool, servico)
+		servicoDeLigas := ligas.NovoServico(pool)
 		executar := func() {
+			// O encerramento das etapas vencidas aproveita o mesmo ciclo
+			// periódico dos lembretes. A atualização é condicional e
+			// repetível, e uma falha aqui não interrompe o ciclo de treinos.
+			inicioEtapas := time.Now()
+			encerradas, errEtapas := servicoDeLigas.EncerrarVencidas(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			if errEtapas != nil {
+				log.Error("encerramento de etapas de liga falhou", "erro", errEtapas)
+			} else if encerradas > 0 {
+				log.Info("encerramento de etapas de liga",
+					"etapas_encerradas", encerradas,
+					"duracao_ms", time.Since(inicioEtapas).Milliseconds(),
+				)
+			}
+
 			inicio := time.Now()
 			resumo, err := executor.ExecutarCicloAoVivo(ctx)
 			if ctx.Err() != nil {

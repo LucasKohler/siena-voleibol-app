@@ -763,7 +763,7 @@ VALUES ($1::uuid, $2::uuid, 'setter')`, publicadaID, atletaID); err != nil {
 		erroDe(func() error {
 			_, err := a.servico.DetalheDoAdmin(ctx, adminID, versaoAdmin, "00000000-0000-4000-8000-00000000e7a9")
 			return err
-		}()), ligas.ErrNaoEncontrado)
+		}), ligas.ErrNaoEncontrado)
 }
 
 func erroDe(operacao func() error) error {

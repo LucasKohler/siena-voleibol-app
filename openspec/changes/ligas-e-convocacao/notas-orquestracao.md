@@ -1,17 +1,18 @@
-# Notas de orquestração
+# Notas de orquestração de ligas-e-convocacao
 
-- Change `ligas-e-convocacao`, preparação em 2026-12-11, Codex.
-- Sessão 1 de aplicação, Codex, 2026-12-11. Proposta validada com `openspec validate ligas-e-convocacao --strict` na base `2847520`.
-- Integração `LucasKohler/change-5`; a base inclui `origin/main` em `fe149dc` pelo merge `3cc81de`.
-- Run Orca `run_dfc53d7bdec4`. Levantamento somente leitura concluído pelo Pi (`task_245acfd5d809`, `ctx_ad8e27d1ec70`).
-- Lucas aprovou as sete decisões de produto registradas no design e autorizou iniciar a implementação após preparar a proposta.
-- Tarefa 1.1, primeira entrega do Pi (`task_4d8ffe87d02d`, `ctx_5ca2b030edfa`, worktree `c5-migracao-testes`): 8 cenários falharam pela ausência da migração, sem skips, no PostgreSQL 17 descartável `siena-change5-gate-pg`, porta local 58065, com banco obrigatório. Os dois arquivos da primeira entrega foram copiados para integração para esse teste.
-- Ajuste concluído (`task_43784c49ac5e`, `ctx_ebe2d8af77c0`, mesma worktree): identidade `20261211220000_ligas_e_convocacao.sql` fixada e teste fora de ordem preserva os registros Goose alheios. Vermelho repetido com PostgreSQL obrigatório, 8 falhas esperadas, zero skips, incluindo ausência das quatro tabelas após o Up em banco vazio. Testes congelados para a 1.2. A suíte verde com banco é o gate do par.
-- Gate vermelho encerrado e testes no commit `c96aa3e`. Tarefa 1.2 entregue por outra sessão Pi (`task_7b7ead2227e5`, `ctx_3c67160aeaa8`, worktree `c5-migracao-schema`), SQL copiado para integração e revisado quanto ao contrato. Todos os cenários de ligas passaram, sem skips, com PostgreSQL obrigatório.
-- `TestMigracoesTreinosForaDeOrdem` removia o registro Goose da migração de ligas sem remover seu esquema, causando `42P07`. Lucas autorizou a tarefa separada de compatibilidade; o Pi (`task_2c222f29a0a6`, `ctx_c2eb6e01492a`) limitou o cenário às três versões de treinos, preservando as asserções.
-- 1.1 e 1.2 aceitas: testes focados de ligas e ordem independente de treinos verdes sem skips. `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL obrigatório passou as cinco checagens, incluindo 465 testes web. Próxima: 2.1, testes de etapas e disponibilidade antes da implementação.
-- 2.1 em execução no Pi (`task_1d28f66fdae8`, `ctx_36a4699c71b0`, worktree `c5-etapas-testes`, base `9546091`). Próximo gate: revisar cobertura e confirmar o vermelho antes da 2.2 em outra sessão.
-- 2.1 entregue pelo Pi e revisada: 9 cenários HTTP falharam por rotas ausentes (404), sem skips e com PostgreSQL obrigatório. O teste focado do serviço falhou na compilação porque o pacote ainda contém apenas testes. Testes congelados para a 2.2. A aceitação do par depende do validador verde com banco.
-- 2.2 despachada ao Pi no mesmo Run (task_bd14089d9066, ctx_97287c96aea2, worktree c5-etapas-api, base bf83d27 verificada). Próximo gate: revisar produção e rodar o validador completo com PostgreSQL obrigatório antes de aceitar o par 2.1/2.2.
-- Durante a 2.2, o Pi identificou outro bloqueio de compilação nos testes da 2.1: em etapas_test.go, erroDe recebia o retorno de uma função invocada, embora espere a própria função. Codex autorizou retirar apenas a invocação extra, preservando a asserção de ErrNaoEncontrado. Validação com banco pendente após o ajuste.
-- Revisão da primeira entrega de 2.2: escopo e ajuste mecânico conferidos. O Pi reportou Go verde com banco obrigatório e ESLint ausente no filho. A revisão devolveu três pontos antes da integração: vagas limitadas a integer, cronologia na precisão do PostgreSQL e relógio da edição após leitura de vagas. Ajuste em andamento com Pi no mesmo worktree (task_5b14616f8ba0, ctx_b570f4a1b06c). Próximo gate: revisar o retorno e rodar validar.ps1 na integração com banco obrigatório.
+Sessão 1 de aplicação encerrada em 2026-12-11. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`.
+
+Próxima tarefa: 3.1, testes de candidatos por grupo, publicação e projeção da lista antes da implementação da 3.2. Registre no mesmo Run, use Pi em um novo filho da branch de integração, revise os testes e confirme o vermelho antes de despachar produção em outra sessão.
+
+## Base e decisões
+
+- Proposta validada em `2847520`. A base inclui `origin/main` em `fe149dc` pelo merge `3cc81de`. Lucas aprovou as sete decisões do design e autorizou iniciar em sessão separada. O primeiro dispatch somente leitura (`task_245acfd5d809` / `ctx_ad8e27d1ec70`) foi planejamento.
+- Lucas autorizou separadamente corrigir a seleção das versões no teste legado de treinos. O Pi preservou as asserções e limitou o cenário às três versões da Change 4. Commit `9546091` após passar o validador.
+- PostgreSQL 17 descartável `siena-change5-gate-pg` está ativo na porta local 58065. Configure `SIENA_EXIGIR_BANCO_TESTE=1` e `SIENA_TEST_DATABASE_URL` com usuário e senha de exemplo do AGENTS.md, banco postgres e sslmode=disable, sem ler .env. A integração tem dependências web instaladas. Rode `powershell -NoProfile -File scripts/validar.ps1` nela.
+
+## Entregas aceitas
+
+- 1.1 e 1.2: oito cenários de migração deram vermelho sem skips antes da implementação e passaram depois. Testes em `c96aa3e`, SQL em `6b2db03`, aceite e compatibilidade em `9546091`. A primeira versão dos testes foi devolvida porque atribuía migrações posteriores à 1.2. O ajuste fixou a identidade em `20261211220000_ligas_e_convocacao.sql`.
+- 2.1: nove testes HTTP deram vermelho por rotas ausentes com banco obrigatório, sem skips. O teste de serviço ainda não compilava sem código de produção. Testes congelados em `bf83d27`. Na 2.2, foi autorizada uma correção mecânica para passar a função a `erroDe`, preservando a asserção de `ErrNaoEncontrado`.
+- 2.2: primeira entrega (`task_bd14089d9066` / `ctx_97287c96aea2`) devolvida para validar o limite das vagas, normalizar a precisão dos instantes e reler o relógio após carregar as vagas. Ajustes entregues (`task_5b14616f8ba0` / `ctx_b570f4a1b06c`). Integração conferida com 12 testes focados verdes sem skips e as cinco checagens do validador completo, incluindo 465 testes web.
+- 4 de 15 tarefas OpenSpec aceitas. Nenhum worker ativo neste lote. Aceites e devoluções detalhados em `.agents/orquestracao.log`.

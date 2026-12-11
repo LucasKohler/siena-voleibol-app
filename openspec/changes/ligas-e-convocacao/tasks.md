@@ -7,8 +7,8 @@
 
 ## 2. Etapas e disponibilidade
 
-- [ ] 2.1 [opencode] Escrever testes de autorização, cadastro, atualização, cancelamento, prazo e disponibilidade. ALVOS testes novos em `api/internal/ligas/` e `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Spec de liga](specs/ligas-e-convocacao/spec.md). Cobrir concorrência, categoria alheia e relógio controlado.
-- [ ] 2.2 [opencode] Implementar API de etapas, disponibilidade e job de encerramento. ALVOS produção em `api/internal/ligas/`, arquivos de rotas e guards necessários em `api/internal/httpapi/`, composição em `api/cmd/api/main.go`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF testes de 2.1 e [prazo e disputa](design.md). Preservar os testes.
+- [x] 2.1 [opencode] Escrever testes de autorização, cadastro, atualização, cancelamento, prazo e disponibilidade. ALVOS testes novos em `api/internal/ligas/` e `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Spec de liga](specs/ligas-e-convocacao/spec.md). Cobrir concorrência, categoria alheia e relógio controlado.
+- [x] 2.2 [opencode] Implementar API de etapas, disponibilidade e job de encerramento. ALVOS produção em `api/internal/ligas/`, arquivos de rotas e guards necessários em `api/internal/httpapi/`, composição em `api/cmd/api/main.go`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF testes de 2.1 e [prazo e disputa](design.md). Preservar os testes.
 
 ## 3. Convocação
 

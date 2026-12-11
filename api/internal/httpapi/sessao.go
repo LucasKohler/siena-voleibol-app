@@ -10,6 +10,7 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
@@ -95,6 +96,19 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDosTreinosDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarTreinoDoAdmin(sessoes, servicoDeTreinos)))))
 	mux.Handle("PATCH "+caminhoDosTreinosDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarTreino(sessoes, servicoDeTreinos))))))
 	mux.Handle("POST "+caminhoDoLembreteManual, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, enviarLembreteManual(sessoes, servicoDeTreinos))))))
+
+	// B04/A15/A17: etapas e disponibilidade por categoria. O admin seleciona a
+	// categoria nas leituras e escritas; o atleta só enxerga a da própria ficha.
+	// As mutações exigem a origem do app antes da sessão, como nos treinos.
+	servicoDeLigas := ligas.NovoServico(sessoes.Pool())
+	mux.Handle("GET "+caminhoDasEtapasDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarEtapasDoAdmin(sessoes, servicoDeLigas)))))
+	mux.Handle("POST "+caminhoDasEtapasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarEtapa(sessoes, servicoDeLigas))))))
+	mux.Handle("GET "+caminhoDasEtapasDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarEtapaDoAdmin(sessoes, servicoDeLigas)))))
+	mux.Handle("PATCH "+caminhoDasEtapasDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarEtapa(sessoes, servicoDeLigas))))))
+	mux.Handle("POST "+caminhoDasEtapasDoAdmin+"/{id}/cancelamento", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, cancelarEtapa(sessoes, servicoDeLigas))))))
+	mux.Handle("GET "+caminhoDasEtapasDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarEtapasDoAtleta(sessoes, servicoDeLigas)))))
+	mux.Handle("GET "+caminhoDasEtapasDoAtleta+"/{id}", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarEtapaDoAtleta(sessoes, servicoDeLigas)))))
+	mux.Handle("PUT "+caminhoDasEtapasDoAtleta+"/{id}/disponibilidade", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, responderDisponibilidadeDaEtapa(sessoes, servicoDeLigas))))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

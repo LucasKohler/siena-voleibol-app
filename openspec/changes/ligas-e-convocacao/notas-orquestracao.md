@@ -2,7 +2,7 @@
 
 Sessão 2 de aplicação iniciada em 2026-12-11. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
 
-Próxima tarefa: 4.2, implementar avisos, fila e push de liga. Marcar 4.1 e 4.2 somente após o validador verde com PostgreSQL obrigatório. Progresso atual: 6 de 15 tarefas aceitas.
+Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 8 de 15. Próxima tarefa do lote 3: 5.1, tela B04 e navegação administrativa de etapas.
 
 ## Base e decisões
 
@@ -25,3 +25,12 @@ Próxima tarefa: 4.2, implementar avisos, fila e push de liga. Marcar 4.1 e 4.2 
 - Aceite de 3.1 e 3.2 com 15 testes focados sem skips e as cinco checagens de `scripts/validar.ps1` na integração com PostgreSQL obrigatório, incluindo 465 testes web.
 
 - 4.1: Pi (`task_b5deef4733d6` / `ctx_f375b79ab32a`), ajustado em `task_15b095b88be5` / `ctx_f8c20af42e72` para exigir recusa de push de liga sem item de fila. Testes congelados após verificar o vermelho de 15 testes Go, com um aprovado, sem skips e com PostgreSQL obrigatório, e 21 falhas esperadas e três sucessos do service worker. Typecheck web passou.
+
+- 4.2: Pi em nova sessão no filho c5-avisos-liga, base 9d2757f, task_9104e3bdac6d / ctx_5b34b8ee3718. Primeira entrega devolvida para conferir a lista oficial antes do push de publicação e exigir revisão na chave de atualização. O teste de logística precisava conferir unicidade por chave e a fixture HTTP de destino desconhecido usava um tipo que passou a ter rota.
+- Na correção (task_3aabf608c4fa / ctx_d653cfffd500), o Pi comprovou o vermelho antes do ajuste do SQL. O teste de atualização mantém o total de três avisos, um por revisão, e o teste HTTP mantém a asserção de destino nulo com tipo sintético desconhecido.
+- Aceite de 4.1 e 4.2 na integração: cinco checagens de scripts/validar.ps1 com PostgreSQL obrigatório na porta 58065. 489 testes web, dos quais 24 exercitam especificamente o service worker de liga. Sem workers em andamento.
+
+## Retomada
+
+- Lote 3 começa pela 5.1 com Pi, protótipo B04 e rotas da 2.2 como referência. A contagem atual inclui as quatro tarefas do lote 1 e as quatro aceitas no lote 2.
+- As telas, os builds de produção e a revisão cruzada permanecem pendentes. O Run Orca continua sendo run_dfc53d7bdec4 na branch LucasKohler/change-5.

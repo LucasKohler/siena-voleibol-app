@@ -13,10 +13,12 @@ const PRECACHE = [
 const ICONE = '/icons/icon-192.png';
 const INICIO = '/inicio';
 const TREINO = '/treino';
+const CONVOCACOES = '/convocacoes';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// O payload do push é dado externo e só traz type e training_id. O texto é
-// mínimo e o destino é montado aqui, nunca copiado do payload (D3).
+// O payload do push é dado externo e só traz type e o ID da origem
+// (training_id ou league_stage_id). O texto é mínimo e o destino é montado
+// aqui, nunca copiado do payload (D3).
 const LEMBRETES = {
   training_reminder_24h: {
     titulo: 'Treino amanhã',
@@ -42,6 +44,24 @@ const APROVACAO = {
   corpo: 'Seu cadastro foi aprovado. Toque para começar.',
   tag: 'registration_approved',
   destino: INICIO,
+};
+const LIGA = {
+  league_stage_opened: {
+    titulo: 'Nova etapa de liga',
+    corpo: 'Uma nova etapa foi aberta. Veja em Convocações.',
+  },
+  league_stage_updated: {
+    titulo: 'Etapa de liga atualizada',
+    corpo: 'Data, horário ou local de uma etapa foram alterados.',
+  },
+  league_stage_cancelled: {
+    titulo: 'Etapa de liga cancelada',
+    corpo: 'Uma etapa foi cancelada. Veja em Convocações.',
+  },
+  callup_published: {
+    titulo: 'Convocação publicada',
+    corpo: 'A lista de convocados foi publicada. Confira em Convocações.',
+  },
 };
 
 // Resolve o valor de um atributo ou de um url(...) e devolve só o caminho
@@ -93,12 +113,21 @@ function lerPayload(dados) {
 }
 
 // Resolve o tipo conhecido e a rota interna correspondente. Um training_id
-// que não seja UUID não vira destino: o lembrete abre a tela de treino sem
-// seleção, em vez de aceitar qualquer URL ou caminho externo.
+// ou um league_stage_id que não seja UUID não vira destino: o aviso abre a
+// tela correspondente sem seleção, em vez de aceitar qualquer URL ou
+// caminho externo. O destino é montado aqui a partir do UUID validado,
+// nunca copiado do payload.
 function resolverAviso(payload) {
   const tipo = typeof payload.type === 'string' ? payload.type : '';
 
   if (tipo === 'registration_approved') return APROVACAO;
+  if (Object.prototype.hasOwnProperty.call(LIGA, tipo)) {
+    const etapaId = typeof payload.league_stage_id === 'string' ? payload.league_stage_id.toLowerCase() : '';
+    if (!UUID.test(etapaId)) {
+      return { ...LIGA[tipo], tag: tipo, destino: CONVOCACOES };
+    }
+    return { ...LIGA[tipo], tag: `${tipo}:${etapaId}`, destino: `${CONVOCACOES}?etapa=${etapaId}` };
+  }
   if (!Object.prototype.hasOwnProperty.call(LEMBRETES, tipo)) return AVISO_PADRAO;
 
   const id = typeof payload.training_id === 'string' ? payload.training_id.toLowerCase() : '';
@@ -109,7 +138,8 @@ function resolverAviso(payload) {
 }
 
 // Revalida o destino guardado na notificação antes de abrir qualquer janela.
-// Só /inicio e /treino com ID válido são aceitos; o resto cai na Home interna.
+// Só /inicio, /treino e /convocacoes com ID válido são aceitos (normalizados,
+// sem parâmetros extras); o resto cai na Home interna.
 function destinoPermitido(valor) {
   if (typeof valor !== 'string' || valor === '') return INICIO;
 
@@ -121,6 +151,12 @@ function destinoPermitido(valor) {
   }
   if (url.origin !== self.location.origin) return INICIO;
   if (url.pathname === INICIO) return INICIO;
+  if (url.pathname === CONVOCACOES) {
+    if (url.search === '') return CONVOCACOES;
+    const etapas = url.searchParams.getAll('etapa');
+    if (etapas.length !== 1 || !UUID.test(etapas[0])) return INICIO;
+    return `${CONVOCACOES}?etapa=${etapas[0].toLowerCase()}`;
+  }
   if (url.pathname !== TREINO) return INICIO;
   if (url.search === '') return TREINO;
 

@@ -354,6 +354,23 @@ func conteudoDoLembrete(fase string) (titulo, corpo string) {
 	}
 }
 
+// tipoDoAvisoDeLiga traduz a chave estável do evento de liga para o tipo do
+// payload: a chave começa com o tipo ("<tipo>:<etapa>" e, nas atualizações,
+// "<tipo>:<etapa>:<revisão>"). Qualquer outro prefixo não é um aviso de liga
+// que o dreno possa afirmar, e o item falha sem sair como boas-vindas.
+func tipoDoAvisoDeLiga(chaveEvento string) string {
+	tipo, _, achou := strings.Cut(chaveEvento, ":")
+	if !achou {
+		return ""
+	}
+	switch tipo {
+	case push.TipoEtapaAberta, push.TipoEtapaAtualizada, push.TipoEtapaCancelada, push.TipoConvocacaoPublicada:
+		return tipo
+	default:
+		return ""
+	}
+}
+
 // tipoDoLembrete traduz a fase para o tipo fechado do payload de push.
 func tipoDoLembrete(fase string) string {
 	switch fase {
@@ -384,13 +401,16 @@ WHERE status = 'sending'
 	return nil
 }
 
-// entregaReservada é o item já marcado como sending, com a inscrição e a fase
-// capturadas quando o evento foi criado.
+// entregaReservada é o item já marcado como sending, com a inscrição e a origem
+// capturadas quando o evento foi criado: o treino com a sua fase, a etapa de
+// liga com a chave do evento, ou nenhuma origem nas boas-vindas.
 type entregaReservada struct {
 	id          string
 	inscricaoID string
 	treinoID    string
 	fase        string
+	etapaID     string
+	evento      string
 }
 
 // drenarFila reserva e processa um item por vez, até o limite da passagem. Cada
@@ -436,11 +456,15 @@ WHERE d.id = (
 RETURNING d.id::text,
           d.subscription_id::text,
           COALESCE(d.training_id::text, ''),
-          COALESCE(d.phase, '')`, agora).Scan(
+          COALESCE(d.phase, ''),
+          COALESCE(d.league_stage_id::text, ''),
+          d.source_event_key`, agora).Scan(
 		&entrega.id,
 		&entrega.inscricaoID,
 		&entrega.treinoID,
 		&entrega.fase,
+		&entrega.etapaID,
+		&entrega.evento,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return entregaReservada{}, false, nil
@@ -457,12 +481,23 @@ RETURNING d.id::text,
 // vigente. Um resultado indeterminado vira uncertain e não é reenviado.
 func (e *ExecutorDeLembretes) processarEntrega(ctx context.Context, relogio func() time.Time, entrega entregaReservada, resumo *ResumoDoCiclo) error {
 	var mensagem push.Mensagem
+	if entrega.treinoID != "" && entrega.etapaID != "" {
+		// Origens misturadas não saem como nenhuma das duas: a fila de liga é
+		// exclusiva do treino e das boas-vindas.
+		return e.registrarDesfecho(ctx, relogio, entrega.id, "failed", resumo)
+	}
 	if entrega.treinoID != "" {
 		fase := entrega.fase
 		if fase != FaseLembrete24h && fase != FaseLembrete5h && fase != FaseLembreteManual {
 			return e.registrarDesfecho(ctx, relogio, entrega.id, "failed", resumo)
 		}
 		mensagem = push.Mensagem{Tipo: tipoDoLembrete(fase), TreinoID: entrega.treinoID}
+	} else if entrega.etapaID != "" {
+		tipo := tipoDoAvisoDeLiga(entrega.evento)
+		if tipo == "" {
+			return e.registrarDesfecho(ctx, relogio, entrega.id, "failed", resumo)
+		}
+		mensagem = push.Mensagem{Tipo: tipo, EtapaID: entrega.etapaID}
 	} else {
 		mensagem = push.Mensagem{Tipo: push.TipoAprovacao}
 	}

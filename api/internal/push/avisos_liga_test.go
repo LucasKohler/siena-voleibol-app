@@ -24,9 +24,12 @@ package push_test
 //     capturada), a liga exige conta de atleta ativa, ficha na categoria da
 //     etapa e push_league_and_billing ligado; o estado pertinente é:
 //     opened/updated com etapa não cancelada, cancelled com etapa
-//     cancelada, callup_published somente com etapa published. Qualquer
-//     divergência devolve ErrInscricaoInvalida sem rede, como nas demais
-//     revalidações.
+//     cancelada, callup_published somente com etapa published e com o
+//     titular na lista oficial (call_ups) da etapa. A chave do evento
+//     também é conferida: league_stage_updated exige a revisão na chave
+//     (qualquer revisão anterior válida da mesma etapa continua servindo),
+//     e os demais tipos mantêm a chave sem revisão. Qualquer divergência
+//     devolve ErrInscricaoInvalida sem rede, como nas demais revalidações.
 //   - A fila é o ponto de entrada do push de liga: Enviar sem item da fila
 //     (EntregaID/InstanteDaTentativa) recusa os quatro tipos antes do
 //     transporte, mesmo com o formato válido — sem o item não existe o
@@ -375,6 +378,19 @@ func (c cenarioLiga41) enfileirar(t *testing.T, a *ambienteDeServico, chave, sta
 	return inserirEntrega41(t, a.pool, c.inscricaoID, chave, c.revisaoInscr, textoPtr41(c.etapaID), nil, nil, status)
 }
 
+// inserirConvocacao grava o titular na lista oficial da etapa. A lista é
+// escrita à mão aqui porque o cenário monta a etapa direto no banco, sem
+// passar pela publicação do serviço de ligas.
+func (c cenarioLiga41) inserirConvocacao(t *testing.T, a *ambienteDeServico) {
+	t.Helper()
+
+	if _, err := a.pool.Exec(t.Context(), `
+INSERT INTO call_ups (stage_id, athlete_id, position_group, published_at)
+VALUES ($1::uuid, $2::uuid, 'setter', now())`, c.etapaID, c.atletaID); err != nil {
+		t.Fatalf("inserir a convocação oficial do cenário: %v", err)
+	}
+}
+
 // TestServicoLiga41FilaRevalidaTitularCategoriaPreferenciaEEstado roda a
 // revalidação da fila de liga cenário a cenário (banco único, contas
 // distintas), com as regressões de treino e boas-vindas no mesmo serviço.
@@ -472,8 +488,22 @@ RETURNING id::text`).Scan(&treinoID); err != nil {
 		exigirEnvioLiga41(t, "atualização da fila", resultado, antes, a, "league_stage_updated", c.etapaID)
 	})
 
+	t.Run("liga atualização de revisão anterior envia", func(t *testing.T) {
+		// A etapa já está na revisão 5, mas a entrega é da revisão 2: a
+		// revisão na chave só precisa existir para a mesma etapa; uma
+		// atualização anterior ainda pertinente não é descartada por não
+		// ser a revisão vigente.
+		c := novoCenarioLiga41(t, a, "fila.liga.atualizacao.anterior.ok@siena.invalid", "fem_base", "fem_base", "open_availability", true, 5)
+		chave := fmt.Sprintf("league_stage_updated:%s:2", c.etapaID)
+		entrega := c.enfileirar(t, a, chave, "sending")
+		antes := chamadasDoTransporte41(a)
+		resultado := enviarDaFila41(t, a, c.inscricaoID, entrega, mensagemLiga41(t, "league_stage_updated", c.etapaID))
+		exigirEnvioLiga41(t, "atualização de revisão anterior da fila", resultado, antes, a, "league_stage_updated", c.etapaID)
+	})
+
 	t.Run("liga publicação envia para o estado published", func(t *testing.T) {
 		c := novoCenarioLiga41(t, a, "fila.liga.publicacao.ok@siena.invalid", "fem_base", "fem_base", "published", true, 3)
+		c.inserirConvocacao(t, a)
 		chave := "callup_published:" + c.etapaID
 		entrega := c.enfileirar(t, a, chave, "sending")
 		antes := chamadasDoTransporte41(a)
@@ -502,6 +532,9 @@ RETURNING id::text`).Scan(&treinoID); err != nil {
 
 	t.Run("liga conta desativada suprime", func(t *testing.T) {
 		c := novoCenarioLiga41(t, a, "fila.liga.conta.inativa@siena.invalid", "fem_base", "fem_base", "published", true, 3)
+		// A convocação oficial entra antes da desativação para isolar a
+		// causa da supressão na conta, e não na pertinência à lista.
+		c.inserirConvocacao(t, a)
 		if _, err := a.pool.Exec(t.Context(), `
 UPDATE users SET status = 'pending_approval' WHERE id = $1::uuid`, c.atletaID); err != nil {
 			t.Fatalf("desativar a conta do cenário: %v", err)
@@ -530,10 +563,35 @@ UPDATE users SET status = 'pending_approval' WHERE id = $1::uuid`, c.atletaID); 
 
 	t.Run("liga publicação sem etapa publicada suprime", func(t *testing.T) {
 		c := novoCenarioLiga41(t, a, "fila.liga.publicacao.prematura@siena.invalid", "fem_base", "fem_base", "closed_waiting_list", true, 2)
+		// A convocação existe mesmo com a etapa não publicada para isolar a
+		// causa da supressão no estado, e não na pertinência à lista.
+		c.inserirConvocacao(t, a)
 		entrega := c.enfileirar(t, a, "callup_published:"+c.etapaID, "sending")
 		antes := chamadasDoTransporte41(a)
 		resultado := enviarDaFila41(t, a, c.inscricaoID, entrega, mensagemLiga41(t, "callup_published", c.etapaID))
 		exigirRecusaSemTransporte41(t, "publicação prematura", resultado, antes, a)
+	})
+
+	t.Run("liga publicação para atleta elegível fora da lista suprime", func(t *testing.T) {
+		// Conta ativa, categoria e preferência conferem e a etapa está
+		// published, mas o titular não está em call_ups: a publicação é só
+		// da lista oficial, então nada sai para ele.
+		c := novoCenarioLiga41(t, a, "fila.liga.publicacao.fora.lista@siena.invalid", "fem_base", "fem_base", "published", true, 3)
+		entrega := c.enfileirar(t, a, "callup_published:"+c.etapaID, "sending")
+		antes := chamadasDoTransporte41(a)
+		resultado := enviarDaFila41(t, a, c.inscricaoID, entrega, mensagemLiga41(t, "callup_published", c.etapaID))
+		exigirRecusaSemTransporte41(t, "publicação fora da lista oficial", resultado, antes, a)
+	})
+
+	t.Run("liga atualização com chave sem revisão suprime", func(t *testing.T) {
+		// A chave de uma atualização carrega a revisão resultante; sem ela
+		// o item não prova qual alteração ele anuncia e é suprimido, mesmo
+		// com etapa, categoria e preferência válidas.
+		c := novoCenarioLiga41(t, a, "fila.liga.atualizacao.sem.revisao@siena.invalid", "fem_base", "fem_base", "open_availability", true, 4)
+		entrega := c.enfileirar(t, a, "league_stage_updated:"+c.etapaID, "sending")
+		antes := chamadasDoTransporte41(a)
+		resultado := enviarDaFila41(t, a, c.inscricaoID, entrega, mensagemLiga41(t, "league_stage_updated", c.etapaID))
+		exigirRecusaSemTransporte41(t, "atualização sem revisão na chave", resultado, antes, a)
 	})
 
 	t.Run("liga cancelamento sem etapa cancelada suprime", func(t *testing.T) {

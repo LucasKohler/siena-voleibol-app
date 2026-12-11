@@ -17,8 +17,8 @@
 
 ## 4. Avisos
 
-- [ ] 4.1 [opencode] Testar audiências, preferências, dedupe e navegação. ALVOS testes de liga em `api/internal/push/`, `api/internal/notificacoes/`, `api/internal/ligas/`, `api/internal/treinos/` e `web/test/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Central](specs/central-notificacoes/spec.md) e [Push](specs/web-push/spec.md). Cobrir também regressão de treinos e boas-vindas.
-- [ ] 4.2 [opencode] Implementar avisos e push de liga. ALVOS produção em `api/internal/push/`, `api/internal/notificacoes/`, `api/internal/ligas/`, dreno em `api/internal/treinos/lembretes.go`, migração da fila se necessária e `web/public/sw.js`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF testes de 4.1. Registrar os eventos com a mutação; preservar os testes.
+- [x] 4.1 [opencode] Testar audiências, preferências, dedupe e navegação. ALVOS testes de liga em `api/internal/push/`, `api/internal/notificacoes/`, `api/internal/ligas/`, `api/internal/treinos/` e `web/test/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Central](specs/central-notificacoes/spec.md) e [Push](specs/web-push/spec.md). Cobrir também regressão de treinos e boas-vindas.
+- [x] 4.2 [opencode] Implementar avisos e push de liga. ALVOS produção em `api/internal/push/`, `api/internal/notificacoes/`, `api/internal/ligas/`, dreno em `api/internal/treinos/lembretes.go`, migração da fila se necessária e `web/public/sw.js`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF testes de 4.1. Registrar os eventos com a mutação; preservar os testes.
 
 ## 5. Telas
 

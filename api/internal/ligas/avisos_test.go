@@ -164,16 +164,26 @@ func contarAvisos41(t *testing.T, pool *pgxpool.Pool, destinatario, tipo string)
 }
 
 // exigirAvisoLiga41 exige exatamente um aviso do evento para o destinatário,
-// apontando para a etapa na categoria dela, com texto legível.
+// apontando para a etapa na categoria dela, com texto legível. A contagem é
+// pela chave estável (além de destinatário e tipo): revisões distintas de
+// league_stage_updated são eventos distintos e coexistem, então conferir
+// uma revisão não pode exigir que ela seja o único aviso do tipo. O total
+// por tipo continua conferido à parte por contarAvisos41.
 func exigirAvisoLiga41(t *testing.T, contexto string, pool *pgxpool.Pool, destinatario, tipo, chave, etapaID, categoria string) {
 	t.Helper()
 
 	avisos := lerAvisos41(t, pool, destinatario, tipo)
-	if len(avisos) != 1 {
-		t.Errorf("%s: avisos %q = %d (%+v), quer exatamente 1", contexto, tipo, len(avisos), avisos)
+	doEvento := make([]avisoLido41, 0)
+	for _, aviso := range avisos {
+		if aviso.Chave == chave {
+			doEvento = append(doEvento, aviso)
+		}
+	}
+	if len(doEvento) != 1 {
+		t.Errorf("%s: avisos %q da chave %q = %d (%+v), quer exatamente 1", contexto, tipo, chave, len(doEvento), doEvento)
 		return
 	}
-	aviso := avisos[0]
+	aviso := doEvento[0]
 	if aviso.Chave != chave {
 		t.Errorf("%s: source_event_key = %q, quer %q", contexto, aviso.Chave, chave)
 	}

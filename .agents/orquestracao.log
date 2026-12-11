@@ -232,3 +232,7 @@
 2026-12-11 | 3.2 montagem, publicação, lista e agenda | aceita | ok (15 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório, 465 testes web) | - | 1 | pi ctx_39e27aabc38b | Codex
 2026-12-11 | 4.1 testes de avisos | rejeitada | ok (gate vermelho Go PostgreSQL obrigatório e 21 falhas esperadas no service worker) | Teste exigia envio direto de liga sem fila ou etapa vinculada, contrariando revalidação no envio | 1 | pi ctx_f375b79ab32a | Codex
 2026-12-11 | 4.1 testes de avisos | pendente | ok (gate vermelho PostgreSQL obrigatório e SW, sem skips) | Testes congelados com o contrato de fila validado, aguardam a produção e o gate verde | 2 | pi ctx_f8c20af42e72 | Codex
+2026-12-11 | 4.2 avisos e push de liga | rejeitada | SW 24/24, Go de ligas falhou com PostgreSQL obrigatório | Exigir lista oficial no dreno de publicação e revisão na chave de mudança. Autorizar dois ajustes de fixture e chave nos testes | 1 | pi ctx_5b34b8ee3718 | Codex
+2026-12-11 | 4.1 testes de avisos | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 24 testes do service worker) | - | 2 | pi ctx_f8c20af42e72 | Codex
+2026-12-11 | 4.2 avisos e push de liga | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 489 testes web) | - | 2 | pi ctx_d653cfffd500 | Codex
+2026-12-11 | Fechamento do lote 2 de ligas-e-convocacao | 8/15 aceitas | ok (5 checagens com PostgreSQL obrigatório) | Próxima 5.1, tela B04 e navegação de etapas | - | run_dfc53d7bdec4 | Codex

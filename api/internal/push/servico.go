@@ -68,9 +68,14 @@ func (s *Servico) Provedores() []string {
 // revisão; os demais erros preservam a inscrição. Quando a mensagem vem da fila
 // durável, a leitura do destino exige o item sending e repete, na mesma query,
 // todos os critérios do evento: titular e geração da inscrição, conta ativa,
-// ficha na categoria, opt-in, resposta pendente, janela da fase ou
-// consentimento de boas-vindas. O TTL é recalculado com o início vigente e o
-// instante da tentativa, nunca com a leitura anterior à reserva.
+// ficha na categoria, opt-in, resposta pendente, janela da fase,
+// consentimento de boas-vindas ou, nos avisos de liga, correspondência com
+// a etapa, a preferência de liga/cobranças e o estado pertinente da etapa
+// (na publicação, também a presença do titular na lista oficial).
+// O TTL é recalculado com o início vigente e o instante da tentativa, nunca
+// com a leitura anterior à reserva. Um aviso de liga sem item da fila é
+// recusado antes da rede: sem o item não há o vínculo titular×etapa para
+// revalidar os critérios acima.
 func (s *Servico) Enviar(ctx context.Context, inscricaoID string, mensagem Mensagem, ttl time.Duration) Resultado {
 	if !s.Habilitado() {
 		return Resultado{Erro: ErrIndisponivel}
@@ -86,6 +91,9 @@ func (s *Servico) Enviar(ctx context.Context, inscricaoID string, mensagem Mensa
 	}
 	if mensagem.EntregaID != "" && !UUIDValido(mensagem.EntregaID) {
 		return Resultado{Erro: ErrMensagemInvalida}
+	}
+	if mensagem.EntregaID == "" && tipoDeLiga(mensagem.Tipo) {
+		return Resultado{Erro: ErrInscricaoInvalida}
 	}
 
 	const consultaDoDestino = `
@@ -110,6 +118,8 @@ LEFT JOIN training_sessions t ON t.id = d.training_id
 LEFT JOIN training_attendance a
        ON a.training_id = d.training_id
       AND a.athlete_id = s.user_id
+LEFT JOIN league_stages ls ON ls.id = d.league_stage_id
+LEFT JOIN notifications n ON n.id = d.notification_id
 WHERE d.id = $1::uuid
   AND d.subscription_id = $2::uuid
   AND d.status = 'sending'
@@ -121,6 +131,7 @@ WHERE d.id = $1::uuid
     (
       d.training_id IS NULL
       AND d.phase IS NULL
+      AND d.league_stage_id IS NULL
       AND s.welcome_consent
       AND $3 = 'registration_approved'
       AND $4::timestamptz < d.created_at + interval '24 hours'
@@ -128,6 +139,7 @@ WHERE d.id = $1::uuid
     OR (
       d.training_id IS NOT NULL
       AND d.phase IS NOT NULL
+      AND d.league_stage_id IS NULL
       AND d.training_id::text = $5
       AND (
         (d.phase = '24h' AND $3 = 'training_reminder_24h'
@@ -142,6 +154,40 @@ WHERE d.id = $1::uuid
       AND p.category_id = t.category_id
       AND p.push_training_reminders
       AND COALESCE(a.status, 'pending') = 'pending'
+    )
+    OR (
+      d.league_stage_id IS NOT NULL
+      AND d.training_id IS NULL
+      AND d.phase IS NULL
+      AND d.league_stage_id::text = $6
+      AND $3 IN ('league_stage_opened', 'league_stage_updated', 'league_stage_cancelled', 'callup_published')
+      AND p.category_id = ls.category_id
+      AND p.push_league_and_billing
+      AND (
+        ($3 <> 'league_stage_updated'
+          AND d.source_event_key = $3 || ':' || $6)
+        OR ($3 = 'league_stage_updated'
+          AND d.source_event_key ~ ('^league_stage_updated:' || $6 || ':[0-9]+$'))
+      )
+      AND (
+        d.notification_id IS NULL
+        OR (
+          n.recipient_user_id = s.user_id
+          AND n.type = $3
+          AND n.source_event_key = d.source_event_key
+          AND n.resource_id = $6
+        )
+      )
+      AND (
+        (($3 = 'league_stage_opened' OR $3 = 'league_stage_updated') AND ls.status <> 'cancelled')
+        OR ($3 = 'league_stage_cancelled' AND ls.status = 'cancelled')
+        OR ($3 = 'callup_published' AND ls.status = 'published'
+          AND EXISTS (
+            SELECT 1 FROM call_ups cu
+            WHERE cu.stage_id = ls.id AND cu.athlete_id = s.user_id
+          ))
+      )
+      AND $4::timestamptz < d.created_at + interval '24 hours'
     )
   )`
 
@@ -163,7 +209,7 @@ WHERE d.id = $1::uuid
 		var expiraEm time.Time
 		err = s.pool.QueryRow(ctx, consultaDoDestinoDaFila,
 			mensagem.EntregaID, inscricaoID, mensagem.Tipo,
-			mensagem.InstanteDaTentativa.UTC(), mensagem.TreinoID).
+			mensagem.InstanteDaTentativa.UTC(), mensagem.TreinoID, mensagem.EtapaID).
 			Scan(&usuarioID, &destino.Endpoint, &destino.P256DH, &destino.Auth, &revisao, &expiraEm)
 		if err == nil {
 			validade := expiraEm.Sub(mensagem.InstanteDaTentativa)

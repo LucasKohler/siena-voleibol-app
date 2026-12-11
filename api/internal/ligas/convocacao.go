@@ -463,10 +463,18 @@ WHERE id = $1::uuid
 		return ListaPublicada{}, ErrConflitoRevisao
 	}
 
-	// Ponto de inserção dos avisos da publicação (tarefa 4.2): os eventos
-	// de callup_published para os convocados são registrados nesta mesma
-	// transação, antes do commit, junto da fila durável. Nenhum aviso é
-	// criado neste passo.
+	// A publicação avisa somente os convocados da lista oficial, na mesma
+	// transação da gravação da lista e do estado: central para todos eles e
+	// push enfileirado para os opt-ins de liga. Ninguém fora da lista —
+	// nem da mesma categoria — recebe a publicação.
+	destinatarios, err := destinatariosConvocados(ctx, transacao, convocados)
+	if err != nil {
+		return ListaPublicada{}, err
+	}
+	if err := registrarAvisosDeLiga(ctx, transacao, etapaID, etapa.Categoria,
+		tipoConvocacaoPublicada, tipoConvocacaoPublicada+":"+etapaID, etapa.Titulo, agora, destinatarios); err != nil {
+		return ListaPublicada{}, err
+	}
 
 	if err := transacao.Commit(ctx); err != nil {
 		return ListaPublicada{}, fmt.Errorf("confirmar a publicação: %w", err)

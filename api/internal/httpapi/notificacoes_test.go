@@ -1334,7 +1334,7 @@ func TestCaixaResolveDestinosDeTreinoEAprovacao(t *testing.T) {
 		Chave: "destino-recurso-invalido", Titulo: "Lembrete com recurso inválido", CriadoEm: base.Add(4 * time.Minute),
 	}, "treino?id=fora")
 	idDesconhecido := criarAvisoComRecurso(t, a.pool, avisoSintetico{
-		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "league_stage_opened",
+		Destinatario: atleta.ID, Categoria: "masc_comp", Tipo: "tipo_desconhecido",
 		Chave: "destino-desconhecido", Titulo: "Etapa aberta", CriadoEm: base.Add(5 * time.Minute),
 	}, treino24)
 

@@ -138,6 +138,13 @@ VALUES ($1::uuid, $2, $3)`, id, grupo, pedido.vagas[grupo]); err != nil {
 		}
 	}
 
+	// A abertura avisa a categoria na central e enfileira o push dos opt-ins
+	// na mesma transação: uma falha em qualquer gravação desfaz a etapa.
+	if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, id, pedido.categoria,
+		tipoEtapaAberta, tipoEtapaAberta+":"+id, pedido.titulo, s.agora()); err != nil {
+		return Etapa{}, err
+	}
+
 	if err := transacao.Commit(ctx); err != nil {
 		return Etapa{}, fmt.Errorf("confirmar a criação da etapa: %w", err)
 	}
@@ -200,6 +207,9 @@ FOR UPDATE`, etapaID))
 	vagasMudou := !vagasIguais(pedido.vagas, atual.Vagas)
 	prazoMudou := !pedido.prazo.Equal(atual.PrazoDisponibilidade)
 	previsaoMudou := !pedido.previsao.Equal(atual.PrevisaoPublicacao)
+	// Só data/horário ou local alterados são eventos para a categoria;
+	// vagas, prazo e previsão não geram aviso de atualização.
+	logisticaMudou := !pedido.inicio.Equal(atual.Inicio) || pedido.local != atual.Local
 
 	if (vagasMudou || prazoMudou) && !disponibilidadeAberta(atual, agora) {
 		return Etapa{}, ErrAlteracaoNaoPermitida
@@ -240,6 +250,16 @@ WHERE stage_id = $1::uuid AND position_group = $2`,
 				etapaID, grupo, pedido.vagas[grupo]); err != nil {
 				return Etapa{}, fmt.Errorf("editar as vagas da etapa: %w", err)
 			}
+		}
+	}
+
+	// A mudança de logística é um evento distinto por revisão resultante,
+	// registrado na mesma transação da edição para toda a categoria.
+	if logisticaMudou {
+		chave := fmt.Sprintf("league_stage_updated:%s:%d", etapaID, atual.Revisao+1)
+		if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, etapaID, atual.Categoria,
+			tipoEtapaAtualizada, chave, pedido.titulo, agora); err != nil {
+			return Etapa{}, err
 		}
 	}
 
@@ -300,6 +320,12 @@ SET status = 'cancelled',
     updated_at = $2
 WHERE id = $1::uuid`, etapaID, agora); err != nil {
 		return Etapa{}, fmt.Errorf("cancelar a etapa: %w", err)
+	}
+
+	// O cancelamento avisa a categoria na mesma transação do estado novo.
+	if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, etapaID, atual.Categoria,
+		tipoEtapaCancelada, tipoEtapaCancelada+":"+etapaID, atual.Titulo, agora); err != nil {
+		return Etapa{}, err
 	}
 
 	if err := transacao.Commit(ctx); err != nil {

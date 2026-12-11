@@ -2,8 +2,8 @@
 
 ## 1. Banco
 
-- [ ] 1.1 [opencode] Testar a migração de ligas e as restrições de integridade. ALVOS `api/internal/db/migracoes_ligas_convocacao_test.go` e, se necessário, uma fixture exclusiva em `api/internal/db/testdata/`.. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Banco e ciclo](design.md). Cobrir migração sobre base anterior e banco vazio, reexecução, rollback, ordem independente, chaves estrangeiras, grupos, vagas, prazos e unicidade por etapa e atleta. Registrar a falha esperada pela ausência da migração.
-- [ ] 1.2 [opencode] Implementar a migração goose e executar os testes de 1.1. ALVOS uma migração nova em `api/internal/db/migrations/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Banco e ciclo](design.md) e testes de 1.1. Preservar os testes e as migrações existentes.
+- [x] 1.1 [opencode] Testar a migração de ligas e as restrições de integridade. ALVOS `api/internal/db/migracoes_ligas_convocacao_test.go` e, se necessário, uma fixture exclusiva em `api/internal/db/testdata/`.. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Banco e ciclo](design.md). Cobrir migração sobre base anterior e banco vazio, reexecução, rollback, ordem independente, chaves estrangeiras, grupos, vagas, prazos e unicidade por etapa e atleta. Registrar a falha esperada pela ausência da migração.
+- [x] 1.2 [opencode] Implementar a migração goose e executar os testes de 1.1. ALVOS uma migração nova em `api/internal/db/migrations/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF [Banco e ciclo](design.md) e testes de 1.1. Preservar os testes e as migrações existentes.
 
 ## 2. Etapas e disponibilidade
 

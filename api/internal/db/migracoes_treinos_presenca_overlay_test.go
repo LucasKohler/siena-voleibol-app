@@ -28,6 +28,28 @@ const nomeFixtureChange7 = "20270101000000_fixture_change7_treinos.sql"
 // fixture embutida pelo overlay.
 const variavelFixtureTreinos = "SIENA_MIGRACOES_TREINOS_FIXTURE"
 
+// versoesChange4Treinos delimita o cenário histórico da Change 4. Versões
+// posteriores de outras changes (como a de ligas) não entram na lacuna
+// simulada: nem as tabelas nem os registros dessas versões são removidos.
+var versoesChange4Treinos = []int64{20261208130000, 20261208130100, 20261208130200}
+
+// migracoesHistoricasChange4Treinos devolve apenas as três migrações da
+// Change 4, sem as migrações posteriores de outras changes.
+func migracoesHistoricasChange4Treinos(t *testing.T) []string {
+	t.Helper()
+	var nomes []string
+	for _, nome := range migracoesDaChange4(t) {
+		versao := versaoDe(t, nome)
+		for _, alvo := range versoesChange4Treinos {
+			if versao == alvo {
+				nomes = append(nomes, nome)
+				break
+			}
+		}
+	}
+	return nomes
+}
+
 // TestMigracoesTreinosForaDeOrdem compila este pacote com a fixture da Change 7
 // sobreposta ao embed e executa TestCenarioTreinosForaDeOrdem num processo
 // separado. Sem banco configurado o teste é pulado, como os demais testes de db.
@@ -95,9 +117,9 @@ func TestCenarioTreinosForaDeOrdem(t *testing.T) {
 	}
 
 	pool := bancoDeTeste(t)
-	novas := migracoesDaChange4(t)
-	if len(novas) == 0 {
-		t.Fatalf("nenhuma migração da Change 4 encontrada acima de %d; não há lacuna para simular", versaoBaseChange3)
+	novas := migracoesHistoricasChange4Treinos(t)
+	if len(novas) != len(versoesChange4Treinos) {
+		t.Fatalf("migrações históricas da Change 4 = %v; esperadas as três versões %v; não há lacuna para simular", novas, versoesChange4Treinos)
 	}
 
 	subir(t, pool)
@@ -142,8 +164,8 @@ func TestCenarioTreinosForaDeOrdem(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), `
 SELECT count(*)
 FROM goose_db_version
-WHERE is_applied AND version_id > $1 AND version_id <> $2`,
-		versaoBaseChange3, versaoFixtureChange7).Scan(&aplicadasDaChange4); err != nil {
+WHERE is_applied AND version_id = ANY($1)`,
+		versoesChange4Treinos).Scan(&aplicadasDaChange4); err != nil {
 		t.Fatalf("contar as versões da Change 4 depois do up: %v", err)
 	}
 	if aplicadasDaChange4 != len(novas) {

@@ -217,3 +217,6 @@
 2026-12-11 | 1.1 testes da migração de ligas | rejeitada | vermelho esperado (PostgreSQL 17 obrigatório, 8 cenários sem skips) | O teste trata migrações independentes posteriores como parte da 1.2 | 1 | pi ctx_5ca2b030edfa | Codex
 2026-12-11 | 1.1 testes da migração de ligas | pendente | ok (gate vermelho em PostgreSQL, 8 cenários sem skips) | Testes congelados, aguardando suíte verde após 1.2 | 2 | pi ctx_ebe2d8af77c0 | Codex
 2026-12-11 | 1.2 migração Goose de ligas | pendente | falhou | Cenários de ligas verdes com PostgreSQL obrigatório, legado TestMigracoesTreinosForaDeOrdem falhou com 42P07 ao reaplicar a migração 20261211220000 | 1 | pi ctx_3c67160aeaa8 | Codex
+2026-12-11 | compatibilidade do teste de ordem de treinos | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_c2eb6e01492a | Codex
+2026-12-11 | 1.1 testes da migração de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório, após 1.2) | - | 2 | pi ctx_ebe2d8af77c0 | Codex
+2026-12-11 | 1.2 migração Goose de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_3c67160aeaa8 | Codex

@@ -226,3 +226,5 @@
 2026-12-11 | 2.1 testes de etapas e disponibilidade | aceita | ok (12 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_36a4699c71b0 | Codex
 2026-12-11 | 2.2 API de etapas e disponibilidade | aceita | ok (12 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_b570f4a1b06c | Codex
 2026-12-11 | Fechamento do lote 1 de ligas-e-convocacao | 4/15 aceitas | PostgreSQL obrigatório e 465 testes web | Próxima 3.1, testes de convocação | - | run_dfc53d7bdec4 | Codex
+2026-12-11 | 3.1 testes de convocação | rejeitada | ok (gate vermelho, 9 testes HTTP por 404 com PostgreSQL obrigatório e sem skips) | Posição principal não reconhecida deve cair em Sem posição. Rollback deve evidenciar falha de gravação | 1 | pi ctx_c1f57663f88a | Codex
+2026-12-11 | 3.1 testes de convocação | pendente | ok (gate vermelho, 9 testes HTTP por 404 com PostgreSQL obrigatório e sem skips) | Testes congelados após a correção. O serviço ainda falha ao compilar por ausência da API da 3.2 | 2 | pi ctx_75f101a21664 | Codex

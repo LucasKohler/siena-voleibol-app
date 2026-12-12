@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.4 [worker] [IMPLEMENTAÇÃO] — conferir produção e executar gate com banco antes de aceitar 2.3/2.4. Progresso aceito 3/20.
+Próxima tarefa: 2.3 [worker] [TESTES] — gate corretivo de BR Code, task_9d30996793e6. Reproduzir RED com fin-pix-24, congelar a correção e despachar 2.4 em Pi separado. Progresso 3/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -23,10 +23,11 @@ Próxima tarefa: 2.4 [worker] [IMPLEMENTAÇÃO] — conferir produção e execut
 - 2.1 tentativa 1 (ctx_9725d9f3e10a): diff só com testes, mas o teste de Web Push relê inscrição/preferência e não falha se o produtor nunca despachar; falta provar que cobrança e aviso já estão visíveis em outra conexão no instante do push e que rollback não despacha.
 - 2.2 tentativa 1: MCP ok sem banco; com PostgreSQL, `t.Context()` cancelado em t.Cleanup de dois testes de rollback. Gate identificou ainda `atleta_ids: null`, intervalo SQL menor que int64 e necessidade de fixar elegibilidade na transação. Produção guardada no stash `rejeitada financeiro-pix 2.2 tentativa 1`.
 - 2.3 tentativa 1 (ctx_b94965cb9342, fin-pix-23): userEvent.setup sobrescreve o mock do clipboard; variar SVG não prova integridade do código QR. Gate de diff rejeitado, worktree preservado. Orca recusou retry-of do dispatch concluído com succeeded mesmo após marcar a tarefa failed; lançada correção em filho separado.
+- 2.4 tentativa 1 (ctx_7481f1bccfe1, fin-pix-24): antes de aceitar, gate encontrou uma premissa errada do teste congelado e da produção; código Pix copia e cola inclui espaços legítimos no nome do recebedor (manual BCB, campo 59, exemplo Fulano de Tal). Preserve o filho e sua branch; correção de testes em Pi separado, RED comprovado antes de novo Pi de produção.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_7481f1bccfe1: 2.4 [worker] em fin-pix-24, task_1c78f12f0cb8, sem editar testes; reforço msg_2b88bdf7a7b6.
-- ctx_536ffc0e8a48: fin-pix-23-gate contém a versão do worker dos testes 2.3, a remover com branch imediatamente após o commit de aceite do par junto com o filho de produção aprovado. Preservar fin-pix-23 da tentativa rejeitada.
+- ctx_000fb3a6be41: correção dos testes 2.3 do BR Code, task_9d30996793e6, fin-pix-23-br.
+- ctx_536ffc0e8a48: fin-pix-23-gate, contribuição dos testes original, remover com branch após o commit de aceite do par junto com os demais filhos aceitos. Preserve fin-pix-23 e fin-pix-24 das tentativas rejeitadas.

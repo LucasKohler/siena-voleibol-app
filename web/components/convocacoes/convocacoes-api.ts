@@ -6,6 +6,11 @@
 // (null quando ainda não respondeu; a revisão implícita é zero). O PUT em
 // /disponibilidade recebe o corpo fechado { disponivel, revisao } com a
 // revisão capturada na leitura; campo fora disso é recusado pelo servidor.
+// A lista de A16 (API 3.2) é leitura própria, GET .../etapas/{id}/lista:
+// devolve a etapa envelopada em `etapa`, o indicador pessoal `convocado`
+// somente do titular e os `convocados` oficiais com nome e grupo congelado
+// da publicação. Etapa não publicada, cancelada ou de outra categoria
+// responde 404 pela API, sem nenhum nome.
 //
 // A etapa em si é o mesmo DTO de B04, lido pelas funções de
 // etapa-admin-api (decisão 1): este módulo só acrescenta a resposta do
@@ -15,11 +20,13 @@
 
 import {
   ContratoInvalido,
+  GRUPOS_DAS_POSICOES,
   lerEtapa,
   lerListaDeEtapas,
   ordenarEtapas,
   estadoEfetivoDaEtapa,
   type EtapaDoAdmin,
+  type GrupoDasPosicoes,
 } from '../admin/etapas/etapa-admin-api';
 
 export { lerRespostaDeErro } from '../admin/etapas/etapa-admin-api';
@@ -39,9 +46,9 @@ export type DetalheDaEtapaDoAtleta = {
 // Tela derivada do estado efetivo e da resposta do titular (decisão 4):
 // `disponibilidade` é A15 (aberta, sem resposta); `em_breve` é A17 (com
 // resposta dentro do prazo ou prazo encerrado, inclusive com o job
-// atrasado); `publicada` e `cancelada` já têm a renderização própria
-// preparada para A16 e para o estado explícito de cancelamento na 5.4 —
-// sem lista, nomes ou qualquer dado além do que esta leitura devolveu.
+// atrasado); `publicada` é A16, cuja lista é lida do endpoint próprio de
+// 3.2 (nunca deduzida da disponibilidade do titular); `cancelada` é o
+// estado explícito que preserva a resposta registrada, sem lista.
 export type TelaDaEtapa =
   | 'disponibilidade'
   | 'em_breve'
@@ -110,6 +117,111 @@ export function lerDisponibilidadeDoAtleta(
   valor: unknown,
 ): DisponibilidadeDoAtleta {
   return lerDisponibilidade(valor);
+}
+
+// --- Lista publicada de A16 (API 3.2) ------------------------------------
+
+// Um convocado oficial: o nome e o grupo congelados no momento da
+// publicação, como a API os devolveu — a tela nunca recalcula o grupo das
+// posições da ficha nem infere quem está na lista a partir de nada.
+export type ConvocadoDaLista = {
+  id: string;
+  nome: string;
+  grupo: GrupoDasPosicoes;
+};
+
+// Resposta de GET /api/atleta/etapas/{id}/lista. `convocado` é pessoal —
+// somente do titular — e é a única fonte da identidade exibida em A16: a
+// disponibilidade registrada não implica convocação em nenhuma direção.
+export type ListaPublicadaDoAtleta = {
+  etapa: EtapaDoAdmin;
+  convocado: boolean;
+  convocados: ConvocadoDaLista[];
+};
+
+// Identificador opaco e estável do atleta, como nos demais contratos: cada
+// convocado reconcilia pelo id, nunca pelo nome.
+const FORMATO_DO_ID_DO_ATLETA =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function textoNaoVazio(valor: unknown): string | null {
+  return typeof valor === 'string' && valor.trim() !== '' ? valor : null;
+}
+
+function lerConvocadoDaLista(valor: unknown): ConvocadoDaLista {
+  if (!ehRegistro(valor)) {
+    throw new ContratoInvalido();
+  }
+  const id =
+    typeof valor.id === 'string' && FORMATO_DO_ID_DO_ATLETA.test(valor.id)
+      ? valor.id
+      : null;
+  const nome = textoNaoVazio(valor.nome);
+  const grupo =
+    typeof valor.grupo === 'string' &&
+    GRUPOS_DAS_POSICOES.some((item) => item.valor === valor.grupo)
+      ? (valor.grupo as GrupoDasPosicoes)
+      : null;
+  if (id === null || nome === null || grupo === null) {
+    throw new ContratoInvalido();
+  }
+  return { id, nome, grupo };
+}
+
+/**
+ * Lista oficial de A16: a etapa publicada envelopada, o indicador pessoal
+ * do titular e os convocados. Etapa fora de `published`, grupo fora do
+ * catálogo, atleta repetido ou campo ausente é resposta fora do contrato:
+ * a tela oferece nova tentativa em vez de completar nome ou grupo.
+ */
+export function lerListaPublicadaDoAtleta(
+  valor: unknown,
+): ListaPublicadaDoAtleta {
+  if (!ehRegistro(valor) || !Array.isArray(valor.convocados)) {
+    throw new ContratoInvalido();
+  }
+  const etapa = lerEtapa(valor.etapa);
+  if (etapa.estado !== 'published' || typeof valor.convocado !== 'boolean') {
+    throw new ContratoInvalido();
+  }
+  const vistos = new Set<string>();
+  const convocados = valor.convocados.map((item) => {
+    const convocado = lerConvocadoDaLista(item);
+    if (vistos.has(convocado.id)) {
+      throw new ContratoInvalido();
+    }
+    vistos.add(convocado.id);
+    return convocado;
+  });
+  return { etapa, convocado: valor.convocado, convocados };
+}
+
+export type GrupoDaListaPublicada = {
+  grupo: GrupoDasPosicoes;
+  rotulo: string;
+  convocados: ConvocadoDaLista[];
+};
+
+/**
+ * Agrupamento oficial de A16: os grupos na ordem do catálogo, só os com
+ * convocados, e dentro de cada grupo a ordem devolvida pela API. O grupo
+ * exibido é o congelado na publicação de cada convocado.
+ */
+export function agruparConvocadosDaLista(
+  convocados: readonly ConvocadoDaLista[],
+): GrupoDaListaPublicada[] {
+  const grupos: GrupoDaListaPublicada[] = [];
+  for (const grupo of GRUPOS_DAS_POSICOES) {
+    const doGrupo = convocados.filter((item) => item.grupo === grupo.valor);
+    if (doGrupo.length > 0) {
+      grupos.push({
+        grupo: grupo.valor,
+        rotulo: grupo.rotulo,
+        convocados: doGrupo,
+      });
+    }
+  }
+  return grupos;
 }
 
 /**

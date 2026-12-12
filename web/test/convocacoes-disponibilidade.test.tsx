@@ -36,8 +36,9 @@ import { ToastProvider } from '../components/ui/toast';
 //     a aberta mais próxima), aceita o link direto e mostra estado próprio
 //     para destino inválido, lista vazia e erros de leitura;
 //   - resultado tardio (detalhe ou PUT) de outra etapa é descartado;
-//   - publicada e cancelada já despacham para a renderização própria
-//     preparada para a 5.4, sem lista nem nomes inventados.
+//   - publicada despacha para A16 com a lista do endpoint próprio
+//     (mock abaixo; a cobertura completa está em convocacoes-lista) e
+//     cancelada tem estado explícito, sem disponibilidade nem lista.
 //
 // Diferenças visuais exigidas pelo fluxo aprovado frente aos protótipos:
 // o seletor de etapas da categoria substitui a etapa fixa dos protótipos;
@@ -319,11 +320,29 @@ beforeEach(() => {
       }
 
       const correspondencia =
-        /^\/api\/atleta\/etapas\/([^/]+)(\/disponibilidade)?$/.exec(
+        /^\/api\/atleta\/etapas\/([^/]+)(\/disponibilidade|\/lista)?$/.exec(
           url.pathname,
         );
       if (correspondencia !== null) {
         const id = decodeURIComponent(correspondencia[1] ?? '');
+
+        if (correspondencia[2] === '/lista' && metodo === 'GET') {
+          const etapa = cenario.etapas.find((item) => item.id === id);
+          if (etapa === undefined || etapa.estado !== 'published') {
+            return erro(404, 'etapa não encontrada');
+          }
+          return json(200, {
+            etapa,
+            convocado: false,
+            convocados: [
+              {
+                id: '00000000-0000-4000-8000-000000000301',
+                nome: 'Atleta Da Lista Publicada',
+                grupo: 'setter',
+              },
+            ],
+          });
+        }
 
         if (correspondencia[2] === '/disponibilidade' && metodo === 'PUT') {
           if (cenario.adiadoPut !== null) {
@@ -1177,14 +1196,23 @@ describe('A15/A17 · Convocações', () => {
     ).toBeNull();
   });
 
-  it('etapa publicada despacha para o estado preparado para A16, sem lista fictícia', async () => {
+  it('etapa publicada despacha para A16 com a lista oficial, sem inferir da disponibilidade', async () => {
     window.history.replaceState({}, '', `/convocacoes?etapa=${PUBLICADA}`);
     montar();
 
+    // A disponibilidade registrada é "disponível", mas quem manda na
+    // identidade pessoal é o `convocado: false` da lista de 3.2.
     expect(
-      await screen.findByRole('heading', { name: 'Lista publicada' }),
+      await screen.findByRole('heading', { name: 'Você não foi convocado' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/foi publicada pela comissão/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: '1 convocado' }),
+    ).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Grupo Levantadores' }),
+      ).getByText('Atleta Da Lista Publicada'),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Sua resposta registrada: disponível'),
     ).toBeInTheDocument();

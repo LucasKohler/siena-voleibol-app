@@ -12,7 +12,8 @@ import { Icone } from '@/components/ui/icone';
 import { useToast } from '@/components/ui/toast';
 import { CartaoDaEtapa } from './cartao-da-etapa';
 import { EstadoEmBreve } from './estado-em-breve';
-import { EstadoCancelado, EstadoPublicado } from './estados-da-etapa';
+import { EstadoCancelado } from './estados-da-etapa';
+import { ListaPublicada } from './lista-publicada';
 import { FormularioDeDisponibilidade } from './formulario-de-disponibilidade';
 import { SeletorDeEtapas } from './seletor-de-etapas';
 import {
@@ -21,11 +22,13 @@ import {
   lerListaDeEtapasDoAtleta,
   lerDetalheDoAtleta,
   lerDisponibilidadeDoAtleta,
+  lerListaPublicadaDoAtleta,
   lerRespostaDeErro,
   telaDaEtapa,
   type DisponibilidadeDoAtleta,
   type DetalheDaEtapaDoAtleta,
   type EtapaDoAdmin,
+  type ListaPublicadaDoAtleta,
 } from './convocacoes-api';
 
 type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao';
@@ -50,8 +53,9 @@ const TEXTO_DA_RESPOSTA_INCERTA =
 // cada gravação (conflito ou resposta incerta inclusive); cada pedido
 // carrega um número e o ID corrente, e o resultado tardio de outra etapa
 // nunca altera a tela — o mesmo descarte vale para o PUT em voo.
-// O despacho por estado (publicada/cancelada) já está pronto para a 5.4
-// plugar a lista de A16 sem dados fictícios.
+// Publicada lê A16 do endpoint próprio (3.2) com o mesmo descarte por
+// número, ID e categoria conferida contra o detalhe: trocar de etapa,
+// cancelar na releitura ou falhar nunca deixa a lista anterior na tela.
 export function PaginaConvocacoes() {
   const router = useRouter();
   const { mostrar } = useToast();
@@ -69,6 +73,13 @@ export function PaginaConvocacoes() {
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [erroDoDetalhe, setErroDoDetalhe] = useState<string | null>(null);
   const [tentativaDoDetalhe, setTentativaDoDetalhe] = useState(0);
+  const [listaPublicada, setListaPublicada] =
+    useState<ListaPublicadaDoAtleta | null>(null);
+  const [carregandoListaPublicada, setCarregandoListaPublicada] =
+    useState(false);
+  const [erroDaListaPublicada, setErroDaListaPublicada] = useState(false);
+  const [tentativaDaListaPublicada, setTentativaDaListaPublicada] =
+    useState(0);
   const [agora, setAgora] = useState<Date>(() => new Date());
   const [escolha, setEscolha] = useState<boolean | null>(null);
   const [alterando, setAlterando] = useState(false);
@@ -85,6 +96,7 @@ export function PaginaConvocacoes() {
   const idIndisponivelRef = useRef<string | null>(null);
   const pedidoDaLista = useRef(0);
   const pedidoDoDetalhe = useRef(0);
+  const pedidoDaListaPublicada = useRef(0);
   const mutacaoEmAndamento = useRef(false);
   const ultimaRevalidacao = useRef(0);
   // Último detalhe aplicado à tela: quando uma releitura traz outra etapa
@@ -105,12 +117,29 @@ export function PaginaConvocacoes() {
     setIdIndisponivel(id);
   }
 
+  // A lista de A16 pertence à etapa selecionada: trocar de etapa, voltar
+  // no histórico ou aplicar um detalhe não publicado invalida o pedido em
+  // voo e apaga a lista anterior antes de qualquer releitura.
+  function limparListaPublicada() {
+    pedidoDaListaPublicada.current += 1;
+    setListaPublicada(null);
+    setCarregandoListaPublicada(false);
+    setErroDaListaPublicada(false);
+  }
+
   function limparFormulario() {
     setEscolha(null);
     setAlterando(false);
     setConfirmacaoPendente(false);
     ultimoDetalheAplicado.current = null;
   }
+
+  // Etapa cuja lista de A16 deve estar (ou vir a estar) na tela: só o
+  // detalhe aplicado como publicado da seleção corrente dispara a leitura.
+  const etapaPublicadaId =
+    detalhe !== null && detalhe.etapa.estado === 'published'
+      ? detalhe.etapa.id
+      : null;
 
   function atualizarUrlDaEtapa(id: string | null) {
     if (typeof window === 'undefined') {
@@ -143,6 +172,7 @@ export function PaginaConvocacoes() {
     setErroDaAcao(null);
     setDetalhe(null);
     limparFormulario();
+    limparListaPublicada();
     definirSelecao(id);
   }
 
@@ -152,6 +182,7 @@ export function PaginaConvocacoes() {
     setErroDaAcao(null);
     setDetalhe(null);
     limparFormulario();
+    limparListaPublicada();
     definirSelecao(null);
     setCarregandoDetalhe(false);
     atualizarUrlDaEtapa(null);
@@ -284,6 +315,7 @@ export function PaginaConvocacoes() {
           definirIndisponivel(alvo);
           setDetalhe(null);
           limparFormulario();
+          limparListaPublicada();
           setTela('conteudo');
           return;
         }
@@ -325,6 +357,12 @@ export function PaginaConvocacoes() {
           revisao: revisaoLida,
         };
         setDetalhe(lido);
+        // Releitura que deixa de ser publicada (cancelamento inclusive)
+        // apaga a lista e invalida o pedido dela em voo: o estado
+        // explícito novo nunca convive com nomes da leitura anterior.
+        if (lido.etapa.estado !== 'published') {
+          limparListaPublicada();
+        }
         setConfirmacaoPendente(false);
         setErroDoDetalhe(null);
         setTela('conteudo');
@@ -355,6 +393,112 @@ export function PaginaConvocacoes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idSelecionado, tentativaDoDetalhe]);
 
+  // Lista publicada de A16, lida somente quando o detalhe aplicado é a
+  // etapa publicada da seleção corrente. Cada pedido tem número e ID e a
+  // resposta é conferida contra o detalhe (mesmo ID e mesma categoria da
+  // sessão) antes de valer: resultado tardio de outra etapa, cancelamento
+  // entretanto aplicado ou etapa alheia nunca aparecem. Falha, resposta
+  // inválida ou divergente na releitura (o 404 de etapa que deixou de ser
+  // publicada ou de outra categoria inclusive) apaga a lista já lida no
+  // ato: o detalhe paralelo, atrasado ou falho, nunca a ressuscita, e ela
+  // só volta com uma leitura válida. A releitura pelo foco entra por
+  // `tentativaDoDetalhe`; o botão de tentar de novo relê o
+  // detalhe e a lista juntos, então uma corrida de cancelamento se resolve
+  // no estado explícito em vez de insistir só na lista.
+  useEffect(() => {
+    if (etapaPublicadaId === null) {
+      return;
+    }
+
+    let ativo = true;
+    const pedido = pedidoDaListaPublicada.current + 1;
+    pedidoDaListaPublicada.current = pedido;
+    const alvo = etapaPublicadaId;
+    const categoriaEsperada = detalhe?.etapa.categoria;
+
+    async function carregar() {
+      // Sem estado síncrono na abertura do efeito: sem lista lida a própria
+      // A16 já se apresenta como carregando, e a limpeza de erro/
+      // carregando da nova tentativa vem dos disparos (seleção, foco e
+      // botão de tentar de novo) e do fim desta leitura.
+      try {
+        const resposta = await fetch(
+          `/api/atleta/etapas/${encodeURIComponent(alvo)}/lista`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          },
+        );
+        if (
+          !ativo ||
+          pedido !== pedidoDaListaPublicada.current ||
+          idSelecionadoRef.current !== alvo
+        ) {
+          return;
+        }
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (!resposta.ok) {
+          setListaPublicada(null);
+          setErroDaListaPublicada(true);
+          return;
+        }
+
+        const lida = lerListaPublicadaDoAtleta(
+          await resposta.json().catch(() => null),
+        );
+        if (
+          !ativo ||
+          pedido !== pedidoDaListaPublicada.current ||
+          idSelecionadoRef.current !== alvo
+        ) {
+          return;
+        }
+        if (
+          lida.etapa.id !== alvo ||
+          lida.etapa.categoria !== categoriaEsperada
+        ) {
+          setListaPublicada(null);
+          setErroDaListaPublicada(true);
+          return;
+        }
+
+        setListaPublicada(lida);
+        setErroDaListaPublicada(false);
+      } catch {
+        if (
+          ativo &&
+          pedido === pedidoDaListaPublicada.current &&
+          idSelecionadoRef.current === alvo
+        ) {
+          setListaPublicada(null);
+          setErroDaListaPublicada(true);
+        }
+      } finally {
+        if (
+          ativo &&
+          pedido === pedidoDaListaPublicada.current &&
+          idSelecionadoRef.current === alvo
+        ) {
+          setCarregandoListaPublicada(false);
+        }
+      }
+    }
+
+    void carregar();
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etapaPublicadaId, tentativaDoDetalhe, tentativaDaListaPublicada]);
+
   // A URL também é lida no histórico: o link direto continua valendo ao
   // voltar e ao avançar, e uma alteração em curso é descartada na troca.
   useEffect(() => {
@@ -368,6 +512,7 @@ export function PaginaConvocacoes() {
       setErroDaAcao(null);
       setDetalhe(null);
       limparFormulario();
+      limparListaPublicada();
       definirSelecao(id);
       setCarregandoDetalhe(id !== null);
       if (id === null) {
@@ -393,6 +538,7 @@ export function PaginaConvocacoes() {
       }
       ultimaRevalidacao.current = instante;
       setAgora(new Date());
+      setCarregandoListaPublicada(true);
       setTentativaDaLista((valor) => valor + 1);
       setTentativaDoDetalhe((valor) => valor + 1);
     }
@@ -613,6 +759,13 @@ export function PaginaConvocacoes() {
     setTentativaDaLista((valor) => valor + 1);
   }
 
+  function tentarListaPublicadaNovamente() {
+    setErroDaListaPublicada(false);
+    setCarregandoListaPublicada(true);
+    setTentativaDaListaPublicada((valor) => valor + 1);
+    setTentativaDoDetalhe((valor) => valor + 1);
+  }
+
   function tentarDetalheNovamente() {
     setErroDoDetalhe(null);
     setCarregandoDetalhe(true);
@@ -742,9 +895,19 @@ export function PaginaConvocacoes() {
             }
           />
           {telaEtapa === 'publicada' && (
-            <EstadoPublicado
+            <ListaPublicada
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
+              lista={
+                listaPublicada !== null &&
+                listaPublicada.etapa.id === detalhe.etapa.id &&
+                listaPublicada.etapa.categoria === detalhe.etapa.categoria
+                  ? listaPublicada
+                  : null
+              }
+              carregando={carregandoListaPublicada}
+              erro={erroDaListaPublicada}
+              aoTentarNovamente={tentarListaPublicadaNovamente}
             />
           )}
           {telaEtapa === 'cancelada' && (

@@ -250,3 +250,5 @@
 2026-12-12 | Fechamento do lote 3 de ligas-e-convocacao | aceita | ok (5 checagens com PostgreSQL obrigatório) | 10 de 15 tarefas aceitas. Próxima 5.3 A15 e A17 | - | run_dfc53d7bdec4 | Codex
 2026-12-12 | 5.3 A15/A17 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 545 testes web) | A17 mantém edição após prazo, A15 promete aviso a todos e releitura após envio incerto não bloqueia novo PUT | 1 | pi ctx_47775564e189 | Codex
 2026-12-12 | 5.3 A15/A17 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 549 testes web e Playwright) | - | 2 | pi ctx_41e688177abc | Codex
+2026-12-12 | 5.4 A16 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 562 testes web) | Lista e resultado pessoal persistem após 404 ou dado incompatível enquanto a releitura de detalhe está pendente ou falha | 1 | pi ctx_9cc7db2c4026 | Codex
+2026-12-12 | 5.4 A16 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 566 testes web e Playwright) | - | 2 | pi ctx_1f95fa39be17 | Codex

@@ -252,3 +252,5 @@
 2026-12-12 | 5.3 A15/A17 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 549 testes web e Playwright) | - | 2 | pi ctx_41e688177abc | Codex
 2026-12-12 | 5.4 A16 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 562 testes web) | Lista e resultado pessoal persistem após 404 ou dado incompatível enquanto a releitura de detalhe está pendente ou falha | 1 | pi ctx_9cc7db2c4026 | Codex
 2026-12-12 | 5.4 A16 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 566 testes web e Playwright) | - | 2 | pi ctx_1f95fa39be17 | Codex
+2026-12-12 | 5.5 Home e barra | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 573 testes web) | Home em primeiro plano exibe etapa vencida até recuperar foco ou navegar | 1 | pi ctx_eeafa082ce01 | Codex
+2026-12-12 | 5.5 Home e barra | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 575 testes web e Playwright) | - | 2 | pi ctx_d8751b9cd743 | Codex

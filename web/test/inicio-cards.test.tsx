@@ -136,6 +136,7 @@ describe('Cards da Home', () => {
     expect(
       screen.getByText('Nenhuma etapa aberta para mostrar.'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Etapa aberta' })).toBeNull();
 
     rerender(
       <CardDaEtapaAberta
@@ -143,12 +144,39 @@ describe('Cards da Home', () => {
       />,
     );
     expect(screen.getByText('Liga Gaúcha · Etapa 3')).toBeInTheDocument();
-    expect(screen.getByText(/Canoas · 22\/11/)).toBeInTheDocument();
-    expect(screen.getByText(/Responda até 20\/11/)).toBeInTheDocument();
+    expect(screen.getByText(/Canoas · 22\/11 · 10h00/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Responda até 20\/11 · 20h59/),
+    ).toBeInTheDocument();
     expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Etapa aberta' }),
-    ).toHaveAttribute('href', '/convocacoes');
+    ).toHaveAttribute('href', `/convocacoes?etapa=${ETAPA.id}`);
+
+    rerender(
+      <CardDaEtapaAberta
+        estado={{
+          estado: 'disponivel',
+          dados: { ...ETAPA, situacao: 'disponivel' as const },
+        }}
+      />,
+    );
+    expect(screen.getByText('Disponível')).toBeInTheDocument();
+    expect(screen.queryByText('Aguardando resposta')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Etapa aberta' }),
+    ).toHaveAttribute('href', `/convocacoes?etapa=${ETAPA.id}`);
+
+    rerender(
+      <CardDaEtapaAberta
+        estado={{
+          estado: 'disponivel',
+          dados: { ...ETAPA, situacao: 'indisponivel' as const },
+        }}
+      />,
+    );
+    expect(screen.getByText('Indisponível')).toBeInTheDocument();
+    expect(screen.queryByText('Aguardando resposta')).toBeNull();
 
     const tentarNovamente = vi.fn();
     rerender(

@@ -2,7 +2,7 @@
 
 Lote 4 fechado em 2026-12-12. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`, branch `LucasKohler/change-5`, base do lote `acf4c55`. Progresso de 14 de 15 tarefas.
 
-Lote 5 em andamento. Próxima ação na 6.2: conferir os testes de regressão, delegar as correções ao Pi e validar antes da segunda rodada de revisão.
+Lote 5 em andamento. Próxima ação na 6.2: retomar a segunda rodada dos dois revisores após a liberação da cota do Antigravity.
 
 ## Decisões e preferências do Lucas
 
@@ -20,8 +20,14 @@ Lote 5 em andamento. Próxima ação na 6.2: conferir os testes de regressão, d
 - Playwright com API sintética em 390×844 e 1440×900 confirmou B04 (CRUD e confirmação de cancelamento), B05 (cotas, publicação e releitura após resposta 503), A15/A17 (envio, alteração e encerramento), A16 (resultado pessoal, retirada da lista após 404 e cancelamento) e Home (próxima etapa, prazo, deep link e barra). Capturas e logs nas subpastas da evidência.
 - Testes de integração reais incluem `TestEtapasLeituraPorCategoriaEAutorizacao`, `TestDisponibilidadeDoAtletaFluxoRevisaoETitularidade`, `TestConvocacaoListaPublicadaA16` e `TestServicoLiga41FilaRevalidaTitularCategoriaPreferenciaEEstado`. Vitest também cobre retirada do card vencido sem foco, com ou sem próxima etapa.
 
-## Pendências
+## Revisão e validação do lote 5
 
 - Primeira rodada local, somente leitura, de `fe149dc...bcf9e667d3197e5f65b26e78784f77cfefcff916`, com Antigravity Gemini 4 Neon, esforço high. API `ctx_e4993e70ef73`: normalizar o UUID nos avisos e pushes de publicação, edição e cancelamento e proteger a revalidação da conta do admin contra revogação concorrente nas três mutações de etapa.
 - Web `ctx_7bc6f01c28ec`: acompanhar query da rota de Convocações em navegação cliente, travar envio duplo em B04, exibir a etapa criada quando o snapshot era de outra categoria e reler ao dispensar os modais de B04 após conflito ou resultado incerto.
-- Workers de testes em andamento no mesmo Run: API `ctx_41495a5b1988`; web `ctx_83acca9cd86d`. Validar as regressões na integração antes das correções, com PostgreSQL obrigatório na porta publicada. Revisar os commits de correção na segunda rodada. Push e PR aguardam autorização específica.
+- API: Pi `ctx_41495a5b1988` reproduziu as seis falhas de regressão (integradas em `ee370f0`). Pi `ctx_0ac8915c5d56` corrigiu UUID canônico e bloqueio do admin, em `b6cd0b2`. As seis regressões passaram no worktree de integração.
+- Web: Pi `ctx_83acca9cd86d` reproduziu oito falhas de regressão, com 56 casos passando nos três arquivos (testes em `0d70c33`). Pi `ctx_f68a2b1bdd38` corrigiu os quatro achados, em `67c13f7`.
+- Gate em `67c13f79e4e58c0f51f50117150682c041dff410`: cinco checagens de `scripts/validar.ps1` passaram com PostgreSQL obrigatório, porta publicada 62011 consultada pelo Docker e testes Go sem cache. Web 584 testes, 55 arquivos. Builds Go e Next passaram. Playwright no build Next com API sintética confirmou Home, deep link e navegação pela barra saindo de outra etapa e de link indisponível, em 390×844 e 1440×900. Evidências em `%TEMP%/siena-change5-6-2-gate`.
+
+## Pendências
+
+- Segunda rodada restrita a `bcf9e66..67c13f7`, mesmos revisores e modelos. API `ctx_105f836fb585` e web `ctx_34de6f695b45` receberam os briefings no mesmo Run. Ambos ficaram ociosos após erro de cota individual, com prazo informado de cerca de 21 h 52 min para ser restabelecida e sem `worker_done`. Retomar nesses despachos quando a cota voltar. Manter 6.2 em aberto até receber os dois pareceres. Push e PR aguardam autorização específica.

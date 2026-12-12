@@ -255,3 +255,10 @@
 2026-12-12 | 5.5 Home e barra | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 573 testes web) | Home em primeiro plano exibe etapa vencida até recuperar foco ou navegar | 1 | pi ctx_eeafa082ce01 | Codex
 2026-12-12 | 5.5 Home e barra | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 575 testes web e Playwright) | - | 2 | pi ctx_d8751b9cd743 | Codex
 2026-12-12 | 6.1 gates de integração | aceita | ok (PostgreSQL obrigatório, 575 testes web, builds Go e Next e Playwright em dois tamanhos) | - | 1 | - | Codex
+2026-12-12 | 6.2 API rodada 1 | revisão | ok (gate de integração com PostgreSQL obrigatório após correções) | 3 achados corrigidos em b6cd0b2 | 1 | antigravity ctx_e4993e70ef73 | Codex
+2026-12-12 | 6.2 web rodada 1 | revisão | ok (gate de integração, 584 testes web, builds e Playwright após correções) | 4 achados corrigidos em 67c13f7 | 1 | antigravity ctx_7bc6f01c28ec | Codex
+2026-12-12 | 6.2 API regressões | aceita | ok (seis falhas esperadas antes e seis casos verdes após correção) | - | 1 | pi ctx_41495a5b1988 | Codex
+2026-12-12 | 6.2 API correções | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_0ac8915c5d56 | Codex
+2026-12-12 | 6.2 web regressões | aceita | ok (oito falhas esperadas antes e suíte web verde após correção) | - | 1 | pi ctx_83acca9cd86d | Codex
+2026-12-12 | 6.2 web correções | aceita | ok (scripts/validar.ps1, build Next e Playwright) | - | 1 | pi ctx_f68a2b1bdd38 | Codex
+2026-12-12 | 6.2 rodada 2 | pendente | ok (gate em 67c13f7) | cota individual do Antigravity antes dos dois pareceres | 1 | antigravity ctx_105f836fb585 e ctx_34de6f695b45 | Codex

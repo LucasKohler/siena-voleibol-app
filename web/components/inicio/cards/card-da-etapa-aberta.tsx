@@ -6,12 +6,13 @@ import {
   CarregandoCard,
   type EstadoDoCard,
 } from './estado-do-card';
-import { formatarDia } from '../formato';
+import { formatarPeriodo } from '../formato';
 
-// Posição 3 da Home (D2): próxima etapa da categoria aberta para
-// disponibilidade. A Change 3 entrega o estado vazio; o módulo de ligas preenche
-// `disponivel` com título, início, local, prazo e a situação do próprio atleta.
-// O destino /convocacoes leva a etapa selecionada quando a rota existir.
+// Posição 3 da Home (D2): próxima etapa futura da categoria com a
+// disponibilidade efetivamente aberta, confirmada no detalhe da API de
+// atleta. `disponivel` traz título, data/hora, local, prazo e a resposta
+// somente do titular; o destino direto é /convocacoes?etapa=<uuid> da
+// etapa exibida, como no card Próximo treino.
 export type SituacaoDaEtapa = 'pendente' | 'disponivel' | 'indisponivel';
 
 export type EtapaAbertaDoInicio = {
@@ -27,8 +28,8 @@ export type EtapaAbertaDoInicio = {
 
 const ROTULOS_DA_SITUACAO: Record<SituacaoDaEtapa, string> = {
   pendente: 'Aguardando resposta',
-  disponivel: 'Disponível para resposta',
-  indisponivel: 'Resposta indisponível',
+  disponivel: 'Disponível',
+  indisponivel: 'Indisponível',
 };
 
 const CLASSES_DA_SITUACAO: Record<SituacaoDaEtapa, string> = {
@@ -42,13 +43,18 @@ type Props = {
 };
 
 export function CardDaEtapaAberta({ estado }: Props) {
+  const href =
+    estado.estado === 'disponivel'
+      ? `/convocacoes?etapa=${encodeURIComponent(estado.dados.id)}`
+      : undefined;
+
   return (
     <CardBase
       id="card-etapa-aberta"
       cartao="etapa-aberta"
       titulo="Etapa aberta"
       icone="emoji_events"
-      href={estado.estado === 'disponivel' ? '/convocacoes' : undefined}
+      href={href}
     >
       {estado.estado === 'vazio' && (
         <p className="font-body text-body-lg text-on-surface-variant text-pretty">
@@ -64,12 +70,13 @@ export function CardDaEtapaAberta({ estado }: Props) {
           <span className="font-title text-title-lg text-on-surface">
             {estado.dados.titulo}
           </span>
-          <span className="flex items-center gap-1 font-body text-body-sm text-on-surface-variant">
+          <span className="flex items-center gap-1 font-body text-body-sm text-on-surface-variant tabular-nums">
             <Icone nome="location_on" className="text-[16px]" />
-            {estado.dados.local} · {formatarDia(estado.dados.inicio)}
+            {estado.dados.local} ·{' '}
+            {formatarPeriodo(estado.dados.inicio, null)}
           </span>
           <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-            Responda até {formatarDia(estado.dados.prazo)}
+            Responda até {formatarPeriodo(estado.dados.prazo, null)}
           </span>
           <span
             className={cx(

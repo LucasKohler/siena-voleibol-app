@@ -19,6 +19,13 @@ import { PaginaInicio } from '../components/inicio/pagina-inicio';
 //     carregamento, vazio, disponível com o ID no destino e erro isolado;
 //   - o card Próximo treino revalida ao voltar de A13 e atualiza a resposta do
 //     mesmo treino;
+//   - o card Etapa aberta lê a lista e confirma cada candidata no detalhe da
+//     API de atleta, desempata por início e ID, não expõe etapa alheia nem a
+//     que fecha entre lista e detalhe, e mostra a resposta do titular com o
+//     destino direto /convocacoes?etapa=<uuid>;
+//   - com a Home visível e sem evento de janela, ao vencer o prazo da etapa
+//     exibida o link vencido some e a seguinte elegível entra pela
+//     reconsulta (ou o vazio), preservando os demais cards;
 //   - o sino abre A21, o escudo abre A18 e o resumo abre A22, com alvos de
 //     44×44 px;
 //   - sessão recusada volta ao login, sessão sem o papel de atleta ativo mostra
@@ -48,12 +55,76 @@ type ResumoDaHome = {
 
 type Chamada = { url: string; init?: RequestInit };
 
+type EtapaBruta = {
+  id: string;
+  categoria: string;
+  liga: string;
+  titulo: string;
+  inicio: string;
+  local: string;
+  prazo_disponibilidade: string;
+  previsao_publicacao: string;
+  estado: string;
+  revisao: number;
+  vagas: Record<string, number>;
+};
+
+type DisponibilidadeDaApi = { disponivel: boolean; revisao: number };
+
 const ATLETA = {
   name: 'Rafael Moura',
   primary_position: 'Levantador',
   secondary_position: 'Central',
   jersey_number: 7,
 };
+
+const ETAPA_MENOR_ID = '00000000-0000-4000-8000-000000000021';
+const ETAPA_MAIOR_ID = '00000000-0000-4000-8000-000000000022';
+const ETAPA_ALHEIA_ID = '00000000-0000-4000-8000-000000000020';
+const ETAPA_QUE_FECHA_ID = '00000000-0000-4000-8000-000000000031';
+const ETAPA_SEGUINTE_ID = '00000000-0000-4000-8000-000000000032';
+
+function instanteDaDataCivil(dataCivil: string, hora = '12:00'): string {
+  return new Date(`${dataCivil}T${hora}:00-03:00`).toISOString();
+}
+
+function emDias(dias: number, hora = '12:00'): string {
+  const agora = new Date();
+  const base = new Date(
+    Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate() + dias),
+  );
+  return instanteDaDataCivil(base.toISOString().slice(0, 10), hora);
+}
+
+const VAGAS_DA_ETAPA = {
+  setter: 2,
+  outside_hitter: 3,
+  middle_blocker: 2,
+  opposite: 1,
+  libero: 1,
+  unassigned: 0,
+};
+
+function etapaBruta(
+  id: string,
+  titulo: string,
+  ajustes: Partial<EtapaBruta> = {},
+): EtapaBruta {
+  return {
+    id,
+    categoria: 'masc_comp',
+    liga: 'Liga Gaúcha 2026',
+    titulo,
+    inicio: emDias(10, '19:30'),
+    local: 'Ginásio La Salle · Canoas',
+    prazo_disponibilidade: emDias(7, '12:00'),
+    previsao_publicacao: emDias(8, '08:00'),
+    estado: 'open_availability',
+    revisao: 1,
+    vagas: { ...VAGAS_DA_ETAPA },
+    ...ajustes,
+  };
+}
 
 const TREINO_DA_HOME = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -123,6 +194,10 @@ const cenario = vi.hoisted(() => ({
   proximoResposta: null as unknown,
   notificacoesStatus: 200,
   naoLidas: 0,
+  etapas: [] as EtapaBruta[],
+  disponibilidades: {} as Record<string, DisponibilidadeDaApi | null>,
+  etapasStatus: 200,
+  disponibilidadeFechadaNoDetalhe: {} as Record<string, boolean>,
   chamadas: [] as Chamada[],
 }));
 
@@ -157,6 +232,16 @@ function chamadasPara(caminho: string): Chamada[] {
   );
 }
 
+function chamadasDeDetalheDaEtapa(id: string): Chamada[] {
+  return chamadasPara(`/api/atleta/etapas/${encodeURIComponent(id)}`);
+}
+
+// Categoria que o backend simulado deriva da sessão: a do resumo da Home.
+function categoriaDaSessaoSimulada(): string {
+  const resposta = cenario.resposta as ResumoDaHome | undefined;
+  return resposta?.category?.id ?? CATEGORIAS[0].categoria.id;
+}
+
 beforeEach(() => {
   cenario.substituidoPor = undefined;
   cenario.status = 200;
@@ -165,6 +250,10 @@ beforeEach(() => {
   cenario.proximoResposta = null;
   cenario.notificacoesStatus = 200;
   cenario.naoLidas = 0;
+  cenario.etapas = [];
+  cenario.disponibilidades = {};
+  cenario.etapasStatus = 200;
+  cenario.disponibilidadeFechadaNoDetalhe = {};
   cenario.chamadas.length = 0;
 
   vi.stubGlobal(
@@ -191,6 +280,64 @@ beforeEach(() => {
             : null,
           {
             status: cenario.proximoStatus,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      // Backend simulado da API de atleta: a lista recorta pela categoria
+      // da sessão (a etapa alheia fica no banco, fora da resposta), na
+      // ordem do banco de propósito — quem ordena e desempata na tela é o
+      // cliente. O detalhe de outra categoria responde 404, como na API.
+      if (url.pathname === '/api/atleta/etapas' && metodo === 'GET') {
+        if (cenario.etapasStatus !== 200) {
+          return new Response(null, { status: cenario.etapasStatus });
+        }
+        const categoria = categoriaDaSessaoSimulada();
+        return new Response(
+          JSON.stringify({
+            etapas: cenario.etapas.filter(
+              (etapa) => etapa.categoria === categoria,
+            ),
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      const detalheDaEtapa =
+        /^\/api\/atleta\/etapas\/([^/]+)$/.exec(url.pathname);
+      if (detalheDaEtapa !== null && metodo === 'GET') {
+        const id = decodeURIComponent(detalheDaEtapa[1] ?? '');
+        const etapa = cenario.etapas.find((item) => item.id === id);
+        if (
+          etapa === undefined ||
+          etapa.categoria !== categoriaDaSessaoSimulada()
+        ) {
+          return new Response(
+            JSON.stringify({
+              error: { code: 'not_found', message: 'etapa não encontrada' },
+            }),
+            {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
+        const disponibilidadeAberta =
+          cenario.disponibilidadeFechadaNoDetalhe[id] !== true &&
+          etapa.estado === 'open_availability' &&
+          Date.now() < Date.parse(etapa.prazo_disponibilidade);
+        return new Response(
+          JSON.stringify({
+            ...etapa,
+            disponibilidade_aberta: disponibilidadeAberta,
+            disponibilidade: cenario.disponibilidades[id] ?? null,
+          }),
+          {
+            status: 200,
             headers: { 'Content-Type': 'application/json' },
           },
         );
@@ -271,6 +418,7 @@ describe('A07/A08 · Início', () => {
     const { container } = render(<PaginaInicio />);
     await screen.findByText('Rafael Moura');
     await screen.findByText('Nenhum treino para mostrar.');
+    await screen.findByText('Nenhuma etapa aberta para mostrar.');
 
     const cards = Array.from(container.querySelectorAll('[data-card]'));
     expect(cards.map((card) => card.getAttribute('data-card'))).toEqual([
@@ -390,6 +538,318 @@ describe('A07/A08 · Início', () => {
       screen.getByRole('link', { name: 'Próximo treino' }),
     ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
     expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(2);
+  });
+
+  it('Etapa aberta: desempata por ID entre autorizadas e não expõe a alheia anterior', async () => {
+    // Banco com duas abertas empatadas no início e uma alheia anterior:
+    // a lista simulada recorta pela sessão e devolve fora de ordem, e o
+    // card confirma o menor ID no detalhe.
+    cenario.etapas = [
+      etapaBruta(ETAPA_MAIOR_ID, 'Etapa Empatada Maior', {
+        local: 'Local Da Maior',
+      }),
+      etapaBruta(ETAPA_ALHEIA_ID, 'Etapa Alheia Secreta', {
+        categoria: 'fem_base',
+        inicio: emDias(5, '19:30'),
+        local: 'Local Alheio',
+        prazo_disponibilidade: emDias(3, '12:00'),
+      }),
+      etapaBruta(ETAPA_MENOR_ID, 'Etapa Empatada Menor', {
+        local: 'Ginásio La Salle · Canoas',
+      }),
+    ];
+    cenario.disponibilidades = {
+      [ETAPA_MENOR_ID]: null,
+      [ETAPA_MAIOR_ID]: null,
+      [ETAPA_ALHEIA_ID]: null,
+    };
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Etapa Empatada Menor'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ginásio La Salle · Canoas · .*19h30/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Responda até .* · 12h00/)).toBeInTheDocument();
+    expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Etapa aberta' })).toHaveAttribute(
+      'href',
+      `/convocacoes?etapa=${ETAPA_MENOR_ID}`,
+    );
+
+    expect(screen.queryByText('Etapa Alheia Secreta')).toBeNull();
+    expect(screen.queryByText(/Local Alheio/)).toBeNull();
+    expect(screen.queryByText('Etapa Empatada Maior')).toBeNull();
+    expect(chamadasDeDetalheDaEtapa(ETAPA_ALHEIA_ID)).toHaveLength(0);
+    expect(chamadasDeDetalheDaEtapa(ETAPA_MENOR_ID).length).toBeGreaterThanOrEqual(1);
+
+    const chamadaDaLista = chamadasPara('/api/atleta/etapas');
+    expect(chamadaDaLista.length).toBeGreaterThanOrEqual(1);
+    const primeiraDaLista = chamadaDaLista[0];
+    expect(primeiraDaLista).toBeDefined();
+    if (primeiraDaLista !== undefined) {
+      expect(urlDaChamada(primeiraDaLista).search).toBe('');
+      expect(primeiraDaLista.init?.cache).toBe('no-store');
+      expect(primeiraDaLista.init?.credentials ?? 'same-origin').not.toBe(
+        'omit',
+      );
+    }
+  });
+
+  it.each([
+    {
+      nome: 'pendente',
+      disponibilidade: null as DisponibilidadeDaApi | null,
+      rotulo: 'Aguardando resposta',
+    },
+    {
+      nome: 'disponível',
+      disponibilidade: { disponivel: true, revisao: 2 },
+      rotulo: 'Disponível',
+    },
+    {
+      nome: 'indisponível',
+      disponibilidade: { disponivel: false, revisao: 2 },
+      rotulo: 'Indisponível',
+    },
+  ])(
+    'Etapa aberta: resposta $nome do titular confirmada no detalhe',
+    async ({ disponibilidade, rotulo }) => {
+      cenario.etapas = [etapaBruta(ETAPA_MENOR_ID, 'Etapa Empatada Menor')];
+      cenario.disponibilidades = { [ETAPA_MENOR_ID]: disponibilidade };
+      render(<PaginaInicio />);
+
+      expect(
+        await screen.findByText('Etapa Empatada Menor'),
+      ).toBeInTheDocument();
+      expect(screen.getByText(rotulo)).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Etapa aberta' }),
+      ).toHaveAttribute('href', `/convocacoes?etapa=${ETAPA_MENOR_ID}`);
+    },
+  );
+
+  it('Etapa aberta: a primeira fecha entre lista e detalhe e a seguinte elegível aparece', async () => {
+    cenario.etapas = [
+      etapaBruta(ETAPA_QUE_FECHA_ID, 'Etapa Que Fecha', {
+        inicio: emDias(9, '19:30'),
+        local: 'Local Da Primeira',
+        prazo_disponibilidade: emDias(6, '12:00'),
+      }),
+      etapaBruta(ETAPA_SEGUINTE_ID, 'Etapa Seguinte Elegível', {
+        inicio: emDias(11, '19:30'),
+        local: 'Local Da Seguinte',
+        prazo_disponibilidade: emDias(8, '12:00'),
+      }),
+    ];
+    cenario.disponibilidades = {
+      [ETAPA_QUE_FECHA_ID]: null,
+      [ETAPA_SEGUINTE_ID]: { disponivel: true, revisao: 1 },
+    };
+    cenario.disponibilidadeFechadaNoDetalhe = {
+      [ETAPA_QUE_FECHA_ID]: true,
+    };
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Etapa Seguinte Elegível'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Disponível')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Etapa aberta' })).toHaveAttribute(
+      'href',
+      `/convocacoes?etapa=${ETAPA_SEGUINTE_ID}`,
+    );
+    expect(screen.queryByText('Etapa Que Fecha')).toBeNull();
+    expect(screen.queryByText(/Local Da Primeira/)).toBeNull();
+    expect(chamadasDeDetalheDaEtapa(ETAPA_QUE_FECHA_ID).length).toBeGreaterThanOrEqual(1);
+    expect(chamadasDeDetalheDaEtapa(ETAPA_SEGUINTE_ID).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('Etapa aberta: sem candidata elegível fica vazio e sem link', async () => {
+    cenario.etapas = [
+      etapaBruta(ETAPA_QUE_FECHA_ID, 'Etapa Fechada', {
+        inicio: emDias(5, '16:00'),
+        prazo_disponibilidade: emDias(-1, '08:00'),
+      }),
+      etapaBruta(ETAPA_SEGUINTE_ID, 'Etapa Publicada', {
+        inicio: emDias(4, '16:00'),
+        prazo_disponibilidade: emDias(-2, '08:00'),
+        previsao_publicacao: emDias(1, '08:00'),
+        estado: 'published',
+        revisao: 3,
+      }),
+      etapaBruta(ETAPA_MENOR_ID, 'Etapa Cancelada', {
+        estado: 'cancelled',
+        revisao: 2,
+      }),
+    ];
+    render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Nenhuma etapa aberta para mostrar.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Etapa aberta' })).toBeNull();
+    expect(screen.queryByText('Etapa Fechada')).toBeNull();
+    expect(screen.queryByText('Etapa Publicada')).toBeNull();
+    expect(screen.queryByText('Etapa Cancelada')).toBeNull();
+    expect(
+      screen.queryByText('Não foi possível carregar este card agora.'),
+    ).toBeNull();
+  });
+
+  it('Etapa aberta: sem foco, ao vencer o prazo o link vencido some e a seguinte elegível aparece', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-11-10T15:00:00.000Z'));
+      cenario.proximoResposta = TREINO_DA_HOME;
+      cenario.etapas = [
+        etapaBruta(ETAPA_QUE_FECHA_ID, 'Etapa Do Prazo Curto', {
+          inicio: emDias(10, '19:30'),
+          local: 'Local Do Prazo Curto',
+          prazo_disponibilidade: new Date(Date.now() + 30_000).toISOString(),
+        }),
+        etapaBruta(ETAPA_SEGUINTE_ID, 'Etapa Seguinte Elegível', {
+          inicio: emDias(11, '19:30'),
+          local: 'Local Da Seguinte',
+          prazo_disponibilidade: emDias(8, '12:00'),
+        }),
+      ];
+      cenario.disponibilidades = {
+        [ETAPA_QUE_FECHA_ID]: null,
+        [ETAPA_SEGUINTE_ID]: { disponivel: true, revisao: 1 },
+      };
+      render(<PaginaInicio />);
+
+      expect(
+        await screen.findByText('Etapa Do Prazo Curto'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Etapa aberta' })).toHaveAttribute(
+        'href',
+        `/convocacoes?etapa=${ETAPA_QUE_FECHA_ID}`,
+      );
+      expect(
+        await screen.findByText(/18\/11 · 19h30 – 21h30/),
+      ).toBeInTheDocument();
+      const listasAntes = chamadasPara('/api/atleta/etapas').length;
+      expect(listasAntes).toBeGreaterThanOrEqual(1);
+
+      // Nenhum evento de foco, pageshow ou histórico: só o relógio
+      // controlado cruza o prazo da etapa exibida.
+      await act(async () => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      expect(
+        await screen.findByText('Etapa Seguinte Elegível'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Etapa Do Prazo Curto')).toBeNull();
+      expect(screen.queryByText(/Local Do Prazo Curto/)).toBeNull();
+      expect(screen.getByRole('link', { name: 'Etapa aberta' })).toHaveAttribute(
+        'href',
+        `/convocacoes?etapa=${ETAPA_SEGUINTE_ID}`,
+      );
+      // A resposta do titular da seguinte elegível é a exibida.
+      expect(screen.getByText('Disponível')).toBeInTheDocument();
+      expect(chamadasPara('/api/atleta/etapas').length).toBeGreaterThan(
+        listasAntes,
+      );
+
+      // Os demais cards e a identidade não são tocados pela reconsulta.
+      expect(screen.getByText('Rafael Moura')).toBeInTheDocument();
+      expect(
+        screen.getByText('Cobranças ainda indisponíveis.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+      expect(
+        screen.getByText('Nenhum evento para mostrar.'),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Etapa aberta: sem foco, ao vencer o prazo sem seguinte elegível o card fica vazio', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-11-10T15:00:00.000Z'));
+      cenario.proximoResposta = TREINO_DA_HOME;
+      cenario.etapas = [
+        etapaBruta(ETAPA_QUE_FECHA_ID, 'Etapa Do Prazo Curto', {
+          inicio: emDias(10, '19:30'),
+          local: 'Local Do Prazo Curto',
+          prazo_disponibilidade: new Date(Date.now() + 30_000).toISOString(),
+        }),
+      ];
+      cenario.disponibilidades = { [ETAPA_QUE_FECHA_ID]: null };
+      render(<PaginaInicio />);
+
+      expect(
+        await screen.findByText('Etapa Do Prazo Curto'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Etapa aberta' })).toHaveAttribute(
+        'href',
+        `/convocacoes?etapa=${ETAPA_QUE_FECHA_ID}`,
+      );
+      const listasAntes = chamadasPara('/api/atleta/etapas').length;
+      expect(listasAntes).toBeGreaterThanOrEqual(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      expect(
+        await screen.findByText('Nenhuma etapa aberta para mostrar.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Etapa Do Prazo Curto')).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Etapa aberta' })).toBeNull();
+      expect(chamadasPara('/api/atleta/etapas').length).toBeGreaterThan(
+        listasAntes,
+      );
+
+      expect(screen.getByText('Rafael Moura')).toBeInTheDocument();
+      expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+      expect(
+        screen.getByText('Nenhum evento para mostrar.'),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Etapa aberta: falha da lista fica isolada e a nova tentativa não recarrega a Home', async () => {
+    cenario.etapasStatus = 500;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Não foi possível carregar este card agora.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nenhum treino para mostrar.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Etapa aberta' })).toBeNull();
+
+    const resumosAntes = chamadasPara('/api/atleta/inicio').length;
+    expect(resumosAntes).toBe(1);
+
+    cenario.etapasStatus = 200;
+    cenario.etapas = [etapaBruta(ETAPA_MENOR_ID, 'Etapa Empatada Menor')];
+    cenario.disponibilidades = { [ETAPA_MENOR_ID]: null };
+    await usuario.click(
+      screen.getByRole('button', { name: 'Tentar novamente' }),
+    );
+
+    expect(
+      await screen.findByText('Etapa Empatada Menor'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Etapa aberta' })).toHaveAttribute(
+      'href',
+      `/convocacoes?etapa=${ETAPA_MENOR_ID}`,
+    );
+    expect(chamadasPara('/api/atleta/inicio')).toHaveLength(resumosAntes);
   });
 
   it('o sino abre A21, o escudo abre A18 e o resumo abre A22', async () => {

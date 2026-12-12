@@ -43,6 +43,7 @@ O cabeçalho da área do atleta SHALL oferecer escudo com acesso a A18 e sino co
 #### Scenario: Navegação pelo cabeçalho e pelo resumo
 - **WHEN** o atleta ativa o escudo, o sino ou o resumo pessoal em A07 ou A08
 - **THEN** o app abre respectivamente O Clube, Notificações ou Meu Perfil
+
 ### Requirement: Próximo treino na Home
 O card Próximo treino SHALL mostrar o primeiro treino futuro elegível da categoria aprovada, em ordem de início com desempate por ID. O card MUST apresentar data, horário, local e a resposta do titular e direcionar a `/treino` para o treino exibido. Deve manter os estados de carregamento, vazio e indisponibilidade definidos para os cards.
 
@@ -58,3 +59,11 @@ O card Próximo treino SHALL mostrar o primeiro treino futuro elegível da categ
 #### Scenario: Nenhum treino ou falha no módulo
 - **WHEN** não existe treino futuro elegível ou a consulta de treino falha
 - **THEN** o card mostra “Nenhum treino para mostrar” em caso de sucesso sem dados, e oferece nova tentativa em caso de falha
+
+### Requirement: Etapa aberta na Home
+
+O card Etapa aberta SHALL apresentar a etapa futura com disponibilidade aberta da categoria aprovada, por ordem de início e desempate por ID, com data, horário, local, prazo, resposta do titular e acesso direto à etapa. As regras existentes de carregamento, ausência de dados e falha MUST ser preservadas.
+
+#### Scenario: Duas etapas e uma categoria alheia
+- **WHEN** duas etapas abertas da categoria empatam no início e outra categoria tem etapa anterior
+- **THEN** o card abre a etapa de menor ID entre as duas e mostra somente os dados autorizados e a resposta do titular.

@@ -214,3 +214,54 @@
 2026-12-08 | 6.3 correção da instalação Web Push | aceita | PostgreSQL obrigatório, 10 resultados focados verdes em duas execuções, zero skips, 1f34e52 | Patch congelado preservado no índice | 1 | ctx_e77402e72f16 | Codex
 2026-12-08 | 6.3 veredito Gemini | aceita | API e web em paralelo em d0f8016..a681cc9, duas ressalvas baixas corrigidas em 3fd21e0 e 1f34e52 | Recorrência segue data final inclusiva definida pelo admin na spec | 2 | task_d0c04b3ca1ea | Codex
 2026-12-08 | Fechamento do lote 6 | 21/21 aceitas | PostgreSQL obrigatório, 465 web, builds Go e Next de produção, OpenSpec estrito 13/13, visual A13/A14/B03, Chromium e CDP em 1f34e52 | Edge/WNS e Chrome/FCM pararam na inscrição, clique nativo sem prova e iOS sem dispositivo. Nove filhos removidos com backup verificado | - | run_eedc9634783a | Codex
+2026-12-11 | 1.1 testes da migração de ligas | rejeitada | vermelho esperado (PostgreSQL 17 obrigatório, 8 cenários sem skips) | O teste trata migrações independentes posteriores como parte da 1.2 | 1 | pi ctx_5ca2b030edfa | Codex
+2026-12-11 | 1.1 testes da migração de ligas | pendente | ok (gate vermelho em PostgreSQL, 8 cenários sem skips) | Testes congelados, aguardando suíte verde após 1.2 | 2 | pi ctx_ebe2d8af77c0 | Codex
+2026-12-11 | 1.2 migração Goose de ligas | pendente | falhou | Cenários de ligas verdes com PostgreSQL obrigatório, legado TestMigracoesTreinosForaDeOrdem falhou com 42P07 ao reaplicar a migração 20261211220000 | 1 | pi ctx_3c67160aeaa8 | Codex
+2026-12-11 | compatibilidade do teste de ordem de treinos | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_c2eb6e01492a | Codex
+2026-12-11 | 1.1 testes da migração de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório, após 1.2) | - | 2 | pi ctx_ebe2d8af77c0 | Codex
+2026-12-11 | 1.2 migração Goose de ligas | aceita | ok (validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_3c67160aeaa8 | Codex
+2026-12-11 | 2.1 testes de etapas e disponibilidade | pendente | ok (gate vermelho) | 9 cenários HTTP falharam por rotas ausentes com PostgreSQL obrigatório, sem skips. Serviço falhou na compilação por ausência da implementação | 1 | pi ctx_36a4699c71b0 | Codex
+2026-12-11 | 2.2 API de etapas e disponibilidade | pendente | go vet parou no helper de teste da 2.1 | Autorizado retirar a invocação extra do argumento de erroDe, preservando a asserção | 1 | pi ctx_97287c96aea2 | Codex
+2026-12-11 | 2.2 API de etapas e disponibilidade | rejeitada | não rodou na integração (revisão devolvida antes da cópia) | Vagas excedem integer, datas podem colidir na precisão de persistência e relógio da edição deve ser lido após as vagas | 1 | pi ctx_97287c96aea2 | Codex
+2026-12-11 | 2.1 testes de etapas e disponibilidade | aceita | ok (12 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_36a4699c71b0 | Codex
+2026-12-11 | 2.2 API de etapas e disponibilidade | aceita | ok (12 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_b570f4a1b06c | Codex
+2026-12-11 | Fechamento do lote 1 de ligas-e-convocacao | 4/15 aceitas | PostgreSQL obrigatório e 465 testes web | Próxima 3.1, testes de convocação | - | run_dfc53d7bdec4 | Codex
+2026-12-11 | 3.1 testes de convocação | rejeitada | ok (gate vermelho, 9 testes HTTP por 404 com PostgreSQL obrigatório e sem skips) | Posição principal não reconhecida deve cair em Sem posição. Rollback deve evidenciar falha de gravação | 1 | pi ctx_c1f57663f88a | Codex
+2026-12-11 | 3.1 testes de convocação | pendente | ok (gate vermelho, 9 testes HTTP por 404 com PostgreSQL obrigatório e sem skips) | Testes congelados após a correção. O serviço ainda falha ao compilar por ausência da API da 3.2 | 2 | pi ctx_75f101a21664 | Codex
+2026-12-11 | 3.1 testes de convocação | aceita | ok (15 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_75f101a21664 | Codex
+2026-12-11 | 3.2 montagem, publicação, lista e agenda | aceita | ok (15 testes focados sem skips e validar.ps1 com PostgreSQL obrigatório, 465 testes web) | - | 1 | pi ctx_39e27aabc38b | Codex
+2026-12-11 | 4.1 testes de avisos | rejeitada | ok (gate vermelho Go PostgreSQL obrigatório e 21 falhas esperadas no service worker) | Teste exigia envio direto de liga sem fila ou etapa vinculada, contrariando revalidação no envio | 1 | pi ctx_f375b79ab32a | Codex
+2026-12-11 | 4.1 testes de avisos | pendente | ok (gate vermelho PostgreSQL obrigatório e SW, sem skips) | Testes congelados com o contrato de fila validado, aguardam a produção e o gate verde | 2 | pi ctx_f8c20af42e72 | Codex
+2026-12-11 | 4.2 avisos e push de liga | rejeitada | SW 24/24, Go de ligas falhou com PostgreSQL obrigatório | Exigir lista oficial no dreno de publicação e revisão na chave de mudança. Autorizar dois ajustes de fixture e chave nos testes | 1 | pi ctx_5b34b8ee3718 | Codex
+2026-12-11 | 4.1 testes de avisos | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 24 testes do service worker) | - | 2 | pi ctx_f8c20af42e72 | Codex
+2026-12-11 | 4.2 avisos e push de liga | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 489 testes web) | - | 2 | pi ctx_d653cfffd500 | Codex
+2026-12-11 | Fechamento do lote 2 de ligas-e-convocacao | 8/15 aceitas | ok (5 checagens com PostgreSQL obrigatório) | Próxima 5.1, tela B04 e navegação de etapas | - | run_dfc53d7bdec4 | Codex
+2026-12-12 | 5.1 B04 consulta e navegação | aceita | ok (validar.ps1 com PostgreSQL obrigatório e 489 testes web) | - | 1 | pi ctx_954c37f99f54 | Codex
+2026-12-12 | 5.1 B04 formulário e mutações | rejeitada | ok (validar.ps1 com PostgreSQL obrigatório, 498 testes web) | Resposta tardia pode fechar novo formulário após troca de categoria. Cobrir regressão e revisar leituras em voo | 1 | pi ctx_c6e1eaf3f3d8 | Codex
+2026-12-12 | 5.1 B04 formulário e mutações | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 501 testes web e Playwright mobile e desktop) | - | 2 | pi ctx_5b112bce7649 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | em andamento | - | Base 4031382. Publicação será integrada no próximo recorte | 1 | pi ctx_3de5ee3b8fa0 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | rejeitada | PostgreSQL obrigatório, Go, lint e typecheck ok. Vitest 502 verdes, 1 vermelho | Corrigir fixture do teste de cotas, navegação e revalidação de candidatos | 1 | pi ctx_3de5ee3b8fa0 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | em andamento | - | Correção no mesmo filho | 2 | pi ctx_16bc435f68d2 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | aceita parcialmente | ok (gate com PostgreSQL obrigatório, 505 testes web e Playwright) | Publicação pendente no segundo recorte da 5.2 | 2 | pi ctx_16bc435f68d2 | Codex
+2026-12-12 | 5.2 B05 publicação | em andamento | - | Base 0d2e35f. Confirmação e publicação pelo contrato existente | 1 | pi ctx_ef65c616e70e | Codex
+2026-12-12 | 5.2 B05 publicação | rejeitada | PostgreSQL obrigatório, Go, lint e typecheck ok. Vitest 507 verdes, 11 vermelhos | Corrigir seleção do botão nos testes e bloqueio após resultado incerto confirmado em Playwright | 1 | pi ctx_ef65c616e70e | Codex
+2026-12-12 | 5.2 B05 publicação | em andamento | - | Correção no mesmo filho | 2 | pi ctx_80ffd3333074 | Codex
+2026-12-12 | 5.2 B05 publicação | aceita | ok (validador com PostgreSQL obrigatório, 523 testes web e Playwright) | Integração corrigiu sintaxe, tipagem dos seletores, lint e releitura na troca de etapa | 2 | pi ctx_80ffd3333074 | Codex
+2026-12-12 | Fechamento do lote 3 de ligas-e-convocacao | aceita | ok (5 checagens com PostgreSQL obrigatório) | 10 de 15 tarefas aceitas. Próxima 5.3 A15 e A17 | - | run_dfc53d7bdec4 | Codex
+2026-12-12 | 5.3 A15/A17 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 545 testes web) | A17 mantém edição após prazo, A15 promete aviso a todos e releitura após envio incerto não bloqueia novo PUT | 1 | pi ctx_47775564e189 | Codex
+2026-12-12 | 5.3 A15/A17 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 549 testes web e Playwright) | - | 2 | pi ctx_41e688177abc | Codex
+2026-12-12 | 5.4 A16 | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 562 testes web) | Lista e resultado pessoal persistem após 404 ou dado incompatível enquanto a releitura de detalhe está pendente ou falha | 1 | pi ctx_9cc7db2c4026 | Codex
+2026-12-12 | 5.4 A16 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 566 testes web e Playwright) | - | 2 | pi ctx_1f95fa39be17 | Codex
+2026-12-12 | 5.5 Home e barra | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 573 testes web) | Home em primeiro plano exibe etapa vencida até recuperar foco ou navegar | 1 | pi ctx_eeafa082ce01 | Codex
+2026-12-12 | 5.5 Home e barra | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 575 testes web e Playwright) | - | 2 | pi ctx_d8751b9cd743 | Codex
+2026-12-12 | 6.1 gates de integração | aceita | ok (PostgreSQL obrigatório, 575 testes web, builds Go e Next e Playwright em dois tamanhos) | - | 1 | - | Codex
+2026-12-12 | 6.2 API rodada 1 | revisão | ok (gate de integração com PostgreSQL obrigatório após correções) | 3 achados corrigidos em b6cd0b2 | 1 | antigravity ctx_e4993e70ef73 | Codex
+2026-12-12 | 6.2 web rodada 1 | revisão | ok (gate de integração, 584 testes web, builds e Playwright após correções) | 4 achados corrigidos em 67c13f7 | 1 | antigravity ctx_7bc6f01c28ec | Codex
+2026-12-12 | 6.2 API regressões | aceita | ok (seis falhas esperadas antes e seis casos verdes após correção) | - | 1 | pi ctx_41495a5b1988 | Codex
+2026-12-12 | 6.2 API correções | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | pi ctx_0ac8915c5d56 | Codex
+2026-12-12 | 6.2 web regressões | aceita | ok (oito falhas esperadas antes e suíte web verde após correção) | - | 1 | pi ctx_83acca9cd86d | Codex
+2026-12-12 | 6.2 web correções | aceita | ok (scripts/validar.ps1, build Next e Playwright) | - | 1 | pi ctx_f68a2b1bdd38 | Codex
+2026-12-12 | 6.2 rodada 2 | revisão | ok (gate em 67c13f7) | interrupção temporária por cota individual do Antigravity, retomada nos mesmos despachos | 2 | antigravity ctx_105f836fb585 e ctx_34de6f695b45 | Codex
+2026-12-12 | 6.2 API rodada 2 | revisão | ok (gate em 67c13f7) | aprovada sem achados no intervalo bcf9e66..67c13f7 | 2 | antigravity ctx_105f836fb585 | Codex
+2026-12-12 | 6.2 web rodada 2 | revisão | ok (gate em 67c13f7) | aprovada sem achados no intervalo bcf9e66..67c13f7 | 2 | antigravity ctx_34de6f695b45 | Codex
+2026-12-12 | 6.2 revisão cruzada | aceita | ok (PostgreSQL obrigatório, 584 testes web, builds Go e Next e Playwright) | - | 2 | antigravity ctx_105f836fb585 e ctx_34de6f695b45 | Codex

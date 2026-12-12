@@ -9,7 +9,10 @@ export default function LayoutDoAtleta({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh w-full flex-col">
       {children}
-      <BarraInferior variante="atleta" modulosDisponiveis={['/inicio', '/treino']} />
+      <BarraInferior
+        variante="atleta"
+        modulosDisponiveis={['/inicio', '/treino', '/convocacoes']}
+      />
     </div>
   );
 }

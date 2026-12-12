@@ -45,7 +45,7 @@ describe('Layout do atleta', () => {
     );
   });
 
-  it('na Change 4 entrega Início e Treino como links e três posições futuras', () => {
+  it('entrega Início, Treino e Convocações como links e duas posições futuras', () => {
     const html = renderToStaticMarkup(
       <LayoutDoAtleta>
         <main>Conteúdo</main>
@@ -61,9 +61,14 @@ describe('Layout do atleta', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/inicio',
       '/treino',
+      '/convocacoes',
     ]);
+    expect(
+      links.find((link) => link.getAttribute('href') === '/convocacoes')
+        ?.textContent,
+    ).toContain('Convocações');
 
     const indisponiveis = barra.querySelectorAll('[aria-disabled="true"]');
-    expect(indisponiveis).toHaveLength(3);
+    expect(indisponiveis).toHaveLength(2);
   });
 });

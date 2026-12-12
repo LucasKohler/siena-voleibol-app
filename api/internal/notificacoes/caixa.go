@@ -503,13 +503,24 @@ func decodificarCursor(valor string) (cursorDaCaixa, error) {
 
 // destinoDoAviso resolve somente as rotas internas conhecidas do app. Os
 // lembretes automáticos de treino levam à sessão referenciada quando o recurso
-// é um UUID; a aprovação leva à Home. Tipos sem rota, recurso ausente ou fora
-// do formato ficam legíveis com destination null, sem link quebrado. O recurso
-// é interno e não sai na carga de A21.
+// é um UUID; a aprovação leva à Home; os avisos de liga levam à etapa em
+// Convocações quando o recurso é um UUID. Tipos sem rota, recurso ausente ou
+// fora do formato ficam legíveis com destination null, sem link quebrado. O
+// recurso é interno e não sai na carga de A21.
 func destinoDoAviso(tipo string, recurso sql.NullString) *string {
 	switch tipo {
 	case "registration_approved":
 		destino := "/inicio"
+		return &destino
+	case "league_stage_opened", "league_stage_updated", "league_stage_cancelled", "callup_published":
+		if !recurso.Valid {
+			return nil
+		}
+		var etapaID pgtype.UUID
+		if err := etapaID.Scan(recurso.String); err != nil || !etapaID.Valid {
+			return nil
+		}
+		destino := "/convocacoes?etapa=" + etapaID.String()
 		return &destino
 	case "training_reminder_24h", "training_reminder_5h":
 		if !recurso.Valid {

@@ -9,6 +9,7 @@ import { Icone } from '@/components/ui/icone';
 import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
 import { CabecalhoDaHome } from './cabecalho-da-home';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
+import { useEtapaAberta } from './use-etapa-aberta';
 import { useProximoTreino } from './use-proximo-treino';
 import {
   CardDaAgenda,
@@ -62,9 +63,12 @@ export function PaginaInicio() {
   const [resumo, setResumo] = useState<ResumoDaHome | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const naoLidas = useContagemDeNaoLidas();
-  // A posição 2 consulta a própria fonte; as demais seguem o vazio até o seu
-  // módulo substituir apenas o conteúdo do respectivo card.
+  // As posições 2 e 3 consultam as próprias fontes; as demais seguem o
+  // vazio até o seu módulo substituir apenas o conteúdo do respectivo card.
+  // A etapa aberta só consulta depois do resumo, recortada pela categoria
+  // autorizada da sessão que ele devolveu.
   const proximoTreino = useProximoTreino();
+  const etapaAberta = useEtapaAberta(resumo?.category.id ?? null);
 
   useEffect(() => {
     let ativo = true;
@@ -227,7 +231,7 @@ export function PaginaInicio() {
       >
         <CardDeCobrancas estado={{ estado: 'vazio' }} />
         <CardDoProximoTreino estado={proximoTreino} />
-        <CardDaEtapaAberta estado={{ estado: 'vazio' }} />
+        <CardDaEtapaAberta estado={etapaAberta} />
         <CardDaAgenda estado={{ estado: 'vazio' }} />
       </section>
     </main>

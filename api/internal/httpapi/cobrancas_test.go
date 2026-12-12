@@ -76,6 +76,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -461,8 +462,15 @@ FOR EACH ROW EXECUTE FUNCTION falhar_na_cobranca_de_teste()`); err != nil {
 
 // removerFalhaNaCobranca desfaz o fixture de rollback. É idempotente
 // para poder rodar no Cleanup depois de uma remoção explícita.
+// No Cleanup, t.Context() já está cancelado, então a remoção usa um
+// contexto novo e curto sobre o pool ainda aberto: o registro deste
+// Cleanup é posterior ao do fechamento do pool no ambiente, e a ordem
+// LIFO do testing roda a remoção antes de o pool fechar.
 func removerFalhaNaCobranca(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
+
+	ctx, cancelar := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelar()
 
 	comandos := []string{
 		`DROP TRIGGER IF EXISTS charges_falha_de_teste ON charges`,
@@ -470,7 +478,7 @@ func removerFalhaNaCobranca(t *testing.T, pool *pgxpool.Pool) {
 		`DROP TABLE IF EXISTS cobranca_com_falha_de_teste`,
 	}
 	for _, comando := range comandos {
-		if _, err := pool.Exec(t.Context(), comando); err != nil {
+		if _, err := pool.Exec(ctx, comando); err != nil {
 			t.Fatalf("remover o fixture de falha da cobrança: %v", err)
 		}
 	}

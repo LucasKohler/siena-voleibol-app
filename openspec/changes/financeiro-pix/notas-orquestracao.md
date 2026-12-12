@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 1 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Conferir separadamente a correção do fixture e a produção. Integrar primeiro a correção dos testes, depois revalidar o par com PostgreSQL e remover os filhos após o commit de aceite.
+Próxima tarefa: Lote 2: 2.3 [worker] [TESTES] — autorização e persistência do PIX fixo e igualdade do código no QR e no copiar em A12 (task_53bcdb3ddbb6). Vincule o Run existente. Progresso aceito: 3/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -9,12 +9,14 @@ Próxima tarefa: Conferir separadamente a correção do fixture e a produção. 
 - Linha de base verde pelo MCP e pelo validador completo com SIENA_TEST_DATABASE_URL do AGENTS.md apontando para 127.0.0.1:55436. Nos briefings iniciais, use 55436 onde diz 5432. SeaweedFS está saudável em 8333 com bucket inicializado.
 - Testes 2.1 conferidos e congelados no commit ce00341. O MCP reproduziu o RED no go vet por `httpapi.ComTransporteDePush` ausente; o RED funcional anterior cobriu rota, destino do aviso e tipo push. Confirme o verde com banco, preserve o commit de testes e só então marque 2.1 e 2.2.
 - Correção mecânica da base de testes em b5e9ef8: só removeu import sem uso; validador manteve o RED esperado antes da produção.
+- Par 2.1/2.2 aceito em c20c761. Correção exclusiva do cleanup no commit 4c269c0; testes preservados durante a implementação. O validador passou pelo MCP e no shell com PostgreSQL habilitado; 465 testes web passaram. O service worker também passou em quatro verificações direcionadas. Ambos os worktrees filhos e branches removidos pelo Orca imediatamente após o aceite.
+- Na publicação, `atleta_ids` ausente indica categoria inteira, vazio ou null é inválido. A migração 20261209120000 usa amount_cents bigint e a transação mantém travas compartilhadas sobre admin e destinatários elegíveis.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
 - Continuar autonomamente, sem merge. O change aprovado é o sexto de sete.
 - Passo D.3 reforçado pelo Lucas: imediatamente após o commit que incorpora o trabalho aceito, remova o worktree filho e sua branch com `orca worktree rm --worktree path:<worktree do worker> --force --delete-branch`. Confira antes o caminho absoluto do filho pelo recibo do Orca e pelo worktree. Preserve worktrees rejeitados ou pendentes. No par sensível, faça a limpeza de ambos após o aceite do par.
-- Trocar `[opencode]` por `[worker]` no fechamento do lote, sem interromper worker ativo. Editar só `openspec/changes/financeiro-pix/tasks.md` e `openspec/config.yaml` e fazer commit exclusivo `chore(openspec): rótulo [worker] no lugar de [opencode]`. Arquivos de changes arquivados ficam como estão. PRs eng-home #7 e siena-voleibol-app #12.
+- Rótulo `[worker]` já aplicado apenas em `tasks.md` e `openspec/config.yaml` no commit 383823b, entre lotes. Preserve esse rótulo. Changes arquivados ficaram como estavam. PRs eng-home #7 e siena-voleibol-app #12.
 
 ## Tentativas rejeitadas (tarefa: motivo)
 - 2.1 tentativa 1 (ctx_9725d9f3e10a): diff só com testes, mas o teste de Web Push relê inscrição/preferência e não falha se o produtor nunca despachar; falta provar que cobrança e aviso já estão visíveis em outra conexão no instante do push e que rollback não despacha.
@@ -24,5 +26,3 @@ Próxima tarefa: Conferir separadamente a correção do fixture e a produção. 
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
-- 2.1 limpeza do fixture, Pi ctx_d58df4f47d87, filho financeiro-21-testes.
-- 2.2 ajuste de produção, Pi ctx_653c96616ea1, filho financeiro-22-publicacao. Não direcionar alterações de teste para este worker.

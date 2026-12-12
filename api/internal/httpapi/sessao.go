@@ -133,6 +133,15 @@ func NovoRoteadorComSessao(
 	servicoFinanceiro := financeiro.NovoServico(sessoes.Pool(), servicoDePush)
 	mux.Handle("POST "+caminhoDasCobrancasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarCobranca(sessoes, servicoFinanceiro))))))
 
+	// B06/A12: o PIX global do clube (D2). A edição exige a origem do app e o
+	// admin ativo, e o serviço revalida admin global ativo e versão de sessão
+	// na transação; as leituras são do admin (pré-preenchimento do B06) e do
+	// atleta ativo (QR Code e cópia de A12), sempre o mesmo código. Antes da
+	// primeira edição, os três campos da resposta vêm null.
+	mux.Handle("GET "+caminhoDoPixDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarPixDoClube(servicoFinanceiro)))))
+	mux.Handle("PUT "+caminhoDoPixDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarPixDoClube(servicoFinanceiro))))))
+	mux.Handle("GET "+caminhoDoPixDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarPixDoClube(servicoFinanceiro)))))
+
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a
 	// conta e a versão da sessão na consulta ou na transação de gravação.

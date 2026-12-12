@@ -273,3 +273,4 @@
 2026-12-12 | financeiro-pix 2.4 | rejeitada | não rodou (rejeitada no gate de diff) | A implementação e o teste rejeitam espaços internos de BR Code, embora o padrão Pix os use no nome do recebedor. Corrigir o contrato num commit de testes separado. | 1 | pi ctx_7481f1bccfe1 | Codex
 2026-12-12 | financeiro-pix 2.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 3 | pi ctx_000fb3a6be41 | Codex
 2026-12-12 | financeiro-pix 2.4 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_caa31b839ae9 | Codex
+2026-12-12 | financeiro-pix 2.5 | rejeitada | não rodou (rejeitada no gate de diff) | Testes congelavam S3_ENDPOINT sem esquema e S3_SECURE, divergindo do contrato D5 que usa URL completa. | 1 | pi ctx_c3871face665 | Codex

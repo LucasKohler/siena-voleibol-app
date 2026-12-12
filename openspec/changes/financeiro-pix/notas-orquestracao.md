@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.5 [worker] [TESTES] — upload privado de comprovantes, limites, falhas e concorrência. Progresso 5/20.
+Próxima tarefa: 2.5 [worker] [TESTES] — alinhar configuração S3 das fixtures ao D5, conferir RED no principal, congelar e então despachar 2.6. Progresso 5/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -14,6 +14,7 @@ Próxima tarefa: 2.5 [worker] [TESTES] — upload privado de comprovantes, limit
 - 2.3 RED congelado em 1db5edd, só os dois testes. O MCP confirmou a falha do web pela ausência de PagarComPix, com 465 testes anteriores passando. No shell com PostgreSQL (porta 55436), go vet passou e os cinco TestPixContrato falharam 404/200 pela ausência de rotas. Antes do commit retirei uma linha em branco ao fim do teste Go para passar git diff --check. No Orca, 2.3 foi concluída só para liberar 2.4; os itens do OpenSpec e o aceite dos dois aguardam o verde com banco.
 - Correção dos testes BR Code congelada em 60b42df. Validador com PostgreSQL e SIENA_EXIGIR_BANCO_TESTE=1, rodando com a produção rejeitada, reprovou exclusivamente TestPixContratoEspacosNasPontasSaoAparados (400 onde esperado 200). Lint, typecheck e 4 testes direcionados do A12 passaram com essa produção e lock gerado pelo npm no principal. Produção rejeitada e lock preservados no stash 0d3ef4924cd1dbff3161fb3d946ae3ee4da1fd9b.
 - 2.3/2.4 aceitas em 4d2aa62. O eng-fluxo e a execução com SIENA_EXIGIR_BANCO_TESTE=1 passaram as cinco checagens, com 469 testes web. Testes inalterados desde o RED de 60b42df. Lock do qrcode.react 4.2.0 recuperado do stash da tentativa anterior. Imediatamente após o commit, D.3 removeu os três filhos aceitos e suas branches. Os dois filhos rejeitados fin-pix-23 e fin-pix-24 foram preservados.
+- Sincronização local por rebase sobre origin/main 54a5614 (PR #11 da Change 5). Resolução preserva rotas de ligas e financeiro, validação dos IDs e destinos /convocacoes e /cobrancas em avisos, push e service worker. Validador com PostgreSQL obrigatório passou nas 5 checagens, com 588 testes web. OpenSpec estrito passou. Equivalentes rebased: teste BR Code 3e1bf60, aceite PIX b986989, publicação 89c52a8. Nenhum push ou merge da Change 6.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -26,9 +27,10 @@ Próxima tarefa: 2.5 [worker] [TESTES] — upload privado de comprovantes, limit
 - 2.2 tentativa 1: MCP ok sem banco; com PostgreSQL, `t.Context()` cancelado em t.Cleanup de dois testes de rollback. Gate identificou ainda `atleta_ids: null`, intervalo SQL menor que int64 e necessidade de fixar elegibilidade na transação. Produção guardada no stash `rejeitada financeiro-pix 2.2 tentativa 1`.
 - 2.3 tentativa 1 (ctx_b94965cb9342, fin-pix-23): userEvent.setup sobrescreve o mock do clipboard; variar SVG não prova integridade do código QR. Gate de diff rejeitado, worktree preservado. Orca recusou retry-of do dispatch concluído com succeeded mesmo após marcar a tarefa failed; lançada correção em filho separado.
 - 2.4 tentativa 1 (ctx_7481f1bccfe1, fin-pix-24): antes de aceitar, gate encontrou uma premissa errada do teste congelado e da produção; código Pix copia e cola inclui espaços legítimos no nome do recebedor (manual BCB, campo 59, exemplo Fulano de Tal). Preserve o filho e sua branch; correção de testes em Pi separado, RED comprovado antes de novo Pi de produção.
+- 2.5 tentativa 1 (ctx_c3871face665, fin-pix-25): fixtures impunham S3_ENDPOINT sem esquema e S3_SECURE, mas D5/.env.example usam URL completa e S3_BUCKET. Preserve o filho e sua branch. Correção no filho fin-pix-25-s3 já criado sobre a base sincronizada.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_c3871face665: 2.5 [worker] [TESTES], fin-pix-25, task_ac48c96b4155. Reforço de escopo, testes concorrentes e serviços no msg_5ac039669144.
+- ctx_ede4d84371e0: correção do gate 2.5 no fin-pix-25-s3 (task_9cfaed44ff88). Após RED confirmado, completar task_ac48c96b4155 no Orca e liberar 2.6. Itens OpenSpec continuam abertos até o verde do par.

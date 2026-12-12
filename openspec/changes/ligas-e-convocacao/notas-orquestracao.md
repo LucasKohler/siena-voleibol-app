@@ -2,7 +2,7 @@
 
 Lote 4 fechado em 2026-12-12. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`, branch `LucasKohler/change-5`, base do lote `acf4c55`. Progresso de 14 de 15 tarefas.
 
-Próxima tarefa: 6.2, revisão cruzada local em paralelo da API e do web com Antigravity, Gemini 4 Neon, esforço high.
+Lote 5 em andamento. Próxima ação na 6.2: conferir os testes de regressão, delegar as correções ao Pi e validar antes da segunda rodada de revisão.
 
 ## Decisões e preferências do Lucas
 
@@ -22,5 +22,6 @@ Próxima tarefa: 6.2, revisão cruzada local em paralelo da API e do web com Ant
 
 ## Pendências
 
-- Rodar 6.2 em duas áreas de leitura, `api/` e `web/`. Usar a base acima e o SHA do HEAD após o fechamento da 6.1. O código validado está em `a8d39e4`, o commit posterior só registra o gate. Seguir ~/eng-home/REVIEW.md e manter o Run indicado. A API deve cobrir integridade da publicação, autorização por categoria e fila de avisos. O web deve cobrir isolamento, releituras e fluxos Home/push. Tratar os achados antes do aceite e registrar o SHA revisado.
-- Nenhum worker ativo ao fechar o lote 4. A revisão cruzada abre o lote seguinte.
+- Primeira rodada local, somente leitura, de `fe149dc...bcf9e667d3197e5f65b26e78784f77cfefcff916`, com Antigravity Gemini 4 Neon, esforço high. API `ctx_e4993e70ef73`: normalizar o UUID nos avisos e pushes de publicação, edição e cancelamento e proteger a revalidação da conta do admin contra revogação concorrente nas três mutações de etapa.
+- Web `ctx_7bc6f01c28ec`: acompanhar query da rota de Convocações em navegação cliente, travar envio duplo em B04, exibir a etapa criada quando o snapshot era de outra categoria e reler ao dispensar os modais de B04 após conflito ou resultado incerto.
+- Workers de testes em andamento no mesmo Run: API `ctx_41495a5b1988`; web `ctx_83acca9cd86d`. Validar as regressões na integração antes das correções, com PostgreSQL obrigatório na porta publicada. Revisar os commits de correção na segunda rodada. Push e PR aguardam autorização específica.

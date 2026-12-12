@@ -2,7 +2,7 @@
 
 Lote 4 fechado em 2026-12-12. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`, branch `LucasKohler/change-5`, base do lote `acf4c55`. Progresso de 14 de 15 tarefas.
 
-Lote 5 em andamento. Próxima ação na 6.2: tratar o parecer web da segunda rodada.
+Lote 5 concluído. Progresso final de 15 de 15 tarefas na branch `LucasKohler/change-5`, Run `run_dfc53d7bdec4`.
 
 ## Decisões e preferências do Lucas
 
@@ -28,6 +28,5 @@ Lote 5 em andamento. Próxima ação na 6.2: tratar o parecer web da segunda rod
 - Web: Pi `ctx_83acca9cd86d` reproduziu oito falhas de regressão, com 56 casos passando nos três arquivos (testes em `0d70c33`). Pi `ctx_f68a2b1bdd38` corrigiu os quatro achados, em `67c13f7`.
 - Gate em `67c13f79e4e58c0f51f50117150682c041dff410`: cinco checagens de `scripts/validar.ps1` passaram com PostgreSQL obrigatório, porta publicada 62011 consultada pelo Docker e testes Go sem cache. Web 584 testes, 55 arquivos. Builds Go e Next passaram. Playwright no build Next com API sintética confirmou Home, deep link e navegação pela barra saindo de outra etapa e de link indisponível, em 390×844 e 1440×900. Evidências em `%TEMP%/siena-change5-6-2-gate`.
 
-## Pendências
-
-- Segunda rodada restrita a `bcf9e66..67c13f7`, mesmos revisores e modelos, retomada após a interrupção de cota. API `ctx_105f836fb585`: aprovada sem achados, com as três correções e os seis testes de regressão confirmados pelo revisor. Web `ctx_34de6f695b45`: revisão em andamento. Push e PR aguardam autorização específica.
+- Segunda rodada somente leitura de `bcf9e66..67c13f79e4e58c0f51f50117150682c041dff410`, retomada após a interrupção de cota. API `ctx_105f836fb585` e web `ctx_34de6f695b45` aprovaram as sete correções, sem novos achados. A 6.2 está concluída.
+- Push e PR aguardam autorização específica.

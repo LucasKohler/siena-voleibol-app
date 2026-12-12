@@ -105,7 +105,7 @@ func (s *Servico) Criar(ctx context.Context, usuarioID string, versaoDaSessao in
 	}
 	defer func() { _ = transacao.Rollback(ctx) }()
 
-	if err := validarAdmin(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
+	if err := validarAdminComBloqueio(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
 		return Etapa{}, err
 	}
 	if err := categoriaNoCatalogo(ctx, transacao, pedido.categoria); err != nil {
@@ -182,7 +182,7 @@ FOR UPDATE`, etapaID))
 		return Etapa{}, fmt.Errorf("travar a etapa a editar: %w", err)
 	}
 
-	if err := validarAdmin(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
+	if err := validarAdminComBloqueio(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
 		return Etapa{}, err
 	}
 	if atual.Categoria != pedido.categoria {
@@ -195,7 +195,7 @@ FOR UPDATE`, etapaID))
 	if atual.Estado == "cancelled" {
 		return Etapa{}, ErrAlteracaoNaoPermitida
 	}
-	if err := carregarVagas(ctx, transacao, etapaID, atual.Vagas); err != nil {
+	if err := carregarVagas(ctx, transacao, atual.ID, atual.Vagas); err != nil {
 		return Etapa{}, err
 	}
 
@@ -229,7 +229,7 @@ SET league_name = $2,
     revision = revision + 1,
     updated_at = $8
 WHERE id = $1::uuid`,
-		etapaID,
+		atual.ID,
 		pedido.liga,
 		pedido.titulo,
 		pedido.inicio,
@@ -247,7 +247,7 @@ WHERE id = $1::uuid`,
 UPDATE league_stage_position_slots
 SET vacancies = $3
 WHERE stage_id = $1::uuid AND position_group = $2`,
-				etapaID, grupo, pedido.vagas[grupo]); err != nil {
+				atual.ID, grupo, pedido.vagas[grupo]); err != nil {
 				return Etapa{}, fmt.Errorf("editar as vagas da etapa: %w", err)
 			}
 		}
@@ -256,8 +256,8 @@ WHERE stage_id = $1::uuid AND position_group = $2`,
 	// A mudança de logística é um evento distinto por revisão resultante,
 	// registrado na mesma transação da edição para toda a categoria.
 	if logisticaMudou {
-		chave := fmt.Sprintf("league_stage_updated:%s:%d", etapaID, atual.Revisao+1)
-		if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, etapaID, atual.Categoria,
+		chave := fmt.Sprintf("league_stage_updated:%s:%d", atual.ID, atual.Revisao+1)
+		if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, atual.ID, atual.Categoria,
 			tipoEtapaAtualizada, chave, pedido.titulo, agora); err != nil {
 			return Etapa{}, err
 		}
@@ -266,7 +266,7 @@ WHERE stage_id = $1::uuid AND position_group = $2`,
 	if err := transacao.Commit(ctx); err != nil {
 		return Etapa{}, fmt.Errorf("confirmar a edição da etapa: %w", err)
 	}
-	return pedido.paraEtapa(etapaID, atual.Estado, atual.Revisao+1), nil
+	return pedido.paraEtapa(atual.ID, atual.Estado, atual.Revisao+1), nil
 }
 
 // Cancelar preserva a linha, as disponibilidades, as vagas e uma eventual
@@ -297,7 +297,7 @@ FOR UPDATE`, etapaID))
 		return Etapa{}, fmt.Errorf("travar a etapa a cancelar: %w", err)
 	}
 
-	if err := validarAdmin(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
+	if err := validarAdminComBloqueio(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
 		return Etapa{}, err
 	}
 	if atual.Revisao != revisao {
@@ -308,7 +308,7 @@ FOR UPDATE`, etapaID))
 	}
 
 	agora := s.agora()
-	if err := carregarVagas(ctx, transacao, etapaID, atual.Vagas); err != nil {
+	if err := carregarVagas(ctx, transacao, atual.ID, atual.Vagas); err != nil {
 		return Etapa{}, err
 	}
 
@@ -318,13 +318,13 @@ SET status = 'cancelled',
     cancelled_at = $2,
     revision = revision + 1,
     updated_at = $2
-WHERE id = $1::uuid`, etapaID, agora); err != nil {
+WHERE id = $1::uuid`, atual.ID, agora); err != nil {
 		return Etapa{}, fmt.Errorf("cancelar a etapa: %w", err)
 	}
 
 	// O cancelamento avisa a categoria na mesma transação do estado novo.
-	if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, etapaID, atual.Categoria,
-		tipoEtapaCancelada, tipoEtapaCancelada+":"+etapaID, atual.Titulo, agora); err != nil {
+	if err := registrarAvisoDeLigaParaCategoria(ctx, transacao, atual.ID, atual.Categoria,
+		tipoEtapaCancelada, tipoEtapaCancelada+":"+atual.ID, atual.Titulo, agora); err != nil {
 		return Etapa{}, err
 	}
 

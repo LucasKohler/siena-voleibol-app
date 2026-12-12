@@ -370,7 +370,7 @@ FOR SHARE`, atletaID).Scan(&ficha.nome, &ficha.categoria, &ficha.principal, &sec
 SELECT available
 FROM stage_availabilities
 WHERE stage_id = $1::uuid AND athlete_id = $2::uuid
-FOR SHARE`, etapaID, atletaID).Scan(&disponivel)
+FOR SHARE`, etapa.ID, atletaID).Scan(&disponivel)
 		if errors.Is(err, pgx.ErrNoRows) {
 			disponivel = false
 		} else if err != nil {
@@ -381,7 +381,7 @@ FOR SHARE`, etapaID, atletaID).Scan(&disponivel)
 		fichas[atletaID] = ficha
 	}
 
-	if err := carregarVagas(ctx, transacao, etapaID, etapa.Vagas); err != nil {
+	if err := carregarVagas(ctx, transacao, etapa.ID, etapa.Vagas); err != nil {
 		return ListaPublicada{}, err
 	}
 
@@ -440,7 +440,7 @@ FOR SHARE`, etapaID, atletaID).Scan(&disponivel)
 		if _, err := transacao.Exec(ctx, `
 INSERT INTO call_ups (stage_id, athlete_id, position_group, published_at)
 VALUES ($1::uuid, $2::uuid, $3, $4)`,
-			etapaID, convocado.ID, convocado.Grupo, agora); err != nil {
+			etapa.ID, convocado.ID, convocado.Grupo, agora); err != nil {
 			return ListaPublicada{}, fmt.Errorf("gravar a convocação: %w", err)
 		}
 	}
@@ -455,7 +455,7 @@ SET status = 'published',
     updated_at = $2
 WHERE id = $1::uuid
   AND status IN ('open_availability', 'closed_waiting_list')
-  AND revision = $3`, etapaID, agora, pedido.Revisao)
+  AND revision = $3`, etapa.ID, agora, pedido.Revisao)
 	if err != nil {
 		return ListaPublicada{}, fmt.Errorf("publicar a etapa: %w", err)
 	}
@@ -471,8 +471,8 @@ WHERE id = $1::uuid
 	if err != nil {
 		return ListaPublicada{}, err
 	}
-	if err := registrarAvisosDeLiga(ctx, transacao, etapaID, etapa.Categoria,
-		tipoConvocacaoPublicada, tipoConvocacaoPublicada+":"+etapaID, etapa.Titulo, agora, destinatarios); err != nil {
+	if err := registrarAvisosDeLiga(ctx, transacao, etapa.ID, etapa.Categoria,
+		tipoConvocacaoPublicada, tipoConvocacaoPublicada+":"+etapa.ID, etapa.Titulo, agora, destinatarios); err != nil {
 		return ListaPublicada{}, err
 	}
 

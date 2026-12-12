@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 3 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.7 [worker] — testes RED de acesso ao comprovante. Progresso 7/20 após aceite de 2.5/2.6.
+Próxima tarefa: 2.8 [worker] — implementar acesso autorizado e leitura assinada sobre o RED congelado da 2.7. Progresso 7/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -22,6 +22,9 @@ Próxima tarefa: 2.7 [worker] — testes RED de acesso ao comprovante. Progresso
 - Em fin-pix-26, Codex supriu go get minio-go/v7 v7.4.1 e go mod tidy por limite do shell do Pi. Pi corrigiu a moldura aws-chunked no PUT de tamanho conhecido. Suítes direcionadas verdes sem skips após correção: 8 HTTP e 2 SeaweedFS com banco obrigatório. Ainda falta validador integral após o gate.
 - 2.5/2.6: gate aceito. A implementação remove em rollback definitivo e preserva o objeto se o commit tem resultado incerto. Dez testes congelados de 043d3eb passaram sem skips, incluindo dois no SeaweedFS real. Validador passou pelo eng-fluxo e no shell com PostgreSQL obrigatório 127.0.0.1:55436; 588 testes web.
 - O validador inicial da 2.6 corretiva detectou linhas de checksum inconsistentes. O orquestrador recuperou go.sum do filho original fin-pix-26 e executou gofmt em dois arquivos. Nenhuma regra ou teste foi alterado nessa correção mecânica.
+- Aceite 2.5/2.6 no commit 3bb6165. D.3 imediatamente após o commit confirmou remoção de fin-pix-25-s3 e fin-pix-26-commit e das duas branches. Filhos e branches rejeitados preservados.
+- 2.7: sete testes HTTP cobrem titularidade, admin global e restrito, revogação a cada requisição, histórico, expiração e leitura real. Ajuste mecânico pré-congelamento no teste novo: a fixture S3 reaproveitada ganhou Last-Modified via wrapper local para HEAD com minio-go; os testes congelados anteriores foram preservados.
+- RED 2.7 congelado no commit 1f65a59, exclusivamente o teste. O mesmo validador com banco obrigatório falhou só nos sete testes novos por 404 de rota ausente, sem skips. MCP validou as cinco checagens sem o banco e 588 testes web. Tarefa original 2.7 concluída no Orca só para liberar a implementação.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -39,6 +42,8 @@ Próxima tarefa: 2.7 [worker] — testes RED de acesso ao comprovante. Progresso
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
-- Após o commit do par, D.3 imediato em fin-pix-25-s3 e fin-pix-26-commit. Preserve os rejeitados. Próximo despacho 2.7 RED com o comportamento de D5 e porta 55436 corrigida no briefing.
+- Aceite 2.7/2.8 só após as cinco checagens com PostgreSQL obrigatório na 55436 e leitura assinada real no SeaweedFS 8333. Faça D.3 imediatamente após o commit para fin-pix-27 e o filho de 2.8. Só depois despache 2.9 RED e siga em lotes.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_c944bd041b9e: 2.8 [worker], task_9b45b2489045, filho fin-pix-28; task original task_8d366d831b68.
+- ctx_cd82b14807e6: RED da 2.7 congelado, preservado o filho fin-pix-27 até o aceite do par.

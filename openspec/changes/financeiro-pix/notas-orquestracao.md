@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 1 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Conferir resultado e congelar testes 2.1, então iniciar implementação 2.2 em outro worker (task_98082878442b).
+Próxima tarefa: Validar e congelar os testes 2.1 após confirmação do despacho pós-commit; iniciar 2.2 em outro worker (task_98082878442b).
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -14,9 +14,10 @@ Próxima tarefa: Conferir resultado e congelar testes 2.1, então iniciar implem
 - Passo D.3 reforçado pelo Lucas: imediatamente após o commit que incorpora o trabalho aceito, remova o worktree filho e sua branch com `orca worktree rm --worktree path:<worktree do worker> --force --delete-branch`. Confira antes o caminho absoluto do filho pelo recibo do Orca e pelo worktree. Preserve worktrees rejeitados ou pendentes. No par sensível, faça a limpeza de ambos após o aceite do par.
 
 ## Tentativas rejeitadas (tarefa: motivo)
+- 2.1 tentativa 1 (ctx_9725d9f3e10a): diff só com testes, mas o teste de Web Push relê inscrição/preferência e não falha se o produtor nunca despachar; falta provar que cobrança e aviso já estão visíveis em outra conexão no instante do push e que rollback não despacha.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
-- 2.1 — Pi ctx_9725d9f3e10a, task_73a42137a106, worktree filho financeiro-21-testes. Recebeu a correção de porta por mensagem.
+- 2.1 complemento no mesmo worktree financeiro-21-testes: Pi ctx_97f36eba82ec, task_0d3ac8053870, segue briefing 2.1-retry, sem mudanças de produção.

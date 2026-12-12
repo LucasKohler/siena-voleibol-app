@@ -266,3 +266,4 @@
 2026-12-12 | 6.2 web rodada 2 | revisão | ok (gate em 67c13f7) | aprovada sem achados no intervalo bcf9e66..67c13f7 | 2 | antigravity ctx_34de6f695b45 | Codex
 2026-12-12 | 6.2 revisão cruzada | aceita | ok (PostgreSQL obrigatório, 584 testes web, builds Go e Next e Playwright) | - | 2 | antigravity ctx_105f836fb585 e ctx_34de6f695b45 | Codex
 2026-12-12 | financeiro-pix 2.1 | rejeitada | falhou | O teste de Web Push valida o estado da inscrição, mas não liga a publicação ao despacho nem verifica no transporte a cobrança e o aviso após commit. | 1 | pi ctx_9725d9f3e10a | Codex
+2026-12-12 | financeiro-pix 2.2 | rejeitada | falhou | Gate de banco falhou na limpeza da fixture congelada, encaminhada ao worker de testes. A revisão também encontrou seleção null com alcance indevido e centavos com intervalo menor no banco. | 1 | pi ctx_9f0c72aecea9 | Codex

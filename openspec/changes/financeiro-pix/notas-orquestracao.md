@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 1 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.2 — implementar o lote de cobranças, o aviso A21 e o Web Push pós-commit a partir do commit ce00341 (task_98082878442b). Preservar worktree de testes até o aceite do par.
+Próxima tarefa: Conferir separadamente a correção do fixture e a produção. Integrar primeiro a correção dos testes, depois revalidar o par com PostgreSQL e remover os filhos após o commit de aceite.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -8,6 +8,7 @@ Próxima tarefa: 2.2 — implementar o lote de cobranças, o aviso A21 e o Web P
 - Preservar acesso global dos admins existentes e prever escopo financeiro explicitamente restrito, validado no servidor. O seletor de categoria B01 é um filtro; coach não recebe acesso financeiro.
 - Linha de base verde pelo MCP e pelo validador completo com SIENA_TEST_DATABASE_URL do AGENTS.md apontando para 127.0.0.1:55436. Nos briefings iniciais, use 55436 onde diz 5432. SeaweedFS está saudável em 8333 com bucket inicializado.
 - Testes 2.1 conferidos e congelados no commit ce00341. O MCP reproduziu o RED no go vet por `httpapi.ComTransporteDePush` ausente; o RED funcional anterior cobriu rota, destino do aviso e tipo push. Confirme o verde com banco, preserve o commit de testes e só então marque 2.1 e 2.2.
+- Correção mecânica da base de testes em b5e9ef8: só removeu import sem uso; validador manteve o RED esperado antes da produção.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -17,8 +18,11 @@ Próxima tarefa: 2.2 — implementar o lote de cobranças, o aviso A21 e o Web P
 
 ## Tentativas rejeitadas (tarefa: motivo)
 - 2.1 tentativa 1 (ctx_9725d9f3e10a): diff só com testes, mas o teste de Web Push relê inscrição/preferência e não falha se o produtor nunca despachar; falta provar que cobrança e aviso já estão visíveis em outra conexão no instante do push e que rollback não despacha.
+- 2.2 tentativa 1: MCP ok sem banco; com PostgreSQL, `t.Context()` cancelado em t.Cleanup de dois testes de rollback. Gate identificou ainda `atleta_ids: null`, intervalo SQL menor que int64 e necessidade de fixar elegibilidade na transação. Produção guardada no stash `rejeitada financeiro-pix 2.2 tentativa 1`.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
+- 2.1 limpeza do fixture, Pi ctx_d58df4f47d87, filho financeiro-21-testes.
+- 2.2 ajuste de produção, Pi ctx_653c96616ea1, filho financeiro-22-publicacao. Não direcionar alterações de teste para este worker.

@@ -2,7 +2,7 @@
 
 Lote 3 retomado em 2026-12-12 após o fechamento do lote 2. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
 
-Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do lote 2: 8 de 15. Lote 3 em andamento, 9 de 15 tarefas aceitas. B04 concluída e 5.2 em andamento, B05 e navegação para seleção de convocados. Base do lote 3: 688a048.
+Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do lote 2: 8 de 15. Lote 3 fechado com B04 e B05 aceitas. Progresso de 10 de 15 tarefas. Lote 4 começa pela 5.3, disponibilidade do atleta (A15 e A17). Base do lote 3: 688a048.
 
 ## Base e decisões
 
@@ -35,7 +35,7 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do l
 - Lote 3 começa pela 5.1 com Pi, protótipo B04 e rotas da 2.2 como referência. A contagem atual inclui as quatro tarefas do lote 1 e as quatro aceitas no lote 2.
 - As telas, os builds de produção e a revisão cruzada permanecem pendentes. O Run Orca continua sendo run_dfc53d7bdec4 na branch LucasKohler/change-5.
 
-## Lote 3 em andamento
+## Entregas do lote 3
 
 - 5.1 B04, consulta e navegação: Pi task_41a897d1218e / ctx_954c37f99f54. Integração com as cinco checagens do validador, PostgreSQL obrigatório e 489 testes web. A primeira parte está integrada e o item 5.1 aguarda o formulário e a conferência visual.
 - A porta publicada pelo Docker mudou para 62011 ao religar o mesmo contêiner. Resolva sempre com docker port siena-change5-gate-pg 5432/tcp antes do validador. A falha de conexão do Pi na porta antiga não se repetiu na integração.
@@ -45,3 +45,10 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do l
 - 5.2 B05, consulta e seleção: Pi no filho c5-b05-selecao, task_9855fa4d6e63 / ctx_3de5ee3b8fa0, base 4031382. Após o retorno, conferir o diff e o gate com PostgreSQL obrigatório. A publicação fica para a segunda parte da 5.2.
 - Primeira entrega da seleção B05 devolvida. Go, lint e typecheck passaram no gate com PostgreSQL obrigatório. Vitest teve 502 testes verdes e 1 falha no teste novo de cotas, por devolver a fixture antiga fora da corrida. A correção (	ask_3844ec66ff53 / ctx_16bc435f68d2) inclui a entrada na barra de admin e o tratamento de candidatos na revalidação. A 5.2 permanece aberta.
 - B05 consulta e seleção integradas após a correção. Gate completo com PostgreSQL obrigatório, 505 testes web. O teste do layout agora verifica o link de Convocações na barra. Playwright com API sintética confirmou navegação desde B04, seis grupos e bloqueio por cota em 390×844 e 1440×900, com capturas em siena-b05-visual-aa4e4c53 na pasta temporária. A 5.2 continua aberta até a publicação.
+- 5.2 B05 publicação iniciada com Pi no filho c5-b05-publicacao, task_60ae8729add3 / ctx_ef65c616e70e, base 0d2e35f. O gate de integração deve cobrir confirmação, concorrência, estado publicado e conferir o CTA em Playwright.
+- Primeira entrega da publicação B05 devolvida após o gate com PostgreSQL obrigatório. Go, lint e typecheck passaram. Vitest teve 507 verdes e 11 falhas com seletor de botão incorreto. Playwright reproduziu que fechar a confirmação após 503 devolve CTA habilitado sem reler o estado. Pi corrige no mesmo filho, task_e6d287499c4d / ctx_80ffd3333074. Roteiro sintético na pasta temporária siena-b05-publicacao-f9951c8c.
+- Aceite da 5.2 após correção do Pi. Na integração, ajustamos a sintaxe e as opções dos seletores do teste, derivamos os indicadores de leitura do recorte e revalidamos a lista ao selecionar outra etapa para mostrar publicação concluída em segundo plano. Gate completo com PostgreSQL obrigatório, 523 testes web em 53 arquivos. Playwright com API sintética confirmou confirmação, publicação e recuperação de 503 após gravação em 390×844 e 1440×900, com capturas em siena-b05-publicacao-f9951c8c na pasta temporária. A confirmação usa o painel deslizante compartilhado do Siena.
+
+## Retomada do lote 4
+
+- Continua no Run run_dfc53d7bdec4 e branch LucasKohler/change-5. Base no commit que aceitou a publicação B05 e fechou o lote 3. A próxima tarefa é 5.3 com Pi, protótipos A15/A17 e rotas de disponibilidade da 2.2. Em seguida 5.4 (A16 e estados terminais) e 5.5 (Home e habilitação de Convocações na barra do atleta). Builds de produção e revisão cruzada continuam pendentes. Descobrir a porta do PostgreSQL pelo Docker antes de rodar o gate obrigatório.

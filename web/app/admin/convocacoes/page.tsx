@@ -13,18 +13,24 @@ import {
   escolherEtapaPadrao,
   estadoEfetivoDaEtapa,
   lerListaDeEtapas,
+  mesclarEtapas,
   type EtapaDoAdmin,
 } from '@/components/admin/etapas/etapa-admin-api';
 import { ListaDeEtapas } from '@/components/admin/etapas/lista-de-etapas';
 import {
   alternarSelecao,
   lerMontagemDeConvocacao,
+  montarSelecionadosDaPublicacao,
+  payloadDePublicacao,
   permiteSelecao,
   selecionadosEfetivosDaMontagem,
   totalDeVagas,
   type CandidatoDaConvocacao,
   type MontagemDeConvocacao,
+  type ResultadoDaPublicacao,
+  type SelecionadoConfirmadoDaPublicacao,
 } from '@/components/admin/convocacoes/convocacao-admin-api';
+import { ConfirmacaoDePublicacao } from '@/components/admin/convocacoes/confirmacao-de-publicacao';
 import { ContextoDaEtapa } from '@/components/admin/convocacoes/contexto-da-etapa';
 import { ListaDeGrupos } from '@/components/admin/convocacoes/lista-de-grupos';
 import { SinoDeNotificacoes } from '@/components/notificacoes/sino-de-notificacoes';
@@ -49,7 +55,12 @@ import { Icone } from '@/components/ui/icone';
 // montagens. Com disponibilidade aberta ou encerrada aguardando a lista, o
 // admin prepara a seleção dentro das vagas de cada grupo; publicada e
 // cancelada mostram o estado explícito sem oferecer seleção. A publicação
-// em si é a próxima entrega: esta tela não publica nada.
+// (segunda parte da 5.2) só é oferecida com a etapa aguardando a lista
+// pelo estado efetivo — inclusive com o job de encerramento atrasado —
+// sobre uma leitura válida da montagem, e confirma em BottomSheet a
+// seleção e a contagem capturadas na abertura antes do POST
+// /api/admin/etapas/{id}/publicacao. Não há rascunho nem releitura
+// administrativa da lista oficial neste recorte.
 
 type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 
@@ -70,6 +81,19 @@ type SelecaoGuardada = {
   etapaId: string;
   revisao: number;
   ids: string[];
+};
+
+// Confirmação de publicação aberta: etapa, revisão e convocados são os
+// exibidos na abertura, e cada abertura tem um `acaoId` novo. Só a ação
+// vigente pode concluir, perder acesso ou fechar; a resposta tardia de
+// uma ação substituída — inclusive numa volta A-B-A à mesma etapa — não
+// toca na tela, embora a gravação possa ter ocorrido no servidor, que
+// nunca é revertido daqui.
+type PublicacaoAberta = {
+  categoria: string;
+  etapa: EtapaDoAdmin;
+  convocados: SelecionadoConfirmadoDaPublicacao[];
+  acaoId: number;
 };
 
 const INTERVALO_DE_REVALIDACAO_MS = 60_000;
@@ -93,7 +117,7 @@ function ConteudoDasConvocacoes() {
   const [tentativaDoPainel, setTentativaDoPainel] = useState(0);
 
   const [tentativa, setTentativa] = useState(0);
-  const [carregandoLista, setCarregandoLista] = useState(false);
+  const [listaEmAndamento, setCarregandoLista] = useState(false);
   const [respostaDaLista, setRespostaDaLista] =
     useState<ListaCarregada | null>(null);
   const [erroDaLista, setErroDaLista] = useState<{
@@ -103,7 +127,7 @@ function ConteudoDasConvocacoes() {
   const [idSelecionado, setIdSelecionado] = useState<string | null>(
     etapaDaUrl,
   );
-  const [carregandoMontagem, setCarregandoMontagem] = useState(false);
+  const [montagemEmAndamento, setCarregandoMontagem] = useState(false);
   const [respostaDaMontagem, setRespostaDaMontagem] =
     useState<MontagemCarregada | null>(null);
   const [erroDaMontagem, setErroDaMontagem] = useState<{
@@ -112,12 +136,16 @@ function ConteudoDasConvocacoes() {
     revisao: number;
   } | null>(null);
   const [selecao, setSelecao] = useState<SelecaoGuardada | null>(null);
+  const [publicacao, setPublicacao] = useState<PublicacaoAberta | null>(null);
 
   const pedidoDoPainel = useRef(0);
   const pedidoDaLista = useRef(0);
   const pedidoDaMontagem = useRef(0);
   const categoriaAnterior = useRef<string | null>(null);
   const etapaAnterior = useRef<string | null>(null);
+  const categoriaAtual = useRef<string | null>(null);
+  const proximaAcaoId = useRef(0);
+  const acaoVigenteId = useRef<number | null>(null);
 
   // O catálogo de categorias vem do painel, como em B04: é ele que alimenta
   // o seletor compartilhado, inclusive os zeros exibidos no controle.
@@ -216,6 +244,7 @@ function ConteudoDasConvocacoes() {
       : [];
   const erroDaListaDaCategoria =
     erroDaLista !== null && erroDaLista.categoria === categoriaDaPagina;
+  const carregandoLista = categoriaDaPagina !== null && listaEmAndamento;
 
   useEffect(() => {
     if (categoriaDaPagina === null) {
@@ -312,6 +341,11 @@ function ConteudoDasConvocacoes() {
   const etapaIdParaMontagem = etapaSelecionada?.id ?? null;
   const revisaoParaMontagem = etapaSelecionada?.revisao ?? null;
   const estadoParaMontagem = etapaSelecionada?.estado ?? null;
+  const carregandoMontagem =
+    etapaIdParaMontagem !== null &&
+    estadoParaMontagem !== 'published' &&
+    estadoParaMontagem !== 'cancelled' &&
+    montagemEmAndamento;
 
   useEffect(() => {
     if (
@@ -320,9 +354,8 @@ function ConteudoDasConvocacoes() {
       revisaoParaMontagem === null ||
       estadoParaMontagem === null
     ) {
-      // Invalida qualquer leitura em voo; o indicador de carregamento só é
-      // exibido quando há uma etapa selecionada, então não precisa de estado
-      // síncrono aqui.
+      // Invalida qualquer leitura em voo. Sem etapa selecionada, o
+      // indicador é omitido pela derivação acima.
       pedidoDaMontagem.current += 1;
       return;
     }
@@ -475,11 +508,14 @@ function ConteudoDasConvocacoes() {
   // revisão entra pela derivação rotulada abaixo (revisão nova, seleção
   // invisível até o próximo toque).
   useEffect(() => {
+    categoriaAtual.current = categoriaDaPagina;
     if (
       categoriaAnterior.current !== null &&
       categoriaAnterior.current !== categoriaDaPagina
     ) {
       setSelecao(null);
+      acaoVigenteId.current = null;
+      setPublicacao(null);
     }
     categoriaAnterior.current = categoriaDaPagina;
   }, [categoriaDaPagina]);
@@ -490,6 +526,8 @@ function ConteudoDasConvocacoes() {
       etapaAnterior.current !== idVisivel
     ) {
       setSelecao(null);
+      acaoVigenteId.current = null;
+      setPublicacao(null);
     }
     etapaAnterior.current = idVisivel;
   }, [idVisivel]);
@@ -522,6 +560,27 @@ function ConteudoDasConvocacoes() {
       ? selecionadosEfetivosDaMontagem(montagemDaSelecao, idsGuardados)
       : [];
   const conjuntoSelecionados = new Set(selecionadosEfetivos);
+  // Publicar exige leitura válida e assentada da etapa e da montagem:
+  // revalidando qualquer uma das duas, com erro assentado em qualquer
+  // uma ou sem montagem, nada é oferecido nem comparado como atual. É
+  // esta mesma derivação que mantém o CTA bloqueado enquanto a releitura
+  // disparada ao dispensar uma confirmação não assentar — e reabre só
+  // depois de uma leitura válida, com a etapa ainda elegível.
+  const leituraValidaParaPublicacao =
+    montagemDaSelecao !== null &&
+    !erroDaMontagemDaSelecao &&
+    !carregandoMontagem &&
+    !carregandoLista &&
+    !erroDaListaDaCategoria;
+  const convocadosAtuaisParaPublicacao =
+    leituraValidaParaPublicacao && montagemDaSelecao !== null
+      ? payloadDePublicacao(
+          montarSelecionadosDaPublicacao(
+            montagemDaSelecao,
+            selecionadosEfetivos,
+          ),
+        )
+      : null;
 
   function tentarNovamentePainel() {
     setTela('carregando');
@@ -537,9 +596,100 @@ function ConteudoDasConvocacoes() {
     setTentativa((valor) => valor + 1);
   }
 
+  // Abertura da confirmação: identidade nova que substitui qualquer ação
+  // anterior ainda em voo. Trocar etapa ou categoria invalida a ação
+  // vigente e fecha a confirmação do recorte anterior.
+  function novaAcaoVigente(): number {
+    proximaAcaoId.current += 1;
+    acaoVigenteId.current = proximaAcaoId.current;
+    return proximaAcaoId.current;
+  }
+
+  function invalidarAcaoVigente() {
+    acaoVigenteId.current = null;
+    setPublicacao(null);
+  }
+
+  function fecharPublicacao(acaoId: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setPublicacao(null);
+  }
+
+  function atualizarDepoisDeRetorno(acaoId: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setPublicacao(null);
+    // A releitura é disparada já com os indicadores erguidos neste mesmo
+    // commit: assim o CTA não reaparece habilitado entre o fechamento da
+    // confirmação e o efeito que relê etapa e montagem. Os efeitos
+    // limpam as flags ao assentarem esse par de leituras.
+    setCarregandoLista(true);
+    setCarregandoMontagem(true);
+    setTentativa((valor) => valor + 1);
+  }
+
+  function perderAcesso(acaoId: number, status: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setPublicacao(null);
+    if (status === 401) {
+      setTela('sessao');
+      router.replace('/login');
+      return;
+    }
+    setTela('restrito');
+  }
+
+  // A publicação aceita entra na lista do recorte que a originou antes da
+  // releitura autoritativa. As leituras já em voo são invalidadas antes
+  // da reconciliação, para um snapshot anterior nunca reabrir a etapa
+  // publicada nem ressuscitar a seleção escondida.
+  function concluirPublicacao(
+    acaoId: number,
+    resultado: ResultadoDaPublicacao,
+  ) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setPublicacao(null);
+    if (categoriaAtual.current !== resultado.categoria) {
+      return;
+    }
+    pedidoDaLista.current += 1;
+    pedidoDaMontagem.current += 1;
+    setCarregandoLista(false);
+    setCarregandoMontagem(false);
+    setSelecao(null);
+    setRespostaDaMontagem(null);
+    setErroDaMontagem(null);
+    setRespostaDaLista((atual) =>
+      atual !== null && atual.categoria === resultado.categoria
+        ? {
+            categoria: atual.categoria,
+            etapas: mesclarEtapas(atual.etapas, [resultado.etapa]),
+          }
+        : { categoria: resultado.categoria, etapas: [resultado.etapa] },
+    );
+    setErroDaLista(null);
+    setIdSelecionado(resultado.etapa.id);
+    setTentativa((valor) => valor + 1);
+  }
+
   function selecionarEtapa(etapaId: string) {
     setSelecao(null);
+    invalidarAcaoVigente();
     setIdSelecionado(etapaId);
+    setCarregandoLista(true);
+    setCarregandoMontagem(true);
+    setTentativa((valor) => valor + 1);
   }
 
   function alternarCandidato(candidato: CandidatoDaConvocacao) {
@@ -564,8 +714,6 @@ function ConteudoDasConvocacoes() {
     });
   }
 
-  const categoriaSelecionada =
-    linhasDoPainel?.find((linha) => linha.id === categoriaDaPagina) ?? null;
   const mostrarConteudo = tela === 'pronto';
   const agora = new Date();
   const estadoEfetivoSelecionada =
@@ -585,6 +733,32 @@ function ConteudoDasConvocacoes() {
           0,
         )
       : 0;
+
+  // Só com a etapa aguardando a lista pelo estado efetivo (prazo atingido
+  // inclusive com o estado persistido ainda aberto) e sobre leitura
+  // válida: a seleção exibida vira o retrato confirmado na abertura.
+  function abrirPublicacao() {
+    if (
+      categoriaDaPagina === null ||
+      etapaSelecionada === null ||
+      montagemDaSelecao === null ||
+      !leituraValidaParaPublicacao ||
+      estadoEfetivoSelecionada !== 'aguardando_lista' ||
+      publicacao !== null
+    ) {
+      return;
+    }
+    const acaoId = novaAcaoVigente();
+    setPublicacao({
+      categoria: categoriaDaPagina,
+      etapa: etapaSelecionada,
+      convocados: montarSelecionadosDaPublicacao(
+        montagemDaSelecao,
+        selecionadosEfetivos,
+      ),
+      acaoId,
+    });
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
@@ -681,6 +855,7 @@ function ConteudoDasConvocacoes() {
                     aoSelecionar={(categoriaId) => {
                       if (categoriaId !== categoriaDaPagina) {
                         setSelecao(null);
+                        invalidarAcaoVigente();
                       }
                       selecionarCategoria(categoriaId);
                     }}
@@ -796,11 +971,14 @@ function ConteudoDasConvocacoes() {
                     <h2 className="font-title text-title-lg text-on-surface">
                       Selecione os convocados
                     </h2>
-                    <span className="font-label text-label-lg text-carmim-600 tabular-nums">
+                    <span
+                      aria-hidden="true"
+                      className="font-label text-label-lg text-carmim-600 tabular-nums"
+                    >
                       {totalSelecionados} / {vagasTotais}
                     </span>
                   </div>
-                  <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                  <p className="sr-only">
                     {totalSelecionados === 1
                       ? '1 selecionado'
                       : `${totalSelecionados} selecionados`}{' '}
@@ -826,19 +1004,70 @@ function ConteudoDasConvocacoes() {
                     selecionados={conjuntoSelecionados}
                     aoAlternar={alternarCandidato}
                   />
+
+                  {estadoEfetivoSelecionada === 'aguardando_lista' && (
+                    <>
+                      <Botao
+                        variante="primario"
+                        type="button"
+                        icone="campaign"
+                        disabled={
+                          !leituraValidaParaPublicacao || publicacao !== null
+                        }
+                        onClick={abrirPublicacao}
+                        className="w-full rounded"
+                      >
+                        Publicar ({totalSelecionados})
+                      </Botao>
+                      {(carregandoLista || carregandoMontagem) && (
+                        <p className="font-body text-body-sm text-on-surface-variant">
+                          Atualizando os candidatos… aguarde a leitura atual
+                          para publicar.
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 
-            {categoriaSelecionada !== null && (
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Categoria: {categoriaSelecionada.nome}
-              </p>
-            )}
           </>
         )}
 
         <BotaoSair className="w-full rounded" />
       </main>
+
+      {publicacao !== null &&
+        categoriaDaPagina === publicacao.categoria &&
+        etapaSelecionada?.id === publicacao.etapa.id && (
+          <ConfirmacaoDePublicacao
+            key={`publicar-${publicacao.acaoId}-${publicacao.etapa.id}`}
+            categoria={publicacao.categoria}
+            nomeDaCategoria={
+              linhasDoPainel?.find(
+                (linha) => linha.id === publicacao.categoria,
+              )?.nome ?? publicacao.categoria
+            }
+            etapa={publicacao.etapa}
+            convocados={publicacao.convocados}
+            categoriaAtual={categoriaDaPagina}
+            etapaAtual={etapaSelecionada}
+            estadoEfetivoAtual={estadoEfetivoSelecionada}
+            convocadosAtuais={convocadosAtuaisParaPublicacao}
+            leituraComErro={
+              (erroDaMontagemDaSelecao || erroDaListaDaCategoria) &&
+              !carregandoMontagem &&
+              !carregandoLista
+            }
+            aoFechar={() => fecharPublicacao(publicacao.acaoId)}
+            aoAtualizar={() => atualizarDepoisDeRetorno(publicacao.acaoId)}
+            aoConcluir={(resultado) =>
+              concluirPublicacao(publicacao.acaoId, resultado)
+            }
+            aoPerderAcesso={(status) =>
+              perderAcesso(publicacao.acaoId, status)
+            }
+          />
+        )}
     </div>
   );
 }

@@ -243,3 +243,8 @@
 2026-12-12 | 5.2 B05 consulta e seleção | rejeitada | PostgreSQL obrigatório, Go, lint e typecheck ok. Vitest 502 verdes, 1 vermelho | Corrigir fixture do teste de cotas, navegação e revalidação de candidatos | 1 | pi ctx_3de5ee3b8fa0 | Codex
 2026-12-12 | 5.2 B05 consulta e seleção | em andamento | - | Correção no mesmo filho | 2 | pi ctx_16bc435f68d2 | Codex
 2026-12-12 | 5.2 B05 consulta e seleção | aceita parcialmente | ok (gate com PostgreSQL obrigatório, 505 testes web e Playwright) | Publicação pendente no segundo recorte da 5.2 | 2 | pi ctx_16bc435f68d2 | Codex
+2026-12-12 | 5.2 B05 publicação | em andamento | - | Base 0d2e35f. Confirmação e publicação pelo contrato existente | 1 | pi ctx_ef65c616e70e | Codex
+2026-12-12 | 5.2 B05 publicação | rejeitada | PostgreSQL obrigatório, Go, lint e typecheck ok. Vitest 507 verdes, 11 vermelhos | Corrigir seleção do botão nos testes e bloqueio após resultado incerto confirmado em Playwright | 1 | pi ctx_ef65c616e70e | Codex
+2026-12-12 | 5.2 B05 publicação | em andamento | - | Correção no mesmo filho | 2 | pi ctx_80ffd3333074 | Codex
+2026-12-12 | 5.2 B05 publicação | aceita | ok (validador com PostgreSQL obrigatório, 523 testes web e Playwright) | Integração corrigiu sintaxe, tipagem dos seletores, lint e releitura na troca de etapa | 2 | pi ctx_80ffd3333074 | Codex
+2026-12-12 | Fechamento do lote 3 de ligas-e-convocacao | aceita | ok (5 checagens com PostgreSQL obrigatório) | 10 de 15 tarefas aceitas. Próxima 5.3 A15 e A17 | - | run_dfc53d7bdec4 | Codex

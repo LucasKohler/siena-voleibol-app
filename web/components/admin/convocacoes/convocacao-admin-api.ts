@@ -9,8 +9,10 @@
 import {
   ContratoInvalido,
   GRUPOS_DAS_POSICOES,
+  lerEtapa,
   type EstadoEfetivoDaEtapa,
   type EstadoPersistidoDaEtapa,
+  type EtapaDoAdmin,
   type GrupoDasPosicoes,
 } from '../etapas/etapa-admin-api';
 
@@ -260,4 +262,126 @@ export function contarSelecionadosPorGrupo(
 
 export function totalDeVagas(montagem: MontagemDeConvocacao): number {
   return montagem.grupos.reduce((total, grupo) => total + grupo.vagas, 0);
+}
+
+// Corpo de POST /api/admin/etapas/{id}/publicacao. A lista vazia é um
+// corpo válido (`convocados: []`): o contrato da API não impõe cota
+// mínima, só a revisão vigente e as vagas de cada grupo.
+export type ConvocadoParaPublicacao = {
+  atleta_id: string;
+  grupo: GrupoDasPosicoes;
+};
+
+// Selecionado confirmado com o nome exibido, para a revisão da montagem:
+// o envio usa só atleta_id e grupo, exatamente como a API espera.
+export type SelecionadoConfirmadoDaPublicacao =
+  ConvocadoParaPublicacao & { nome: string };
+
+/**
+ * Selecionados efetivos como payload de publicação, na ordem dos grupos
+ * e dos candidatos da montagem. O grupo é o devolvido pela API para cada
+ * candidato, nunca recalculado das posições da ficha.
+ */
+export function montarSelecionadosDaPublicacao(
+  montagem: MontagemDeConvocacao,
+  selecionados: readonly string[],
+): SelecionadoConfirmadoDaPublicacao[] {
+  const marcados = new Set(
+    selecionadosEfetivosDaMontagem(montagem, selecionados),
+  );
+  const confirmados: SelecionadoConfirmadoDaPublicacao[] = [];
+  for (const grupo of montagem.grupos) {
+    for (const candidato of grupo.candidatos) {
+      if (marcados.has(candidato.id)) {
+        confirmados.push({
+          atleta_id: candidato.id,
+          nome: candidato.nome,
+          grupo: candidato.grupo,
+        });
+      }
+    }
+  }
+  return confirmados;
+}
+
+export function payloadDePublicacao(
+  selecionados: readonly SelecionadoConfirmadoDaPublicacao[],
+): ConvocadoParaPublicacao[] {
+  return selecionados.map((selecionado) => ({
+    atleta_id: selecionado.atleta_id,
+    grupo: selecionado.grupo,
+  }));
+}
+
+/**
+ * Mesma seleção enviada e exibida, sem depender da ordem de leitura: a
+ * releitura pode reordenar candidatos, e só a entrada ou saída de um
+ * convocado (ou a troca do seu grupo) exige nova confirmação.
+ */
+export function mesmaSelecaoDePublicacao(
+  primeira: readonly ConvocadoParaPublicacao[],
+  segunda: readonly ConvocadoParaPublicacao[],
+): boolean {
+  if (primeira.length !== segunda.length) {
+    return false;
+  }
+  const chave = (item: ConvocadoParaPublicacao) =>
+    `${item.atleta_id} ${item.grupo}`;
+  const chavesPrimeira = primeira.map(chave).sort();
+  const chavesSegunda = segunda.map(chave).sort();
+  return chavesPrimeira.every(
+    (chaveItem, indice) => chaveItem === chavesSegunda[indice],
+  );
+}
+
+export type ConvocadoPublicado = {
+  id: string;
+  nome: string;
+  grupo: GrupoDasPosicoes;
+};
+
+// Resultado de uma publicação aceita, com a categoria e a etapa que a
+// originaram, para a página reconciliar a lista sem apresentar a
+// resposta em outro recorte.
+export type ResultadoDaPublicacao = {
+  categoria: string;
+  etapa: EtapaDoAdmin;
+  convocados: ConvocadoPublicado[];
+};
+
+/**
+ * Resposta de POST .../publicacao: a etapa publicada e a lista oficial
+ * gravada. Valor fora do contrato vira ContratoInvalido; como a gravação
+ * pode ter acontecido, a tela trata a leitura impossível como resultado
+ * incerto e manda consultar o estado atual, nunca como falha segura.
+ */
+export function lerListaPublicada(valor: unknown): {
+  etapa: EtapaDoAdmin;
+  convocados: ConvocadoPublicado[];
+} {
+  if (!ehRegistro(valor) || !Array.isArray(valor.convocados)) {
+    throw new ContratoInvalido();
+  }
+  const etapa = lerEtapa(valor.etapa);
+  if (typeof valor.convocado !== 'boolean') {
+    throw new ContratoInvalido();
+  }
+  const vistos = new Set<string>();
+  const convocados = valor.convocados.map((item) => {
+    if (!ehRegistro(item)) {
+      throw new ContratoInvalido();
+    }
+    const id =
+      typeof item.id === 'string' && FORMATO_DO_ID.test(item.id)
+        ? item.id
+        : null;
+    const nome = textoNaoVazio(item.nome);
+    const grupo = grupoDasPosicoes(item.grupo);
+    if (id === null || nome === null || grupo === null || vistos.has(id)) {
+      throw new ContratoInvalido();
+    }
+    vistos.add(id);
+    return { id, nome, grupo };
+  });
+  return { etapa, convocados };
 }

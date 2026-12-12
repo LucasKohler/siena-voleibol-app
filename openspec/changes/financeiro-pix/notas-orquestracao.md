@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
-Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 2 fechado. Próxima 2.6 [worker] — corrigir gate de commit ambíguo em Pi novo. Progresso 5/20.
+Sessão 3 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Próxima tarefa: 2.6 [worker] — corrigir gate de commit ambíguo em Pi novo. Progresso 5/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -41,3 +41,4 @@ Próxima tarefa: Lote 2 fechado. Próxima 2.6 [worker] — corrigir gate de comm
 - Após gate e verde completo com PostgreSQL e SeaweedFS, completar task_fd84beca0099, aceitar 2.5/2.6 e executar D.3 imediatamente após commit para fin-pix-25-s3 e filho corretivo. Preserve fin-pix-25 e fin-pix-26 rejeitados. Só então despachar testes RED 2.7.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_e0059f86acc4: 2.6 [worker] — correção de commit ambíguo, task_d7fb89ba3c79, filho fin-pix-26-commit.

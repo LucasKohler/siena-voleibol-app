@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
-Sessão 1 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 2: 2.3 [worker] [TESTES] — autorização e persistência do PIX fixo e igualdade do código no QR e no copiar em A12 (task_53bcdb3ddbb6). Vincule o Run existente. Progresso aceito: 3/20.
+Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Próxima tarefa: 2.3 [worker] [TESTES] — conferir diff e confirmar o RED do PIX fixo antes de despachar 2.4. Progresso 3/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -26,3 +26,4 @@ Próxima tarefa: Lote 2: 2.3 [worker] [TESTES] — autorização e persistência
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_b94965cb9342: 2.3 [worker] [TESTES], filho fin-pix-23; após retorno, conferir ALVOS, reproduzir RED e congelar só os testes antes de despachar 2.4.

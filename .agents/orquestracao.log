@@ -254,3 +254,4 @@
 2026-12-12 | 5.4 A16 | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 566 testes web e Playwright) | - | 2 | pi ctx_1f95fa39be17 | Codex
 2026-12-12 | 5.5 Home e barra | rejeitada | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 573 testes web) | Home em primeiro plano exibe etapa vencida até recuperar foco ou navegar | 1 | pi ctx_eeafa082ce01 | Codex
 2026-12-12 | 5.5 Home e barra | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório, 575 testes web e Playwright) | - | 2 | pi ctx_d8751b9cd743 | Codex
+2026-12-12 | 6.1 gates de integração | aceita | ok (PostgreSQL obrigatório, 575 testes web, builds Go e Next e Playwright em dois tamanhos) | - | 1 | - | Codex

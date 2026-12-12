@@ -30,5 +30,5 @@
 
 ## 6. Verificação
 
-- [ ] 6.1 [codex] Rodar a suíte com PostgreSQL obrigatório, builds de produção e verificar as cinco telas em dimensões mobile e desktop. Registrar evidência de telas, isolamento de categoria e regressão dos fluxos de Home e push.
+- [x] 6.1 [codex] Rodar a suíte com PostgreSQL obrigatório, builds de produção e verificar as cinco telas em dimensões mobile e desktop. Registrar evidência de telas, isolamento de categoria e regressão dos fluxos de Home e push.
 - [ ] 6.2 [codex] Encaminhar para revisão cruzada pelo Gemini conforme o fluxo do projeto, com foco em integridade de publicação, autorização e fila de avisos.

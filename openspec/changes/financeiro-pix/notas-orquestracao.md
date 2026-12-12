@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 4 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Conferir 2.10 [worker] — revisão manual B06. Progresso 9/20, aceite do par após o verde.
+Próxima tarefa: Conferir tentativa 2 de 2.10 [worker], revisão manual B06. Progresso 9/20 até o verde do par.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -42,11 +42,12 @@ Próxima tarefa: Conferir 2.10 [worker] — revisão manual B06. Progresso 9/20,
 - 2.4 tentativa 1 (ctx_7481f1bccfe1, fin-pix-24): antes de aceitar, gate encontrou uma premissa errada do teste congelado e da produção; código Pix copia e cola inclui espaços legítimos no nome do recebedor (manual BCB, campo 59, exemplo Fulano de Tal). Preserve o filho e sua branch; correção de testes em Pi separado, RED comprovado antes de novo Pi de produção.
 - 2.5 tentativa 1 (ctx_c3871face665, fin-pix-25): fixtures impunham S3_ENDPOINT sem esquema e S3_SECURE, mas D5/.env.example usam URL completa e S3_BUCKET. Preserve o filho e sua branch. Correção no filho fin-pix-25-s3 já criado sobre a base sincronizada.
 - 2.6 tentativa 1 (ctx_5dfdea83104c, fin-pix-26): envioVinculado faz SELECT sem barreira após commit ambíguo. Um commit em curso ainda invisível pode completar após o SELECT negativo, deixando o vínculo sem o objeto removido. Preserve o filho e branch; nenhuma produção integrada.
+- 2.10 tentativa 1 (ctx_2dc61b570d64, fin-pix-210): `window.open` com noopener/noreferrer retornava null também em sucesso e podia ser bloqueado após await; a troca de categoria podia mostrar itens acionáveis do recorte anterior. Preserve filho e branch. Backend reportado verde em Go; segunda tentativa reaproveita, mexe só no componente e exige o validador completo no principal.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
-- Gate 2.10: compare todos os testes com 7336c87, valide com banco e SeaweedFS, marque os dois itens e aplique D.3 imediatamente a fin-pix-29 e fin-pix-210 depois do commit de aceite. O briefing inclui a migração aditiva 20261212120100_charge_receipt_reviews.sql.
+- Gate 2.10: compare todos os testes com 7336c87; valide com banco e SeaweedFS; marque os dois itens e aplique D.3 imediatamente a fin-pix-29 e fin-pix-210-gate após aceite. Preserve fin-pix-210 e os demais rejeitados. A composição e os testes web de interação da página ficam em 3.1.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_2dc61b570d64: 2.10 [worker], Pi novo em fin-pix-210; item task_9bdbe0605298 vinculado a task_d3ef3db288e5.
+- ctx_0987fcbfffba: tentativa 2 da 2.10 [worker], Pi novo em fin-pix-210-gate; item task_150e9543c025 vinculado ao original task_d3ef3db288e5.

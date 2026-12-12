@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 3 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.6 [worker] — corrigir gate de commit ambíguo em Pi novo. Progresso 5/20.
+Próxima tarefa: 2.7 [worker] — testes RED de acesso ao comprovante. Progresso 7/20 após aceite de 2.5/2.6.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -20,6 +20,8 @@ Próxima tarefa: 2.6 [worker] — corrigir gate de commit ambíguo em Pi novo. P
 - 2.5 RED congelado em 043d3eb (somente dois testes). Go vet passou e dez testes novos falharam pela rota ausente, incluindo dois no SeaweedFS real, com PostgreSQL obrigatório. MCP passou cinco checagens sem os testes de banco e 588 testes web. No Orca, tarefa original 2.5 concluída só para liberar implementação.
 - O vínculo de 2.6 exige nova migração Goose mínima: a tabela charges não registra comprovantes, e cadastro_receipts pertence a outro fluxo. Briefing inclui a migração e mantém congelados os dois testes.
 - Em fin-pix-26, Codex supriu go get minio-go/v7 v7.4.1 e go mod tidy por limite do shell do Pi. Pi corrigiu a moldura aws-chunked no PUT de tamanho conhecido. Suítes direcionadas verdes sem skips após correção: 8 HTTP e 2 SeaweedFS com banco obrigatório. Ainda falta validador integral após o gate.
+- 2.5/2.6: gate aceito. A implementação remove em rollback definitivo e preserva o objeto se o commit tem resultado incerto. Dez testes congelados de 043d3eb passaram sem skips, incluindo dois no SeaweedFS real. Validador passou pelo eng-fluxo e no shell com PostgreSQL obrigatório 127.0.0.1:55436; 588 testes web.
+- O validador inicial da 2.6 corretiva detectou linhas de checksum inconsistentes. O orquestrador recuperou go.sum do filho original fin-pix-26 e executou gofmt em dois arquivos. Nenhuma regra ou teste foi alterado nessa correção mecânica.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -37,8 +39,6 @@ Próxima tarefa: 2.6 [worker] — corrigir gate de commit ambíguo em Pi novo. P
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
-- Abrir 2.6 corretiva com briefing MCP e Pi em filho novo sobre change-6. Copiar somente 11 arquivos de produção de fin-pix-26, inclusive não rastreados e go.mod/go.sum. Nunca apagar em commit ambíguo com base apenas em leitura negativa. Trate pgx.ErrTxCommitRollback como definitivo, preserve objeto em resultado indeterminado ou prove desfecho esperando trava da mesma cobrança antes de leitura em instrução separada. Preserve testes congelados.
-- Após gate e verde completo com PostgreSQL e SeaweedFS, completar task_fd84beca0099, aceitar 2.5/2.6 e executar D.3 imediatamente após commit para fin-pix-25-s3 e filho corretivo. Preserve fin-pix-25 e fin-pix-26 rejeitados. Só então despachar testes RED 2.7.
+- Após o commit do par, D.3 imediato em fin-pix-25-s3 e fin-pix-26-commit. Preserve os rejeitados. Próximo despacho 2.7 RED com o comportamento de D5 e porta 55436 corrigida no briefing.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_e0059f86acc4: 2.6 [worker] — correção de commit ambíguo, task_d7fb89ba3c79, filho fin-pix-26-commit.

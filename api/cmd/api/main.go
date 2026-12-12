@@ -119,7 +119,10 @@ func servir() error {
 	jobCtx, pararJob := context.WithCancel(ctx)
 	encerrouJob := iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, log)
 
-	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes), log)
+	// O contrato S3_* já validado pelo config.Load é fixado na montagem do
+	// roteador: sem ele completo, só o envio de comprovante degrada (500) e
+	// as demais rotas seguem intactas.
+	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, httpapi.ComConfiguracaoS3(cfg.S3)), log)
 
 	// O desligamento para o job antes de fechar o pool. Uma passagem em
 	// andamento termina ou é cancelada junto do contexto do processo.

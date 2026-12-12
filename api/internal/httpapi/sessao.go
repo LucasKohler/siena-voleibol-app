@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
 
 	"github.com/jackc/pgx/v5"
 
@@ -130,7 +131,18 @@ func NovoRoteadorComSessao(
 	// conferido no servidor, na transação do lote (o seletor de B01 é só
 	// filtro, jamais autorização). O aviso charge_created sai na mesma
 	// transação e o Web Push só depois do commit.
-	servicoFinanceiro := financeiro.NovoServico(sessoes.Pool(), servicoDePush)
+	// O storage dos comprovantes é montado no bootstrap do roteador: com
+	// ComConfiguracaoS3 vale a configuração lida pelo config.Load; sem a
+	// opção, o contrato S3_* é lido do ambiente na montagem, como o serviço
+	// de push. Sem S3_* completo (ou malformado) o armazenamento fica nil e
+	// só o envio de comprovante responde 500 — nenhuma outra rota muda.
+	var armazenamento *financeiro.Armazenamento
+	if opcoesDoRoteador.configuracaoS3 != nil {
+		armazenamento, _ = financeiro.NovoArmazenamento(*opcoesDoRoteador.configuracaoS3)
+	} else {
+		armazenamento, _ = financeiro.NovoArmazenamentoDoAmbiente(os.Getenv)
+	}
+	servicoFinanceiro := financeiro.NovoServicoComArmazenamento(sessoes.Pool(), servicoDePush, armazenamento)
 	mux.Handle("POST "+caminhoDasCobrancasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarCobranca(sessoes, servicoFinanceiro))))))
 
 	// B06/A12: o PIX global do clube (D2). A edição exige a origem do app e o
@@ -141,6 +153,12 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDoPixDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarPixDoClube(servicoFinanceiro)))))
 	mux.Handle("PUT "+caminhoDoPixDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarPixDoClube(servicoFinanceiro))))))
 	mux.Handle("GET "+caminhoDoPixDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarPixDoClube(servicoFinanceiro)))))
+
+	// A12: o envio do comprovante PIX da própria cobrança. A mutação exige a
+	// origem do app e o atleta ativo; o serviço grava o objeto sob chave do
+	// servidor e só então vincula envio e transição na transação, que
+	// revalida posse, elegibilidade e sessão e elege um único vencedor.
+	mux.Handle("POST "+caminhoDoComprovanteDoAtleta, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, enviarComprovante(sessoes, servicoFinanceiro))))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

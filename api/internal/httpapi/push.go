@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 )
 
@@ -212,6 +213,10 @@ type OpcaoDoRoteador func(*opcoesDoRoteador)
 
 type opcoesDoRoteador struct {
 	transporteDePush push.Transporte
+	// configuracaoS3 é a configuração S3 fixada pelo bootstrap via
+	// ComConfiguracaoS3; nil significa "ler do ambiente na montagem",
+	// como o serviço de push.
+	configuracaoS3 *financeiro.ConfiguracaoS3
 }
 
 // ComTransporteDePush substitui somente o push.Transporte do serviço de push

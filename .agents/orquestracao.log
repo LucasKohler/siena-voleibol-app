@@ -276,3 +276,5 @@
 2026-12-12 | financeiro-pix 2.5 | rejeitada | não rodou (rejeitada no gate de diff) | Testes congelavam S3_ENDPOINT sem esquema e S3_SECURE, divergindo do contrato D5 que usa URL completa. | 1 | pi ctx_c3871face665 | Codex
 2026-12-12 | revisão sync R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | antigravity ctx_e9baf3bf3fa1 | Codex
 2026-12-12 | financeiro-pix:2.6 | rejeitada | não rodou (rejeitada no gate de diff) | Consulta sem barreira após commit ambíguo confunde transação em andamento com rollback e pode apagar objeto vinculado. Testes direcionados com PostgreSQL e SeaweedFS passaram. | 1 | pi | codex
+2026-12-12 | financeiro-pix 2.5 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_ede4d84371e0 | codex
+2026-12-12 | financeiro-pix 2.6 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_e0059f86acc4 | codex

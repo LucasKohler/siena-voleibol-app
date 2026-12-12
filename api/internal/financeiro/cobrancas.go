@@ -89,15 +89,25 @@ var (
 
 // Servico atende as operações financeiras sobre o pool da API.
 type Servico struct {
-	pool     *pgxpool.Pool
-	enviador EnviadorDePush
+	pool          *pgxpool.Pool
+	enviador      EnviadorDePush
+	armazenamento *Armazenamento
 }
 
 // NovoServico monta o serviço financeiro sobre o pool. O enviador pode ser
 // nil (sem Web Push); com o canal desligado, Criar persiste cobrança e aviso
-// sem nenhuma tentativa de envio.
+// sem nenhuma tentativa de envio. Sem armazenamento, o envio de comprovante
+// responde indisponível sem tocar o banco; as demais operações não mudam.
 func NovoServico(pool *pgxpool.Pool, enviador EnviadorDePush) *Servico {
 	return &Servico{pool: pool, enviador: enviador}
+}
+
+// NovoServicoComArmazenamento monta o serviço com o storage dos
+// comprovantes montado no bootstrap a partir do contrato S3_*. Um
+// armazenamento nil mantém o envio degradado (500) e as demais rotas
+// intactas, como na montagem sem S3_*.
+func NovoServicoComArmazenamento(pool *pgxpool.Pool, enviador EnviadorDePush, armazenamento *Armazenamento) *Servico {
+	return &Servico{pool: pool, enviador: enviador, armazenamento: armazenamento}
 }
 
 // pedidoValidado é a escrita já normalizada de B07.

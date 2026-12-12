@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.3 [worker] [TESTES] — conferir diff e confirmar o RED do PIX fixo antes de despachar 2.4. Progresso 3/20.
+Próxima tarefa: 2.4 [worker] [IMPLEMENTAÇÃO] — conferir produção e executar gate com banco antes de aceitar 2.3/2.4. Progresso aceito 3/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -11,6 +11,7 @@ Próxima tarefa: 2.3 [worker] [TESTES] — conferir diff e confirmar o RED do PI
 - Correção mecânica da base de testes em b5e9ef8: só removeu import sem uso; validador manteve o RED esperado antes da produção.
 - Par 2.1/2.2 aceito em c20c761. Correção exclusiva do cleanup no commit 4c269c0; testes preservados durante a implementação. O validador passou pelo MCP e no shell com PostgreSQL habilitado; 465 testes web passaram. O service worker também passou em quatro verificações direcionadas. Ambos os worktrees filhos e branches removidos pelo Orca imediatamente após o aceite.
 - Na publicação, `atleta_ids` ausente indica categoria inteira, vazio ou null é inválido. A migração 20261209120000 usa amount_cents bigint e a transação mantém travas compartilhadas sobre admin e destinatários elegíveis.
+- 2.3 RED congelado em 1db5edd, só os dois testes. O MCP confirmou a falha do web pela ausência de PagarComPix, com 465 testes anteriores passando. No shell com PostgreSQL (porta 55436), go vet passou e os cinco TestPixContrato falharam 404/200 pela ausência de rotas. Antes do commit retirei uma linha em branco ao fim do teste Go para passar git diff --check. No Orca, 2.3 foi concluída só para liberar 2.4; os itens do OpenSpec e o aceite dos dois aguardam o verde com banco.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -27,4 +28,5 @@ Próxima tarefa: 2.3 [worker] [TESTES] — conferir diff e confirmar o RED do PI
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_536ffc0e8a48: correção do gate 2.3 em fin-pix-23-gate (task_546dca910f1c). Comparar arquivo Go com a tentativa anterior, rodar RED e congelar testes antes de completar a tarefa Orca 2.3 e liberar 2.4.
+- ctx_7481f1bccfe1: 2.4 [worker] em fin-pix-24, task_1c78f12f0cb8, sem editar testes; reforço msg_2b88bdf7a7b6.
+- ctx_536ffc0e8a48: fin-pix-23-gate contém a versão do worker dos testes 2.3, a remover com branch imediatamente após o commit de aceite do par junto com o filho de produção aprovado. Preservar fin-pix-23 da tentativa rejeitada.

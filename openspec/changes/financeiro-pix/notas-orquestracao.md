@@ -26,6 +26,7 @@ Próxima tarefa: Lote 3 fechado. Próxima 2.9 [worker] — testes RED de revisã
 - 2.7: sete testes HTTP cobrem titularidade, admin global e restrito, revogação a cada requisição, histórico, expiração e leitura real. Ajuste mecânico pré-congelamento no teste novo: a fixture S3 reaproveitada ganhou Last-Modified via wrapper local para HEAD com minio-go; os testes congelados anteriores foram preservados.
 - RED 2.7 congelado no commit 1f65a59, exclusivamente o teste. O mesmo validador com banco obrigatório falhou só nos sete testes novos por 404 de rota ausente, sem skips. MCP validou as cinco checagens sem o banco e 588 testes web. Tarefa original 2.7 concluída no Orca só para liberar a implementação.
 - 2.7/2.8: os sete testes congelados de 1f65a59 passaram sem skips. Validador integral passou com PostgreSQL obrigatório na 55436 e 588 testes web. Leitura assinada testada no SeaweedFS 8333 com bytes exatos e uma verificação adicional do cabeçalho Cache-Control no-store pelo GET real. Na integração, só gofmt em armazenamento.go e sessao.go.
+- Aceite 2.7/2.8 no commit 96b489b. D.3 executado imediatamente: Orca confirmou fin-pix-27 e fin-pix-28 e as duas branches removidos. Rejeitados preservados.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -45,5 +46,6 @@ Próxima tarefa: Lote 3 fechado. Próxima 2.9 [worker] — testes RED de revisã
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 - Despachar 2.9 no lote 4 em filho novo, com o briefing MCP revisado para 55436. Vincule a corretiva à tarefa original task_e7766f8f0d32; congele o RED antes de 2.10 em Pi novo. Possível migração mínima para estado de revisão, autor e data por envio deve ser explicitada no briefing de produção, como na 2.6.
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
+- Briefing MCP já gerado para 2.9: C:\Users\lucas\AppData\Local\Temp\eng-fluxo-briefings\financeiro-pix-2.9-red-revisao.md. Se o arquivo temporário não estiver disponível, gere outro pelo MCP com o mesmo escopo da tarefa e a porta 55436.
 
 ## Workers em andamento (dispatch: tarefa)

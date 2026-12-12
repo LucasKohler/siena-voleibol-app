@@ -262,3 +262,4 @@
 2026-12-12 | 6.2 web regressões | aceita | ok (oito falhas esperadas antes e suíte web verde após correção) | - | 1 | pi ctx_83acca9cd86d | Codex
 2026-12-12 | 6.2 web correções | aceita | ok (scripts/validar.ps1, build Next e Playwright) | - | 1 | pi ctx_f68a2b1bdd38 | Codex
 2026-12-12 | 6.2 rodada 2 | pendente | ok (gate em 67c13f7) | cota individual do Antigravity antes dos dois pareceres | 1 | antigravity ctx_105f836fb585 e ctx_34de6f695b45 | Codex
+2026-12-12 | 6.2 API rodada 2 | revisão | ok (gate em 67c13f7) | aprovada sem achados no intervalo bcf9e66..67c13f7 | 2 | antigravity ctx_105f836fb585 | Codex

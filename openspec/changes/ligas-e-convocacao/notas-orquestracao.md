@@ -2,7 +2,7 @@
 
 Lote 4 fechado em 2026-12-12. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`, branch `LucasKohler/change-5`, base do lote `acf4c55`. Progresso de 14 de 15 tarefas.
 
-Lote 5 em andamento. Próxima ação na 6.2: retomar a segunda rodada dos dois revisores após a liberação da cota do Antigravity.
+Lote 5 em andamento. Próxima ação na 6.2: tratar o parecer web da segunda rodada.
 
 ## Decisões e preferências do Lucas
 
@@ -30,4 +30,4 @@ Lote 5 em andamento. Próxima ação na 6.2: retomar a segunda rodada dos dois r
 
 ## Pendências
 
-- Segunda rodada restrita a `bcf9e66..67c13f7`, mesmos revisores e modelos. API `ctx_105f836fb585` e web `ctx_34de6f695b45` receberam os briefings no mesmo Run. Ambos ficaram ociosos após erro de cota individual, com prazo informado de cerca de 21 h 52 min para ser restabelecida e sem `worker_done`. Retomar nesses despachos quando a cota voltar. Manter 6.2 em aberto até receber os dois pareceres. Push e PR aguardam autorização específica.
+- Segunda rodada restrita a `bcf9e66..67c13f7`, mesmos revisores e modelos, retomada após a interrupção de cota. API `ctx_105f836fb585`: aprovada sem achados, com as três correções e os seis testes de regressão confirmados pelo revisor. Web `ctx_34de6f695b45`: revisão em andamento. Push e PR aguardam autorização específica.

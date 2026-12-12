@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.6 [worker] [IMPLEMENTAÇÃO] — conferir o envio de comprovantes e validar com PostgreSQL e SeaweedFS. Progresso 5/20.
+Próxima tarefa: Lote 2 fechado. Próxima 2.6 [worker] — corrigir gate de commit ambíguo em Pi novo. Progresso 5/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -19,6 +19,7 @@ Próxima tarefa: 2.6 [worker] [IMPLEMENTAÇÃO] — conferir o envio de comprova
 - Revisão independente do sync 54a5614...41e79f9 pelo Antigravity gemini-4-neon high (ctx_e9baf3bf3fa1) sem achados nos quatro arquivos de conflito. Guardas das rotas, UUIDs, carga genérica e destinos de ligas/cobranças aprovados no escopo do sync.
 - 2.5 RED congelado em 043d3eb (somente dois testes). Go vet passou e dez testes novos falharam pela rota ausente, incluindo dois no SeaweedFS real, com PostgreSQL obrigatório. MCP passou cinco checagens sem os testes de banco e 588 testes web. No Orca, tarefa original 2.5 concluída só para liberar implementação.
 - O vínculo de 2.6 exige nova migração Goose mínima: a tabela charges não registra comprovantes, e cadastro_receipts pertence a outro fluxo. Briefing inclui a migração e mantém congelados os dois testes.
+- Em fin-pix-26, Codex supriu go get minio-go/v7 v7.4.1 e go mod tidy por limite do shell do Pi. Pi corrigiu a moldura aws-chunked no PUT de tamanho conhecido. Suítes direcionadas verdes sem skips após correção: 8 HTTP e 2 SeaweedFS com banco obrigatório. Ainda falta validador integral após o gate.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -32,10 +33,11 @@ Próxima tarefa: 2.6 [worker] [IMPLEMENTAÇÃO] — conferir o envio de comprova
 - 2.3 tentativa 1 (ctx_b94965cb9342, fin-pix-23): userEvent.setup sobrescreve o mock do clipboard; variar SVG não prova integridade do código QR. Gate de diff rejeitado, worktree preservado. Orca recusou retry-of do dispatch concluído com succeeded mesmo após marcar a tarefa failed; lançada correção em filho separado.
 - 2.4 tentativa 1 (ctx_7481f1bccfe1, fin-pix-24): antes de aceitar, gate encontrou uma premissa errada do teste congelado e da produção; código Pix copia e cola inclui espaços legítimos no nome do recebedor (manual BCB, campo 59, exemplo Fulano de Tal). Preserve o filho e sua branch; correção de testes em Pi separado, RED comprovado antes de novo Pi de produção.
 - 2.5 tentativa 1 (ctx_c3871face665, fin-pix-25): fixtures impunham S3_ENDPOINT sem esquema e S3_SECURE, mas D5/.env.example usam URL completa e S3_BUCKET. Preserve o filho e sua branch. Correção no filho fin-pix-25-s3 já criado sobre a base sincronizada.
+- 2.6 tentativa 1 (ctx_5dfdea83104c, fin-pix-26): envioVinculado faz SELECT sem barreira após commit ambíguo. Um commit em curso ainda invisível pode completar após o SELECT negativo, deixando o vínculo sem o objeto removido. Preserve o filho e branch; nenhuma produção integrada.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
-- Após o verde, completar task_fd84beca0099 no Run (a execução de 2.6 usa task_e4399fade701 para atualizar o briefing). Após commit de aceite executar D.3 para fin-pix-25-s3 e fin-pix-26, preservando fin-pix-25. Verificar fechamento da sessão 2 e iniciar próximo lote automaticamente.
+- Abrir 2.6 corretiva com briefing MCP e Pi em filho novo sobre change-6. Copiar somente 11 arquivos de produção de fin-pix-26, inclusive não rastreados e go.mod/go.sum. Nunca apagar em commit ambíguo com base apenas em leitura negativa. Trate pgx.ErrTxCommitRollback como definitivo, preserve objeto em resultado indeterminado ou prove desfecho esperando trava da mesma cobrança antes de leitura em instrução separada. Preserve testes congelados.
+- Após gate e verde completo com PostgreSQL e SeaweedFS, completar task_fd84beca0099, aceitar 2.5/2.6 e executar D.3 imediatamente após commit para fin-pix-25-s3 e filho corretivo. Preserve fin-pix-25 e fin-pix-26 rejeitados. Só então despachar testes RED 2.7.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_5dfdea83104c: 2.6 em Pi separado, task_e4399fade701, fin-pix-26 sobre 043d3eb. O dispatch de testes ctx_ede4d84371e0 aguarda aceite do par.

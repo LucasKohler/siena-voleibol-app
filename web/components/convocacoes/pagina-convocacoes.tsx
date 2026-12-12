@@ -1,0 +1,886 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+
+import escudo from '../../../assets/images/escudo_ae_siena.png';
+import { Botao } from '@/components/ui/botao';
+import { Card } from '@/components/ui/card';
+import { Icone } from '@/components/ui/icone';
+import { useToast } from '@/components/ui/toast';
+import { CartaoDaEtapa } from './cartao-da-etapa';
+import { EstadoEmBreve } from './estado-em-breve';
+import { EstadoCancelado, EstadoPublicado } from './estados-da-etapa';
+import { FormularioDeDisponibilidade } from './formulario-de-disponibilidade';
+import { SeletorDeEtapas } from './seletor-de-etapas';
+import {
+  disponibilidadeEstaAberta,
+  escolherEtapaInicial,
+  lerListaDeEtapasDoAtleta,
+  lerDetalheDoAtleta,
+  lerDisponibilidadeDoAtleta,
+  lerRespostaDeErro,
+  telaDaEtapa,
+  type DisponibilidadeDoAtleta,
+  type DetalheDaEtapaDoAtleta,
+  type EtapaDoAdmin,
+} from './convocacoes-api';
+
+type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao';
+
+function lerEtapaDaUrl(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const valor = new URLSearchParams(window.location.search).get('etapa');
+  return valor !== null && valor.trim() !== '' ? valor : null;
+}
+
+const TEXTO_DA_RESPOSTA_INCERTA =
+  'Não foi possível salvar sua disponibilidade. Confirme de novo somente depois que a leitura dos dados atuais voltar com sucesso.';
+
+// /convocacoes?etapa=<uuid> (decisão 4): a categoria, a elegibilidade e o
+// estado efetivo vêm da sessão na API — a lista e o detalhe são lidos dela
+// e a tela só decide A15/A17/publicada/cancelada a partir do que voltou,
+// com o relógio local apenas fechando a janela no prazo entre releituras.
+// Sem etapa na URL, a lista da categoria escolhe a aberta mais próxima. A
+// seleção e a resposta são revalidadas ao recuperar o foco e depois de
+// cada gravação (conflito ou resposta incerta inclusive); cada pedido
+// carrega um número e o ID corrente, e o resultado tardio de outra etapa
+// nunca altera a tela — o mesmo descarte vale para o PUT em voo.
+// O despacho por estado (publicada/cancelada) já está pronto para a 5.4
+// plugar a lista de A16 sem dados fictícios.
+export function PaginaConvocacoes() {
+  const router = useRouter();
+  const { mostrar } = useToast();
+
+  const [tela, setTela] = useState<Tela>('carregando');
+  const [etapas, setEtapas] = useState<EtapaDoAdmin[] | null>(null);
+  const [carregandoLista, setCarregandoLista] = useState(false);
+  const [erroDaLista, setErroDaLista] = useState(false);
+  const [tentativaDaLista, setTentativaDaLista] = useState(0);
+  const [idSelecionado, setIdSelecionado] = useState<string | null>(() =>
+    lerEtapaDaUrl(),
+  );
+  const [idIndisponivel, setIdIndisponivel] = useState<string | null>(null);
+  const [detalhe, setDetalhe] = useState<DetalheDaEtapaDoAtleta | null>(null);
+  const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
+  const [erroDoDetalhe, setErroDoDetalhe] = useState<string | null>(null);
+  const [tentativaDoDetalhe, setTentativaDoDetalhe] = useState(0);
+  const [agora, setAgora] = useState<Date>(() => new Date());
+  const [escolha, setEscolha] = useState<boolean | null>(null);
+  const [alterando, setAlterando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erroDaAcao, setErroDaAcao] = useState<string | null>(null);
+  // Depois de resposta incerta, 409 ou 403 (prazo) a gravação fica
+  // bloqueada até uma releitura bem-sucedida confirmar o estado canônico:
+  // sem ela o formulário não aceita um novo PUT com a revisão capturada.
+  // Se a releitura falhar, o bloqueio permanece e a recuperação é a nova
+  // leitura pelo botão existente de tentar novamente.
+  const [confirmacaoPendente, setConfirmacaoPendente] = useState(false);
+
+  const idSelecionadoRef = useRef<string | null>(idSelecionado);
+  const idIndisponivelRef = useRef<string | null>(null);
+  const pedidoDaLista = useRef(0);
+  const pedidoDoDetalhe = useRef(0);
+  const mutacaoEmAndamento = useRef(false);
+  const ultimaRevalidacao = useRef(0);
+  // Último detalhe aplicado à tela: quando uma releitura traz outra etapa
+  // ou outra revisão da disponibilidade, o formulário em curso é
+  // descartado porque a revisão capturada já não vale.
+  const ultimoDetalheAplicado = useRef<{
+    id: string;
+    revisao: number | null;
+  } | null>(null);
+
+  function definirSelecao(id: string | null) {
+    idSelecionadoRef.current = id;
+    setIdSelecionado(id);
+  }
+
+  function definirIndisponivel(id: string | null) {
+    idIndisponivelRef.current = id;
+    setIdIndisponivel(id);
+  }
+
+  function limparFormulario() {
+    setEscolha(null);
+    setAlterando(false);
+    setConfirmacaoPendente(false);
+    ultimoDetalheAplicado.current = null;
+  }
+
+  function atualizarUrlDaEtapa(id: string | null) {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (id === null) {
+      url.searchParams.delete('etapa');
+    } else {
+      url.searchParams.set('etapa', id);
+    }
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
+
+  function selecionarEtapa(id: string) {
+    atualizarUrlDaEtapa(id);
+    if (
+      idSelecionadoRef.current === id &&
+      idIndisponivelRef.current === null
+    ) {
+      return;
+    }
+    definirIndisponivel(null);
+    setCarregandoDetalhe(true);
+    setErroDoDetalhe(null);
+    setErroDaAcao(null);
+    setDetalhe(null);
+    limparFormulario();
+    definirSelecao(id);
+  }
+
+  function verEtapasDaCategoria() {
+    definirIndisponivel(null);
+    setErroDoDetalhe(null);
+    setErroDaAcao(null);
+    setDetalhe(null);
+    limparFormulario();
+    definirSelecao(null);
+    setCarregandoDetalhe(false);
+    atualizarUrlDaEtapa(null);
+
+    if (etapas !== null) {
+      const inicial = escolherEtapaInicial(etapas, new Date());
+      if (inicial !== null) {
+        selecionarEtapa(inicial.id);
+      }
+      return;
+    }
+    setCarregandoLista(true);
+    setErroDaLista(false);
+    setTentativaDaLista((valor) => valor + 1);
+  }
+
+  // Lista da categoria da sessão. Com um destino na URL ele continua
+  // valendo mesmo fora da lista (o detalhe decide 404); sem destino, a
+  // lista escolhe a etapa inicial. Numa releitura da mesma sessão, a
+  // seleção corrente é preservada.
+  useEffect(() => {
+    let ativo = true;
+    const pedido = pedidoDaLista.current + 1;
+    pedidoDaLista.current = pedido;
+
+    async function carregar() {
+      try {
+        const resposta = await fetch('/api/atleta/etapas', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!ativo || pedido !== pedidoDaLista.current) {
+          return;
+        }
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (!resposta.ok) {
+          setErroDaLista(true);
+          setTela('conteudo');
+          return;
+        }
+
+        const lidas = lerListaDeEtapasDoAtleta(
+          await resposta.json().catch(() => null),
+        );
+        if (!ativo || pedido !== pedidoDaLista.current) {
+          return;
+        }
+
+        setEtapas(lidas);
+        setErroDaLista(false);
+        setCarregandoLista(false);
+        setTela('conteudo');
+
+        if (idIndisponivelRef.current !== null) {
+          return;
+        }
+        if (idSelecionadoRef.current !== null) {
+          return;
+        }
+
+        const inicial = escolherEtapaInicial(lidas, new Date());
+        if (inicial === null) {
+          setDetalhe(null);
+          setCarregandoDetalhe(false);
+          return;
+        }
+        selecionarEtapa(inicial.id);
+      } catch {
+        if (ativo && pedido === pedidoDaLista.current) {
+          setErroDaLista(true);
+          setCarregandoLista(false);
+          setTela('conteudo');
+        }
+      }
+    }
+
+    void carregar();
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tentativaDaLista]);
+
+  // Detalhe da etapa selecionada. Cada pedido tem um número e um ID; a
+  // resposta de outra etapa que chegue depois é descartada.
+  useEffect(() => {
+    if (idSelecionado === null) {
+      return;
+    }
+
+    let ativo = true;
+    const pedido = pedidoDoDetalhe.current + 1;
+    pedidoDoDetalhe.current = pedido;
+    const alvo = idSelecionado;
+
+    async function carregar() {
+      try {
+        const resposta = await fetch(
+          `/api/atleta/etapas/${encodeURIComponent(alvo)}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          },
+        );
+        if (
+          !ativo ||
+          pedido !== pedidoDoDetalhe.current ||
+          idSelecionadoRef.current !== alvo
+        ) {
+          return;
+        }
+        if (resposta.status === 401) {
+          setTela('sessao');
+          router.replace('/login');
+          return;
+        }
+        if (resposta.status === 403) {
+          setTela('restrito');
+          return;
+        }
+        if (resposta.status === 404) {
+          definirIndisponivel(alvo);
+          setDetalhe(null);
+          limparFormulario();
+          setTela('conteudo');
+          return;
+        }
+        if (!resposta.ok) {
+          setErroDoDetalhe('Não foi possível carregar esta etapa.');
+          setTela('conteudo');
+          return;
+        }
+
+        const lido = lerDetalheDoAtleta(
+          await resposta.json().catch(() => null),
+        );
+        if (
+          !ativo ||
+          pedido !== pedidoDoDetalhe.current ||
+          idSelecionadoRef.current !== alvo
+        ) {
+          return;
+        }
+
+        const anterior = ultimoDetalheAplicado.current;
+        const revisaoLida = lido.disponibilidade?.revisao ?? null;
+        // A escolha só sobrevive à releitura se ela ainda vale: mesma
+        // revisão e disponibilidade ainda aberta. Com a disponibilidade
+        // fechada (mesmo revisao igual) ou outra revisão, o formulário em
+        // curso é descartado; o sucesso desta leitura sempre libera uma
+        // nova gravação, porque o estado exibido é o canônico relido.
+        if (
+          anterior === null ||
+          anterior.id !== lido.etapa.id ||
+          anterior.revisao !== revisaoLida ||
+          !disponibilidadeEstaAberta(lido, new Date())
+        ) {
+          setEscolha(null);
+          setAlterando(false);
+        }
+        ultimoDetalheAplicado.current = {
+          id: lido.etapa.id,
+          revisao: revisaoLida,
+        };
+        setDetalhe(lido);
+        setConfirmacaoPendente(false);
+        setErroDoDetalhe(null);
+        setTela('conteudo');
+      } catch {
+        if (
+          ativo &&
+          pedido === pedidoDoDetalhe.current &&
+          idSelecionadoRef.current === alvo
+        ) {
+          setErroDoDetalhe('Não foi possível carregar esta etapa.');
+          setTela('conteudo');
+        }
+      } finally {
+        if (
+          ativo &&
+          pedido === pedidoDoDetalhe.current &&
+          idSelecionadoRef.current === alvo
+        ) {
+          setCarregandoDetalhe(false);
+        }
+      }
+    }
+
+    void carregar();
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idSelecionado, tentativaDoDetalhe]);
+
+  // A URL também é lida no histórico: o link direto continua valendo ao
+  // voltar e ao avançar, e uma alteração em curso é descartada na troca.
+  useEffect(() => {
+    function aoNavegarNoHistorico() {
+      const id = lerEtapaDaUrl();
+      if (id !== null && id === idSelecionadoRef.current) {
+        return;
+      }
+      definirIndisponivel(null);
+      setErroDoDetalhe(null);
+      setErroDaAcao(null);
+      setDetalhe(null);
+      limparFormulario();
+      definirSelecao(id);
+      setCarregandoDetalhe(id !== null);
+      if (id === null) {
+        setCarregandoLista(true);
+        setErroDaLista(false);
+        setTentativaDaLista((valor) => valor + 1);
+      }
+    }
+
+    window.addEventListener('popstate', aoNavegarNoHistorico);
+    return () => {
+      window.removeEventListener('popstate', aoNavegarNoHistorico);
+    };
+  }, []);
+
+  // Recuperar o foco revalida a lista e o detalhe (conflito e prazo
+  // alheios entram pela releitura).
+  useEffect(() => {
+    function revalidar() {
+      const instante = Date.now();
+      if (instante - ultimaRevalidacao.current < 500) {
+        return;
+      }
+      ultimaRevalidacao.current = instante;
+      setAgora(new Date());
+      setTentativaDaLista((valor) => valor + 1);
+      setTentativaDoDetalhe((valor) => valor + 1);
+    }
+
+    function aoMudarVisibilidade() {
+      if (document.visibilityState === 'visible') {
+        revalidar();
+      }
+    }
+
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
+    window.addEventListener('focus', revalidar);
+
+    return () => {
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+      window.removeEventListener('focus', revalidar);
+    };
+  }, []);
+
+  // O relógio local fecha a janela no instante exato do prazo da etapa
+  // carregada: um timeout agendado para a fronteira, em vez de esperar o
+  // próximo tick de um intervalo. Ao disparar, `agora` avança e o efeito
+  // reagenda apenas se o novo prazo carregado ainda estiver por vir
+  // (inclusive no teto de um timeout para prazos muito distantes).
+  useEffect(() => {
+    if (detalhe === null) {
+      return;
+    }
+    const prazo = Date.parse(detalhe.etapa.prazoDisponibilidade);
+    if (!Number.isFinite(prazo)) {
+      return;
+    }
+    const restante = prazo - Date.now();
+    if (restante <= 0) {
+      return;
+    }
+    const limiteDoTimeout = 2_147_483_647;
+    const temporizador = window.setTimeout(() => {
+      setAgora(new Date());
+    }, Math.min(restante, limiteDoTimeout));
+    return () => {
+      window.clearTimeout(temporizador);
+    };
+  }, [detalhe, agora]);
+
+  const aberta =
+    detalhe !== null && disponibilidadeEstaAberta(detalhe, agora);
+  const telaEtapa = detalhe !== null ? telaDaEtapa(detalhe, agora) : null;
+
+  async function enviarDisponibilidade() {
+    if (
+      detalhe === null ||
+      escolha === null ||
+      mutacaoEmAndamento.current ||
+      confirmacaoPendente
+    ) {
+      return;
+    }
+
+    const alvo = detalhe.etapa.id;
+    const desejado = escolha;
+    const revisaoEsperada = detalhe.disponibilidade?.revisao ?? 0;
+    const aindaAtual = () => idSelecionadoRef.current === alvo;
+
+    if (!disponibilidadeEstaAberta(detalhe, new Date())) {
+      setAgora(new Date());
+      setErroDaAcao(
+        'O prazo para responder terminou. Confirme de novo somente depois que a leitura dos dados atuais voltar com sucesso.',
+      );
+      setConfirmacaoPendente(true);
+      setTentativaDoDetalhe((valor) => valor + 1);
+      return;
+    }
+
+    mutacaoEmAndamento.current = true;
+    setSalvando(true);
+    setErroDaAcao(null);
+
+    try {
+      const resposta = await fetch(
+        `/api/atleta/etapas/${encodeURIComponent(alvo)}/disponibilidade`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            disponivel: desejado,
+            revisao: revisaoEsperada,
+          }),
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+      );
+
+      if (resposta.status === 401) {
+        if (aindaAtual()) {
+          setTela('sessao');
+          router.replace('/login');
+        }
+        return;
+      }
+
+      if (!resposta.ok) {
+        const erro = await lerRespostaDeErro(resposta);
+        if (
+          resposta.status === 403 &&
+          erro.mensagem === 'operação não permitida'
+        ) {
+          if (aindaAtual()) {
+            setTela('restrito');
+          }
+          return;
+        }
+        if (!aindaAtual()) {
+          return;
+        }
+        if (resposta.status === 409) {
+          // A escolha fica preservada e a gravação bloqueada até a
+          // releitura confirmar a revisão canônica (que então descarta
+          // a escolha); nada afirma que os dados já foram atualizados.
+          setErroDaAcao(
+            'Sua disponibilidade foi alterada em outro dispositivo. Confirme de novo somente depois que a leitura dos dados atuais voltar com sucesso.',
+          );
+          setConfirmacaoPendente(true);
+          setTentativaDoDetalhe((valor) => valor + 1);
+          return;
+        }
+        if (resposta.status === 403) {
+          setErroDaAcao(
+            'O prazo para responder terminou. Confirme de novo somente depois que a leitura dos dados atuais voltar com sucesso.',
+          );
+          setConfirmacaoPendente(true);
+          setTentativaDoDetalhe((valor) => valor + 1);
+          return;
+        }
+        // Falha recuperável ou resposta incerta: nada é confirmado ao
+        // atleta — a etapa é relida e ele decide de novo sobre os dados
+        // canônicos, com a escolha preservada quando a revisão não mudou.
+        // Até essa leitura voltar, confirmar de novo fica bloqueado.
+        setErroDaAcao(TEXTO_DA_RESPOSTA_INCERTA);
+        setConfirmacaoPendente(true);
+        setTentativaDoDetalhe((valor) => valor + 1);
+        return;
+      }
+
+      let gravada: DisponibilidadeDoAtleta;
+      try {
+        gravada = lerDisponibilidadeDoAtleta(
+          await resposta.json().catch(() => null),
+        );
+      } catch {
+        if (aindaAtual()) {
+          setErroDaAcao(TEXTO_DA_RESPOSTA_INCERTA);
+          setConfirmacaoPendente(true);
+          setTentativaDoDetalhe((valor) => valor + 1);
+        }
+        return;
+      }
+
+      if (!aindaAtual()) {
+        return;
+      }
+      setDetalhe((atual) =>
+        atual === null || atual.etapa.id !== alvo
+          ? atual
+          : { ...atual, disponibilidade: gravada },
+      );
+      ultimoDetalheAplicado.current = {
+        id: alvo,
+        revisao: gravada.revisao,
+      };
+      setAlterando(false);
+      setEscolha(null);
+      setErroDaAcao(null);
+      mostrar({
+        mensagem: gravada.disponivel
+          ? 'Disponibilidade registrada'
+          : 'Indisponibilidade registrada',
+      });
+      setTentativaDoDetalhe((valor) => valor + 1);
+    } catch {
+      if (aindaAtual()) {
+        setErroDaAcao(TEXTO_DA_RESPOSTA_INCERTA);
+        setConfirmacaoPendente(true);
+        setTentativaDoDetalhe((valor) => valor + 1);
+      }
+    } finally {
+      mutacaoEmAndamento.current = false;
+      setSalvando(false);
+    }
+  }
+
+  function abrirAlteracao() {
+    if (
+      detalhe === null ||
+      detalhe.disponibilidade === null ||
+      confirmacaoPendente
+    ) {
+      return;
+    }
+    if (!disponibilidadeEstaAberta(detalhe, new Date())) {
+      setAgora(new Date());
+      return;
+    }
+    setErroDaAcao(null);
+    setEscolha(detalhe.disponibilidade.disponivel);
+    setAlterando(true);
+  }
+
+  function cancelarAlteracao() {
+    setErroDaAcao(null);
+    setEscolha(null);
+    setAlterando(false);
+  }
+
+  function tentarListaNovamente() {
+    setErroDaLista(false);
+    setCarregandoLista(true);
+    setTentativaDaLista((valor) => valor + 1);
+  }
+
+  function tentarDetalheNovamente() {
+    setErroDoDetalhe(null);
+    setCarregandoDetalhe(true);
+    setTentativaDoDetalhe((valor) => valor + 1);
+  }
+
+  if (tela === 'sessao') {
+    return (
+      <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
+        <Card className="flex flex-col gap-space-3">
+          <h1 className="font-title text-title-lg text-on-surface">
+            Sua sessão expirou
+          </h1>
+          <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+            Entre novamente para ver as suas convocações.
+          </p>
+          <Link
+            href="/login"
+            className="siena-press inline-flex min-h-[44px] items-center font-label text-label-lg text-carmim-600"
+          >
+            Entrar
+          </Link>
+        </Card>
+      </main>
+    );
+  }
+
+  if (tela === 'restrito') {
+    return (
+      <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
+        <Card className="flex flex-col gap-space-3">
+          <div className="flex items-center gap-space-2 text-on-surface">
+            <Icone nome="lock" className="text-[22px] text-carmim-600" />
+            <h1 className="font-title text-title-lg">
+              Acesso restrito às convocações
+            </h1>
+          </div>
+          <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+            Esta área é reservada aos atletas ativos do clube.
+          </p>
+          <Link
+            href="/"
+            className="siena-press inline-flex min-h-[44px] items-center font-label text-label-lg text-carmim-600"
+          >
+            Voltar à entrada
+          </Link>
+        </Card>
+      </main>
+    );
+  }
+
+  if (tela === 'carregando') {
+    return (
+      <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
+        <p role="status" className="font-body text-body-lg text-on-surface-variant">
+          Carregando as suas convocações…
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+      <header className="flex items-center justify-between">
+        <h1 className="font-headline text-headline-lg text-on-surface">
+          Convocações
+        </h1>
+        <Link
+          href="/clube"
+          aria-label="Abrir O Clube"
+          className="siena-press flex h-11 w-11 items-center justify-center rounded-full border border-outline bg-surface-container p-0.5"
+        >
+          <Image
+            src={escudo}
+            alt=""
+            className="h-full w-full rounded-full object-contain"
+          />
+        </Link>
+      </header>
+
+      {erroDaLista && etapas === null && detalhe !== null && (
+        <p
+          role="alert"
+          className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+        >
+          Não foi possível atualizar a lista de etapas.{' '}
+          <button
+            type="button"
+            onClick={tentarListaNovamente}
+            className="siena-press min-h-[32px] font-label text-label-lg underline"
+          >
+            Tentar novamente
+          </button>
+        </p>
+      )}
+
+      {erroDoDetalhe !== null && detalhe !== null && (
+        <p
+          role="alert"
+          className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+        >
+          {erroDoDetalhe}{' '}
+          <button
+            type="button"
+            onClick={tentarDetalheNovamente}
+            className="siena-press min-h-[32px] font-label text-label-lg underline"
+          >
+            Tentar novamente
+          </button>
+        </p>
+      )}
+
+      {carregandoDetalhe && detalhe !== null && (
+        <p role="status" className="sr-only">
+          Atualizando a etapa…
+        </p>
+      )}
+
+      {detalhe !== null && telaEtapa !== null ? (
+        <>
+          <CartaoDaEtapa
+            etapa={detalhe.etapa}
+            agora={agora}
+            respostaAberta={aberta}
+            mostrarPrevisao={
+              telaEtapa === 'disponibilidade' || telaEtapa === 'em_breve'
+            }
+          />
+          {telaEtapa === 'publicada' && (
+            <EstadoPublicado
+              etapa={detalhe.etapa}
+              disponibilidade={detalhe.disponibilidade}
+            />
+          )}
+          {telaEtapa === 'cancelada' && (
+            <EstadoCancelado
+              etapa={detalhe.etapa}
+              disponibilidade={detalhe.disponibilidade}
+            />
+          )}
+          {telaEtapa === 'em_breve' && (!alterando || !aberta) && (
+            <EstadoEmBreve
+              etapa={detalhe.etapa}
+              disponibilidade={detalhe.disponibilidade}
+              podeAlterar={aberta}
+              erro={erroDaAcao}
+              aoAlterar={abrirAlteracao}
+            />
+          )}
+          {aberta &&
+            (telaEtapa === 'disponibilidade' ||
+              (telaEtapa === 'em_breve' && alterando)) && (
+            <FormularioDeDisponibilidade
+              modo={telaEtapa === 'disponibilidade' ? 'responder' : 'alterar'}
+              escolha={escolha}
+              respostaAtual={detalhe.disponibilidade?.disponivel ?? null}
+              salvando={salvando}
+              confirmacaoPendente={confirmacaoPendente}
+              erro={erroDaAcao}
+              aoEscolher={setEscolha}
+              aoConfirmar={() => {
+                void enviarDisponibilidade();
+              }}
+              aoCancelarAlteracao={
+                telaEtapa === 'em_breve' ? cancelarAlteracao : null
+              }
+            />
+          )}
+        </>
+      ) : idIndisponivel !== null ? (
+        <Card className="flex flex-col gap-space-3">
+          <div className="flex items-center gap-space-2 text-on-surface">
+            <Icone nome="search_off" className="text-[22px] text-carmim-600" />
+            <h2 className="font-title text-title-lg">Etapa não encontrada</h2>
+          </div>
+          <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+            Esta etapa não está disponível para a sua categoria ou não
+            existe. Escolha outra etapa para ver a disponibilidade dela.
+          </p>
+          <Botao
+            variante="secundario"
+            type="button"
+            onClick={verEtapasDaCategoria}
+            className="rounded"
+          >
+            Ver etapas da categoria
+          </Botao>
+        </Card>
+      ) : erroDoDetalhe !== null ? (
+        <Card className="flex flex-col gap-space-3">
+          <div className="flex items-center gap-space-2 text-on-surface">
+            <Icone nome="cloud_off" className="text-[22px] text-carmim-600" />
+            <h2 className="font-title text-title-lg">
+              Não foi possível carregar esta etapa
+            </h2>
+          </div>
+          <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+            {erroDoDetalhe}
+          </p>
+          <Botao
+            variante="secundario"
+            type="button"
+            onClick={tentarDetalheNovamente}
+            className="rounded"
+          >
+            Tentar novamente
+          </Botao>
+        </Card>
+      ) : carregandoDetalhe || idSelecionado !== null ? (
+        <p role="status" className="font-body text-body-lg text-on-surface-variant">
+          Carregando a etapa…
+        </p>
+      ) : erroDaLista && etapas === null ? (
+        <Card className="flex flex-col gap-space-3">
+          <div className="flex items-center gap-space-2 text-on-surface">
+            <Icone nome="cloud_off" className="text-[22px] text-carmim-600" />
+            <h2 className="font-title text-title-lg">
+              Não foi possível carregar as etapas
+            </h2>
+          </div>
+          <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+            Tente novamente em instantes.
+          </p>
+          <Botao
+            variante="secundario"
+            type="button"
+            onClick={tentarListaNovamente}
+            className="rounded"
+          >
+            Tentar novamente
+          </Botao>
+        </Card>
+      ) : carregandoLista || etapas === null ? (
+        <p role="status" className="font-body text-body-lg text-on-surface-variant">
+          Carregando as etapas…
+        </p>
+      ) : etapas.length === 0 ? (
+        <Card className="flex flex-col items-center gap-space-3 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
+            <Icone nome="emoji_events" className="text-[26px]" />
+          </div>
+          <h2 className="font-title text-title-lg text-on-surface">
+            Nenhuma etapa na sua categoria
+          </h2>
+          <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+            Quando a comissão abrir uma etapa, ela aparece aqui.
+          </p>
+        </Card>
+      ) : (
+        <p role="status" className="font-body text-body-lg text-on-surface-variant">
+          Carregando a etapa…
+        </p>
+      )}
+
+      {etapas !== null && etapas.length > 0 && (
+        <section className="flex flex-col gap-space-2">
+          <h2 className="font-headline text-headline-md text-on-surface">
+            Etapas da sua categoria
+          </h2>
+          <SeletorDeEtapas
+            etapas={etapas}
+            selecionadaId={idSelecionado}
+            agora={agora}
+            desabilitada={salvando}
+            aoSelecionar={selecionarEtapa}
+          />
+        </section>
+      )}
+    </main>
+  );
+}

@@ -1,6 +1,6 @@
 # Notas de orquestração de ligas-e-convocacao
 
-Lote 3 retomado em 2026-12-12 após o fechamento do lote 2. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
+Lote 4 retomado em 2026-12-12. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `acf4c55`.
 
 Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do lote 2: 8 de 15. Lote 3 fechado com B04 e B05 aceitas. Progresso de 10 de 15 tarefas. Lote 4 começa pela 5.3, disponibilidade do atleta (A15 e A17). Base do lote 3: 688a048.
 
@@ -8,7 +8,7 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do l
 
 - Proposta validada em `2847520`. A base inclui `origin/main` em `fe149dc` pelo merge `3cc81de`. Lucas aprovou as sete decisões do design e autorizou iniciar em sessão separada. O primeiro dispatch somente leitura (`task_245acfd5d809` / `ctx_ad8e27d1ec70`) foi planejamento.
 - Lucas autorizou separadamente corrigir a seleção das versões no teste legado de treinos. O Pi preservou as asserções e limitou o cenário às três versões da Change 4. Commit `9546091` após passar o validador.
-- PostgreSQL 17 descartável `siena-change5-gate-pg` está ativo na porta local 58065. Configure `SIENA_EXIGIR_BANCO_TESTE=1` e `SIENA_TEST_DATABASE_URL` com usuário e senha de exemplo do AGENTS.md, banco postgres e sslmode=disable, sem ler .env. A integração tem dependências web instaladas. Rode `powershell -NoProfile -File scripts/validar.ps1` nela.
+- PostgreSQL 17 descartável `siena-change5-gate-pg` deve ser consultado com docker port siena-change5-gate-pg 5432/tcp antes de cada gate. Na abertura do lote 4, respondeu na porta 62011. Configure `SIENA_EXIGIR_BANCO_TESTE=1` e `SIENA_TEST_DATABASE_URL` com usuário e senha de exemplo do AGENTS.md, banco postgres e sslmode=disable, sem ler .env. A integração tem dependências web instaladas. Rode `powershell -NoProfile -File scripts/validar.ps1` nela.
 
 ## Entregas aceitas
 
@@ -52,3 +52,7 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do l
 ## Retomada do lote 4
 
 - Continua no Run run_dfc53d7bdec4 e branch LucasKohler/change-5. Base no commit que aceitou a publicação B05 e fechou o lote 3. A próxima tarefa é 5.3 com Pi, protótipos A15/A17 e rotas de disponibilidade da 2.2. Em seguida 5.4 (A16 e estados terminais) e 5.5 (Home e habilitação de Convocações na barra do atleta). Builds de produção e revisão cruzada continuam pendentes. Descobrir a porta do PostgreSQL pelo Docker antes de rodar o gate obrigatório.
+
+- 5.3 A15/A17 entregue por Pi no filho c5-a15-a17, task_a3f9f5b70f1a / ctx_47775564e189, base acf4c55. Ao retorno, conferir escopo e diff, rodar o gate completo com PostgreSQL obrigatório na integração e verificar A15/A17 em 390×844 e 1440×900 antes do aceite. Depois, despachar 5.4.
+- Primeira entrega da 5.3 passou nas cinco checagens com PostgreSQL obrigatório na porta 62011 e 545 testes web. Gate de diff devolveu o formulário de edição ativo após prazo, a promessa de aviso a todos e a liberação de novo envio antes da releitura canônica. Cópia de integração preservada no stash 5.3 primeira tentativa. Segunda tentativa com o mesmo Pi no filho c5-a15-a17, task_cd59bf7a2b81 / ctx_41e688177abc. Aceite e evidência visual pendentes.
+- 5.3 aceita após a correção do Pi e dois ajustes locais de sincronização em Vitest (timeout da fronteira e releitura de conflito adiada) e remoção de supressão de lint sem uso. Gate completo com PostgreSQL obrigatório e 549 testes web. Playwright com API sintética confirmou A15, A17, envio, alteração e encerramento em 390×844 e 1440×900. Capturas em siena-a15-a17-visual-acf4c55 na pasta temporária. A rota usa seleção de etapa e estados, com confirmação explícita, conforme design aprovado. Progresso de 11 de 15. Próxima 5.4 A16 e estados terminais.

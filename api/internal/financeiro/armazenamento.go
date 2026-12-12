@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -30,6 +32,15 @@ const (
 // ErrArmazenamentoIndisponivel indica storage não configurado ou indisponível
 // para gravar/remover o objeto. O chamador responde 500 internal.
 var ErrArmazenamentoIndisponivel = errors.New("armazenamento de comprovantes indisponível")
+
+// ErrObjetoNaoEncontrado indica objeto ausente do bucket na conferência de
+// disponibilidade que antecede a assinatura de leitura. O chamador responde
+// 404 not_found, como envio ou cobrança inexistente.
+var ErrObjetoNaoEncontrado = errors.New("objeto do comprovante ausente do storage")
+
+// validadeDaLeituraAssinada é a vida da URL temporária de leitura (D3/D5):
+// 5 minutos contados da emissão, o bastante para abrir o arquivo uma vez.
+const validadeDaLeituraAssinada = 5 * time.Minute
 
 // ConfiguracaoS3 reúne o contrato S3 lido no bootstrap. Endpoint é a URL
 // completa (http/https) do serviço; as chaves nunca aparecem em String,
@@ -202,6 +213,50 @@ func (a *Armazenamento) Gravar(ctx context.Context, chave string, conteudo []byt
 		return fmt.Errorf("gravar o comprovante no bucket: %w", err)
 	}
 	return nil
+}
+
+// ConfirmarObjeto confere, por um HEAD, que o objeto da chave existe no
+// bucket neste instante. É a disponibilidade observada antes de assinar a
+// leitura, e só depois de autorizada: objeto ausente é
+// ErrObjetoNaoEncontrado (o chamador responde 404); storage desligado ou
+// qualquer outra falha de consulta é ErrArmazenamentoIndisponivel (500),
+// nunca uma ausência disfarçada.
+func (a *Armazenamento) ConfirmarObjeto(ctx context.Context, chave string) error {
+	if a == nil || a.cliente == nil {
+		return ErrArmazenamentoIndisponivel
+	}
+	_, err := a.cliente.StatObject(ctx, a.bucket, chave, minio.StatObjectOptions{})
+	if err != nil {
+		var resposta minio.ErrorResponse
+		if errors.As(err, &resposta) &&
+			(resposta.Code == minio.NoSuchKey ||
+				(resposta.Code == "" && resposta.StatusCode == http.StatusNotFound)) {
+			return ErrObjetoNaoEncontrado
+		}
+		return fmt.Errorf("%w: confirmar o objeto do comprovante: %w", ErrArmazenamentoIndisponivel, err)
+	}
+	return nil
+}
+
+// AssinarLeitura devolve a URL temporária de leitura do objeto, assinada em
+// SigV4 por consulta com validadeDaLeituraAssinada, e o instante dessa
+// expiração. O response-cache-control=no-store viaja como parâmetro da
+// resposta S3 assinado na própria URL: a leitura direta do arquivo nunca
+// fica em cache compartilhado, como a resposta da API que a emitiu. A URL
+// é o único lugar onde a credencial de acesso aparece (X-Amz-Credential);
+// segredo algum acompanha a resposta.
+func (a *Armazenamento) AssinarLeitura(ctx context.Context, chave string) (string, time.Time, error) {
+	if a == nil || a.cliente == nil {
+		return "", time.Time{}, ErrArmazenamentoIndisponivel
+	}
+	parametros := url.Values{}
+	parametros.Set("response-cache-control", "no-store")
+	emitidaEm := time.Now().UTC()
+	assinada, err := a.cliente.PresignedGetObject(ctx, a.bucket, chave, validadeDaLeituraAssinada, parametros)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("%w: assinar a leitura do comprovante: %w", ErrArmazenamentoIndisponivel, err)
+	}
+	return assinada.String(), emitidaEm.Add(validadeDaLeituraAssinada), nil
 }
 
 // Remover apaga o objeto da chave. É a limpeza síncrona do objeto sem

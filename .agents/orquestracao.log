@@ -278,3 +278,5 @@
 2026-12-12 | financeiro-pix:2.6 | rejeitada | não rodou (rejeitada no gate de diff) | Consulta sem barreira após commit ambíguo confunde transação em andamento com rollback e pode apagar objeto vinculado. Testes direcionados com PostgreSQL e SeaweedFS passaram. | 1 | pi | codex
 2026-12-12 | financeiro-pix 2.5 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_ede4d84371e0 | codex
 2026-12-12 | financeiro-pix 2.6 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_e0059f86acc4 | codex
+2026-12-12 | financeiro-pix 2.7 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_cd82b14807e6 | codex
+2026-12-12 | financeiro-pix 2.8 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_c944bd041b9e | codex

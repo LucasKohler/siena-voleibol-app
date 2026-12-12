@@ -160,6 +160,15 @@ func NovoRoteadorComSessao(
 	// revalida posse, elegibilidade e sessão e elege um único vencedor.
 	mux.Handle("POST "+caminhoDoComprovanteDoAtleta, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, enviarComprovante(sessoes, servicoFinanceiro))))))
 
+	// A11/B06: a leitura temporária do comprovante guardado. São GETs privados
+	// sem Origin, como as demais leituras: a atleta ativa só lê o envio dela,
+	// o admin ativo só lê no escopo financeiro da categoria da cobrança, e o
+	// serviço revalida conta, versão, posse/vínculo ou escopo a cada emissão,
+	// confirmando o objeto no storage só depois de autorizar e antes de
+	// assinar a URL de 5 minutos.
+	mux.Handle("GET "+caminhoDoAcessoAoComprovanteDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, acessarComprovanteDoAtleta(sessoes, servicoFinanceiro)))))
+	mux.Handle("GET "+caminhoDoAcessoAoComprovanteDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, acessarComprovanteDoAdmin(servicoFinanceiro)))))
+
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a
 	// conta e a versão da sessão na consulta ou na transação de gravação.

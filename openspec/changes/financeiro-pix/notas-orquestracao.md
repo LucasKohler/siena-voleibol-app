@@ -15,6 +15,7 @@ Próxima tarefa: 2.5 [worker] [TESTES] — alinhar configuração S3 das fixture
 - Correção dos testes BR Code congelada em 60b42df. Validador com PostgreSQL e SIENA_EXIGIR_BANCO_TESTE=1, rodando com a produção rejeitada, reprovou exclusivamente TestPixContratoEspacosNasPontasSaoAparados (400 onde esperado 200). Lint, typecheck e 4 testes direcionados do A12 passaram com essa produção e lock gerado pelo npm no principal. Produção rejeitada e lock preservados no stash 0d3ef4924cd1dbff3161fb3d946ae3ee4da1fd9b.
 - 2.3/2.4 aceitas em 4d2aa62. O eng-fluxo e a execução com SIENA_EXIGIR_BANCO_TESTE=1 passaram as cinco checagens, com 469 testes web. Testes inalterados desde o RED de 60b42df. Lock do qrcode.react 4.2.0 recuperado do stash da tentativa anterior. Imediatamente após o commit, D.3 removeu os três filhos aceitos e suas branches. Os dois filhos rejeitados fin-pix-23 e fin-pix-24 foram preservados.
 - Sincronização local por rebase sobre origin/main 54a5614 (PR #11 da Change 5). Resolução preserva rotas de ligas e financeiro, validação dos IDs e destinos /convocacoes e /cobrancas em avisos, push e service worker. Validador com PostgreSQL obrigatório passou nas 5 checagens, com 588 testes web. OpenSpec estrito passou. Equivalentes rebased: teste BR Code 3e1bf60, aceite PIX b986989, publicação 89c52a8. Nenhum push ou merge da Change 6.
+- Build Go e Next.js também passaram após o sync.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -34,3 +35,4 @@ Próxima tarefa: 2.5 [worker] [TESTES] — alinhar configuração S3 das fixture
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_ede4d84371e0: correção do gate 2.5 no fin-pix-25-s3 (task_9cfaed44ff88). Após RED confirmado, completar task_ac48c96b4155 no Orca e liberar 2.6. Itens OpenSpec continuam abertos até o verde do par.
+- ctx_e9baf3bf3fa1: revisão independente da resolução do sync, Antigravity gemini-4-neon high, somente leitura no principal. Cabeça revisada 41e79f9, base 54a5614; limitada aos quatro arquivos com conflitos do rebase, sem substituir a revisão final do change.

@@ -17,10 +17,10 @@ package httpapi_test
 //
 //	  PUT /api/admin/financeiro/pix        (B06, Configurações do financeiro)
 //	    corpo fechado (DisallowUnknownFields), JSON:
-//	      {"codigo_pix":"0002012658..."}   // copia-e-cola completo, sem
-//	                                       // espaços internos; espaços nas
-//	                                       // pontas são aparados (TrimSpace)
-//	                                       // antes de gravar e de responder.
+//	      {"codigo_pix":"0002012658..."}   // copia-e-cola completo;
+//	                                       // espaços simples internos preservados (59/60,
+//	                                       // "FULANO DE TAL" no manual do BCB); só as pontas
+//	                                       // são aparadas (TrimSpace) antes de gravar e de responder.
 //	    sucesso: 200, Cache-Control: no-store, objeto direto exato
 //	      {"codigo_pix":"...","atualizado_por":"<uuid do admin>",
 //	       "atualizado_em":"<RFC3339>"}
@@ -51,7 +51,7 @@ package httpapi_test
 //	                          conta que não é atleta ativo (GET atleta)
 //	  400 invalid_request   corpo malformado/aberto, tipo errado,
 //	                          codigo_pix ausente/null/não-string, vazio ou
-//	                          só com espaços, ou com espaço/salto interno
+//	                          só com espaços, ou com salto interno
 //	  500 internal          falha de persistência (nada muda no banco)
 //
 // Persistência esperada (migração de 2.4, nomes do banco):
@@ -92,10 +92,15 @@ const (
 
 // Códigos copia-e-cola sintéticos e distintos: se uma edição bloquear,
 // sobra o código anterior, nunca um destes valores adversários.
+// codigoPixComEspaco é um BR Code estático coerente em TLV/CRC, com
+// chave fictícia .invalid e espaços simples internos nos campos 59
+// ("FULANO DE TAL") e 60 ("SAO PAULO"): o roundtrip após o
+// TrimSpace nas pontas tem de o preservar byte a byte.
 const (
 	codigoPixV1          = "00020126580014BR.GOV.BCB.PIX0136pix-v1@siena.invalid52040000530398654062.90"
 	codigoPixV2          = "00020126580014BR.GOV.BCB.PIX0136pix-v2@siena.invalid52040000530398654072.90"
 	codigoPixV3          = "00020126580014BR.GOV.BCB.PIX0136pix-v3@siena.invalid52040000530398654082.90"
+	codigoPixComEspaco   = "00020126390014BR.GOV.BCB.PIX0117pix@siena.invalid5204000053039865802BR5913FULANO DE TAL6009SAO PAULO62070503***63040F3D"
 	codigoPixAdversario1 = "00020126580014BR.GOV.BCB.PIX0136adversario1@siena.invalid"
 	codigoPixAdversario2 = "00020126580014BR.GOV.BCB.PIX0136adversario2@siena.invalid"
 )
@@ -413,8 +418,10 @@ WHERE id = $1::uuid`, adminRevogado.ID); err != nil {
 
 // TestPixContratoValidacaoNaoAlteraCodigoPersistido cobre a validação da
 // escrita do B06: código ausente, nulo, de tipo errado, vazio, só com
-// espaços, com espaço interno, campo fora do contrato e JSON malformado
-// respondem 400 e preservam a configuração vigente.
+// espaços, com salto interno, campo fora do contrato e JSON malformado
+// respondem 400 e preservam a configuração vigente. Espaço simples
+// interno (59/60) é válido: o seu roundtrip está no teste de
+// TrimSpace nas pontas.
 func TestPixContratoValidacaoNaoAlteraCodigoPersistido(t *testing.T) {
 	a := novoAmbienteDeCobrancas(t)
 
@@ -431,7 +438,6 @@ func TestPixContratoValidacaoNaoAlteraCodigoPersistido(t *testing.T) {
 	}{
 		{"código vazio", "", escritaDePix{CodigoPix: ""}},
 		{"código só com espaços", "", escritaDePix{CodigoPix: "   \t  "}},
-		{"espaço interno", "", escritaDePix{CodigoPix: "0002012658 0014BR.GOV"}},
 		{"salto interno", "", escritaDePix{CodigoPix: "0002012658\n0014BR.GOV"}},
 		{"campo ausente", `{}`, escritaDePix{}},
 		{"código nulo", `{"codigo_pix":null}`, escritaDePix{}},
@@ -503,7 +509,9 @@ func TestPixContratoLeiturasExigemPapelProprio(t *testing.T) {
 
 // TestPixContratoEspacosNasPontasSaoAparados cobre a normalização da
 // colagem do B06 isoladamente: espaços e salto nas pontas não entram no
-// código persistido nem no devolvido pelas leituras.
+// código persistido nem no devolvido pelas leituras, enquanto os espaços
+// simples internos dos campos 59/60 são preservados byte a byte no
+// roundtrip (resposta, persistência e leitura de A12).
 func TestPixContratoEspacosNasPontasSaoAparados(t *testing.T) {
 	a := novoAmbienteDeCobrancas(t)
 
@@ -513,12 +521,13 @@ func TestPixContratoEspacosNasPontasSaoAparados(t *testing.T) {
 	atleta := a.criarAtletaDeCobranca(t, "pix.trim.atleta@siena.invalid", "Atleta", "fem_base", "active")
 
 	resp := requisitarTreino(t, a.servidor, http.MethodPut, caminhoDoPixDoAdmin,
-		escritaDePix{CodigoPix: "  " + codigoPixV2 + "\n"}, origemDaWeb, cookieGlobal, nil)
-	salvo, corpo := exigirPixConfigurado(t, resp, codigoPixV2, adminGlobal.ID)
-	if strings.Contains(*salvo.CodigoPix, " ") || strings.Contains(*salvo.CodigoPix, "\n") {
-		t.Fatalf("o código devolvido manteve espaços das pontas: %s", corpo)
+		escritaDePix{CodigoPix: "  " + codigoPixComEspaco + "\n"}, origemDaWeb, cookieGlobal, nil)
+	salvo, corpo := exigirPixConfigurado(t, resp, codigoPixComEspaco, adminGlobal.ID)
+	if !strings.Contains(*salvo.CodigoPix, "FULANO DE TAL") ||
+		!strings.Contains(*salvo.CodigoPix, "SAO PAULO") || strings.Contains(*salvo.CodigoPix, "\n") {
+		t.Fatalf("o código devolvido não preservou os espaços internos: %s", corpo)
 	}
-	exigirPixPersistido(t, a.pool, codigoPixV2, adminGlobal.ID)
+	exigirPixPersistido(t, a.pool, codigoPixComEspaco, adminGlobal.ID)
 	exigirPixConfigurado(t, buscar(t, a.servidor, caminhoDoPixDoAtleta, a.abrirSessao(t, atleta)),
-		codigoPixV2, adminGlobal.ID)
+		codigoPixComEspaco, adminGlobal.ID)
 }

@@ -11,7 +11,8 @@ import { ToastProvider } from '../components/ui/toast';
 //
 //   - o QR Code codifica exatamente o conteúdo copiado para a área de
 //     transferência: o componente passa a MESMA string (codigoPix) ao
-//     QRCodeSVG de qrcode.react e a navigator.clipboard.writeText;
+//     QRCodeSVG de qrcode.react e a navigator.clipboard.writeText,
+//     inclusive os espaços simples internos (59/60), sem truncar;
 //   - a cópia bem-sucedida exibe o toast "Código PIX copiado" (via
 //     ToastProvider/useToast, já existente) e troca o ícone do botão de
 //     content_copy para check; a falha da cópia não faz nenhum dos dois;
@@ -95,8 +96,12 @@ const CAMINHO_DO_COMPONENTE = [
 ].join('/');
 const CAMINHO_DA_LIB_DO_QR = ['qrcode', '.react'].join('');
 
+// CODIGO_PIX é o BR Code estático (TLV/CRC coerentes, chave .invalid)
+// com espaços simples internos nos campos 59 ("FULANO DE TAL") e 60
+// ("SAO PAULO"): QR e cópia têm de receber esses espaços inteiros,
+// sem truncar nos espaços.
 const CODIGO_PIX =
-  '00020126580014BR.GOV.BCB.PIX0136pix-v1@siena.invalid52040000530398654062.90';
+  '00020126390014BR.GOV.BCB.PIX0117pix@siena.invalid5204000053039865802BR5913FULANO DE TAL6009SAO PAULO62070503***63040F3D';
 const OUTRO_CODIGO_PIX =
   '00020126580014BR.GOV.BCB.PIX0136pix-v2@siena.invalid52040000530398654072.90';
 const TITULO_DA_COBRANCA = 'Mensalidade de dezembro';

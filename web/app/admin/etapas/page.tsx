@@ -10,11 +10,15 @@ import {
 } from '@/components/admin/painel-api';
 import { SeletorDeCategoria } from '@/components/admin/seletor-de-categoria';
 import { DetalheDaEtapa } from '@/components/admin/etapas/detalhe-da-etapa';
+import { ConfirmacaoDeCancelamento } from '@/components/admin/etapas/confirmacao-de-cancelamento';
+import { FormularioDeEtapa } from '@/components/admin/etapas/formulario-de-etapa';
 import {
   escolherEtapaPadrao,
   lerEtapa,
   lerListaDeEtapas,
+  mesclarEtapas,
   type EtapaDoAdmin,
+  type ResultadoDaMutacaoDeEtapa,
 } from '@/components/admin/etapas/etapa-admin-api';
 import { ListaDeEtapas } from '@/components/admin/etapas/lista-de-etapas';
 import { SinoDeNotificacoes } from '@/components/notificacoes/sino-de-notificacoes';
@@ -24,16 +28,17 @@ import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
 
-// B04 · Consulta administrativa de etapas (primeira parte da 5.1), conforme
-// screens/b04-admin-etapa/AdminEtapa.html para a identidade e a decisão 4 do
-// design: o seletor é o compartilhado por conta com B01/B02/B03, a lista vem
-// de GET /api/admin/etapas?categoria=<slug> na categoria selecionada e o
-// detalhe segue a seleção em GET /api/admin/etapas/{id}. Cada leitura carrega
-// a categoria/ID que a originou e respostas tardias de outro recorte são
+// B04 · Administração de etapas, conforme screens/b04-admin-etapa/
+// AdminEtapa.html para a identidade e a decisão 4 do design: o seletor é o
+// compartilhado por conta com B01/B02/B03, a lista vem de
+// GET /api/admin/etapas?categoria=<slug> na categoria selecionada e o detalhe
+// segue a seleção em GET /api/admin/etapas/{id}. Cada leitura carrega a
+// categoria/ID que a originou e respostas tardias de outro recorte são
 // descartadas, então trocar de categoria ou de etapa nunca mostra dado antigo.
-// Sem taxa, rascunho ou ações de formulário nesta entrega: o slot de ações do
-// detalhe fica pronto para o lote seguinte ligar criação, edição e
-// cancelamento à revisão devolvida pela API.
+// Lançamento, edição e cancelamento ficam no slot de ações do detalhe (e no
+// botão de lançamento, acessível também com a lista vazia), com a revisão
+// capturada na abertura de cada confirmação. Sem taxa, rascunho ou
+// multisseleção: uma categoria por etapa, a do seletor.
 
 type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 
@@ -46,6 +51,28 @@ type DetalheCarregado = {
   categoria: string;
   etapaId: string;
   etapa: EtapaDoAdmin;
+};
+
+// O formulário e a confirmação pertencem à categoria em que foram abertos:
+// trocar o recorte os fecha, e a resposta de uma mutação concluída nesse
+// intervalo é descartada em vez de apresentada na categoria nova. Cada
+// abertura recebe um `acaoId` novo e só essa ação vigente pode concluir,
+// perder acesso ou fechar o formulário: a resposta tardia de uma ação
+// substituída (mesmo voltando à mesma categoria) não toca na tela, embora a
+// gravação possa ter ocorrido no servidor, que nunca é revertido daqui.
+type FormularioAberto =
+  | { modo: 'criar'; categoria: string; acaoId: number }
+  | {
+      modo: 'editar';
+      categoria: string;
+      etapa: EtapaDoAdmin;
+      acaoId: number;
+    };
+
+type CancelamentoAberto = {
+  categoria: string;
+  etapa: EtapaDoAdmin;
+  acaoId: number;
 };
 
 const INTERVALO_DE_REVALIDACAO_MS = 60_000;
@@ -62,6 +89,10 @@ function ConteudoDasEtapas() {
     null,
   );
   const [tentativaDoPainel, setTentativaDoPainel] = useState(0);
+
+  const [formulario, setFormulario] = useState<FormularioAberto | null>(null);
+  const [cancelamento, setCancelamento] =
+    useState<CancelamentoAberto | null>(null);
 
   const [tentativa, setTentativa] = useState(0);
   const [carregandoLista, setCarregandoLista] = useState(false);
@@ -83,6 +114,10 @@ function ConteudoDasEtapas() {
   const pedidoDoPainel = useRef(0);
   const pedidoDaLista = useRef(0);
   const pedidoDoDetalhe = useRef(0);
+  const categoriaDoFormulario = useRef<string | null>(null);
+  const categoriaAtual = useRef<string | null>(null);
+  const proximaAcaoId = useRef(0);
+  const acaoVigenteId = useRef<number | null>(null);
 
   // O catálogo de categorias vem do painel, como em B01 e B03: é ele que
   // alimenta o seletor compartilhado, inclusive os zeros de atletas e
@@ -378,6 +413,20 @@ function ConteudoDasEtapas() {
     };
   }, []);
 
+  // Trocar a categoria compartilhada (inclusive por outra aba) fecha o
+  // formulário e a confirmação, que pertencem ao recorte em que foram
+  // abertos. A referência da categoria vigente guarda a conclusão de uma
+  // mutação em voo para o recorte que a originou.
+  useEffect(() => {
+    categoriaAtual.current = categoriaDaPagina;
+    if (categoriaDoFormulario.current !== categoriaDaPagina) {
+      categoriaDoFormulario.current = categoriaDaPagina;
+      acaoVigenteId.current = null;
+      setFormulario(null);
+      setCancelamento(null);
+    }
+  }, [categoriaDaPagina]);
+
   const detalheDaSelecao =
     respostaDoDetalhe !== null &&
     respostaDoDetalhe.categoria === categoriaDaPagina &&
@@ -399,6 +448,134 @@ function ConteudoDasEtapas() {
     setErroDaLista(null);
     setErroDoDetalhe(null);
     setTentativa((valor) => valor + 1);
+  }
+
+  // Abertura de ação (lançamento, edição ou cancelamento): identidade nova
+  // que substitui qualquer ação anterior ainda em voo.
+  function novaAcaoVigente(): number {
+    proximaAcaoId.current += 1;
+    acaoVigenteId.current = proximaAcaoId.current;
+    return proximaAcaoId.current;
+  }
+
+  function fecharFormulario(acaoId: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setFormulario(null);
+  }
+
+  function fecharCancelamento(acaoId: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setCancelamento(null);
+  }
+
+  // Só a ação vigente perde acesso ou conclui: o retorno tardio de uma ação
+  // substituída não fecha formulário, não muda seleção nem estado.
+  function perderAcesso(acaoId: number, status: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setFormulario(null);
+    setCancelamento(null);
+    if (status === 401) {
+      setTela('sessao');
+      router.replace('/login');
+      return;
+    }
+    setTela('restrito');
+  }
+
+  // A resposta aceita da ação vigente entra na lista e no detalhe do recorte
+  // que a originou antes da releitura autoritativa. As leituras já em voo são
+  // invalidadas antes da reconciliação, para um snapshot anterior nunca
+  // substituir o resultado confirmado.
+  function concluirMutacao(
+    acaoId: number,
+    resultado: ResultadoDaMutacaoDeEtapa,
+  ) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setFormulario(null);
+    setCancelamento(null);
+    if (categoriaAtual.current !== resultado.categoria) {
+      return;
+    }
+    pedidoDaLista.current += 1;
+    pedidoDoDetalhe.current += 1;
+    setRespostaDaLista((atual) => {
+      if (atual !== null && atual.categoria === resultado.categoria) {
+        return {
+          categoria: atual.categoria,
+          etapas: mesclarEtapas(atual.etapas, [resultado.etapa]),
+        };
+      }
+      if (atual === null) {
+        return {
+          categoria: resultado.categoria,
+          etapas: [resultado.etapa],
+        };
+      }
+      return atual;
+    });
+    setRespostaDoDetalhe({
+      categoria: resultado.categoria,
+      etapaId: resultado.etapa.id,
+      etapa: resultado.etapa,
+    });
+    setErroDaLista(null);
+    setErroDoDetalhe(null);
+    setIdSelecionado(resultado.etapa.id);
+    setTentativa((valor) => valor + 1);
+  }
+
+  function atualizarDepoisDeRetorno(acaoId: number) {
+    if (acaoVigenteId.current !== acaoId) {
+      return;
+    }
+    acaoVigenteId.current = null;
+    setFormulario(null);
+    setCancelamento(null);
+    setTentativa((valor) => valor + 1);
+  }
+
+  function abrirCriacao() {
+    if (categoriaDaPagina === null) {
+      return;
+    }
+    const acaoId = novaAcaoVigente();
+    setCancelamento(null);
+    setFormulario({ modo: 'criar', categoria: categoriaDaPagina, acaoId });
+  }
+
+  function abrirEdicao(etapa: EtapaDoAdmin) {
+    if (categoriaDaPagina === null) {
+      return;
+    }
+    const acaoId = novaAcaoVigente();
+    setCancelamento(null);
+    setFormulario({
+      modo: 'editar',
+      categoria: categoriaDaPagina,
+      etapa,
+      acaoId,
+    });
+  }
+
+  function abrirCancelamento(etapa: EtapaDoAdmin) {
+    if (categoriaDaPagina === null) {
+      return;
+    }
+    const acaoId = novaAcaoVigente();
+    setFormulario(null);
+    setCancelamento({ categoria: categoriaDaPagina, etapa, acaoId });
   }
 
   const categoriaSelecionada =
@@ -498,7 +675,12 @@ function ConteudoDasEtapas() {
                   <SeletorDeCategoria
                     categorias={categoriasComContagem}
                     selecionada={categoriaDaPagina}
-                    aoSelecionar={selecionarCategoria}
+                    aoSelecionar={(categoriaId) => {
+                      if (categoriaId !== categoriaDaPagina) {
+                        acaoVigenteId.current = null;
+                      }
+                      selecionarCategoria(categoriaId);
+                    }}
                   />
                   <span className="font-body text-body-sm text-on-surface-variant">
                     A categoria selecionada também vale para o Painel, os
@@ -506,6 +688,18 @@ function ConteudoDasEtapas() {
                   </span>
                 </div>
               )}
+
+            {categoriaPronta && categoriaDaPagina !== null && (
+              <Botao
+                variante="primario"
+                type="button"
+                icone="send"
+                onClick={abrirCriacao}
+                className="w-full rounded"
+              >
+                Lançar etapa
+              </Botao>
+            )}
 
             {erroDaListaDaCategoria && (
               <Card className="flex flex-col gap-space-3">
@@ -564,7 +758,34 @@ function ConteudoDasEtapas() {
             )}
 
             {idVisivel !== null && detalheDaSelecao !== null && (
-              <DetalheDaEtapa etapa={detalheDaSelecao} agora={agora} />
+              <DetalheDaEtapa
+                etapa={detalheDaSelecao}
+                agora={agora}
+                acoes={
+                  detalheDaSelecao.estado !== 'cancelled' ? (
+                    <div className="flex flex-col gap-space-2 border-t border-outline pt-space-3">
+                      <Botao
+                        variante="secundario"
+                        type="button"
+                        icone="edit"
+                        onClick={() => abrirEdicao(detalheDaSelecao)}
+                        className="w-full rounded"
+                      >
+                        Editar etapa
+                      </Botao>
+                      <Botao
+                        variante="fantasma"
+                        type="button"
+                        icone="cancel"
+                        onClick={() => abrirCancelamento(detalheDaSelecao)}
+                        className="w-full rounded text-carmim-600"
+                      >
+                        Cancelar etapa
+                      </Botao>
+                    </div>
+                  ) : undefined
+                }
+              />
             )}
 
             {idVisivel !== null &&
@@ -610,6 +831,58 @@ function ConteudoDasEtapas() {
 
         <BotaoSair className="w-full rounded" />
       </main>
+
+      {formulario !== null &&
+        categoriaDaPagina !== null &&
+        formulario.categoria === categoriaDaPagina && (
+          <FormularioDeEtapa
+            key={
+              formulario.modo === 'editar'
+                ? `editar-${formulario.etapa.id}-${formulario.categoria}`
+                : `criar-${formulario.categoria}`
+            }
+            categoria={formulario.categoria}
+            nomeDaCategoria={
+              linhasDoPainel?.find(
+                (linha) => linha.id === formulario.categoria,
+              )?.nome ?? formulario.categoria
+            }
+            etapa={
+              formulario.modo === 'editar' ? formulario.etapa : undefined
+            }
+            aoFechar={() => fecharFormulario(formulario.acaoId)}
+            aoAtualizar={() => atualizarDepoisDeRetorno(formulario.acaoId)}
+            aoConcluir={(resultado) =>
+              concluirMutacao(formulario.acaoId, resultado)
+            }
+            aoPerderAcesso={(status) =>
+              perderAcesso(formulario.acaoId, status)
+            }
+          />
+        )}
+
+      {cancelamento !== null &&
+        categoriaDaPagina !== null &&
+        cancelamento.categoria === categoriaDaPagina && (
+          <ConfirmacaoDeCancelamento
+            key={`cancelar-${cancelamento.etapa.id}-${cancelamento.categoria}`}
+            categoria={cancelamento.categoria}
+            nomeDaCategoria={
+              linhasDoPainel?.find(
+                (linha) => linha.id === cancelamento.categoria,
+              )?.nome ?? cancelamento.categoria
+            }
+            etapa={cancelamento.etapa}
+            aoFechar={() => fecharCancelamento(cancelamento.acaoId)}
+            aoAtualizar={() => atualizarDepoisDeRetorno(cancelamento.acaoId)}
+            aoConcluir={(resultado) =>
+              concluirMutacao(cancelamento.acaoId, resultado)
+            }
+            aoPerderAcesso={(status) =>
+              perderAcesso(cancelamento.acaoId, status)
+            }
+          />
+        )}
     </div>
   );
 }

@@ -9,9 +9,9 @@ import { SeloDeEstado } from './selo-de-estado';
 
 // Detalhe da etapa selecionada em B04: liga, título, situação efetiva, data e
 // hora, local, prazo da disponibilidade, previsão de publicação e vagas dos
-// seis grupos, tudo do DTO devolvido pela API. O slot `acoes` fica vazio nesta
-// entrega; o lote de formulário o preenche com criar/editar/cancelar ligados
-// à revisão desta etapa, sem precisar remontar o cartão.
+// seis grupos, tudo do DTO devolvido pela API. O slot `acoes` recebe editar e
+// cancelar ligados à revisão desta etapa, sem remontar o cartão; a etapa
+// cancelada não recebe ações e conserva o registro exibido.
 
 type Props = {
   etapa: EtapaDoAdmin;

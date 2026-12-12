@@ -237,3 +237,5 @@
 2026-12-11 | 4.2 avisos e push de liga | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 489 testes web) | - | 2 | pi ctx_d653cfffd500 | Codex
 2026-12-11 | Fechamento do lote 2 de ligas-e-convocacao | 8/15 aceitas | ok (5 checagens com PostgreSQL obrigatório) | Próxima 5.1, tela B04 e navegação de etapas | - | run_dfc53d7bdec4 | Codex
 2026-12-12 | 5.1 B04 consulta e navegação | aceita | ok (validar.ps1 com PostgreSQL obrigatório e 489 testes web) | - | 1 | pi ctx_954c37f99f54 | Codex
+2026-12-12 | 5.1 B04 formulário e mutações | rejeitada | ok (validar.ps1 com PostgreSQL obrigatório, 498 testes web) | Resposta tardia pode fechar novo formulário após troca de categoria. Cobrir regressão e revisar leituras em voo | 1 | pi ctx_c6e1eaf3f3d8 | Codex
+2026-12-12 | 5.1 B04 formulário e mutações | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 501 testes web e Playwright mobile e desktop) | - | 2 | pi ctx_5b112bce7649 | Codex

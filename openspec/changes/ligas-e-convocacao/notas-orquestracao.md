@@ -2,7 +2,7 @@
 
 Lote 3 retomado em 2026-12-12 após o fechamento do lote 2. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
 
-Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 8 de 15. Lote 3 em andamento pela tarefa 5.1, tela B04 e navegação administrativa de etapas. Base do lote 3: 688a048.
+Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 8 de 15. Lote 3 em andamento, 9 de 15 tarefas aceitas. B04 concluída e próxima tarefa 5.2, B05 e navegação para seleção de convocados. Base do lote 3: 688a048.
 
 ## Base e decisões
 
@@ -39,3 +39,6 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 
 
 - 5.1 B04, consulta e navegação: Pi task_41a897d1218e / ctx_954c37f99f54. Integração com as cinco checagens do validador, PostgreSQL obrigatório e 489 testes web. A primeira parte está integrada e o item 5.1 aguarda o formulário e a conferência visual.
 - A porta publicada pelo Docker mudou para 62011 ao religar o mesmo contêiner. Resolva sempre com docker port siena-change5-gate-pg 5432/tcp antes do validador. A falha de conexão do Pi na porta antiga não se repetiu na integração.
+- 5.1 formulário B04: Pi no filho c5-b04-form, task_e60ed8194be6 / ctx_c6e1eaf3f3d8, base 74be3b4. Após o retorno, validar integração com PostgreSQL e conferir a tela com o protótipo.
+- Formulário passou no validador completo com PostgreSQL obrigatório e 498 testes web. Devolvido porque resposta antiga de mutação pode fechar a ação nova ao trocar de categoria. Correção no mesmo filho: task_a895ce41bafe / ctx_5b112bce7649.
+- Aceite da 5.1 após a correção: validador completo com PostgreSQL obrigatório, 501 testes web. Playwright com API sintética confirmou a renderização de lista, criação, edição e confirmação de cancelamento em 390×844 e 1440×900. Capturas em siena-b04-visual-1453b628 na pasta temporária local. O formulário abre em painel deslizante, com os campos de previsão e vagas, categoria única e sem taxa ou rascunho, conforme o design aprovado.

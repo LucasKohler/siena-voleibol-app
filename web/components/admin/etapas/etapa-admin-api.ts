@@ -1,9 +1,11 @@
-// Contrato HTTP de leitura de B04 (decisão 4 do design da Change 5): a lista
-// da categoria chega em { etapas: [] }, incluídas as canceladas, e o detalhe
+// Contrato HTTP de B04 (decisão 4 do design da Change 5): a lista da
+// categoria chega em { etapas: [] }, incluídas as canceladas, e o detalhe
 // pelo ID devolve a mesma etapa. A tela nunca completa campo ausente com dado
 // de exemplo: valor fora do contrato vira erro de leitura e a tela oferece
-// nova tentativa. Criação, edição e cancelamento pertencem ao lote seguinte e
-// reutilizam este DTO (inclusive a revisão) sem mudar a forma lida aqui.
+// nova tentativa. A escrita (criação, edição e cancelamento) reutiliza este
+// DTO: o POST abre a disponibilidade sem revisão, o PATCH envia o corpo
+// completo com a revisão capturada ao abrir o formulário e o cancelamento
+// envia só a revisão vigente, preservando o registro cancelado.
 
 export const GRUPOS_DAS_POSICOES = [
   { valor: 'setter', rotulo: 'Levantadores' },
@@ -45,6 +47,71 @@ export type EtapaDoAdmin = {
   revisao: number;
   vagas: Record<GrupoDasPosicoes, number>;
 };
+
+// Corpo fechado de POST/PATCH em /api/admin/etapas. Os instantes são
+// RFC3339; `revisao` só acompanha a edição.
+export type PedidoDeEscritaDeEtapa = {
+  categoria: string;
+  liga: string;
+  titulo: string;
+  inicio: string;
+  local: string;
+  prazo_disponibilidade: string;
+  previsao_publicacao: string;
+  vagas: Record<GrupoDasPosicoes, number>;
+  revisao?: number;
+};
+
+// Resultado de uma mutação aceita, sempre com a categoria e a etapa que a
+// originaram, para a página reconciliar lista, detalhe e seleção sem
+// apresentar a resposta em outro recorte.
+export type ResultadoDaMutacaoDeEtapa = {
+  tipo: 'criada' | 'editada' | 'cancelada';
+  categoria: string;
+  etapa: EtapaDoAdmin;
+};
+
+// Corpo de erro da API: { error: { code, message } } (erros.go). Os campos
+// ausentes ou malformados viram null e nunca sustentam uma decisão.
+export type RespostaDeErro = {
+  codigo: string | null;
+  mensagem: string | null;
+};
+
+export async function lerRespostaDeErro(
+  resposta: Response,
+): Promise<RespostaDeErro> {
+  const dados = (await resposta.json().catch(() => null)) as unknown;
+  if (!ehRegistro(dados) || !ehRegistro(dados.error)) {
+    return { codigo: null, mensagem: null };
+  }
+  return {
+    codigo: texto(dados.error.code),
+    mensagem: texto(dados.error.message),
+  };
+}
+
+/**
+ * 401 sempre encerra a sessão. No 403, só as mensagens de papel negado
+ * ("acesso restrito à administração" do guarda e "operação não permitida"
+ * do serviço) significam perda de acesso: o 403 de alteração não permitida
+ * neste estado é um retorno acionável sobre a etapa, não um bloqueio.
+ */
+export function ehRespostaDePerdaDeAcesso(
+  status: number,
+  erro: RespostaDeErro,
+): boolean {
+  if (status === 401) {
+    return true;
+  }
+  if (status !== 403) {
+    return false;
+  }
+  return (
+    erro.mensagem === 'operação não permitida' ||
+    erro.mensagem === 'acesso restrito à administração'
+  );
+}
 
 export class ContratoInvalido extends Error {
   constructor() {
@@ -238,4 +305,26 @@ export function escolherEtapaPadrao(
     return proxima;
   }
   return naoCanceladas[naoCanceladas.length - 1] ?? etapas[0] ?? null;
+}
+
+/** Ordem da lista da API: início e, no empate, ID. */
+export function ordenarEtapas(
+  etapas: readonly EtapaDoAdmin[],
+): EtapaDoAdmin[] {
+  return [...etapas].sort((a, b) => {
+    const porInicio = Date.parse(a.inicio) - Date.parse(b.inicio);
+    return porInicio !== 0 ? porInicio : a.id.localeCompare(b.id);
+  });
+}
+
+/** Cópia imutável com as etapas recebidas substituídas/adicionadas por ID. */
+export function mesclarEtapas(
+  atuais: readonly EtapaDoAdmin[],
+  recebidas: readonly EtapaDoAdmin[],
+): EtapaDoAdmin[] {
+  const porId = new Map(atuais.map((etapa) => [etapa.id, etapa]));
+  for (const etapa of recebidas) {
+    porId.set(etapa.id, etapa);
+  }
+  return ordenarEtapas(Array.from(porId.values()));
 }

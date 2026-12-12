@@ -22,7 +22,7 @@
 
 ## 5. Telas
 
-- [ ] 5.1 [opencode] Implementar B04 e navegação administrativa para etapas. ALVOS `web/app/admin/etapas/`, componentes de etapa e links do painel admin. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF protótipo B04, layout do admin e [decisões de tela](design.md).
+- [x] 5.1 [opencode] Implementar B04 e navegação administrativa para etapas. ALVOS `web/app/admin/etapas/`, componentes de etapa e links do painel admin. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF protótipo B04, layout do admin e [decisões de tela](design.md).
 - [ ] 5.2 [opencode] Implementar B05 e navegação para a seleção de convocados. ALVOS `web/app/admin/convocacoes/` e componentes de convocação administrativa. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF protótipo B05 e API de 3.2.
 - [ ] 5.3 [opencode] Implementar A15 e A17. ALVOS `web/app/(atleta)/convocacoes/` e componentes de disponibilidade do atleta. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF protótipos A15/A17 e API de 2.2. Cobrir prazo, falha, envio e alteração.
 - [ ] 5.4 [opencode] Implementar A16 e estados de publicação e cancelamento. ALVOS `web/app/(atleta)/convocacoes/` e componentes de lista publicada. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL quando aplicável. REF protótipo A16, com as variantes de convocado e não convocado. Depende de 5.3 e 3.2.

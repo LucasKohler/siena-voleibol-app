@@ -1,8 +1,9 @@
 // Datas e horas civis de B04. A API persiste instantes UTC e devolve RFC3339;
-// o clube lê na data civil de America/Sao_Paulo, como em B03. O início usa
-// "HOJE"/"AMANHÃ" quando cai nesses dias civis; prazo e previsão são datas
-// absolutas, com ano, porque a consulta administrativa abrange etapas de
-// outras temporadas.
+// o clube lê e escreve na data e na hora civil de America/Sao_Paulo, como em
+// B03, sem depender do fuso do navegador: a conversão entre o civil digitado
+// e o instante usa Intl com o fuso do clube. O início usa "HOJE"/"AMANHÃ"
+// quando cai nesses dias civis; prazo e previsão são datas absolutas, com
+// ano, porque a consulta administrativa abrange etapas de outras temporadas.
 
 export const FUSO_DO_CLUBE = 'America/Sao_Paulo';
 
@@ -23,6 +24,16 @@ const partesDaHora = new Intl.DateTimeFormat('pt-BR', {
 const diaDaSemanaCurto = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'short',
   timeZone: 'UTC',
+});
+
+const partesDaDataHora = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: FUSO_DO_CLUBE,
 });
 
 function comoData(instante: string | Date): Date | null {
@@ -68,7 +79,8 @@ export function formatarHora(instante: string): string | null {
   return `${hora}h${minuto}`;
 }
 
-function dataCivilValida(valor: string): boolean {
+/** Data civil de São Paulo válida no formato YYYY-MM-DD. */
+export function dataCivilValida(valor: string): boolean {
   const correspondencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
   if (correspondencia === null) {
     return false;
@@ -134,6 +146,86 @@ export function formatarInicioDaEtapa(
     return `AMANHÃ · ${rotulo} ${diaMes} · ${hora}`;
   }
   return `${rotulo} ${diaMes} · ${hora}`;
+}
+
+/** Hora civil de São Paulo no formato HH:mm, usada no preenchimento do form. */
+export function horaCivilDe(instante: string | Date): string | null {
+  const data = comoData(instante);
+  if (data === null) {
+    return null;
+  }
+  const partes = partesDaHora.formatToParts(data);
+  const hora = obterParte(partes, 'hour');
+  const minuto = obterParte(partes, 'minute');
+  if (hora === '' || minuto === '') {
+    return null;
+  }
+  return `${hora}:${minuto}`;
+}
+
+/** Hora civil válida no formato HH:mm. */
+export function horaCivilValida(valor: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);
+}
+
+/**
+ * Converte a data e a hora civis de São Paulo digitadas no formulário para o
+ * instante RFC3339 esperado pela API. A conversão parte das partes civis
+ * lidas em America/Sao_Paulo (nunca do fuso do navegador) e confere o ciclo
+ * de volta: instante que não devolve o mesmo civil é recusado.
+ */
+export function converterCivilParaInstante(
+  dataCivil: string,
+  horaCivil: string,
+): string | null {
+  if (!dataCivilValida(dataCivil) || !horaCivilValida(horaCivil)) {
+    return null;
+  }
+  const [, anoTexto, mesTexto, diaTexto] =
+    /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataCivil) ?? [];
+  const [, horaTexto, minutoTexto] = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
+    horaCivil,
+  ) ?? [];
+  if (
+    anoTexto === undefined ||
+    mesTexto === undefined ||
+    diaTexto === undefined ||
+    horaTexto === undefined ||
+    minutoTexto === undefined
+  ) {
+    return null;
+  }
+  const alvoComoUtc = Date.UTC(
+    Number(anoTexto),
+    Number(mesTexto) - 1,
+    Number(diaTexto),
+    Number(horaTexto),
+    Number(minutoTexto),
+  );
+  let utc = alvoComoUtc;
+  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+    const partes = partesDaDataHora.formatToParts(new Date(utc));
+    const civilComoUtc = Date.UTC(
+      Number(obterParte(partes, 'year')),
+      Number(obterParte(partes, 'month')) - 1,
+      Number(obterParte(partes, 'day')),
+      Number(obterParte(partes, 'hour')) % 24,
+      Number(obterParte(partes, 'minute')),
+    );
+    const delta = alvoComoUtc - civilComoUtc;
+    if (delta === 0) {
+      break;
+    }
+    utc += delta;
+  }
+  const resultado = new Date(utc);
+  if (Number.isNaN(resultado.getTime())) {
+    return null;
+  }
+  if (dataCivilDe(resultado) !== dataCivil || horaCivilDe(resultado) !== horaCivil) {
+    return null;
+  }
+  return resultado.toISOString();
 }
 
 /** "22/11/2026 · 08h00": data absoluta civil de São Paulo, com o ano. */

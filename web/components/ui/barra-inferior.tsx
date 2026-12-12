@@ -35,7 +35,7 @@ const ITENS: Record<Variante, Item[]> = {
       rotulo: 'Painel',
       rota: '/admin',
       icone: 'dashboard',
-      contextos: ['/admin/cadastros', '/admin/notificacoes'],
+      contextos: ['/admin/cadastros', '/admin/notificacoes', '/admin/etapas'],
     },
     { rotulo: 'Agenda', rota: '/admin/agenda', icone: 'calendar_today' },
     { rotulo: 'Treinos', rota: '/admin/treinos', icone: 'assignment' },

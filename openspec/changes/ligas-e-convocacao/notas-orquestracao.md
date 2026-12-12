@@ -1,8 +1,8 @@
 # Notas de orquestração de ligas-e-convocacao
 
-Sessão 2 de aplicação iniciada em 2026-12-11. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
+Lote 3 retomado em 2026-12-12 após o fechamento do lote 2. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
 
-Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 8 de 15. Próxima tarefa do lote 3: 5.1, tela B04 e navegação administrativa de etapas.
+Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 8 de 15. Lote 3 em andamento pela tarefa 5.1, tela B04 e navegação administrativa de etapas. Base do lote 3: 688a048.
 
 ## Base e decisões
 
@@ -34,3 +34,8 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 
 
 - Lote 3 começa pela 5.1 com Pi, protótipo B04 e rotas da 2.2 como referência. A contagem atual inclui as quatro tarefas do lote 1 e as quatro aceitas no lote 2.
 - As telas, os builds de produção e a revisão cruzada permanecem pendentes. O Run Orca continua sendo run_dfc53d7bdec4 na branch LucasKohler/change-5.
+
+## Lote 3 em andamento
+
+- 5.1 B04, consulta e navegação: Pi task_41a897d1218e / ctx_954c37f99f54. Integração com as cinco checagens do validador, PostgreSQL obrigatório e 489 testes web. A primeira parte está integrada e o item 5.1 aguarda o formulário e a conferência visual.
+- A porta publicada pelo Docker mudou para 62011 ao religar o mesmo contêiner. Resolva sempre com docker port siena-change5-gate-pg 5432/tcp antes do validador. A falha de conexão do Pi na porta antiga não se repetiu na integração.

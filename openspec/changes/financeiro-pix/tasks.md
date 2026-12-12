@@ -4,7 +4,7 @@
 
 O VALIDADOR de cada item é `powershell -NoProfile -File scripts/validar.ps1`. Habilitar os testes de PostgreSQL conforme `AGENTS.md` e usar SeaweedFS local no par de upload. `[opencode]` é o rótulo de delegação do projeto. O worker segue a tabela vigente em `~/eng-home/AGENTS.md`.
 
-- [ ] 1.1 [codex] Confirmar `treinos-e-presenca` mergeado e arquivado, conferir os pontos de integração descritos no design e a convenção de migrações Goose por timestamp. Cada par abaixo usa workers distintos. O primeiro deriva testes dos cenários da spec e entrega os testes para congelamento. O segundo implementa e executa os testes congelados sem alterá-los.
+- [x] 1.1 [codex] Confirmar `treinos-e-presenca` mergeado e arquivado, conferir os pontos de integração descritos no design e a convenção de migrações Goose por timestamp. Cada par abaixo usa workers distintos. O primeiro deriva testes dos cenários da spec e entrega os testes para congelamento. O segundo implementa e executa os testes congelados sem alterá-los.
 
 ## 2. Regras sensíveis
 

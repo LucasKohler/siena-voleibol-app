@@ -518,13 +518,15 @@ function ConteudoDasEtapas() {
           etapas: mesclarEtapas(atual.etapas, [resultado.etapa]),
         };
       }
-      if (atual === null) {
-        return {
-          categoria: resultado.categoria,
-          etapas: [resultado.etapa],
-        };
-      }
-      return atual;
+      // Sem snapshot do recorte (nunca lido, leitura de outra categoria
+      // ainda guardada ou leitura desta falhando): o resultado confirmado
+      // é a lista do recorte até a releitura completar — a recém-criada
+      // aparece selecionada durante a releitura pendente e continua nela
+      // se a releitura falhar, sem expor linha de outra categoria.
+      return {
+        categoria: resultado.categoria,
+        etapas: [resultado.etapa],
+      };
     });
     setRespostaDoDetalhe({
       categoria: resultado.categoria,

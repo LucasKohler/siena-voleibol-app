@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
 import {
@@ -48,17 +48,32 @@ export function ConfirmacaoDeCancelamento({
   const [erro, setErro] = useState<string | null>(null);
   const [precisaAtualizar, setPrecisaAtualizar] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // Trava síncrona como a do formulário: dois cliques no mesmo tick
+  // enxergam o mesmo estado antes do render, então a referência —
+  // erguida antes do await e liberada só no fim — é quem barra o
+  // segundo POST concorrente.
+  const envioEmAndamento = useRef(false);
 
+  // Saída comum do Voltar, do Escape, do backdrop e do X da folha: com
+  // conflito ou pendência acionável, fechar relê lista e detalhe de
+  // imediato, sem reenviar o cancelamento; sem pendência, fechar basta.
+  // Em envio, nada fecha.
   function fechar() {
-    if (!enviando) {
-      aoFechar();
+    if (enviando || envioEmAndamento.current) {
+      return;
     }
+    if (precisaAtualizar) {
+      aoAtualizar();
+      return;
+    }
+    aoFechar();
   }
 
   async function confirmar() {
-    if (enviando || precisaAtualizar) {
+    if (enviando || envioEmAndamento.current || precisaAtualizar) {
       return;
     }
+    envioEmAndamento.current = true;
     setEnviando(true);
     setErro(null);
 
@@ -123,6 +138,7 @@ export function ConfirmacaoDeCancelamento({
     } catch {
       setErro('Não foi possível cancelar a etapa. Tente novamente.');
     } finally {
+      envioEmAndamento.current = false;
       setEnviando(false);
     }
   }

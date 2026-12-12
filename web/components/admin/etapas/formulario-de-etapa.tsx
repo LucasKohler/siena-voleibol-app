@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
@@ -268,6 +268,11 @@ export function FormularioDeEtapa({
   const [erro, setErro] = useState<string | null>(null);
   const [precisaAtualizar, setPrecisaAtualizar] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // Trava síncrona do envio: o estado acima só muda no próximo render,
+  // então dois submits no mesmo tick enxergariam o mesmo `enviando`
+  // falso. A referência é erguida antes de qualquer await e só cai no
+  // fim da mutação, então o segundo envio concorrente nem chega à rede.
+  const envioEmAndamento = useRef(false);
 
   const camposBloqueados = enviando || precisaAtualizar;
   const prazoBloqueadoPorEstado = editando && !vagasEPrazoEditaveis;
@@ -410,6 +415,10 @@ export function FormularioDeEtapa({
     if (editando && etapaId === undefined) {
       return;
     }
+    if (envioEmAndamento.current) {
+      return;
+    }
+    envioEmAndamento.current = true;
 
     setEnviando(true);
     setErro(null);
@@ -510,13 +519,14 @@ export function FormularioDeEtapa({
       }
       setErro('Não foi possível salvar a etapa. Tente novamente.');
     } finally {
+      envioEmAndamento.current = false;
       setEnviando(false);
     }
   }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando || precisaAtualizar) {
+    if (enviando || envioEmAndamento.current || precisaAtualizar) {
       return;
     }
     const erroDeValidacao = validar();
@@ -532,10 +542,19 @@ export function FormularioDeEtapa({
     await enviarMutacao(pedido);
   }
 
+  // Saída comum do botão Cancelar, do Escape, do backdrop e do X da
+  // folha: com uma pendência acionável (conflito ou criação incerta) o
+  // fechamento relê lista e detalhe de imediato, sem reenviar a mutação;
+  // sem pendência, fechar basta, como antes. Em envio, nada fecha.
   function fechar() {
-    if (!enviando) {
-      aoFechar();
+    if (enviando || envioEmAndamento.current) {
+      return;
     }
+    if (precisaAtualizar) {
+      aoAtualizar();
+      return;
+    }
+    aoFechar();
   }
 
   return (

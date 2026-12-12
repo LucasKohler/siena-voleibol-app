@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import escudo from '../../../assets/images/escudo_ae_siena.png';
@@ -59,14 +59,25 @@ const TEXTO_DA_RESPOSTA_INCERTA =
 export function PaginaConvocacoes() {
   const router = useRouter();
   const { mostrar } = useToast();
+  // A query da rota é observada pelo hook do Next (não só pelo
+  // popstate): a navegação cliente na mesma rota — o Link da barra para
+  // /convocacoes já estando nela — rerenderiza esta mesma árvore com a
+  // nova busca, sem remontar nem emitir popstate. A fronteira de
+  // Suspense fica na página da rota, como nas demais telas com a query.
+  const parametrosDaUrl = useSearchParams();
+  const etapaDaUrlBruta = parametrosDaUrl.get('etapa');
+  const etapaDaUrl =
+    etapaDaUrlBruta !== null && etapaDaUrlBruta.trim() !== ''
+      ? etapaDaUrlBruta
+      : null;
 
   const [tela, setTela] = useState<Tela>('carregando');
   const [etapas, setEtapas] = useState<EtapaDoAdmin[] | null>(null);
   const [carregandoLista, setCarregandoLista] = useState(false);
   const [erroDaLista, setErroDaLista] = useState(false);
   const [tentativaDaLista, setTentativaDaLista] = useState(0);
-  const [idSelecionado, setIdSelecionado] = useState<string | null>(() =>
-    lerEtapaDaUrl(),
+  const [idSelecionado, setIdSelecionado] = useState<string | null>(
+    etapaDaUrl,
   );
   const [idIndisponivel, setIdIndisponivel] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState<DetalheDaEtapaDoAtleta | null>(null);
@@ -94,6 +105,13 @@ export function PaginaConvocacoes() {
 
   const idSelecionadoRef = useRef<string | null>(idSelecionado);
   const idIndisponivelRef = useRef<string | null>(null);
+  const etapasRef = useRef<EtapaDoAdmin[] | null>(null);
+  // Último valor da query já aplicado à seleção: voltar/avançar e a
+  // navegação cliente chegam pelos dois caminhos (popstate e
+  // useSearchParams), e o eco da própria seleção manual — que grava a
+  // query via replaceState — não pode reaplicar a troca nem limpar a
+  // etapa que ela mesma acabou de selecionar.
+  const ultimaEtapaDaUrl = useRef<string | null>(etapaDaUrl);
   const pedidoDaLista = useRef(0);
   const pedidoDoDetalhe = useRef(0);
   const pedidoDaListaPublicada = useRef(0);
@@ -176,6 +194,49 @@ export function PaginaConvocacoes() {
     definirSelecao(id);
   }
 
+  // Aplica à seleção uma etapa vinda da URL por navegação externa
+  // (query do Next ou popstate): remover o parâmetro sai da etapa
+  // corrente — inclusive da lista publicada e do erro de link direto
+  // para etapa indisponível — para a inicial da categoria já conhecida,
+  // ou relê a lista para escolhê-la; um ID novo troca a etapa no ato,
+  // sem conviver com detalhe, formulário ou lista da etapa anterior. O
+  // ID que já é o selecionado é o eco da seleção manual (ou da escolha
+  // automática da inicial) e não toca em nada.
+  function aplicarEtapaDaUrl(id: string | null) {
+    ultimaEtapaDaUrl.current = id;
+    if (id !== null && id === idSelecionadoRef.current) {
+      return;
+    }
+    if (
+      id === null &&
+      idSelecionadoRef.current === null &&
+      idIndisponivelRef.current === null
+    ) {
+      return;
+    }
+    definirIndisponivel(null);
+    setErroDoDetalhe(null);
+    setErroDaAcao(null);
+    setDetalhe(null);
+    limparFormulario();
+    limparListaPublicada();
+    definirSelecao(id);
+    setCarregandoDetalhe(id !== null);
+    if (id === null) {
+      const conhecidas = etapasRef.current;
+      if (conhecidas !== null) {
+        const inicial = escolherEtapaInicial(conhecidas, new Date());
+        if (inicial !== null) {
+          selecionarEtapa(inicial.id);
+        }
+        return;
+      }
+      setCarregandoLista(true);
+      setErroDaLista(false);
+      setTentativaDaLista((valor) => valor + 1);
+    }
+  }
+
   function verEtapasDaCategoria() {
     definirIndisponivel(null);
     setErroDoDetalhe(null);
@@ -240,6 +301,7 @@ export function PaginaConvocacoes() {
         }
 
         setEtapas(lidas);
+        etapasRef.current = lidas;
         setErroDaLista(false);
         setCarregandoLista(false);
         setTela('conteudo');
@@ -501,32 +563,31 @@ export function PaginaConvocacoes() {
 
   // A URL também é lida no histórico: o link direto continua valendo ao
   // voltar e ao avançar, e uma alteração em curso é descartada na troca.
+  // O mesmo destino aplicado entra pela query do Next logo abaixo; o
+  // valor guardado em aplicarEtapaDaUrl impede a troca em dose dupla.
   useEffect(() => {
     function aoNavegarNoHistorico() {
-      const id = lerEtapaDaUrl();
-      if (id !== null && id === idSelecionadoRef.current) {
-        return;
-      }
-      definirIndisponivel(null);
-      setErroDoDetalhe(null);
-      setErroDaAcao(null);
-      setDetalhe(null);
-      limparFormulario();
-      limparListaPublicada();
-      definirSelecao(id);
-      setCarregandoDetalhe(id !== null);
-      if (id === null) {
-        setCarregandoLista(true);
-        setErroDaLista(false);
-        setTentativaDaLista((valor) => valor + 1);
-      }
+      aplicarEtapaDaUrl(lerEtapaDaUrl());
     }
 
     window.addEventListener('popstate', aoNavegarNoHistorico);
     return () => {
       window.removeEventListener('popstate', aoNavegarNoHistorico);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Mudança da query pela navegação cliente do Next na mesma rota (sem
+  // remontar nem popstate, como o toque na barra para /convocacoes): o
+  // valor novo é aplicado uma vez; o valor já aplicado — inclusive o
+  // eco da seleção manual gravada via replaceState — não reaplica nada.
+  useEffect(() => {
+    if (etapaDaUrl === ultimaEtapaDaUrl.current) {
+      return;
+    }
+    aplicarEtapaDaUrl(etapaDaUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etapaDaUrl]);
 
   // Recuperar o foco revalida a lista e o detalhe (conflito e prazo
   // alheios entram pela releitura).

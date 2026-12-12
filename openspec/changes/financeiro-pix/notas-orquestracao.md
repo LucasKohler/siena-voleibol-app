@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 2 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 2.5 [worker] [TESTES] — alinhar configuração S3 ao D5, conferir RED, congelar e então despachar 2.6. Progresso 5/20.
+Próxima tarefa: 2.6 [worker] [IMPLEMENTAÇÃO] — conferir o envio de comprovantes e validar com PostgreSQL e SeaweedFS. Progresso 5/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -17,6 +17,8 @@ Próxima tarefa: 2.5 [worker] [TESTES] — alinhar configuração S3 ao D5, conf
 - Sincronização local por rebase sobre origin/main 54a5614 (PR #11 da Change 5). Resolução preserva rotas de ligas e financeiro, validação dos IDs e destinos /convocacoes e /cobrancas em avisos, push e service worker. Validador com PostgreSQL obrigatório passou nas 5 checagens, com 588 testes web. OpenSpec estrito passou. Equivalentes rebased: teste BR Code 3e1bf60, aceite PIX b986989, publicação 89c52a8. Nenhum push ou merge da Change 6.
 - Build Go e Next.js também passaram após o sync.
 - Revisão independente do sync 54a5614...41e79f9 pelo Antigravity gemini-4-neon high (ctx_e9baf3bf3fa1) sem achados nos quatro arquivos de conflito. Guardas das rotas, UUIDs, carga genérica e destinos de ligas/cobranças aprovados no escopo do sync.
+- 2.5 RED congelado em 043d3eb (somente dois testes). Go vet passou e dez testes novos falharam pela rota ausente, incluindo dois no SeaweedFS real, com PostgreSQL obrigatório. MCP passou cinco checagens sem os testes de banco e 588 testes web. No Orca, tarefa original 2.5 concluída só para liberar implementação.
+- O vínculo de 2.6 exige nova migração Goose mínima: a tabela charges não registra comprovantes, e cadastro_receipts pertence a outro fluxo. Briefing inclui a migração e mantém congelados os dois testes.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -33,6 +35,7 @@ Próxima tarefa: 2.5 [worker] [TESTES] — alinhar configuração S3 ao D5, conf
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
+- Após o verde, completar task_fd84beca0099 no Run (a execução de 2.6 usa task_e4399fade701 para atualizar o briefing). Após commit de aceite executar D.3 para fin-pix-25-s3 e fin-pix-26, preservando fin-pix-25. Verificar fechamento da sessão 2 e iniciar próximo lote automaticamente.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_ede4d84371e0: correção do gate 2.5 no fin-pix-25-s3 (task_9cfaed44ff88). Após RED confirmado, completar task_ac48c96b4155 no Orca e liberar 2.6. Itens OpenSpec continuam abertos até o verde do par.
+- ctx_5dfdea83104c: 2.6 em Pi separado, task_e4399fade701, fin-pix-26 sobre 043d3eb. O dispatch de testes ctx_ede4d84371e0 aguarda aceite do par.

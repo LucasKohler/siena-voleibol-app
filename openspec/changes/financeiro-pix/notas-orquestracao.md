@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 4 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Conferir 2.9 [worker] — RED revisão manual B06. Progresso 9/20.
+Próxima tarefa: Conferir 2.10 [worker] — revisão manual B06. Progresso 9/20, aceite do par após o verde.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -27,6 +27,7 @@ Próxima tarefa: Conferir 2.9 [worker] — RED revisão manual B06. Progresso 9/
 - RED 2.7 congelado no commit 1f65a59, exclusivamente o teste. O mesmo validador com banco obrigatório falhou só nos sete testes novos por 404 de rota ausente, sem skips. MCP validou as cinco checagens sem o banco e 588 testes web. Tarefa original 2.7 concluída no Orca só para liberar a implementação.
 - 2.7/2.8: os sete testes congelados de 1f65a59 passaram sem skips. Validador integral passou com PostgreSQL obrigatório na 55436 e 588 testes web. Leitura assinada testada no SeaweedFS 8333 com bytes exatos e uma verificação adicional do cabeçalho Cache-Control no-store pelo GET real. Na integração, só gofmt em armazenamento.go e sessao.go.
 - Aceite 2.7/2.8 no commit 96b489b. D.3 executado imediatamente: Orca confirmou fin-pix-27 e fin-pix-28 e as duas branches removidos. Rejeitados preservados.
+- 2.9 RED congelado em 7336c87, somente dois arquivos de teste. Validador com PostgreSQL obrigatório na 55436 passou go vet e falhou só nos dez testes novos por 404 de rota ausente, incluindo dois com SeaweedFS real na 8333. MCP passou as cinco checagens sem banco, com 588 testes web. No Orca a tarefa original foi concluída só para liberar 2.10; o filho fin-pix-29 permanece para D.3 após o aceite do par.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -44,9 +45,8 @@ Próxima tarefa: Conferir 2.9 [worker] — RED revisão manual B06. Progresso 9/
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
-- Despachar 2.9 no lote 4 em filho novo, com o briefing MCP revisado para 55436. Vincule a corretiva à tarefa original task_e7766f8f0d32; congele o RED antes de 2.10 em Pi novo. Possível migração mínima para estado de revisão, autor e data por envio deve ser explicitada no briefing de produção, como na 2.6.
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
-- Briefing MCP já gerado para 2.9: C:\Users\lucas\AppData\Local\Temp\eng-fluxo-briefings\financeiro-pix-2.9-red-revisao.md. Se o arquivo temporário não estiver disponível, gere outro pelo MCP com o mesmo escopo da tarefa e a porta 55436.
+- Gate 2.10: compare todos os testes com 7336c87, valide com banco e SeaweedFS, marque os dois itens e aplique D.3 imediatamente a fin-pix-29 e fin-pix-210 depois do commit de aceite. O briefing inclui a migração aditiva 20261212120100_charge_receipt_reviews.sql.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_5a3c4ec04ac6: 2.9 [worker], Pi novo em fin-pix-29; item task_615cfa571fb2 vinculado a task_e7766f8f0d32.
+- ctx_2dc61b570d64: 2.10 [worker], Pi novo em fin-pix-210; item task_9bdbe0605298 vinculado a task_d3ef3db288e5.

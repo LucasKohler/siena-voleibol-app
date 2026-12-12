@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
-Sessão 3 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 3 fechado. Próxima 2.9 [worker] — testes RED de revisão manual B06 em Pi novo. Progresso 9/20.
+Sessão 4 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Próxima tarefa: Conferir 2.9 [worker] — RED revisão manual B06. Progresso 9/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -49,3 +49,4 @@ Próxima tarefa: Lote 3 fechado. Próxima 2.9 [worker] — testes RED de revisã
 - Briefing MCP já gerado para 2.9: C:\Users\lucas\AppData\Local\Temp\eng-fluxo-briefings\financeiro-pix-2.9-red-revisao.md. Se o arquivo temporário não estiver disponível, gere outro pelo MCP com o mesmo escopo da tarefa e a porta 55436.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_5a3c4ec04ac6: 2.9 [worker], Pi novo em fin-pix-29; item task_615cfa571fb2 vinculado a task_e7766f8f0d32.

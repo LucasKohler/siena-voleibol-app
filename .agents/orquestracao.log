@@ -269,3 +269,4 @@
 2026-12-12 | financeiro-pix 2.2 | rejeitada | falhou | Gate de banco falhou na limpeza da fixture congelada, encaminhada ao worker de testes. A revisão também encontrou seleção null com alcance indevido e centavos com intervalo menor no banco. | 1 | pi ctx_9f0c72aecea9 | Codex
 2026-12-12 | financeiro-pix 2.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_d58df4f47d87 | Codex
 2026-12-12 | financeiro-pix 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_653c96616ea1 | Codex
+2026-12-12 | financeiro-pix 2.3 | rejeitada | não rodou (rejeitada no gate de diff) | userEvent.setup substitui o mock de clipboard; comparação do SVG não prova o conteúdo integral do QR. | 1 | pi ctx_b94965cb9342 | Codex

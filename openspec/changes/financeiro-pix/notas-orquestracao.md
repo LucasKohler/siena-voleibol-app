@@ -21,9 +21,10 @@ Próxima tarefa: 2.3 [worker] [TESTES] — conferir diff e confirmar o RED do PI
 ## Tentativas rejeitadas (tarefa: motivo)
 - 2.1 tentativa 1 (ctx_9725d9f3e10a): diff só com testes, mas o teste de Web Push relê inscrição/preferência e não falha se o produtor nunca despachar; falta provar que cobrança e aviso já estão visíveis em outra conexão no instante do push e que rollback não despacha.
 - 2.2 tentativa 1: MCP ok sem banco; com PostgreSQL, `t.Context()` cancelado em t.Cleanup de dois testes de rollback. Gate identificou ainda `atleta_ids: null`, intervalo SQL menor que int64 e necessidade de fixar elegibilidade na transação. Produção guardada no stash `rejeitada financeiro-pix 2.2 tentativa 1`.
+- 2.3 tentativa 1 (ctx_b94965cb9342, fin-pix-23): userEvent.setup sobrescreve o mock do clipboard; variar SVG não prova integridade do código QR. Gate de diff rejeitado, worktree preservado. Orca recusou retry-of do dispatch concluído com succeeded mesmo após marcar a tarefa failed; lançada correção em filho separado.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_b94965cb9342: 2.3 [worker] [TESTES], filho fin-pix-23; após retorno, conferir ALVOS, reproduzir RED e congelar só os testes antes de despachar 2.4.
+- ctx_536ffc0e8a48: correção do gate 2.3 em fin-pix-23-gate (task_546dca910f1c). Comparar arquivo Go com a tentativa anterior, rodar RED e congelar testes antes de completar a tarefa Orca 2.3 e liberar 2.4.

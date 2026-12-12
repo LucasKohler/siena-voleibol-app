@@ -274,3 +274,4 @@
 2026-12-12 | financeiro-pix 2.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 3 | pi ctx_000fb3a6be41 | Codex
 2026-12-12 | financeiro-pix 2.4 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_caa31b839ae9 | Codex
 2026-12-12 | financeiro-pix 2.5 | rejeitada | não rodou (rejeitada no gate de diff) | Testes congelavam S3_ENDPOINT sem esquema e S3_SECURE, divergindo do contrato D5 que usa URL completa. | 1 | pi ctx_c3871face665 | Codex
+2026-12-12 | revisão sync R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | antigravity ctx_e9baf3bf3fa1 | Codex

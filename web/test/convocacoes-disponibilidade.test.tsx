@@ -35,6 +35,10 @@ import { ToastProvider } from '../components/ui/toast';
 //   - /convocacoes funciona sem etapa na URL (a lista da categoria escolhe
 //     a aberta mais próxima), aceita o link direto e mostra estado próprio
 //     para destino inválido, lista vazia e erros de leitura;
+//   - a navegação cliente do Next na mesma rota (Link da barra para
+//     /convocacoes, sem remontar nem popstate) que remove o parâmetro
+//     etapa sai da etapa anterior ou do erro de deep link para a etapa
+//     inicial, e a seleção manual continua valendo depois dela;
 //   - resultado tardio (detalhe ou PUT) de outra etapa é descartado;
 //   - publicada despacha para A16 com a lista do endpoint próprio
 //     (mock abaixo; a cobertura completa está em convocacoes-lista) e
@@ -98,19 +102,32 @@ const cenario = vi.hoisted(() => ({
   chamadas: [] as Chamada[],
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    replace: (destino: string) => {
-      cenario.substituidoPor = destino;
+vi.mock('next/navigation', () => {
+  // O mock devolve o mesmo objeto enquanto a busca não muda, como o Next,
+  // e um novo quando a URL muda: trocar a busca e rerenderizar a mesma
+  // árvore modela a navegação cliente sem remontar nem emitir popstate.
+  let emCache: { busca: string; parametros: URLSearchParams } | null = null;
+  return {
+    useRouter: () => ({
+      push: vi.fn(),
+      replace: (destino: string) => {
+        cenario.substituidoPor = destino;
+      },
+      refresh: vi.fn(),
+      back: vi.fn(),
+      forward: vi.fn(),
+      prefetch: vi.fn(),
+    }),
+    usePathname: () => '/convocacoes',
+    useSearchParams: () => {
+      const busca = window.location.search;
+      if (emCache === null || emCache.busca !== busca) {
+        emCache = { busca, parametros: new URLSearchParams(busca) };
+      }
+      return emCache.parametros;
     },
-    refresh: vi.fn(),
-    back: vi.fn(),
-    forward: vi.fn(),
-    prefetch: vi.fn(),
-  }),
-  usePathname: () => '/convocacoes',
-}));
+  };
+});
 
 function json(status: number, corpo: unknown): Response {
   return new Response(JSON.stringify(corpo), {
@@ -262,12 +279,28 @@ async function descarregarPromessas(): Promise<void> {
   });
 }
 
-function montar(): ReturnType<typeof render> {
-  return render(
+function arvoreDaPagina() {
+  return (
     <ToastProvider>
       <PaginaConvocacoes />
-    </ToastProvider>,
+    </ToastProvider>
   );
+}
+
+function montar(): ReturnType<typeof render> {
+  return render(arvoreDaPagina());
+}
+
+// Modela o clique no Link da barra para /convocacoes já estando na rota:
+// o Next atualiza a busca e rerenderiza a mesma árvore — sem remontar o
+// componente e sem nenhum popstate.
+function removerEtapaPelaNavegacaoDoCliente(
+  vista: ReturnType<typeof render>,
+): void {
+  act(() => {
+    window.history.replaceState({}, '', '/convocacoes');
+  });
+  vista.rerender(arvoreDaPagina());
 }
 
 beforeEach(() => {
@@ -1035,6 +1068,64 @@ describe('A15/A17 · Convocações', () => {
     expect(chamadasDeDetalhe(A).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('remoção do parâmetro pela navegação do cliente sai da etapa anterior para a inicial, sem remontar nem popstate', async () => {
+    window.history.replaceState({}, '', `/convocacoes?etapa=${B}`);
+    const vista = montar();
+    const usuario = userEvent.setup();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa 4 · Semifinal' }),
+    ).toBeInTheDocument();
+
+    // Mesmo componente montado, nova busca sem etapa: é a saída pelo
+    // Link da barra para /convocacoes, que não emite popstate.
+    removerEtapaPelaNavegacaoDoCliente(vista);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Etapa 4 · Semifinal' }),
+    ).toBeNull();
+    expect(chamadasDeDetalhe(A).length).toBeGreaterThanOrEqual(1);
+
+    // A seleção manual continua valendo depois da troca pela URL: o
+    // seletor troca etapa e parâmetro sem ser revertido pela navegação.
+    const lista = screen.getByRole('group', {
+      name: 'Etapas da sua categoria',
+    });
+    await usuario.click(
+      within(lista).getByRole('button', { name: /Etapa 4 · Semifinal/ }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa 4 · Semifinal' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(window.location.search).toContain(`etapa=${B}`);
+    });
+    expect(chamadasDeDetalhe(B).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('remoção do parâmetro pela navegação do cliente sai do erro de deep link para a inicial', async () => {
+    window.history.replaceState({}, '', `/convocacoes?etapa=${DESCONHECIDA}`);
+    const vista = montar();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa não encontrada' }),
+    ).toBeInTheDocument();
+
+    removerEtapaPelaNavegacaoDoCliente(vista);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Etapa não encontrada' }),
+    ).toBeNull();
+    expect(chamadasDeDetalhe(A).length).toBeGreaterThanOrEqual(1);
+    expect(chamadasDePut()).toHaveLength(0);
+  });
+
   it('resultado tardio do detalhe de outra etapa é descartado', async () => {
     const usuario = userEvent.setup();
     montar();
@@ -1076,7 +1167,7 @@ describe('A15/A17 · Convocações', () => {
     const adiadoPut = criarAdiado();
     cenario.adiadoPut = adiadoPut.promessa;
     const usuario = userEvent.setup();
-    montar();
+    const vista = montar();
     await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' });
 
     await usuario.click(
@@ -1091,6 +1182,8 @@ describe('A15/A17 · Convocações', () => {
       window.history.replaceState({}, '', `/convocacoes?etapa=${B}`);
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
+    // O Next também rerenderiza a rota com a nova busca nessa navegação.
+    vista.rerender(arvoreDaPagina());
     expect(
       await screen.findByRole('heading', { name: 'Etapa 4 · Semifinal' }),
     ).toBeInTheDocument();

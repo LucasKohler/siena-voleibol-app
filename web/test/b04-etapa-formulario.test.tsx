@@ -21,7 +21,13 @@ import {
 // 409 sem regravação sozinho), conversão civil de São Paulo independente do
 // fuso do navegador com preservação dos instantes não editados no PATCH,
 // criação com a lista vazia, cancelamento confirmado com registro preservado
-// e descarte da resposta quando a categoria muda durante a mutação.
+// e descarte da resposta quando a categoria muda durante a mutação. Também:
+// dois envios síncronos no mesmo tick fazem um único POST; a criação em
+// categoria cuja releitura falha ou está pendente aparece selecionada na
+// sua lista sem itens da categoria anterior; e fechar edição, criação ou
+// confirmação de cancelamento após conflito ou resultado incerto — pelo
+// caminho compartilhado de fechar (botão, Escape ou backdrop) — relê na
+// hora sem reenviar a mutação, preservando a saída normal sem pendência.
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -70,6 +76,8 @@ type Cenario = {
     | ((id: string, corpo: Record<string, unknown>) => Response)
     | null;
   criacoesAdiadas: Map<string, () => void>;
+  listasComFalha: Set<string>;
+  listasAdiadas: Map<string, () => void>;
 };
 
 const PAINEL = [
@@ -200,6 +208,8 @@ function criarCenario(): Cenario {
     responderEdicao: null,
     responderCancelamento: null,
     criacoesAdiadas: new Map(),
+    listasComFalha: new Set(),
+    listasAdiadas: new Map(),
   };
 }
 
@@ -236,6 +246,18 @@ function instalarFetch() {
 
       if (url.pathname === '/api/admin/etapas' && metodo === 'GET') {
         const categoria = url.searchParams.get('categoria') ?? '';
+        if (cenario.listasAdiadas.has(categoria)) {
+          await new Promise<void>((resolver) => {
+            cenario.listasAdiadas.set(categoria, resolver);
+          });
+          cenario.listasAdiadas.delete(categoria);
+        }
+        if (cenario.listasComFalha.has(categoria)) {
+          return resposta(
+            { error: { code: 'internal', message: 'falha ao listar etapas' } },
+            500,
+          );
+        }
         const etapas = [...(cenario.etapas[categoria] ?? [])].sort((a, b) => {
           const porInicio = Date.parse(a.inicio) - Date.parse(b.inicio);
           return porInicio !== 0 ? porInicio : a.id.localeCompare(b.id);
@@ -394,6 +416,26 @@ function chamadasDeMetodo(metodo: string, trecho: string) {
       (chamada.init?.method ?? 'GET').toUpperCase() === metodo &&
       url.pathname.includes(trecho)
     );
+  });
+}
+
+function chamadasDaLista(categoria: string) {
+  return cenario.chamadas.filter((chamada) => {
+    const url = new URL(chamada.url, 'http://localhost:3000');
+    return (
+      (chamada.init?.method ?? 'GET').toUpperCase() === 'GET' &&
+      url.pathname === '/api/admin/etapas' &&
+      url.searchParams.get('categoria') === categoria
+    );
+  });
+}
+
+async function descarregarPromessas(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 
@@ -1058,5 +1100,328 @@ describe('B04 · formulário de etapa', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(chamadasDeMetodo('PATCH', '/api/admin/etapas/')).toHaveLength(1);
+  });
+
+  it('dois envios síncronos no mesmo tick com a criação pendente fazem um único POST', async () => {
+    definirCategoria('fem_comp');
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByText('Nenhuma etapa cadastrada nesta categoria.');
+    cenario.criacoesAdiadas.set('fem_comp', () => undefined);
+    const formulario = await abrirLancamento();
+    await preencherLancamento(formulario, usuario, 'Etapa única');
+
+    const elementoFormulario = formulario.querySelector('form');
+    if (elementoFormulario === null) {
+      throw new Error('formulário de lançamento não encontrado');
+    }
+    // Dois submits disparados no mesmo tick, antes de qualquer render:
+    // o segundo ainda enxerga o estado anterior ao primeiro envio, então
+    // só a trava síncrona dele pode impedir o segundo POST.
+    act(() => {
+      elementoFormulario.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      );
+      elementoFormulario.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(chamadasDeMetodo('POST', '/api/admin/etapas')).toHaveLength(1),
+    );
+    await descarregarPromessas();
+    expect(chamadasDeMetodo('POST', '/api/admin/etapas')).toHaveLength(1);
+
+    act(() => {
+      cenario.criacoesAdiadas.get('fem_comp')?.();
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa única' }),
+    ).toBeInTheDocument();
+    expect(chamadasDeMetodo('POST', '/api/admin/etapas')).toHaveLength(1);
+  });
+
+  it('criação em categoria cuja lista falha aparece selecionada com a releitura pendente e depois em falha, sem itens da categoria anterior', async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByRole('heading', { name: ETAPA_A.titulo });
+    cenario.listasComFalha.add('masc_comp');
+    await usuario.click(
+      screen.getByRole('button', { name: 'Masculino Competição' }),
+    );
+    expect(
+      await screen.findByText(
+        'Não foi possível carregar as etapas desta categoria.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ETAPA_A.titulo)).toBeNull();
+    expect(screen.queryByText(ETAPA_MASC.titulo)).toBeNull();
+
+    const formulario = await abrirLancamento();
+    await preencherLancamento(formulario, usuario, 'Etapa criada em B');
+    // A releitura disparada pela criação fica pendente e, ao voltar,
+    // falha de novo: a etapa criada não pode sumir com ela.
+    cenario.listasAdiadas.set('masc_comp', () => undefined);
+    await usuario.click(
+      within(formulario).getByRole('button', {
+        name: 'Lançar e abrir disponibilidade',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(chamadasDaLista('masc_comp').length).toBeGreaterThanOrEqual(2),
+    );
+
+    // Com a releitura ainda em voo, a criada já está na lista de B e
+    // selecionada (aria-pressed), sem nenhum item da categoria A.
+    const itemCriadoPendente = await screen.findByRole('button', {
+      name: /Etapa criada em B/,
+    });
+    expect(itemCriadoPendente).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('heading', { name: 'Etapa criada em B' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ETAPA_A.titulo)).toBeNull();
+    expect(screen.queryByText(ETAPA_PUBLICADA.titulo)).toBeNull();
+    expect(screen.queryByText(ETAPA_B.titulo)).toBeNull();
+
+    act(() => {
+      cenario.listasAdiadas.get('masc_comp')?.();
+    });
+    expect(
+      await screen.findByText(
+        'Não foi possível carregar as etapas desta categoria.',
+      ),
+    ).toBeInTheDocument();
+    await descarregarPromessas();
+
+    // A releitura voltou a falhar, mas a criada continua listada,
+    // selecionada e com o detalhe aberto.
+    const itemCriadoEmFalha = await screen.findByRole('button', {
+      name: /Etapa criada em B/,
+    });
+    expect(itemCriadoEmFalha).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('heading', { name: 'Etapa criada em B' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ETAPA_A.titulo)).toBeNull();
+    expect(screen.queryByText(ETAPA_PUBLICADA.titulo)).toBeNull();
+    expect(screen.queryByText(ETAPA_B.titulo)).toBeNull();
+    expect(chamadasDeMetodo('POST', '/api/admin/etapas')).toHaveLength(1);
+  });
+
+  it('fechar a edição em conflito pelo Escape relê lista e detalhe sem reenviar o PATCH', async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByRole('heading', { name: ETAPA_A.titulo });
+    const formulario = await abrirEdicao();
+    const campoLocal = within(formulario).getByLabelText('Local');
+    await usuario.clear(campoLocal);
+    await usuario.type(campoLocal, 'Ginásio Siena · Quadra em conflito');
+
+    cenario.responderEdicao = () =>
+      resposta(
+        {
+          error: {
+            code: 'conflict',
+            message: 'a etapa foi alterada por outra operação',
+          },
+        },
+        409,
+      );
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Salvar alterações' }),
+    );
+    expect(
+      await within(formulario).findByText(
+        'A etapa mudou desde a abertura. Atualize a etapa para ver a revisão atual antes de editar de novo.',
+      ),
+    ).toBeInTheDocument();
+    expect(chamadasDeMetodo('PATCH', '/api/admin/etapas/')).toHaveLength(1);
+
+    const listasAntes = chamadasDaLista('fem_base').length;
+    const detalhesAntes = chamadasDeMetodo(
+      'GET',
+      `/api/admin/etapas/${ETAPA_A.id}`,
+    ).length;
+    sincronizar({
+      ...ETAPA_A,
+      local: 'Ginásio Siena · Revisão canônica',
+      revisao: ETAPA_A.revisao + 1,
+    });
+
+    // Escape e backdrop passam pelo mesmo fechar do botão Cancelar: sair
+    // por ele depois do conflito relê na hora, sem novo PATCH.
+    await usuario.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => {
+      expect(chamadasDaLista('fem_base').length).toBeGreaterThan(listasAntes);
+      expect(
+        chamadasDeMetodo('GET', `/api/admin/etapas/${ETAPA_A.id}`).length,
+      ).toBeGreaterThan(detalhesAntes);
+    });
+    expect(
+      (await screen.findAllByText('Ginásio Siena · Revisão canônica')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('Ginásio Siena · Quadra em conflito')).toBeNull();
+    expect(chamadasDeMetodo('PATCH', '/api/admin/etapas/')).toHaveLength(1);
+  });
+
+  it('fechar a criação incerta pelo backdrop relê a lista sem reenviar o POST', async () => {
+    definirCategoria('fem_comp');
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByText('Nenhuma etapa cadastrada nesta categoria.');
+    const formulario = await abrirLancamento();
+    await preencherLancamento(formulario, usuario, 'Etapa incerta');
+
+    cenario.responderCriacao = () =>
+      resposta(
+        { error: { code: 'internal', message: 'falha ao criar a etapa' } },
+        503,
+      );
+    await usuario.click(
+      within(formulario).getByRole('button', {
+        name: 'Lançar e abrir disponibilidade',
+      }),
+    );
+    expect(
+      await within(formulario).findByText(
+        'Não foi possível confirmar a criação da etapa. O rascunho foi preservado; atualize a lista para conferir se ela foi criada antes de enviar de novo.',
+      ),
+    ).toBeInTheDocument();
+    expect(chamadasDeMetodo('POST', '/api/admin/etapas')).toHaveLength(1);
+
+    const listasAntes = chamadasDaLista('fem_comp').length;
+    const backdrop =
+      document.querySelector<HTMLElement>('.siena-sheet-scrim');
+    if (backdrop === null) {
+      throw new Error('backdrop do formulário não encontrado');
+    }
+    fireEvent.click(backdrop);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(chamadasDaLista('fem_comp').length).toBeGreaterThan(listasAntes),
+    );
+    expect(
+      await screen.findByText('Nenhuma etapa cadastrada nesta categoria.'),
+    ).toBeInTheDocument();
+    expect(chamadasDeMetodo('POST', '/api/admin/etapas')).toHaveLength(1);
+  });
+
+  it('fechar a confirmação de cancelamento em conflito pelo Voltar relê sem reenviar o cancelamento', async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByRole('heading', { name: ETAPA_A.titulo });
+    cenario.responderCancelamento = () =>
+      resposta(
+        {
+          error: {
+            code: 'conflict',
+            message: 'a etapa foi alterada por outra operação',
+          },
+        },
+        409,
+      );
+    await usuario.click(
+      screen.getByRole('button', { name: 'Cancelar etapa' }),
+    );
+    const confirmacao = await screen.findByRole('dialog', {
+      name: 'Cancelar etapa',
+    });
+    await usuario.click(
+      within(confirmacao).getByRole('button', { name: 'Cancelar etapa' }),
+    );
+    expect(
+      await within(confirmacao).findByText(
+        'A etapa mudou desde a abertura da confirmação. Atualize a etapa para ver a revisão atual antes de cancelar de novo.',
+      ),
+    ).toBeInTheDocument();
+    expect(chamadasDeMetodo('POST', '/cancelamento')).toHaveLength(1);
+
+    const listasAntes = chamadasDaLista('fem_base').length;
+    const detalhesAntes = chamadasDeMetodo(
+      'GET',
+      `/api/admin/etapas/${ETAPA_A.id}`,
+    ).length;
+    sincronizar({
+      ...ETAPA_A,
+      local: 'Ginásio Siena · Cancelamento canônico',
+      revisao: ETAPA_A.revisao + 6,
+    });
+
+    // O Voltar é o mesmo fechar compartilhado do Escape/backdrop: depois
+    // do conflito ele relê lista e detalhe, sem repetir o POST.
+    await usuario.click(
+      within(confirmacao).getByRole('button', { name: 'Voltar' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => {
+      expect(chamadasDaLista('fem_base').length).toBeGreaterThan(listasAntes);
+      expect(
+        chamadasDeMetodo('GET', `/api/admin/etapas/${ETAPA_A.id}`).length,
+      ).toBeGreaterThan(detalhesAntes);
+    });
+    expect(
+      (await screen.findAllByText('Ginásio Siena · Cancelamento canônico'))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(chamadasDeMetodo('POST', '/cancelamento')).toHaveLength(1);
+  });
+
+  it('fechar a edição sem conflito preserva a saída normal, sem releitura nem envio', async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+
+    await screen.findByRole('heading', { name: ETAPA_A.titulo });
+    const formulario = await abrirEdicao();
+    const campoLocal = within(formulario).getByLabelText('Local');
+    await usuario.clear(campoLocal);
+    await usuario.type(campoLocal, 'Ginásio Siena · Rascunho descartado');
+
+    const listasAntes = chamadasDaLista('fem_base').length;
+    const detalhesAntes = chamadasDeMetodo(
+      'GET',
+      `/api/admin/etapas/${ETAPA_A.id}`,
+    ).length;
+
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Cancelar' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await descarregarPromessas();
+
+    // Sem conflito nem resultado incerto, fechar basta: nada é relido e
+    // o rascunho não editado simplesmente não aparece.
+    expect(chamadasDaLista('fem_base')).toHaveLength(listasAntes);
+    expect(
+      chamadasDeMetodo('GET', `/api/admin/etapas/${ETAPA_A.id}`),
+    ).toHaveLength(detalhesAntes);
+    expect(chamadasDeMetodo('PATCH', '/api/admin/etapas/')).toHaveLength(0);
+    expect(screen.queryByText('Ginásio Siena · Rascunho descartado')).toBeNull();
+    expect(
+      (await screen.findAllByText(ETAPA_A.local)).length,
+    ).toBeGreaterThan(0);
   });
 });

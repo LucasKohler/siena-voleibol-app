@@ -29,7 +29,10 @@ import { ToastProvider } from '../components/ui/toast';
 //     e mostra o estado explícito preservando a resposta registrada;
 //   - 404 (etapa que deixou de ser publicada), falha, resposta inválida
 //     ou divergente na revalidação apagam nomes/banner já carregados no
-//     ato, antes de o detalhe paralelo responder, sem ressuscitá-los.
+//     ato, antes de o detalhe paralelo responder, sem ressuscitá-los;
+//   - a navegação cliente do Next na mesma rota (Link da barra para
+//     /convocacoes, sem remontar nem popstate) que remove o parâmetro
+//     etapa sai da lista publicada para a etapa inicial da categoria.
 //
 // As respostas abaixo são sintéticas; a API não é chamada de verdade.
 
@@ -78,17 +81,30 @@ const cenario = vi.hoisted(() => ({
   chamadas: [] as Chamada[],
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    replace: vi.fn(),
-    refresh: vi.fn(),
-    back: vi.fn(),
-    forward: vi.fn(),
-    prefetch: vi.fn(),
-  }),
-  usePathname: () => '/convocacoes',
-}));
+vi.mock('next/navigation', () => {
+  // O mock devolve o mesmo objeto enquanto a busca não muda, como o Next,
+  // e um novo quando a URL muda: trocar a busca e rerenderizar a mesma
+  // árvore modela a navegação cliente sem remontar nem emitir popstate.
+  let emCache: { busca: string; parametros: URLSearchParams } | null = null;
+  return {
+    useRouter: () => ({
+      push: vi.fn(),
+      replace: vi.fn(),
+      refresh: vi.fn(),
+      back: vi.fn(),
+      forward: vi.fn(),
+      prefetch: vi.fn(),
+    }),
+    usePathname: () => '/convocacoes',
+    useSearchParams: () => {
+      const busca = window.location.search;
+      if (emCache === null || emCache.busca !== busca) {
+        emCache = { busca, parametros: new URLSearchParams(busca) };
+      }
+      return emCache.parametros;
+    },
+  };
+});
 
 function json(status: number, corpo: unknown): Response {
   return new Response(JSON.stringify(corpo), {
@@ -260,12 +276,28 @@ async function descarregarPromessas(): Promise<void> {
   });
 }
 
-function montar(): ReturnType<typeof render> {
-  return render(
+function arvoreDaPagina() {
+  return (
     <ToastProvider>
       <PaginaConvocacoes />
-    </ToastProvider>,
+    </ToastProvider>
   );
+}
+
+function montar(): ReturnType<typeof render> {
+  return render(arvoreDaPagina());
+}
+
+// Modela o clique no Link da barra para /convocacoes já estando na rota:
+// o Next atualiza a busca e rerenderiza a mesma árvore — sem remontar o
+// componente e sem nenhum popstate.
+function removerEtapaPelaNavegacaoDoCliente(
+  vista: ReturnType<typeof render>,
+): void {
+  act(() => {
+    window.history.replaceState({}, '', '/convocacoes');
+  });
+  vista.rerender(arvoreDaPagina());
 }
 
 function abrirEtapa(id: string) {
@@ -945,5 +977,36 @@ describe('A16 · Convocações — lista publicada', () => {
     expect(chamadasDeLista(DESCONHECIDA)).toHaveLength(0);
     expect(screen.queryByText('Carla Dias')).toBeNull();
     expect(screen.queryByText('Elisa Rocha')).toBeNull();
+  });
+
+  it('remoção do parâmetro pela navegação do cliente sai da lista publicada para a inicial, sem remontar nem popstate', async () => {
+    abrirEtapa(PUB_A);
+    const vista = montar();
+    expect(
+      await screen.findByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Carla Dias')).toBeInTheDocument();
+
+    // Mesmo componente montado, nova busca sem etapa: é a saída pelo
+    // Link da barra para /convocacoes, que não emite popstate. A lista
+    // publicada anterior não pode conviver com a etapa inicial escolhida
+    // pela lista da categoria (a aberta mais próxima).
+    removerEtapaPelaNavegacaoDoCliente(vista);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa Aberta' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Você estará disponível para esta etapa?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeNull();
+    expect(screen.queryByText('Carla Dias')).toBeNull();
+    expect(screen.queryByText('Elisa Rocha')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Etapa Publicada A' }),
+    ).toBeNull();
+    expect(chamadasDeDetalhe(ABERTA).length).toBeGreaterThanOrEqual(1);
   });
 });

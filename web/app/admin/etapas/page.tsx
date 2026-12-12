@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useCategoriaDoAdmin } from '@/components/admin/categoria-compartilhada';
@@ -762,28 +763,40 @@ function ConteudoDasEtapas() {
                 etapa={detalheDaSelecao}
                 agora={agora}
                 acoes={
-                  detalheDaSelecao.estado !== 'cancelled' ? (
-                    <div className="flex flex-col gap-space-2 border-t border-outline pt-space-3">
-                      <Botao
-                        variante="secundario"
-                        type="button"
-                        icone="edit"
-                        onClick={() => abrirEdicao(detalheDaSelecao)}
-                        className="w-full rounded"
-                      >
-                        Editar etapa
-                      </Botao>
-                      <Botao
-                        variante="fantasma"
-                        type="button"
-                        icone="cancel"
-                        onClick={() => abrirCancelamento(detalheDaSelecao)}
-                        className="w-full rounded text-carmim-600"
-                      >
-                        Cancelar etapa
-                      </Botao>
-                    </div>
-                  ) : undefined
+                  <div className="flex flex-col gap-space-2 border-t border-outline pt-space-3">
+                    <Link
+                      href={`/admin/convocacoes?category_id=${encodeURIComponent(detalheDaSelecao.categoria)}&etapa=${encodeURIComponent(detalheDaSelecao.id)}`}
+                      className="siena-press inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border border-outline bg-surface-container px-space-4 font-label text-label-lg text-on-surface"
+                    >
+                      <Icone nome="campaign" className="text-[18px]" />
+                      {detalheDaSelecao.estado === 'published' ||
+                      detalheDaSelecao.estado === 'cancelled'
+                        ? 'Consultar etapa'
+                        : 'Montar convocação'}
+                    </Link>
+                    {detalheDaSelecao.estado !== 'cancelled' && (
+                      <>
+                        <Botao
+                          variante="secundario"
+                          type="button"
+                          icone="edit"
+                          onClick={() => abrirEdicao(detalheDaSelecao)}
+                          className="w-full rounded"
+                        >
+                          Editar etapa
+                        </Botao>
+                        <Botao
+                          variante="fantasma"
+                          type="button"
+                          icone="cancel"
+                          onClick={() => abrirCancelamento(detalheDaSelecao)}
+                          className="w-full rounded text-carmim-600"
+                        >
+                          Cancelar etapa
+                        </Botao>
+                      </>
+                    )}
+                  </div>
                 }
               />
             )}

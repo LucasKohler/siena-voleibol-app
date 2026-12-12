@@ -239,3 +239,7 @@
 2026-12-12 | 5.1 B04 consulta e navegação | aceita | ok (validar.ps1 com PostgreSQL obrigatório e 489 testes web) | - | 1 | pi ctx_954c37f99f54 | Codex
 2026-12-12 | 5.1 B04 formulário e mutações | rejeitada | ok (validar.ps1 com PostgreSQL obrigatório, 498 testes web) | Resposta tardia pode fechar novo formulário após troca de categoria. Cobrir regressão e revisar leituras em voo | 1 | pi ctx_c6e1eaf3f3d8 | Codex
 2026-12-12 | 5.1 B04 formulário e mutações | aceita | ok (validar.ps1 com PostgreSQL obrigatório, 501 testes web e Playwright mobile e desktop) | - | 2 | pi ctx_5b112bce7649 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | em andamento | - | Base 4031382. Publicação será integrada no próximo recorte | 1 | pi ctx_3de5ee3b8fa0 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | rejeitada | PostgreSQL obrigatório, Go, lint e typecheck ok. Vitest 502 verdes, 1 vermelho | Corrigir fixture do teste de cotas, navegação e revalidação de candidatos | 1 | pi ctx_3de5ee3b8fa0 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | em andamento | - | Correção no mesmo filho | 2 | pi ctx_16bc435f68d2 | Codex
+2026-12-12 | 5.2 B05 consulta e seleção | aceita parcialmente | ok (gate com PostgreSQL obrigatório, 505 testes web e Playwright) | Publicação pendente no segundo recorte da 5.2 | 2 | pi ctx_16bc435f68d2 | Codex

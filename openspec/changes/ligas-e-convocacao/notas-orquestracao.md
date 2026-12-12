@@ -2,7 +2,7 @@
 
 Lote 3 retomado em 2026-12-12 após o fechamento do lote 2. Orquestrador Codex. Run Orca local `run_dfc53d7bdec4`. Branch de integração `LucasKohler/change-5`, base do lote `0c6d5ac`.
 
-Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 8 de 15. Lote 3 em andamento, 9 de 15 tarefas aceitas. B04 concluída e próxima tarefa 5.2, B05 e navegação para seleção de convocados. Base do lote 3: 688a048.
+Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso ao fim do lote 2: 8 de 15. Lote 3 em andamento, 9 de 15 tarefas aceitas. B04 concluída e 5.2 em andamento, B05 e navegação para seleção de convocados. Base do lote 3: 688a048.
 
 ## Base e decisões
 
@@ -42,3 +42,6 @@ Lote 2 fechado com as tarefas 3.1, 3.2, 4.1 e 4.2 aceitas. Progresso do change: 
 - 5.1 formulário B04: Pi no filho c5-b04-form, task_e60ed8194be6 / ctx_c6e1eaf3f3d8, base 74be3b4. Após o retorno, validar integração com PostgreSQL e conferir a tela com o protótipo.
 - Formulário passou no validador completo com PostgreSQL obrigatório e 498 testes web. Devolvido porque resposta antiga de mutação pode fechar a ação nova ao trocar de categoria. Correção no mesmo filho: task_a895ce41bafe / ctx_5b112bce7649.
 - Aceite da 5.1 após a correção: validador completo com PostgreSQL obrigatório, 501 testes web. Playwright com API sintética confirmou a renderização de lista, criação, edição e confirmação de cancelamento em 390×844 e 1440×900. Capturas em siena-b04-visual-1453b628 na pasta temporária local. O formulário abre em painel deslizante, com os campos de previsão e vagas, categoria única e sem taxa ou rascunho, conforme o design aprovado.
+- 5.2 B05, consulta e seleção: Pi no filho c5-b05-selecao, task_9855fa4d6e63 / ctx_3de5ee3b8fa0, base 4031382. Após o retorno, conferir o diff e o gate com PostgreSQL obrigatório. A publicação fica para a segunda parte da 5.2.
+- Primeira entrega da seleção B05 devolvida. Go, lint e typecheck passaram no gate com PostgreSQL obrigatório. Vitest teve 502 testes verdes e 1 falha no teste novo de cotas, por devolver a fixture antiga fora da corrida. A correção (	ask_3844ec66ff53 / ctx_16bc435f68d2) inclui a entrada na barra de admin e o tratamento de candidatos na revalidação. A 5.2 permanece aberta.
+- B05 consulta e seleção integradas após a correção. Gate completo com PostgreSQL obrigatório, 505 testes web. O teste do layout agora verifica o link de Convocações na barra. Playwright com API sintética confirmou navegação desde B04, seis grupos e bloqueio por cota em 390×844 e 1440×900, com capturas em siena-b05-visual-aa4e4c53 na pasta temporária. A 5.2 continua aberta até a publicação.

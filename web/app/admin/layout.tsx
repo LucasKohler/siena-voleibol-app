@@ -31,7 +31,10 @@ export default async function LayoutAdministrativo({
     <ProvedorDoAdmin adminId={estado.user_id}>
       <div className="flex min-h-dvh w-full flex-col">
         {children}
-        <BarraInferior variante="admin" modulosDisponiveis={['/admin', '/admin/treinos']} />
+        <BarraInferior
+          variante="admin"
+          modulosDisponiveis={['/admin', '/admin/treinos', '/admin/convocacoes']}
+        />
       </div>
     </ProvedorDoAdmin>
   );

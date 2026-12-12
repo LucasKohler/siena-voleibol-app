@@ -10,6 +10,7 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
@@ -30,14 +31,21 @@ func NovoRoteadorComSessao(
 	log *slog.Logger,
 	pronto func(context.Context) error,
 	sessoes *autenticacao.Sessoes,
+	opcoes ...OpcaoDoRoteador,
 ) http.Handler {
+	opcoesDoRoteador := &opcoesDoRoteador{}
+	for _, opcao := range opcoes {
+		if opcao != nil {
+			opcao(opcoesDoRoteador)
+		}
+	}
 	mux := novoMux(pronto)
 	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
 	// rotas de A03–A05 quanto a retirada do recibo no logout. O serviço de push
 	// lê o trio VAPID do ambiente no momento da construção; sem ele o canal
 	// fica indisponível e as demais rotas seguem funcionando.
 	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
-	servicoDePush := novoServicoDePush(sessoes)
+	servicoDePush := novoServicoDePushComTransporte(sessoes, opcoesDoRoteador.transporteDePush)
 
 	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
 	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
@@ -116,6 +124,14 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDasEtapasDoAdmin+"/{id}/publicacao", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, publicarEtapa(sessoes, servicoDeLigas))))))
 	mux.Handle("GET "+caminhoDasEtapasDoAtleta+"/{id}/lista", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarListaDaEtapa(sessoes, servicoDeLigas)))))
 	mux.Handle("GET "+caminhoDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarAgendaDoAtleta(sessoes, servicoDeLigas)))))
+
+	// B07: publicar cobranças. A mutação exige a origem do app e o admin
+	// ativo; a categoria do corpo é o alvo e o escopo financeiro do admin é
+	// conferido no servidor, na transação do lote (o seletor de B01 é só
+	// filtro, jamais autorização). O aviso charge_created sai na mesma
+	// transação e o Web Push só depois do commit.
+	servicoFinanceiro := financeiro.NovoServico(sessoes.Pool(), servicoDePush)
+	mux.Handle("POST "+caminhoDasCobrancasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarCobranca(sessoes, servicoFinanceiro))))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

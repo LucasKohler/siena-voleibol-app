@@ -2,14 +2,20 @@ import { CardBase } from './card-base';
 import { CardIndisponivel, CarregandoCard, type EstadoDoCard } from './estado-do-card';
 import { formatarMoeda } from '../formato';
 
-// Posição 1 da Home (D2): Cobranças do titular, no topo dos cards. A Change 3
-// entrega o estado vazio; o módulo financeiro preenche `disponivel` com a
-// contagem e o total em centavos por estado acionável e mantém o link para
-// /cobrancas. Uma consulta bem-sucedida sem pendências pode mostrar "Tudo em
-// dia"; a ausência de módulo não simula essa situação.
+// Posição 1 da Home (D2): Cobranças do titular, no topo dos cards. A Home
+// alimenta `disponivel` com a contagem e o total em centavos de cada estado
+// acionável (open e overdue) vindos de GET /api/atleta/inicio; atrasadas
+// ausentes contam como zero, como nas fixtures anteriores. Com pendência em
+// um estado, uma linha por estado presente é exibida e o card inteiro abre
+// /cobrancas; zero nos dois estados mostra "Tudo em dia", sem banner de
+// pendência. `vazio` continua a ausência do módulo — nunca simula quitação.
+// Os totais aceitam bigint porque a soma exata em centavos pode passar do
+// inteiro seguro (e do int64); números pequenos seguem `number`, como antes.
 export type ResumoDeCobrancas = {
   quantidadeEmAberto: number;
-  totalEmCentavos: number;
+  totalEmCentavos: number | bigint;
+  quantidadeAtrasada?: number;
+  totalAtrasadoEmCentavos?: number | bigint;
 };
 
 type Props = {
@@ -18,6 +24,58 @@ type Props = {
 
 export function CardDeCobrancas({ estado }: Props) {
   const disponivel = estado.estado === 'disponivel';
+
+  let conteudoDisponivel = null;
+  if (estado.estado === 'disponivel') {
+    const quantidadeEmAberto = estado.dados.quantidadeEmAberto ?? 0;
+    const totalEmAberto = estado.dados.totalEmCentavos ?? 0;
+    const quantidadeAtrasada = estado.dados.quantidadeAtrasada ?? 0;
+    const totalAtrasado = estado.dados.totalAtrasadoEmCentavos ?? 0;
+
+    if (quantidadeEmAberto === 0 && quantidadeAtrasada === 0) {
+      conteudoDisponivel = (
+        <div className="flex flex-col gap-space-1">
+          <span className="font-title text-title-lg text-sucesso">
+            Tudo em dia
+          </span>
+          <span className="font-body text-body-sm text-on-surface-variant">
+            Nenhuma cobrança pendente.
+          </span>
+        </div>
+      );
+    } else {
+      conteudoDisponivel = (
+        <div className="flex flex-col gap-space-3">
+          {quantidadeEmAberto > 0 && (
+            <div className="flex flex-col gap-space-1">
+              <span className="font-title text-title-lg text-carmim-800">
+                {quantidadeEmAberto}{' '}
+                {quantidadeEmAberto === 1
+                  ? 'cobrança em aberto'
+                  : 'cobranças em aberto'}
+              </span>
+              <span className="font-body text-body-sm text-carmim-600 tabular-nums">
+                {formatarMoeda(totalEmAberto)} em aberto
+              </span>
+            </div>
+          )}
+          {quantidadeAtrasada > 0 && (
+            <div className="flex flex-col gap-space-1">
+              <span className="font-title text-title-lg text-carmim-800">
+                {quantidadeAtrasada}{' '}
+                {quantidadeAtrasada === 1
+                  ? 'cobrança atrasada'
+                  : 'cobranças atrasadas'}
+              </span>
+              <span className="font-body text-body-sm text-carmim-600 tabular-nums">
+                {formatarMoeda(totalAtrasado)} em atraso
+              </span>
+            </div>
+          )}
+        </div>
+      );
+    }
+  }
 
   return (
     <CardBase
@@ -36,29 +94,7 @@ export function CardDeCobrancas({ estado }: Props) {
       {estado.estado === 'indisponivel' && (
         <CardIndisponivel aoTentarNovamente={estado.aoTentarNovamente} />
       )}
-      {estado.estado === 'disponivel' &&
-        (estado.dados.quantidadeEmAberto === 0 ? (
-          <div className="flex flex-col gap-space-1">
-            <span className="font-title text-title-lg text-sucesso">
-              Tudo em dia
-            </span>
-            <span className="font-body text-body-sm text-on-surface-variant">
-              Nenhuma cobrança pendente.
-            </span>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-space-1">
-            <span className="font-title text-title-lg text-carmim-800">
-              {estado.dados.quantidadeEmAberto}{' '}
-              {estado.dados.quantidadeEmAberto === 1
-                ? 'cobrança em aberto'
-                : 'cobranças em aberto'}
-            </span>
-            <span className="font-body text-body-sm text-carmim-600 tabular-nums">
-              {formatarMoeda(estado.dados.totalEmCentavos)} em aberto
-            </span>
-          </div>
-        ))}
+      {conteudoDisponivel}
     </CardBase>
   );
 }

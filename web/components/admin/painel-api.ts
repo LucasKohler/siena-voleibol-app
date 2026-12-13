@@ -1,11 +1,15 @@
 // Contrato de GET /api/admin/painel (D6): as quatro categorias na ordem
-// publicada, inclusive com zeros, e as duas contagens da Change 3. O total do
-// badge é pending_total; o atalho de B02 usa pending_registrations.
+// publicada, inclusive com zeros, e as três contagens. O total do badge é
+// pending_total (cadastros + comprovantes em análise); o atalho de B02 usa
+// apenas pending_registrations. `pending_receipts` ausente é lido como 0 nas
+// respostas anteriores ao financeiro, mas presente e não numérico invalida a
+// resposta inteira — a tela falha fechada, sem painel nem totais.
 export type LinhaDoPainel = {
   id: string;
   nome: string;
   atletasAtivos: number;
   cadastrosPendentes: number;
+  comprovantesPendentes: number;
   pendingTotal: number;
 };
 
@@ -32,21 +36,34 @@ export function lerLinhasDoPainel(dados: unknown): LinhaDoPainel[] | null {
     ) {
       return null;
     }
+    // Ausente vale zero (legado); presente precisa ser número — texto, null
+    // ou qualquer outro tipo invalida o payload inteiro.
+    if (
+      'pending_receipts' in linha &&
+      typeof linha.pending_receipts !== 'number'
+    ) {
+      return null;
+    }
 
     const id = linha.category_id as string;
     const nome = linha.name as string;
     const atletasAtivos = linha.active_athletes as number;
     const cadastrosPendentes = linha.pending_registrations as number;
+    const comprovantesPendentes =
+      typeof linha.pending_receipts === 'number'
+        ? linha.pending_receipts
+        : 0;
     const pendingTotal =
       typeof linha.pending_total === 'number'
         ? linha.pending_total
-        : cadastrosPendentes;
+        : cadastrosPendentes + comprovantesPendentes;
 
     linhas.push({
       id,
       nome,
       atletasAtivos,
       cadastrosPendentes,
+      comprovantesPendentes,
       pendingTotal,
     });
   }

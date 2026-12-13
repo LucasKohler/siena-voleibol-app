@@ -16,6 +16,8 @@ import {
   CardDaEtapaAberta,
   CardDeCobrancas,
   CardDoProximoTreino,
+  type EstadoDoCard,
+  type ResumoDeCobrancas,
 } from './cards';
 
 // A07/A08 · Início da categoria aprovada (D2). A página cliente lê a
@@ -31,6 +33,111 @@ function ehRegistro(valor: unknown): valor is Record<string, unknown> {
 
 function texto(valor: unknown): valor is string {
   return typeof valor === 'string' && valor.trim() !== '';
+}
+
+function inteiroNaoNegativo(valor: unknown): valor is number {
+  return (
+    typeof valor === 'number' && Number.isSafeInteger(valor) && valor >= 0
+  );
+}
+
+// O total em centavos é o único campo que pode exceder o inteiro seguro:
+// aceito como number seguro (legado e valores pequenos) ou como bigint exato
+// preservado pelo reviver abaixo. Um number fora do inteiro seguro já foi
+// arredondado na conversão para double e não é exibido.
+function totalEmCentavosValido(
+  valor: unknown,
+): valor is number | bigint {
+  return (
+    inteiroNaoNegativo(valor) ||
+    (typeof valor === 'bigint' && valor >= BigInt(0))
+  );
+}
+
+function estadoFinanceiroValido(valor: unknown): boolean {
+  return (
+    ehRegistro(valor) &&
+    inteiroNaoNegativo(valor.count) &&
+    totalEmCentavosValido(valor.total_cents)
+  );
+}
+
+// O resumo financeiro chega no mesmo payload da identidade, recortado no
+// servidor pela sessão. Resposta antiga sem `charges` mantém o card vazio;
+// bloco presente fora do contrato falha fechado neste card (indisponível,
+// com nova tentativa da Home), sem derrubar identidade nem os demais cards.
+function estadoDeCobrancasDaHome(
+  resumo: ResumoDaHome,
+  aoTentarNovamente: () => void,
+): EstadoDoCard<ResumoDeCobrancas> {
+  if (!('charges' in resumo) || resumo.charges === undefined) {
+    return { estado: 'vazio' };
+  }
+  const charges: unknown = resumo.charges;
+  const abertoBruto = ehRegistro(charges) ? charges.open : undefined;
+  const atrasadoBruto = ehRegistro(charges) ? charges.overdue : undefined;
+  if (
+    !estadoFinanceiroValido(abertoBruto) ||
+    !estadoFinanceiroValido(atrasadoBruto)
+  ) {
+    return { estado: 'indisponivel', aoTentarNovamente };
+  }
+  const emAberto = abertoBruto as {
+    count: number;
+    total_cents: number | bigint;
+  };
+  const atrasadas = atrasadoBruto as {
+    count: number;
+    total_cents: number | bigint;
+  };
+  return {
+    estado: 'disponivel',
+    dados: {
+      quantidadeEmAberto: emAberto.count,
+      totalEmCentavos: emAberto.total_cents,
+      quantidadeAtrasada: atrasadas.count,
+      totalAtrasadoEmCentavos: atrasadas.total_cents,
+    },
+  };
+}
+
+// A soma em centavos pode passar do int64 e do inteiro seguro do JavaScript.
+// `resposta.json()` converteria o token inteiro para double
+// (9007199254740993 viraria 9007199254740992) e arredondaria centavos sem
+// avisar, então o corpo é lido como texto e o reviver do JSON.parse usa
+// `context.source` — o token bruto — só para `total_cents` acima do inteiro
+// seguro: nesse caso devolve bigint exato; abaixo disso, e em qualquer outro
+// número, devolve o number de sempre. Um motor sem o terceiro argumento do
+// reviver devolve o number já arredondado, que a validação acima rejeita
+// como indisponível em vez de exibir um valor errado — a Home continua
+// disponível. Respostas simuladas só com `.json()` seguem pela leitura antiga.
+async function lerResumoDaHome(resposta: Response): Promise<unknown> {
+  if (typeof resposta.text !== 'function') {
+    return resposta.json().catch(() => null);
+  }
+  const textoCorpo = await resposta.text();
+  try {
+    return JSON.parse(textoCorpo, (
+      chave: string,
+      valor: unknown,
+      contexto?: { source?: string },
+    ) => {
+      const fonte = contexto?.source;
+      if (
+        chave !== 'total_cents' ||
+        typeof valor !== 'number' ||
+        fonte === undefined ||
+        !/^-?\d+$/.test(fonte)
+      ) {
+        return valor;
+      }
+      const exato = BigInt(fonte);
+      const limite = BigInt(Number.MAX_SAFE_INTEGER);
+      return exato > limite || exato < -limite ? exato : valor;
+    });
+  } catch {
+    return null;
+  }
 }
 
 function resumoValido(dados: unknown): dados is ResumoDaHome {
@@ -63,10 +170,10 @@ export function PaginaInicio() {
   const [resumo, setResumo] = useState<ResumoDaHome | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const naoLidas = useContagemDeNaoLidas();
-  // As posições 2 e 3 consultam as próprias fontes; as demais seguem o
-  // vazio até o seu módulo substituir apenas o conteúdo do respectivo card.
-  // A etapa aberta só consulta depois do resumo, recortada pela categoria
-  // autorizada da sessão que ele devolveu.
+  // As posições 2 e 3 consultam as próprias fontes; a posição 1 vem no
+  // resumo financeiro do payload da Home e a Agenda segue o vazio até o seu
+  // módulo. A etapa aberta só consulta depois do resumo, recortada pela
+  // categoria autorizada da sessão que ele devolveu.
   const proximoTreino = useProximoTreino();
   const etapaAberta = useEtapaAberta(resumo?.category.id ?? null);
 
@@ -101,7 +208,9 @@ export function PaginaInicio() {
           return;
         }
 
-        const dados: unknown = await resposta.json().catch(() => null);
+        const dados: unknown = await lerResumoDaHome(resposta).catch(
+          () => null,
+        );
         if (!ativo) {
           return;
         }
@@ -229,7 +338,9 @@ export function PaginaInicio() {
         aria-label="Módulos do Início"
         className="flex flex-col gap-space-3"
       >
-        <CardDeCobrancas estado={{ estado: 'vazio' }} />
+        <CardDeCobrancas
+          estado={estadoDeCobrancasDaHome(resumo, tentarNovamente)}
+        />
         <CardDoProximoTreino estado={proximoTreino} />
         <CardDaEtapaAberta estado={etapaAberta} />
         <CardDaAgenda estado={{ estado: 'vazio' }} />

@@ -24,9 +24,26 @@ export type CategoriaDaHome = {
   level: string;
 };
 
+// Resumo financeiro de um estado acionável (open/overdue) da Home: contagem
+// e soma inteira em centavos. O corpo atual sempre traz os dois estados,
+// inclusive zerados; respostas antigas sem `charges` são lidas sem o bloco.
+// O total continua um número no JSON, mas acima do inteiro seguro do
+// JavaScript ele só é exato como bigint — a leitura da Home preserva o token
+// bruto nesse caso; números pequenos (e os mocks legados) seguem `number`.
+export type EstadoFinanceiroDaHome = {
+  count: number;
+  total_cents: number | bigint;
+};
+
+export type CobrancasDaHome = {
+  open: EstadoFinanceiroDaHome;
+  overdue: EstadoFinanceiroDaHome;
+};
+
 export type ResumoDaHome = {
   athlete: AtletaDaHome;
   category: CategoriaDaHome;
+  charges?: CobrancasDaHome;
 };
 
 type Props = {

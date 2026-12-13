@@ -28,6 +28,13 @@ const moeda = new Intl.NumberFormat('pt-BR', {
   currency: 'BRL',
 });
 
+const moedaInteira = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
 function comoData(instante: string): Date | null {
   const data = new Date(instante);
   return Number.isNaN(data.getTime()) ? null : data;
@@ -52,8 +59,20 @@ export function formatarPeriodo(inicio: string, fim: string | null): string {
   return `${inicioFormatado} – ${formatarHora(fim)}`;
 }
 
-export function formatarMoeda(centavos: number): string {
-  return moeda.format(centavos / 100);
+// Converte centavos inteiros para reais em pt-BR sem arredondar na divisão.
+export function formatarMoeda(centavos: number | bigint): string {
+  if (
+    typeof centavos === 'number' &&
+    (!Number.isSafeInteger(centavos) || Object.is(centavos, -0))
+  ) {
+    return moeda.format(centavos / 100);
+  }
+  const total = BigInt(centavos);
+  const negativo = total < BigInt(0);
+  const absoluto = negativo ? -total : total;
+  const reais = absoluto / BigInt(100);
+  const resto = absoluto % BigInt(100);
+  return `${negativo ? '-' : ''}${moedaInteira.format(reais)},${String(resto).padStart(2, '0')}`;
 }
 
 export function iniciaisDoNome(nome: string): string {

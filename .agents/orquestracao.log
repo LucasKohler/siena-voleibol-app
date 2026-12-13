@@ -290,3 +290,5 @@
 2026-12-13 | financeiro-pix 2.13 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_b6dc3fcd22f4 | Codex
 2026-12-13 | financeiro-pix 2.14 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_a1a78f2930d0 | Codex
 2026-12-13 | financeiro-pix 2.16 | rejeitada | não rodou (rejeição no gate de diff) | A soma de valores int64 permitidos pela API pode estourar o cast bigint e derrubar a Home; JSON.parse arredonda totais além do inteiro seguro de JavaScript. | 1 | pi ctx_eae217090c83 | Codex
+2026-12-13 | financeiro-pix 2.15 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_5bcb1bbd12f7 | Codex
+2026-12-13 | financeiro-pix 2.16 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_8eef4f8304f8 | Codex

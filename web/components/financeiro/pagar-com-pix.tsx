@@ -8,7 +8,11 @@ import { useToast } from '../ui/toast';
 
 export type PropriedadesDoPagarComPix = {
   titulo: string;
-  valorCentavos: number;
+  // Centavos inteiros exatos: number para os valores usuais e bigint
+  // quando a cobrança passa do inteiro seguro do JavaScript — a API
+  // transporta valor_centavos como texto decimal (bigint no banco) e
+  // formatarMoeda apresenta os dois sem arredondar a divisão.
+  valorCentavos: number | bigint;
   codigoPix: string | null;
 };
 

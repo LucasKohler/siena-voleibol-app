@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
-Sessão 6 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 3.2 [worker] A11/A12, tentativa 3 vinculada ao original task_11626cf87ca0. Progresso 18/20. Lote 6 fechado.
+Sessão 7 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Próxima tarefa: 3.3 [codex] Validação final, build, Playwright, Web Push, revisão e métricas. Progresso 19/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -27,6 +27,7 @@ Próxima tarefa: 3.2 [worker] A11/A12, tentativa 3 vinculada ao original task_11
 - O B01 fornece contagens e o backend não tem GET de destinatários B07 nem de cobranças A11/A12. Para conectar as telas à API real, o lote inclui um par sensível de leituras, com testes congelados, antes do aceite da composição.
 - Consultas RED congeladas em 598faf6; cinco testes falharam somente com 404 nas rotas ausentes, PostgreSQL obrigatório, sem skips. Nenhum teste anterior alterado.
 - 3.1 validada com 620 testes web e cinco checagens no MCP e shell com PostgreSQL obrigatório, GOFLAGS=-p=1 e SeaweedFS. As cinco consultas congeladas em 598faf6 passaram sem skips; mantidas intactas. Pequena correção no gate de API: lock de leitura na cobrança para sincronizar estado e histórico e filtro por remetente. Aceite 01149cd, D.3 imediato confirmou os três worktrees aceitos e respectivas branches removidos; as duas tentativas web rejeitadas permanecem.
+- 3.2 aceita na 3ª tentativa, filho fin-pix-32-final ligado à tarefa original. Gate do MCP confirmou 15 arquivos dentro dos ALVOS, 14 idênticos ao filho rejeitado e apenas a ordem de espera/consulta do valor do PIX alterada no teste novo. Validador obrigatório no MCP e shell: 5 checagens, 646 testes web.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -54,6 +55,5 @@ Próxima tarefa: 3.2 [worker] A11/A12, tentativa 3 vinculada ao original task_11
 - Validador via eng-fluxo stdio local com ambiente explícito (cliente temporário %TEMP%/siena-fin-pix-6-eng-fluxo.py, python do venv do MCP, argumento gate), e validador direto no shell. Ambos com SIENA_EXIGIR_BANCO_TESTE=1, GOFLAGS=-p=1 e PostgreSQL 127.0.0.1:55436.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
 - 3.3 pendente: repetir validador final, build Go/web, Playwright onde viável, confirmar Web Push e revisão cruzada por área em origin/main...HEAD conforme REVIEW.md; métricas. Os três TestCobrancasIntegracao(Push|Rollback) já passaram sem skips com Banco obrigatório após 3.1 (entrega após commit, erro simulado, rollback sem push). Chromium Playwright instalado em cache, use pacote em %LOCALAPPDATA%/npm-cache/_npx. Portas provisórias web 3166/API 8166.
-- Lote 6 fechado após oito resultados. 3.2 tentativa 3: linkar filho ao original task_11626cf87ca0 e recuperar 15 arquivos do filho preservado fin-pix-32-web-gate. Mover asserção do valor no novo teste PIX não configurado para depois de aguardar a mensagem final, consultando então no DOM atual; preservar asserções e testes congelados. Gate MCP + shell serial e D.3 imediato só no aceite; depois 3.3.
 
 ## Workers em andamento (dispatch: tarefa)

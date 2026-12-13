@@ -297,3 +297,4 @@
 2026-12-13 | financeiro-pix 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_f7ac4ba32c6b | Codex
 2026-12-13 | financeiro-pix 3.2 tentativa 1 | rejeitada | falhou | Três testes A12 consultam QR/indisponibilidade/botão antes da resposta assíncrona de PIX. | 1 | pi ctx_939293d2d266 | Codex
 2026-12-13 | financeiro-pix 3.2 A11/A12 | rejeitada | falhou | 645/646 web; teste PIX não configurado captura nó do valor desmontado na resolução do PIX | 2 | pi ctx_116b605f97f1 | codex
+2026-12-13 | financeiro-pix 3.2 [worker] A11/A12 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_deb70dfdda55 | codex

@@ -51,3 +51,5 @@ Próxima tarefa: Lote 5, 2.16 [worker]: integrar Home e B01 sobre o RED congelad
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_8eef4f8304f8: 2.16 tentativa 2 em fin-pix-216-exato, filho task_f818b8e635ea do original task_64078fe9dcb8. RED em fin-pix-215, ctx_5bcb1bbd12f7; preserve até D.3 do par. Rejeitado fin-pix-216 preservado.
+- Pergunta do Pi tratada: web no principal com cópia temporária passou 68 testes, incluindo as duas provas de precisão; typecheck detectou assinatura do reviver incompatível. Pi instruído a tipar terceiro argumento opcional e remover as provas antes da entrega. Web no principal restaurada. Esta pergunta é o 7º resultado do lote; encerre o lote 5 depois do próximo worker_done tratado.

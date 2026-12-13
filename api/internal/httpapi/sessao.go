@@ -4,12 +4,14 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/notificacoes"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
@@ -30,14 +32,21 @@ func NovoRoteadorComSessao(
 	log *slog.Logger,
 	pronto func(context.Context) error,
 	sessoes *autenticacao.Sessoes,
+	opcoes ...OpcaoDoRoteador,
 ) http.Handler {
+	opcoesDoRoteador := &opcoesDoRoteador{}
+	for _, opcao := range opcoes {
+		if opcao != nil {
+			opcao(opcoesDoRoteador)
+		}
+	}
 	mux := novoMux(pronto)
 	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
 	// rotas de A03–A05 quanto a retirada do recibo no logout. O serviço de push
 	// lê o trio VAPID do ambiente no momento da construção; sem ele o canal
 	// fica indisponível e as demais rotas seguem funcionando.
 	servicoDeCadastro := cadastro.NovoServico(sessoes.Pool())
-	servicoDePush := novoServicoDePush(sessoes)
+	servicoDePush := novoServicoDePushComTransporte(sessoes, opcoesDoRoteador.transporteDePush)
 
 	mux.Handle("GET "+caminhoDaSessao, privada(sessoes.Carregar(consultarSessao(sessoes))))
 	mux.Handle("POST "+caminhoDoLogin, privada(protegerOrigem(sessoes, sessoes.Carregar(entrarPorSenha(sessoes)))))
@@ -116,6 +125,78 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDasEtapasDoAdmin+"/{id}/publicacao", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, publicarEtapa(sessoes, servicoDeLigas))))))
 	mux.Handle("GET "+caminhoDasEtapasDoAtleta+"/{id}/lista", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarListaDaEtapa(sessoes, servicoDeLigas)))))
 	mux.Handle("GET "+caminhoDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarAgendaDoAtleta(sessoes, servicoDeLigas)))))
+
+	// B07: publicar cobranças. A mutação exige a origem do app e o admin
+	// ativo; a categoria do corpo é o alvo e o escopo financeiro do admin é
+	// conferido no servidor, na transação do lote (o seletor de B01 é só
+	// filtro, jamais autorização). O aviso charge_created sai na mesma
+	// transação e o Web Push só depois do commit.
+	// O storage dos comprovantes é montado no bootstrap do roteador: com
+	// ComConfiguracaoS3 vale a configuração lida pelo config.Load; sem a
+	// opção, o contrato S3_* é lido do ambiente na montagem, como o serviço
+	// de push. Sem S3_* completo (ou malformado) o armazenamento fica nil e
+	// só o envio de comprovante responde 500 — nenhuma outra rota muda.
+	var armazenamento *financeiro.Armazenamento
+	if opcoesDoRoteador.configuracaoS3 != nil {
+		armazenamento, _ = financeiro.NovoArmazenamento(*opcoesDoRoteador.configuracaoS3)
+	} else {
+		armazenamento, _ = financeiro.NovoArmazenamentoDoAmbiente(os.Getenv)
+	}
+	servicoFinanceiro := financeiro.NovoServicoComArmazenamento(sessoes.Pool(), servicoDePush, armazenamento)
+	mux.Handle("POST "+caminhoDasCobrancasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarCobranca(sessoes, servicoFinanceiro))))))
+
+	// B07/A11/A12: as consultas financeiras de leitura. São GETs privados sem
+	// Origin, como as demais leituras: a seleção de destinatários usa
+	// ExigirAdmin e o escopo financeiro da categoria pedida; a lista e o
+	// detalhe do atleta usam ExigirAtletaAtivo e o recorte sai da sessão.
+	// Os três serviços revalidam conta, versão da sessão e escopo/posse a
+	// cada pedido, dentro da transação de leitura.
+	mux.Handle("GET "+caminhoDosDestinatariosDasCobrancasDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarDestinatariosDasCobrancas(servicoFinanceiro)))))
+	mux.Handle("GET "+caminhoDasCobrancasConsultadasDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarCobrancasDoAtleta(sessoes, servicoFinanceiro)))))
+	mux.Handle("GET "+caminhoDaCobrancaConsultadaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarCobrancaDoAtleta(sessoes, servicoFinanceiro)))))
+
+	// B06/A12: o PIX global do clube (D2). A edição exige a origem do app e o
+	// admin ativo, e o serviço revalida admin global ativo e versão de sessão
+	// na transação; as leituras são do admin (pré-preenchimento do B06) e do
+	// atleta ativo (QR Code e cópia de A12), sempre o mesmo código. Antes da
+	// primeira edição, os três campos da resposta vêm null.
+	mux.Handle("GET "+caminhoDoPixDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarPixDoClube(servicoFinanceiro)))))
+	mux.Handle("PUT "+caminhoDoPixDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarPixDoClube(servicoFinanceiro))))))
+	mux.Handle("GET "+caminhoDoPixDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarPixDoClube(servicoFinanceiro)))))
+
+	// A12: o envio do comprovante PIX da própria cobrança. A mutação exige a
+	// origem do app e o atleta ativo; o serviço grava o objeto sob chave do
+	// servidor e só então vincula envio e transição na transação, que
+	// revalida posse, elegibilidade e sessão e elege um único vencedor.
+	mux.Handle("POST "+caminhoDoComprovanteDoAtleta, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaAtivo(sessoes, enviarComprovante(sessoes, servicoFinanceiro))))))
+
+	// A11/B06: a leitura temporária do comprovante guardado. São GETs privados
+	// sem Origin, como as demais leituras: a atleta ativa só lê o envio dela,
+	// o admin ativo só lê no escopo financeiro da categoria da cobrança, e o
+	// serviço revalida conta, versão, posse/vínculo ou escopo a cada emissão,
+	// confirmando o objeto no storage só depois de autorizar e antes de
+	// assinar a URL de 5 minutos.
+	mux.Handle("GET "+caminhoDoAcessoAoComprovanteDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, acessarComprovanteDoAtleta(sessoes, servicoFinanceiro)))))
+	mux.Handle("GET "+caminhoDoAcessoAoComprovanteDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, acessarComprovanteDoAdmin(servicoFinanceiro)))))
+
+	// B06: a fila de comprovantes em análise por categoria e as decisões de
+	// revisão (2.10, D4/D5). A leitura é um GET privado sem Origin, como as
+	// demais; confirmar e recusar são mutações e exigem a origem do app, a
+	// sessão e o admin ativo, com o serviço revalidando conta, versão e
+	// escopo financeiro dentro da transação que trava a cobrança FOR UPDATE
+	// e grava auditoria e transição juntas. A identidade do envio vai no
+	// caminho, ao lado da cobrança, para uma decisão sobre um envio antigo
+	// jamais revisar o reenvio em análise.
+	mux.Handle("GET "+caminhoDaFilaDeRevisao, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarFilaDaRevisao(servicoFinanceiro)))))
+	mux.Handle("POST "+caminhoDaConfirmacaoDaRevisao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, confirmarComprovante(servicoFinanceiro))))))
+	mux.Handle("POST "+caminhoDaRecusaDaRevisao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarComprovante(servicoFinanceiro))))))
+
+	// B07: o cancelamento auditável da cobrança. É uma mutação como as
+	// decisões de revisão: exige a origem do app, a sessão e o admin
+	// ativo, com o serviço revalidando a cada pedido conta, versão e
+	// escopo financeiro dentro da transação que trava a cobrança
+	// FOR UPDATE e grava motivo, autor e horário junto da transição.
+	mux.Handle("POST "+caminhoDoCancelamentoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, cancelarCobranca(servicoFinanceiro))))))
 
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a

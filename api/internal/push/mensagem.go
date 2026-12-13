@@ -9,14 +9,15 @@ import (
 // novo exige atualizar o sw.js e o publicador, e o transporte recusa o resto
 // antes de qualquer chamada externa.
 const (
-	TipoLembrete24h          = "training_reminder_24h"
-	TipoLembrete5h           = "training_reminder_5h"
-	TipoLembreteManual       = "training_reminder_manual"
-	TipoAprovacao            = "registration_approved"
-	TipoEtapaAberta          = "league_stage_opened"
-	TipoEtapaAtualizada      = "league_stage_updated"
-	TipoEtapaCancelada       = "league_stage_cancelled"
-	TipoConvocacaoPublicada  = "callup_published"
+	TipoLembrete24h         = "training_reminder_24h"
+	TipoLembrete5h          = "training_reminder_5h"
+	TipoLembreteManual      = "training_reminder_manual"
+	TipoAprovacao           = "registration_approved"
+	TipoEtapaAberta         = "league_stage_opened"
+	TipoEtapaAtualizada     = "league_stage_updated"
+	TipoEtapaCancelada      = "league_stage_cancelled"
+	TipoConvocacaoPublicada = "callup_published"
+	TipoCobrancaCriada      = "charge_created"
 )
 
 // Mensagem é o payload entregue ao provedor. Só o tipo e o ID da origem saem:
@@ -40,7 +41,7 @@ type Mensagem struct {
 
 // tipoDeLiga informa se o tipo é um dos quatro avisos de etapa/convocação.
 // Os tipos de liga exigem a etapa e recusam o treino; os lembretes fazem o
-// inverso, e a aprovação não aceita nenhum dos dois IDs.
+// inverso. Aprovação e cobrança dispensam os dois IDs.
 func tipoDeLiga(tipo string) bool {
 	switch tipo {
 	case TipoEtapaAberta, TipoEtapaAtualizada, TipoEtapaCancelada, TipoConvocacaoPublicada:
@@ -52,7 +53,7 @@ func tipoDeLiga(tipo string) bool {
 
 // Validar confere o tipo e o ID da sua origem. Os três lembretes exigem um
 // UUID de treino sem etapa; os tipos de liga exigem um UUID de etapa sem
-// treino; registration_approved não aceita nenhum dos dois.
+// treino. Aprovação e cobrança exigem os dois IDs vazios.
 func (m Mensagem) Validar() error {
 	switch m.Tipo {
 	case TipoLembrete24h, TipoLembrete5h, TipoLembreteManual:
@@ -63,7 +64,7 @@ func (m Mensagem) Validar() error {
 		if !UUIDValido(m.EtapaID) || m.TreinoID != "" {
 			return ErrMensagemInvalida
 		}
-	case TipoAprovacao:
+	case TipoAprovacao, TipoCobrancaCriada:
 		if m.TreinoID != "" || m.EtapaID != "" {
 			return ErrMensagemInvalida
 		}

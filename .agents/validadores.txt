@@ -1,0 +1,1 @@
+powershell -NoProfile -File scripts/validar.ps1

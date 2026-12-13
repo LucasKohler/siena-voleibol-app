@@ -6,6 +6,7 @@ import {
   CardDaEtapaAberta,
   CardDeCobrancas,
   CardDoProximoTreino,
+  type ResumoDeCobrancas,
 } from '../components/inicio/cards';
 
 // Testes dos quatro cards conectáveis da Home (spec inicio-atleta → "Estados e
@@ -16,6 +17,18 @@ import {
 //   - `disponivel` com o resumo tipado do módulo e o link do fluxo;
 //   - `indisponivel` para falha de consulta, com nova tentativa;
 //   - `carregando` na transição.
+//
+// Contrato estendido do card Cobranças (change financeiro-pix, tarefa
+// 2.15; esperado de 2.16): `ResumoDeCobrancas` mantém
+// `quantidadeEmAberto`/`totalEmCentavos` (estado open) e ganha
+// `quantidadeAtrasada`/`totalAtrasadoEmCentavos` (estado overdue),
+// tratados como 0 quando ausentes — a fixture congelada acima, sem
+// atrasadas, continua válida sem alteração. Com pendência em um estado,
+// o card mostra uma linha por estado acionável presente: "N cobrança(s)
+// em aberto" com o valor "em aberto" e/ou "N cobrança(s) atrasada(s)"
+// com o valor "em atraso", e o card inteiro navega para /cobrancas.
+// Zero nos dois estados omite as linhas de pendência e o valor, mostrando
+// "Tudo em dia". Os estados vazio, carregando e indisponivel não mudam.
 //
 // As fixtures abaixo são sintéticas e representam o que os módulos futuros
 // publicarão; nenhuma consulta real é feita.
@@ -58,6 +71,35 @@ const AGENDA = {
   ],
 };
 
+// Resumo estendido usado só pelos cenários novos: a interseção com o tipo
+// atual mantém a compilação contra a base (os campos novos são ignorados
+// pelo componente antes de 2.16, então a falha é comportamental, não de tipo).
+type ResumoDeCobrancasComAtraso = ResumoDeCobrancas & {
+  quantidadeAtrasada: number;
+  totalAtrasadoEmCentavos: number;
+};
+
+const COBRANCAS_EM_ABERTO_E_ATRASADAS: ResumoDeCobrancasComAtraso = {
+  quantidadeEmAberto: 2,
+  totalEmCentavos: 3591,
+  quantidadeAtrasada: 2,
+  totalAtrasadoEmCentavos: 14014,
+};
+
+const COBRANCAS_SO_ATRASADA: ResumoDeCobrancasComAtraso = {
+  quantidadeEmAberto: 0,
+  totalEmCentavos: 0,
+  quantidadeAtrasada: 1,
+  totalAtrasadoEmCentavos: 2590,
+};
+
+const COBRANCAS_ZERADAS: ResumoDeCobrancasComAtraso = {
+  quantidadeEmAberto: 0,
+  totalEmCentavos: 0,
+  quantidadeAtrasada: 0,
+  totalAtrasadoEmCentavos: 0,
+};
+
 describe('Cards da Home', () => {
   it('Cobranças: vazio, disponível com fixture e indisponível', async () => {
     const { rerender } = render(
@@ -96,6 +138,51 @@ describe('Cards da Home', () => {
       .setup()
       .click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(tentarNovamente).toHaveBeenCalledTimes(1);
+  });
+
+  it('Cobranças: em aberto e atrasadas mostram uma linha por estado e navegam para /cobrancas', () => {
+    render(
+      <CardDeCobrancas
+        estado={{ estado: 'disponivel', dados: COBRANCAS_EM_ABERTO_E_ATRASADAS }}
+      />,
+    );
+    expect(screen.getByText('2 cobranças em aberto')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*35,91 em aberto/)).toBeInTheDocument();
+    expect(screen.getByText('2 cobranças atrasadas')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*140,14 em atraso/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cobranças' })).toHaveAttribute(
+      'href',
+      '/cobrancas',
+    );
+  });
+
+  it('Cobranças: só atrasada não é "Tudo em dia" nem mostra linha em aberto', () => {
+    render(
+      <CardDeCobrancas
+        estado={{ estado: 'disponivel', dados: COBRANCAS_SO_ATRASADA }}
+      />,
+    );
+    expect(screen.getByText('1 cobrança atrasada')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*25,90 em atraso/)).toBeInTheDocument();
+    expect(screen.queryByText('Tudo em dia')).toBeNull();
+    expect(screen.queryByText(/cobranças? em aberto/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Cobranças' })).toHaveAttribute(
+      'href',
+      '/cobrancas',
+    );
+  });
+
+  it('Cobranças: zero nos dois estados omite o banner de pendência', () => {
+    render(
+      <CardDeCobrancas
+        estado={{ estado: 'disponivel', dados: COBRANCAS_ZERADAS }}
+      />,
+    );
+    expect(screen.getByText('Tudo em dia')).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma cobrança pendente.')).toBeInTheDocument();
+    expect(screen.queryByText(/cobranças? em aberto/)).toBeNull();
+    expect(screen.queryByText(/cobranças? atrasadas?/)).toBeNull();
+    expect(screen.queryByText(/R\$/)).toBeNull();
   });
 
   it('Próximo treino: vazio, disponível com fixture e indisponível', async () => {

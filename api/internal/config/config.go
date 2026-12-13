@@ -8,16 +8,21 @@ import (
 	"net/url"
 	"regexp"
 
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 )
 
 // enderecoPadrao é o endereço de escuta usado quando API_ADDR está vazia.
 const enderecoPadrao = ":8080"
 
-// Config é a configuração da API.
+// Config é a configuração da API. S3 é o contrato dos comprovantes lido do
+// ambiente no bootstrap: vazio é o storage desligado válido (o roteador
+// monta igual e só o envio responde 500); presente e malformado/parcial
+// derruba a subida, como o trio VAPID.
 type Config struct {
 	Addr        string
 	DatabaseURL string
+	S3          financeiro.ConfiguracaoS3
 }
 
 // Load lê a configuração das variáveis de ambiente. DATABASE_URL é obrigatória;
@@ -44,13 +49,24 @@ func Load(getenv func(string) string) (Config, error) {
 	if _, err := push.ConfiguracaoDoAmbiente(getenv); err != nil {
 		return Config{}, errors.New("configuração Web Push inválida")
 	}
+	// O contrato S3_* segue a mesma regra: ausente por inteiro é storage
+	// desligado; presente precisa ser completo e bem formado (endpoint URL
+	// completa http/https, bucket comprovantes, credenciais). A mensagem
+	// nunca repete endpoint, credencial nem segredo recebido.
+	s3, err := financeiro.ConfiguracaoS3DoAmbiente(getenv)
+	if err != nil {
+		return Config{}, errors.New("configuração S3 inválida")
+	}
+	cfg.S3 = s3
 
 	return cfg, nil
 }
 
-// String devolve a configuração com a senha da DATABASE_URL mascarada.
+// String devolve a configuração com a senha da DATABASE_URL mascarada e
+// o contrato S3 reduzido à disponibilidade — credenciais e segredo nunca
+// aparecem, nem mesmo via %s/%v do campo.
 func (c Config) String() string {
-	return fmt.Sprintf("Config{Addr: %q, DatabaseURL: %q}", c.Addr, mascararSenha(c.DatabaseURL))
+	return fmt.Sprintf("Config{Addr: %q, DatabaseURL: %q, S3: %s}", c.Addr, mascararSenha(c.DatabaseURL), c.S3.String())
 }
 
 // GoString devolve a configuração com a senha da DATABASE_URL mascarada, para
@@ -65,6 +81,8 @@ func (c Config) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("addr", c.Addr),
 		slog.String("database_url", mascararSenha(c.DatabaseURL)),
+		slog.Bool("s3_habilitado", c.S3.Habilitada()),
+		slog.String("s3_bucket", c.S3.Bucket),
 	)
 }
 

@@ -11,16 +11,18 @@ import (
 )
 
 // LinhaDoPainel é uma das quatro categorias de B01 com as contagens de D6.
-// AtletasAtivos conta as contas de atleta ativas e CadastrosPendentes conta as
-// pendências de análise da categoria declarada atual da ficha. Na Change 3 o
-// total do badge é o total de cadastros pendentes; o Change 6 acrescenta os
-// comprovantes em análise preservando as duas contagens e o atalho de B02.
+// AtletasAtivos conta as contas de atleta ativas, CadastrosPendentes conta as
+// pendências de análise da categoria declarada atual da ficha e
+// ComprovantesPendentes conta, uma vez por cobrança, as cobranças da própria
+// categoria em receipt_under_review. TotalPendente é a soma das duas
+// pendências e alimenta o badge; o atalho de B02 usa só CadastrosPendentes.
 type LinhaDoPainel struct {
-	CategoriaID        string `json:"category_id"`
-	Nome               string `json:"name"`
-	AtletasAtivos      int    `json:"active_athletes"`
-	CadastrosPendentes int    `json:"pending_registrations"`
-	TotalPendente      int    `json:"pending_total"`
+	CategoriaID           string `json:"category_id"`
+	Nome                  string `json:"name"`
+	AtletasAtivos         int    `json:"active_athletes"`
+	CadastrosPendentes    int    `json:"pending_registrations"`
+	ComprovantesPendentes int    `json:"pending_receipts"`
+	TotalPendente         int    `json:"pending_total"`
 }
 
 // PainelDoAdmin é o corpo de GET /api/admin/painel.
@@ -98,9 +100,12 @@ WHERE id = $1::uuid`, adminUUID).Scan(&papel, &status, &versaoAtual)
 	return nil
 }
 
-// lerLinhasDoPainel projeta o catálogo inteiro e agrega as duas contagens em
+// lerLinhasDoPainel projeta o catálogo inteiro e agrega as três contagens em
 // subconsultas separadas antes do join, para nenhuma linha se multiplicar. As
-// categorias sem contas continuam presentes com zeros.
+// categorias sem contas continuam presentes com zeros. Os comprovantes contam
+// uma vez por cobrança em receipt_under_review da categoria (os envios já
+// revisados de um reenvio não contam de novo); o total do badge soma cadastros
+// e comprovantes, sem alterar a contagem do atalho de B02.
 func lerLinhasDoPainel(ctx context.Context, leitor leitorDaVisaoDoPainel) (PainelDoAdmin, error) {
 	linhas, err := leitor.Query(ctx, `
 WITH ativos AS (
@@ -115,14 +120,21 @@ WITH ativos AS (
     JOIN athlete_profiles p ON p.user_id = u.id
     WHERE u.role = 'athlete' AND u.status = 'pending_approval'
     GROUP BY p.category_id
+), comprovantes AS (
+    SELECT category_id, count(*)::int AS total
+    FROM charges
+    WHERE status = 'receipt_under_review'
+    GROUP BY category_id
 )
 SELECT c.id,
        c.name,
        COALESCE(ativos.total, 0),
-       COALESCE(pendentes.total, 0)
+       COALESCE(pendentes.total, 0),
+       COALESCE(comprovantes.total, 0)
 FROM categories c
 LEFT JOIN ativos ON ativos.category_id = c.id
 LEFT JOIN pendentes ON pendentes.category_id = c.id
+LEFT JOIN comprovantes ON comprovantes.category_id = c.id
 ORDER BY c.sort_order`)
 	if err != nil {
 		return PainelDoAdmin{}, fmt.Errorf("consultar o painel administrativo: %w", err)
@@ -137,10 +149,11 @@ ORDER BY c.sort_order`)
 			&linha.Nome,
 			&linha.AtletasAtivos,
 			&linha.CadastrosPendentes,
+			&linha.ComprovantesPendentes,
 		); err != nil {
 			return PainelDoAdmin{}, fmt.Errorf("ler a linha do painel administrativo: %w", err)
 		}
-		linha.TotalPendente = linha.CadastrosPendentes
+		linha.TotalPendente = linha.CadastrosPendentes + linha.ComprovantesPendentes
 		painel.Categorias = append(painel.Categorias, linha)
 	}
 	if err := linhas.Err(); err != nil {

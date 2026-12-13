@@ -6,8 +6,10 @@ package perfil
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -44,10 +46,30 @@ type CategoriaDaHome struct {
 	Nivel  string `json:"level"`
 }
 
+// EstadoFinanceiroDaHome é a contagem e a soma em centavos de um estado
+// acionável (open ou overdue) do titular na categoria aprovada. Os dois
+// inteiros JSON estão sempre presentes, inclusive zerados; o total é a soma
+// exata de amount_cents (bigint), nunca um decimal em reais. TotalEmCentavos
+// viaja como json.Number porque a soma de valores bigint persistíveis pode
+// passar do int64 (e do inteiro seguro do JavaScript): o token JSON continua
+// um número inteiro sem aspas, mas o valor exato sai do numeric do PostgreSQL
+// como texto e nunca é estreitado para int64 nem para float.
+type EstadoFinanceiroDaHome struct {
+	Quantidade      int         `json:"count"`
+	TotalEmCentavos json.Number `json:"total_cents"`
+}
+
+// CobrancasDaHome é o bloco "charges": sempre os dois estados acionáveis.
+type CobrancasDaHome struct {
+	EmAberto  EstadoFinanceiroDaHome `json:"open"`
+	Atrasadas EstadoFinanceiroDaHome `json:"overdue"`
+}
+
 // ResumoDaHome é o corpo de GET /api/atleta/inicio.
 type ResumoDaHome struct {
 	Atleta    AtletaDaHome    `json:"athlete"`
 	Categoria CategoriaDaHome `json:"category"`
+	Cobrancas CobrancasDaHome `json:"charges"`
 }
 
 // Consulta lê a ficha no pool da API.
@@ -61,21 +83,31 @@ func NovaConsulta(pool *pgxpool.Pool) *Consulta {
 }
 
 // ResumoDaHome devolve a identidade de apresentação e a categoria da própria
-// sessão. O recorte vem sempre de athlete_profiles.category_id e de
-// categories; nenhum valor enviado pelo cliente entra na consulta. A leitura é
-// vinculada ao papel, ao status e à versão de sessão confirmados na
-// autorização: uma recusa, reclassificação ou troca de senha confirmada durante
-// a leitura responde 401/403 em vez de entregar a ficha. Uma conta de atleta
-// ativa sem ficha falha fechada com ErrFichaAusente.
+// sessão, com o resumo financeiro do card Cobranças. O recorte vem sempre de
+// athlete_profiles.category_id e de categories; nenhum valor enviado pelo
+// cliente entra na consulta. A leitura é vinculada ao papel, ao status e à
+// versão de sessão confirmados na autorização: uma recusa, reclassificação ou
+// troca de senha confirmada durante a leitura responde 401/403 em vez de
+// entregar a ficha. Uma conta de atleta ativa sem ficha falha fechada com
+// ErrFichaAusente. Titular, categoria aprovada e os estados das cobranças são
+// lidos num único comando SQL, logo no mesmo instantâneo da consulta
+// autorizada: contam só as charges do titular na categoria atual da ficha em
+// open/overdue, somadas em centavos exatos — sum(bigint) já é numeric no
+// PostgreSQL, por isso a soma sai como texto e não é castada para bigint,
+// cujo estouro derrubaria a Home inteira quando o total passa do int64.
 func (c *Consulta) ResumoDaHome(ctx context.Context, usuarioID string, versaoDaSessao int) (ResumoDaHome, error) {
 	if strings.TrimSpace(usuarioID) == "" || versaoDaSessao <= 0 {
 		return ResumoDaHome{}, ErrSessaoRevogada
 	}
 
 	var (
-		resumo     ResumoDaHome
-		secundaria sql.NullString
-		camisa     sql.NullInt32
+		resumo             ResumoDaHome
+		secundaria         sql.NullString
+		camisa             sql.NullInt32
+		quantidadeEmAberto int64
+		quantidadeAtrasada int64
+		totalEmAbertoTexto string
+		totalAtrasadoTexto string
 	)
 	err := c.pool.QueryRow(ctx, `
 SELECT p.name,
@@ -85,10 +117,24 @@ SELECT p.name,
        c.id,
        c.name,
        c.gender,
-       c.level
+       c.level,
+       COALESCE(financeiro.quantidade_em_aberto, 0),
+       COALESCE(financeiro.total_em_aberto_centavos, '0'),
+       COALESCE(financeiro.quantidade_atrasada, 0),
+       COALESCE(financeiro.total_atrasado_centavos, '0')
 FROM users u
 JOIN athlete_profiles p ON p.user_id = u.id
 JOIN categories c ON c.id = p.category_id
+LEFT JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE ch.status = 'open') AS quantidade_em_aberto,
+           COALESCE(sum(ch.amount_cents) FILTER (WHERE ch.status = 'open'), 0)::text AS total_em_aberto_centavos,
+           count(*) FILTER (WHERE ch.status = 'overdue') AS quantidade_atrasada,
+           COALESCE(sum(ch.amount_cents) FILTER (WHERE ch.status = 'overdue'), 0)::text AS total_atrasado_centavos
+    FROM charges ch
+    WHERE ch.athlete_id = u.id
+      AND ch.category_id = p.category_id
+      AND ch.status IN ('open', 'overdue')
+) financeiro ON true
 WHERE u.id = $1::uuid
   AND u.role = 'athlete'
   AND u.status = 'active'
@@ -101,8 +147,24 @@ WHERE u.id = $1::uuid
 		&resumo.Categoria.Nome,
 		&resumo.Categoria.Genero,
 		&resumo.Categoria.Nivel,
+		&quantidadeEmAberto,
+		&totalEmAbertoTexto,
+		&quantidadeAtrasada,
+		&totalAtrasadoTexto,
 	)
 	if err == nil {
+		totalEmAberto, errTotal := inteiroExatoEmJSON(totalEmAbertoTexto)
+		if errTotal != nil {
+			return ResumoDaHome{}, errTotal
+		}
+		totalAtrasado, errTotal := inteiroExatoEmJSON(totalAtrasadoTexto)
+		if errTotal != nil {
+			return ResumoDaHome{}, errTotal
+		}
+		resumo.Cobrancas.EmAberto.Quantidade = int(quantidadeEmAberto)
+		resumo.Cobrancas.EmAberto.TotalEmCentavos = totalEmAberto
+		resumo.Cobrancas.Atrasadas.Quantidade = int(quantidadeAtrasada)
+		resumo.Cobrancas.Atrasadas.TotalEmCentavos = totalAtrasado
 		if secundaria.Valid {
 			valor := secundaria.String
 			resumo.Atleta.PosicaoSecundaria = &valor
@@ -125,6 +187,20 @@ WHERE u.id = $1::uuid
 		return ResumoDaHome{}, err
 	}
 	return ResumoDaHome{}, ErrFichaAusente
+}
+
+// inteiroExatoEmJSON normaliza a soma textual exata que o PostgreSQL devolve
+// para sum(bigint) (numeric) como um json.Number inteiro: o token sai sem
+// aspas no JSON, com todos os dígitos, mesmo acima do int64. O racional exato
+// só confere a forma inteira e reconstrói a grafia decimal canônica, sem
+// passar por float; qualquer texto fora dessa forma falha fechado em vez de
+// virar um total aproximado.
+func inteiroExatoEmJSON(texto string) (json.Number, error) {
+	valor, ok := new(big.Rat).SetString(strings.TrimSpace(texto))
+	if !ok || !valor.IsInt() {
+		return "", fmt.Errorf("total em centavos fora do formato inteiro exato: %q", texto)
+	}
+	return json.Number(valor.Num().String()), nil
 }
 
 // consultadorDeConta é satisfeito pelo pool e pela transação da edição.

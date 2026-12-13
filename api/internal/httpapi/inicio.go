@@ -11,12 +11,15 @@ import (
 // caminhoDoInicio é a Home da categoria aprovada, apresentada em A07/A08.
 const caminhoDoInicio = "/api/atleta/inicio"
 
-// consultarInicio devolve a identidade de apresentação e a categoria da
-// própria sessão. A rota é protegida por ExigirAtletaAtivo; a consulta
-// revalida papel, status e versão de sessão e lê a categoria da ficha, então
-// categoria enviada pelo cliente na URL ou no corpo é ignorada. Sem sessão
-// válida a resposta é 401, conta sem permissão de atleta ativo é 403 e conta
-// atleta ativa sem ficha falha fechada com 500, sem devolver nome ou categoria.
+// consultarInicio devolve a identidade de apresentação, a categoria da
+// própria sessão e o resumo financeiro do titular na categoria aprovada
+// (charges.open/overdue, sempre presentes inclusive zerados). A rota é
+// protegida por ExigirAtletaAtivo; a consulta revalida papel, status e versão
+// de sessão e lê a categoria da ficha no mesmo instantâneo, então categoria
+// enviada pelo cliente na URL ou no corpo é ignorada. Sem sessão válida a
+// resposta é 401, conta sem permissão de atleta ativo é 403 e conta atleta
+// ativa sem ficha falha fechada com 500, sem devolver nome, categoria ou
+// bloco financeiro.
 func consultarInicio(sessoes *autenticacao.Sessoes, consulta *perfil.Consulta) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		usuarioID, versaoDaSessao, autenticado := sessoes.IdentidadeDaSessao(r.Context())

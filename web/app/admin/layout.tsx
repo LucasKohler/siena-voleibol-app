@@ -12,6 +12,9 @@ import { consultarSessao } from '@/lib/sessao';
 // identidade confirmada também alimenta a chave por conta da categoria
 // compartilhada entre B01, B02, B03 e a consulta de etapas de B04 (D2/D6),
 // acessível pelo painel como tela auxiliar dele, sem item próprio na barra.
+// O Financeiro (B06/B07) é módulo próprio da barra desde a entrega de
+// A11/A12; a guarda e o escopo financeiro de cada categoria continuam
+// decididos pela API a cada pedido.
 
 export default async function LayoutAdministrativo({
   children,
@@ -33,7 +36,7 @@ export default async function LayoutAdministrativo({
         {children}
         <BarraInferior
           variante="admin"
-          modulosDisponiveis={['/admin', '/admin/treinos', '/admin/convocacoes']}
+          modulosDisponiveis={['/admin', '/admin/treinos', '/admin/convocacoes', '/admin/financeiro']}
         />
       </div>
     </ProvedorDoAdmin>

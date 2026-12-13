@@ -265,3 +265,49 @@
 2026-12-12 | 6.2 API rodada 2 | revisão | ok (gate em 67c13f7) | aprovada sem achados no intervalo bcf9e66..67c13f7 | 2 | antigravity ctx_105f836fb585 | Codex
 2026-12-12 | 6.2 web rodada 2 | revisão | ok (gate em 67c13f7) | aprovada sem achados no intervalo bcf9e66..67c13f7 | 2 | antigravity ctx_34de6f695b45 | Codex
 2026-12-12 | 6.2 revisão cruzada | aceita | ok (PostgreSQL obrigatório, 584 testes web, builds Go e Next e Playwright) | - | 2 | antigravity ctx_105f836fb585 e ctx_34de6f695b45 | Codex
+2026-12-12 | financeiro-pix 2.1 | rejeitada | falhou | O teste de Web Push valida o estado da inscrição, mas não liga a publicação ao despacho nem verifica no transporte a cobrança e o aviso após commit. | 1 | pi ctx_9725d9f3e10a | Codex
+2026-12-12 | financeiro-pix 2.2 | rejeitada | falhou | Gate de banco falhou na limpeza da fixture congelada, encaminhada ao worker de testes. A revisão também encontrou seleção null com alcance indevido e centavos com intervalo menor no banco. | 1 | pi ctx_9f0c72aecea9 | Codex
+2026-12-12 | financeiro-pix 2.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_d58df4f47d87 | Codex
+2026-12-12 | financeiro-pix 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_653c96616ea1 | Codex
+2026-12-12 | financeiro-pix 2.3 | rejeitada | não rodou (rejeitada no gate de diff) | userEvent.setup substitui o mock de clipboard; comparação do SVG não prova o conteúdo integral do QR. | 1 | pi ctx_b94965cb9342 | Codex
+2026-12-12 | financeiro-pix 2.4 | rejeitada | não rodou (rejeitada no gate de diff) | A implementação e o teste rejeitam espaços internos de BR Code, embora o padrão Pix os use no nome do recebedor. Corrigir o contrato num commit de testes separado. | 1 | pi ctx_7481f1bccfe1 | Codex
+2026-12-12 | financeiro-pix 2.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 3 | pi ctx_000fb3a6be41 | Codex
+2026-12-12 | financeiro-pix 2.4 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 2 | pi ctx_caa31b839ae9 | Codex
+2026-12-12 | financeiro-pix 2.5 | rejeitada | não rodou (rejeitada no gate de diff) | Testes congelavam S3_ENDPOINT sem esquema e S3_SECURE, divergindo do contrato D5 que usa URL completa. | 1 | pi ctx_c3871face665 | Codex
+2026-12-12 | revisão sync R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 com PostgreSQL obrigatório) | - | 1 | antigravity ctx_e9baf3bf3fa1 | Codex
+2026-12-12 | financeiro-pix:2.6 | rejeitada | não rodou (rejeitada no gate de diff) | Consulta sem barreira após commit ambíguo confunde transação em andamento com rollback e pode apagar objeto vinculado. Testes direcionados com PostgreSQL e SeaweedFS passaram. | 1 | pi | codex
+2026-12-12 | financeiro-pix 2.5 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_ede4d84371e0 | codex
+2026-12-12 | financeiro-pix 2.6 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_e0059f86acc4 | codex
+2026-12-12 | financeiro-pix 2.7 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_cd82b14807e6 | codex
+2026-12-12 | financeiro-pix 2.8 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_c944bd041b9e | codex
+2026-12-12 | financeiro-pix 2.10 | rejeitada | falhou | Gate de diff: abertura do arquivo acusa bloqueio em sucesso com noopener; troca de categoria pode renderizar itens acionáveis do recorte anterior. | 1 | pi ctx_2dc61b570d64 | codex
+2026-12-13 | financeiro-pix 2.9 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_5a3c4ec04ac6 | codex
+2026-12-13 | financeiro-pix 2.10 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_0987fcbfffba | codex
+2026-12-13 | financeiro-pix 2.11 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_e5760708c45f | codex
+2026-12-13 | financeiro-pix 2.12 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_c0f7d0eb54ce | codex
+2026-12-13 | financeiro-pix 2.14 | rejeitada | não rodou (rejeição no gate de diff) | HEAD e DELETE não são atômicos entre passagens concorrentes; o DELETE idempotente pode contar duas vezes o mesmo objeto já removido. | 1 | pi ctx_1abd3e20eadd | Codex
+2026-12-13 | financeiro-pix 2.14 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1) | A passagem repete HEAD sobre todo histórico já apagado em ordem antiga e pode esgotar o prazo antes de alcançar arquivos ainda elegíveis. | 2 | pi ctx_b3c0cc449f94 | Codex
+2026-12-13 | financeiro-pix 2.13 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_b6dc3fcd22f4 | Codex
+2026-12-13 | financeiro-pix 2.14 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_a1a78f2930d0 | Codex
+2026-12-13 | financeiro-pix 2.16 | rejeitada | não rodou (rejeição no gate de diff) | A soma de valores int64 permitidos pela API pode estourar o cast bigint e derrubar a Home; JSON.parse arredonda totais além do inteiro seguro de JavaScript. | 1 | pi ctx_eae217090c83 | Codex
+2026-12-13 | financeiro-pix 2.15 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_5bcb1bbd12f7 | Codex
+2026-12-13 | financeiro-pix 2.16 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_8eef4f8304f8 | Codex
+2026-12-13 | financeiro-pix 3.1 web tentativa 1 | rejeitada | falhou | Typecheck da fixture B06 e loop no teste B07. | 1 | pi ctx_14c390c04c9e | Codex
+2026-12-13 | financeiro-pix 3.1 web tentativa 2 | rejeitada | falhou | B07 envia IDs pela ordem de clique; o teste exige ordem da lista. | 2 | pi ctx_360cc4f321d2 | Codex
+2026-12-13 | financeiro-pix 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_f7ac4ba32c6b | Codex
+2026-12-13 | financeiro-pix 3.2 tentativa 1 | rejeitada | falhou | Três testes A12 consultam QR/indisponibilidade/botão antes da resposta assíncrona de PIX. | 1 | pi ctx_939293d2d266 | Codex
+2026-12-13 | financeiro-pix 3.2 A11/A12 | rejeitada | falhou | 645/646 web; teste PIX não configurado captura nó do valor desmontado na resolução do PIX | 2 | pi ctx_116b605f97f1 | codex
+2026-12-13 | financeiro-pix 3.2 [worker] A11/A12 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_deb70dfdda55 | codex
+2026-12-13 | financeiro-pix 3.3 R1 ajuste target TS no teste de centavos B06 | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 parser B06 centavos exatos | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_f152cdc91f56 | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 A12 B06 acesso e SW | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_fd66c796b216 | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 B06 B07 telas e recortes | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_0e94bddb216c | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 API testes congelados | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_4be4f0536bca | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 API produção e centavos B06 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_0a3372c5aa0a | codex
+2026-12-13 | revisão api R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_b3b92e92a1c9 | codex
+2026-12-13 | revisão web R1: 7 achados, 7 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_5b6dae18a1d5 | codex
+2026-12-13 | revisão web R2: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_83f55edad885 | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R2 teste congelado da trava da guarda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_bd69dfbdb1cb | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R2 correção da trava da guarda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_e2a194cf9bed | codex
+2026-12-13 | financeiro-pix 3.3 R2 precisão do comentário sobre savepoints | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
+2026-12-13 | revisão api R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_108462741cec | codex

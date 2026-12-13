@@ -24,6 +24,31 @@ package httpapi_test
 //   - a resposta não expõe nascimento, contato, credenciais nem a revisão
 //     interna.
 //
+// Cobranças acionáveis na Home (change financeiro-pix, tarefa 2.15;
+// contrato mínimo esperado de 2.16):
+//
+//   - o 200 ganha o campo "charges" ao lado de athlete/category, sempre
+//     presente nos dois estados acionáveis, com a forma exata
+//     {"charges":{"open":{"count":N,"total_cents":S},
+//                  "overdue":{"count":N,"total_cents":S}}}.
+//     count e total_cents são inteiros JSON (o total é a soma de
+//     amount_cents, nunca um decimal em reais); estado sem cobrança
+//     acionável vem {0,0}, nunca omitido nem null.
+//   - o recorte é o titular autenticado na categoria aprovada atual da
+//     ficha: entram só as charges com athlete_id = titular e
+//     category_id = categoria da ficha, nos status open e overdue.
+//     paid, cancelled e receipt_under_review ficam fora, assim como a
+//     cobrança de outro atleta e a de outra categoria (inclusive a do
+//     próprio titular criada antes de uma reclassificação). Categoria
+//     enviada pelo cliente continua ignorada.
+//   - os acessos atuais não mudam: sem sessão 401 e papel/status diverso
+//     de atleta ativo 403, sempre no envelope de erro e sem "charges";
+//     conta ativa sem ficha continua 500 sem um 200 parcial.
+//
+// As cobranças de fixture nascem de INSERT direto em charges, com valores
+// distintos em centavos por linha: incluir qualquer linha excluída muda a
+// contagem e a soma esperadas do respectivo estado.
+//
 // A conta, a sessão e o catálogo são os reais do app sobre o PostgreSQL
 // descartável do teste. Todos os dados são sintéticos.
 //
@@ -33,6 +58,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -72,6 +98,21 @@ type categoriaDaHome struct {
 type resumoDaHome struct {
 	Atleta    identidadeDaHome `json:"athlete"`
 	Categoria categoriaDaHome  `json:"category"`
+	Cobrancas cobrancasDaHome  `json:"charges"`
+}
+
+// estadoFinanceiroDaHome é a contagem e a soma em centavos de um estado
+// acionável (open ou overdue) do titular na categoria aprovada.
+type estadoFinanceiroDaHome struct {
+	Quantidade      int   `json:"count"`
+	TotalEmCentavos int64 `json:"total_cents"`
+}
+
+// cobrancasDaHome é o bloco "charges": sempre os dois estados acionáveis,
+// inclusive quando ambos estão zerados.
+type cobrancasDaHome struct {
+	EmAberto  estadoFinanceiroDaHome `json:"open"`
+	Atrasadas estadoFinanceiroDaHome `json:"overdue"`
 }
 
 // ambienteDeInicio reúne o roteador real com sessão e o banco descartável. A
@@ -161,6 +202,92 @@ func exigirResumoDaHome(t *testing.T, resp *http.Response, status int) (resumoDa
 	exigirSemCache(t, resp)
 	corpo := corpoDaResposta(t, resp)
 	return decodificarCorpo[resumoDaHome](t, corpo), corpo
+}
+
+// inserirCobrancaFinanceiraDaHome grava uma cobrança direto em charges, no
+// atleta, categoria, estado e valor em centavos pedidos, e devolve o id.
+// O vencimento acompanha o estado da fixture (atrasadas/pagas/canceladas
+// vencidas, demais futuras) para nenhum vencimento contradizer o status.
+func inserirCobrancaFinanceiraDaHome(
+	t *testing.T,
+	pool *pgxpool.Pool,
+	atletaID, categoria, estado string,
+	valorCentavos int64,
+) string {
+	t.Helper()
+
+	vencimento := "2030-01-10"
+	if estado == "overdue" || estado == "paid" || estado == "cancelled" {
+		vencimento = "2020-01-10"
+	}
+	var id string
+	err := pool.QueryRow(t.Context(), `
+INSERT INTO charges (category_id, athlete_id, title, amount_cents, due_date, status)
+VALUES ($1, $2::uuid, 'Cobrança de fixture da Home', $3, $4::date, $5)
+RETURNING id::text`,
+		categoria, atletaID, valorCentavos, vencimento, estado).Scan(&id)
+	if err != nil {
+		t.Fatalf("criar a cobrança de fixture do atleta %q: %v", atletaID, err)
+	}
+	return id
+}
+
+// exigirCobrancasDaHome confere o bloco "charges" exato do corpo: os três
+// campos do topo, os dois estados acionáveis sempre presentes e, em cada
+// um, só count e total_cents inteiros com os valores esperados. Devolve o
+// bloco decodificado para quem também compara pela struct do resumo.
+func exigirCobrancasDaHome(
+	t *testing.T,
+	corpo []byte,
+	quantidadeAberta int,
+	totalAberto int64,
+	quantidadeAtrasada int,
+	totalAtrasado int64,
+) cobrancasDaHome {
+	t.Helper()
+
+	exigirCampos(t, corpo, "athlete", "category", "charges")
+
+	var topo map[string]json.RawMessage
+	if err := json.Unmarshal(corpo, &topo); err != nil {
+		t.Fatalf("o corpo da Home não é um objeto JSON: %v (%s)", err, corpo)
+	}
+	brutoCharges, temCharges := topo["charges"]
+	if !temCharges {
+		t.Fatalf("o corpo não trouxe o bloco charges: %s", corpo)
+	}
+	var porEstado map[string]json.RawMessage
+	if err := json.Unmarshal(brutoCharges, &porEstado); err != nil {
+		t.Fatalf("charges não é um objeto JSON: %v (%s)", err, brutoCharges)
+	}
+	exigirCamposDoObjeto(t, porEstado, "open", "overdue")
+
+	bloco := cobrancasDaHome{}
+	for _, estado := range []string{"open", "overdue"} {
+		var item map[string]json.RawMessage
+		if err := json.Unmarshal(porEstado[estado], &item); err != nil {
+			t.Fatalf("charges.%s não é um objeto JSON: %v (%s)", estado, err, porEstado[estado])
+		}
+		exigirCamposDoObjeto(t, item, "count", "total_cents")
+		var resumo estadoFinanceiroDaHome
+		if err := json.Unmarshal(porEstado[estado], &resumo); err != nil {
+			t.Fatalf("charges.%s não decodifica como inteiros: %v (%s)", estado, err, porEstado[estado])
+		}
+		if estado == "open" {
+			bloco.EmAberto = resumo
+			if resumo.Quantidade != quantidadeAberta || resumo.TotalEmCentavos != totalAberto {
+				t.Errorf("charges.open = {count:%d total_cents:%d}, quer {%d %d} (só open do titular na categoria aprovada)",
+					resumo.Quantidade, resumo.TotalEmCentavos, quantidadeAberta, totalAberto)
+			}
+		} else {
+			bloco.Atrasadas = resumo
+			if resumo.Quantidade != quantidadeAtrasada || resumo.TotalEmCentavos != totalAtrasado {
+				t.Errorf("charges.overdue = {count:%d total_cents:%d}, quer {%d %d} (só overdue do titular na categoria aprovada)",
+					resumo.Quantidade, resumo.TotalEmCentavos, quantidadeAtrasada, totalAtrasado)
+			}
+		}
+	}
+	return bloco
 }
 
 // TestInicioRotaDeLeituraNoRoteadorReal confere que a rota existe no roteador
@@ -470,4 +597,90 @@ func TestInicioRespostasPrivadas(t *testing.T) {
 	respSemPerfil := buscar(t, a.servidor, caminhoDoInicio, a.abrirSessao(t, semPerfil))
 	exigirStatus(t, respSemPerfil, http.StatusInternalServerError)
 	exigirSemCache(t, respSemPerfil)
+}
+
+// TestInicioCobrancasPorEstadoNoRecorteDoTitular cobre o cenário
+// "Pendências no recorte da sessão": a titular vê, por estado acionável, a
+// contagem e a soma inteira em centavos só das suas cobranças open/overdue
+// na categoria aprovada. As linhas excluídas têm valores próprios para que
+// qualquer inclusão indevida (outro atleta, outra categoria, paga,
+// cancelada ou em análise) desvie a contagem e a soma esperadas.
+func TestInicioCobrancasPorEstadoNoRecorteDoTitular(t *testing.T) {
+	a := novoAmbienteDeInicio(t)
+
+	nomeDaTitular := "Titular Com Cobranças"
+	titular := criarAtletaDaHome(t, a.pool,
+		"inicio.cobrancas.titular@siena.invalid", nomeDaTitular, "fem_base", "active", nil, nil)
+	outro := criarAtletaDaHome(t, a.pool,
+		"inicio.cobrancas.outro@siena.invalid", "Atleta Da Mesma Categoria", "fem_base", "active", nil, nil)
+
+	// Acionáveis da titular na categoria aprovada: 2 em aberto, 1 atrasada.
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_base", "open", 2590)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_base", "open", 1001)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_base", "overdue", 7007)
+	// Não acionáveis da própria titular, todas fora do resumo.
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_base", "receipt_under_review", 31313)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_base", "paid", 42424)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_base", "cancelled", 51515)
+	// Acionáveis de outro atleta da mesma categoria: fora.
+	inserirCobrancaFinanceiraDaHome(t, a.pool, outro.ID, "fem_base", "open", 60606)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, outro.ID, "fem_base", "overdue", 70707)
+	// Acionáveis da própria titular com a categoria da cobrança diferente
+	// da aprovada atual (ex.: criadas antes de uma reclassificação): fora.
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_comp", "open", 80808)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "fem_comp", "overdue", 90909)
+
+	cookie := a.abrirSessao(t, titular)
+	resumo, corpo := exigirResumoDaHome(t, buscar(t, a.servidor, caminhoDoInicio, cookie), http.StatusOK)
+
+	bloco := exigirCobrancasDaHome(t, corpo, 2, 3591, 1, 7007)
+	if resumo.Cobrancas != bloco {
+		t.Errorf("resumo charges decodificado = %+v, quer o mesmo bloco conferido %+v", resumo.Cobrancas, bloco)
+	}
+	if resumo.Atleta.Nome != nomeDaTitular || resumo.Categoria.ID != "fem_base" || resumo.Categoria.Nome != "Feminino Base" {
+		t.Errorf("identidade/categoria = %q em %q/%q, quer a titular em fem_base/Feminino Base",
+			resumo.Atleta.Nome, resumo.Categoria.ID, resumo.Categoria.Nome)
+	}
+	for _, proibido := range []string{"fem_comp", "Feminino Competição", outro.ID} {
+		if bytes.Contains(corpo, []byte(proibido)) {
+			t.Errorf("o resumo expôs %q de outra categoria ou de outro atleta: %s", proibido, corpo)
+		}
+	}
+}
+
+// TestInicioCobrancasZeroSemPendenciaAcionavel cobre o cenário "Última
+// pendência resolvida" no contrato da API: existindo só cobranças pagas,
+// canceladas ou em análise, os dois estados acionáveis vêm presentes e
+// zerados ({0,0}), para o card omitir o banner de pendência. Uma conta
+// pendente com cobrança aberta continua recebendo só o envelope de erro,
+// sem nenhum bloco financeiro.
+func TestInicioCobrancasZeroSemPendenciaAcionavel(t *testing.T) {
+	a := novoAmbienteDeInicio(t)
+
+	titular := criarAtletaDaHome(t, a.pool,
+		"inicio.cobrancas.zero@siena.invalid", "Titular Sem Pendência", "masc_comp", "active", nil, nil)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "masc_comp", "receipt_under_review", 3333)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "masc_comp", "paid", 1111)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, titular.ID, "masc_comp", "cancelled", 2222)
+
+	resumo, corpo := exigirResumoDaHome(t, buscar(t, a.servidor, caminhoDoInicio, a.abrirSessao(t, titular)), http.StatusOK)
+	exigirCobrancasDaHome(t, corpo, 0, 0, 0, 0)
+	if resumo.Categoria.ID != "masc_comp" {
+		t.Errorf("category.id = %q, quer masc_comp", resumo.Categoria.ID)
+	}
+
+	pendente := criarAtletaDaHome(t, a.pool,
+		"inicio.cobrancas.pendente@siena.invalid", "Pendente Com Cobrança", "masc_comp", "pending_approval", nil, nil)
+	inserirCobrancaFinanceiraDaHome(t, a.pool, pendente.ID, "masc_comp", "open", 4444)
+	resp := buscar(t, a.servidor, caminhoDoInicio, a.abrirSessao(t, pendente))
+	exigirStatus(t, resp, http.StatusForbidden)
+	exigirSemCache(t, resp)
+	corpoDoErro := corpoDaResposta(t, resp)
+	erro := decodificarCorpo[erroDaApi](t, corpoDoErro)
+	if erro.Erro.Codigo != "forbidden" {
+		t.Errorf("código do erro = %q, quer %q (corpo: %s)", erro.Erro.Codigo, "forbidden", corpoDoErro)
+	}
+	if bytes.Contains(corpoDoErro, []byte(`"charges"`)) {
+		t.Errorf("a resposta negada expôs o bloco financeiro: %s", corpoDoErro)
+	}
 }

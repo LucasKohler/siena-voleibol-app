@@ -1,6 +1,6 @@
 // Service worker do A.E. Siena Voleibol, escrito à mão (design D9).
 // Trocar a VERSAO invalida o cache das versões anteriores no activate.
-const VERSAO = '2';
+const VERSAO = '3';
 const CACHE = `siena-v${VERSAO}`;
 const ESTATICOS = '/_next/static/';
 const PAGINA_OFFLINE = '/offline';
@@ -14,6 +14,7 @@ const ICONE = '/icons/icon-192.png';
 const INICIO = '/inicio';
 const TREINO = '/treino';
 const CONVOCACOES = '/convocacoes';
+const COBRANCAS = '/cobrancas';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // O payload do push é dado externo e só traz type e o ID da origem
@@ -38,6 +39,16 @@ const AVISO_PADRAO = {
   corpo: 'Você tem uma nova notificação.',
   tag: 'aviso',
   destino: INICIO,
+};
+// A cobrança reaproveita a mesma tag (uma única notificação na bandeja,
+// sempre genérica e sem ID/valor do payload), mas com renotify: cada
+// nova cobrança volta a alertar em vez de trocar a bandeja em silêncio.
+const COBRANCA = {
+  titulo: 'Nova cobrança',
+  corpo: 'Você tem uma nova cobrança. Toque para ver os detalhes.',
+  tag: 'charge_created',
+  renotify: true,
+  destino: COBRANCAS,
 };
 const APROVACAO = {
   titulo: 'Cadastro aprovado',
@@ -128,6 +139,9 @@ function resolverAviso(payload) {
     }
     return { ...LIGA[tipo], tag: `${tipo}:${etapaId}`, destino: `${CONVOCACOES}?etapa=${etapaId}` };
   }
+  // Só charge_created abre /cobrancas, sem query nem ID no destino: o payload
+  // carrega apenas o tipo genérico, nunca valor, vencimento ou comprovante.
+  if (tipo === 'charge_created') return COBRANCA;
   if (!Object.prototype.hasOwnProperty.call(LEMBRETES, tipo)) return AVISO_PADRAO;
 
   const id = typeof payload.training_id === 'string' ? payload.training_id.toLowerCase() : '';
@@ -138,8 +152,8 @@ function resolverAviso(payload) {
 }
 
 // Revalida o destino guardado na notificação antes de abrir qualquer janela.
-// Só /inicio, /treino e /convocacoes com ID válido são aceitos (normalizados,
-// sem parâmetros extras); o resto cai na Home interna.
+// Aceita as rotas internas de início, treino, convocações e a lista de cobranças.
+// Normaliza os destinos válidos e envia os demais à Home.
 function destinoPermitido(valor) {
   if (typeof valor !== 'string' || valor === '') return INICIO;
 
@@ -156,6 +170,11 @@ function destinoPermitido(valor) {
     const etapas = url.searchParams.getAll('etapa');
     if (etapas.length !== 1 || !UUID.test(etapas[0])) return INICIO;
     return `${CONVOCACOES}?etapa=${etapas[0].toLowerCase()}`;
+  }
+  if (url.pathname === COBRANCAS) {
+    // O destino de cobrança é a lista exata, sem query: qualquer parâmetro
+    // adulterado na notificação cai na Home em vez de virar deep link.
+    return url.search === '' ? COBRANCAS : INICIO;
   }
   if (url.pathname !== TREINO) return INICIO;
   if (url.search === '') return TREINO;
@@ -315,6 +334,9 @@ self.addEventListener('push', (evento) => {
       icon: ICONE,
       lang: 'pt-BR',
       tag: aviso.tag,
+      // Só a cobrança pede renotify (com a tag acima); os demais avisos
+      // seguem sem a opção, como antes.
+      ...(aviso.renotify ? { renotify: true } : {}),
       data: { destino: aviso.destino },
     }),
   );

@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 )
 
@@ -206,12 +207,40 @@ func instalacaoDoPedido(r *http.Request) (string, bool) {
 	return valor, true
 }
 
+// OpcaoDoRoteador ajusta a montagem do roteador com sessão. As chamadas
+// atuais de NovoRoteadorComSessao, sem opções, compilam sem mudança.
+type OpcaoDoRoteador func(*opcoesDoRoteador)
+
+type opcoesDoRoteador struct {
+	transporteDePush push.Transporte
+	// configuracaoS3 é a configuração S3 fixada pelo bootstrap via
+	// ComConfiguracaoS3; nil significa "ler do ambiente na montagem",
+	// como o serviço de push.
+	configuracaoS3 *financeiro.ConfiguracaoS3
+}
+
+// ComTransporteDePush substitui somente o push.Transporte do serviço de push
+// montado pelo roteador: mesmo pool, mesma configuração VAPID do ambiente e
+// as mesmas revalidações reais em push.Servico.Enviar. A opção sozinha não
+// habilita canal nenhum: sem o trio VAPID no ambiente, Enviar segue
+// devolvendo ErrIndisponivel. ComTransporteDePush(nil) equivale a omitir a
+// opção e usar o transporte VAPID real.
+func ComTransporteDePush(transporte push.Transporte) OpcaoDoRoteador {
+	return func(opcoes *opcoesDoRoteador) {
+		opcoes.transporteDePush = transporte
+	}
+}
+
 // novoServicoDePush monta o canal no momento em que o roteador é construído.
 // Uma configuração parcial ou malformada deixa o canal desligado, sem derrubar
 // as demais rotas; a API já recusou esse ambiente em config.Load no start.
 func novoServicoDePush(sessoes *autenticacao.Sessoes) *push.Servico {
+	return novoServicoDePushComTransporte(sessoes, nil)
+}
+
+func novoServicoDePushComTransporte(sessoes *autenticacao.Sessoes, transporte push.Transporte) *push.Servico {
 	if configuracao, err := push.ConfiguracaoDoAmbiente(os.Getenv); err == nil {
-		if servico, erro := push.NovoServico(sessoes.Pool(), configuracao, nil); erro == nil {
+		if servico, erro := push.NovoServico(sessoes.Pool(), configuracao, transporte); erro == nil {
 			return servico
 		}
 	}

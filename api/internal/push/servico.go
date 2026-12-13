@@ -63,8 +63,13 @@ func (s *Servico) Provedores() []string {
 	return s.configuracao.Provedores
 }
 
-// Enviar revalida a inscrição ativa e a conta ativa no banco antes da rede. Uma
-// inscrição removida pelo provedor (404/410) é desativada com incremento de
+// Enviar revalida a inscrição ativa e a conta ativa no banco antes da rede.
+// A nova cobrança (charge_created, sem fila durável) revalida ainda, na mesma
+// leitura, o titular atleta ativo, a ficha presente e a preferência de liga e
+// cobrança habilitada: qualquer critério perdido devolve ErrInscricaoInvalida
+// sem chamada ao transporte, relendo o estado commitado no instante da
+// tentativa. Uma inscrição removida pelo provedor (404/410) é desativada com
+// incremento de
 // revisão; os demais erros preservam a inscrição. Quando a mensagem vem da fila
 // durável, a leitura do destino exige o item sending e repete, na mesma query,
 // todos os critérios do evento: titular e geração da inscrição, conta ativa,
@@ -103,6 +108,16 @@ JOIN users u ON u.id = s.user_id
 WHERE s.id = $1::uuid
   AND s.status = 'active'
   AND u.status = 'active'`
+	const consultaDoDestinoDaCobranca = `
+SELECT s.user_id::text, s.endpoint, s.p256dh, s.auth, s.revision
+FROM push_subscriptions s
+JOIN users u ON u.id = s.user_id
+JOIN athlete_profiles p ON p.user_id = s.user_id
+WHERE s.id = $1::uuid
+  AND s.status = 'active'
+  AND u.role = 'athlete'
+  AND u.status = 'active'
+  AND p.push_league_and_billing`
 	const consultaDoDestinoDaFila = `
 SELECT s.user_id::text, s.endpoint, s.p256dh, s.auth, s.revision,
        CASE
@@ -227,6 +242,9 @@ WHERE d.id = $1::uuid
 			ctxDaTentativa, cancelar = context.WithTimeout(ctx, restante)
 			defer cancelar()
 		}
+	} else if mensagem.Tipo == TipoCobrancaCriada {
+		err = s.pool.QueryRow(ctx, consultaDoDestinoDaCobranca, inscricaoID).
+			Scan(&usuarioID, &destino.Endpoint, &destino.P256DH, &destino.Auth, &revisao)
 	} else {
 		err = s.pool.QueryRow(ctx, consultaDoDestino, inscricaoID).
 			Scan(&usuarioID, &destino.Endpoint, &destino.P256DH, &destino.Auth, &revisao)

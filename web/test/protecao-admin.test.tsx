@@ -191,13 +191,14 @@ describe('Proteção do grupo administrativo', () => {
     expect(destino).toBeUndefined();
     expect(html).toContain('conteúdo administrativo');
 
-    // A barra exibe os módulos ativos e as duas posições indisponíveis.
+    // A barra exibe os módulos ativos e a posição ainda indisponível.
     expect(html).toContain('aria-label="Navegação principal"');
     expect(html).toContain('href="/admin"');
     expect(html).toContain('href="/admin/treinos"');
     expect(html).toContain('href="/admin/convocacoes"');
+    expect(html).toContain('href="/admin/financeiro"');
     expect(html).not.toContain('href="/admin/agenda"');
-    expect(html?.match(/aria-disabled="true"/g) ?? []).toHaveLength(2);
+    expect(html?.match(/aria-disabled="true"/g) ?? []).toHaveLength(1);
 
     expect(chamadas).toHaveLength(1);
     const chamada = chamadas[0];

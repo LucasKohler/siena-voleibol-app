@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -259,9 +260,40 @@ func (a *Armazenamento) AssinarLeitura(ctx context.Context, chave string) (strin
 	return assinada.String(), emitidaEm.Add(validadeDaLeituraAssinada), nil
 }
 
+// ListarObjetos itera paginadamente só os objetos que existem no bucket
+// sob o prefixo dado (Recursive: as chaves dos comprovantes têm
+// "cobrancas/<cobrança>/<envio>" e um prefixo delimitado devolveria só os
+// diretórios). A paginação é embutida no cliente — páginas de até 1000
+// chaves via continuation token — e o iterador é sob demanda: interromper
+// a iteração (break/return) ou cancelar o contexto encerra a sequência sem
+// pedir a página seguinte, sem goroutine de canal para drenar. É o lado
+// "o que existe" da guarda: chave já removida em passagem anterior não é
+// devolvida e, por isso, não custa pedido algum — ao contrário do HEAD por
+// chave do histórico. Storage desligado devolve um único item com
+// ErrArmazenamentoIndisponível; falha de consulta chega no Err do item, e
+// quem chama decide tratar o erro bruto como marca sanitizada, nunca como
+// texto a registrar (ele pode repetir chave ou recurso).
+func (a *Armazenamento) ListarObjetos(ctx context.Context, prefixo string) iter.Seq[minio.ObjectInfo] {
+	if a == nil || a.cliente == nil {
+		return func(yield func(minio.ObjectInfo) bool) {
+			yield(minio.ObjectInfo{Err: ErrArmazenamentoIndisponivel})
+		}
+	}
+	return a.cliente.ListObjectsIter(ctx, a.bucket, minio.ListObjectsOptions{
+		Prefix:    prefixo,
+		Recursive: true,
+	})
+}
+
 // Remover apaga o objeto da chave. É a limpeza síncrona do objeto sem
-// vínculo depois de uma falha definitiva do banco; nunca deve ser chamada
-// sobre um objeto cuja vinculação possa ter sido confirmada.
+// vínculo depois de uma falha definitiva do banco e a remoção da guarda
+// operacional do envio já revisado e expirado (ProcessarGuardaDeComprovantes);
+// fora esses dois usos, nunca deve ser chamada sobre um objeto cuja
+// vinculação possa ter sido confirmada. O DELETE do S3 é idempotente:
+// ele responde sucesso também sobre um objeto que outra passagem já
+// removeu, então este método sozinho não distingue quem removeu — a
+// contagem exata da guarda se apoia na exclusão mútua entre passagens
+// (lock transacional no PostgreSQL), nunca na idempotência do DELETE.
 func (a *Armazenamento) Remover(ctx context.Context, chave string) error {
 	if a == nil || a.cliente == nil {
 		return ErrArmazenamentoIndisponivel

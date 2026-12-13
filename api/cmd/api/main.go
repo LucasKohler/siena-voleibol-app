@@ -117,8 +117,16 @@ func servir() error {
 	// contexto de desligamento. O canal de push é montado fora do roteador para
 	// compartilhar a configuração VAPID e o pool com o dreno da fila.
 	servicoDePush := httpapi.NovoServicoDePush(sessoes)
+	// A guarda de comprovantes usa o mesmo contrato S3_* do bootstrap já
+	// validado pelo config.Load. Sem ele completo o armazenamento é nil e a
+	// guarda degrada em no-op, sem derrubar o ciclo nem as demais rotas.
+	armazenamentoDaGuarda, errArmazenamento := financeiro.NovoArmazenamento(cfg.S3)
+	if errArmazenamento != nil {
+		log.Error("armazenamento dos comprovantes indisponível para a guarda", "erro", errArmazenamento)
+		armazenamentoDaGuarda = nil
+	}
 	jobCtx, pararJob := context.WithCancel(ctx)
-	encerrouJob := iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, log)
+	encerrouJob := iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, armazenamentoDaGuarda, log)
 
 	// O contrato S3_* já validado pelo config.Load é fixado na montagem do
 	// roteador: sem ele completo, só o envio de comprovante degrada (500) e
@@ -135,18 +143,25 @@ func servir() error {
 // intervaloDoCicloDeLembretes é o período aproximado entre passagens do job.
 const intervaloDoCicloDeLembretes = time.Minute
 
+// prazoDaGuardaNoCiclo é o orçamento do estágio da guarda dentro de uma
+// passagem do ciclo: o mesmo prazo interno de ProcessarGuardaDeComprovantes.
+// Com contexto próprio, um storage pendurado encerra só o estágio — o
+// `ctx` do ciclo segue vivo, os jobs seguintes da mesma passagem rodam
+// e o lock transacional da guarda é liberado no fim da tentativa.
+const prazoDaGuardaNoCiclo = 30 * time.Second
+
 // iniciarCicloDeLembretes sobe a goroutine do job e devolve o canal que fecha
 // quando ela termina. A prontidão das tabelas é conferida antes de cada
 // passagem; enquanto o banco não estiver migrado, o ciclo é adiado sem derrubar
 // a API. O log agrega apenas contagens e duração, nunca material de inscrição.
-func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *push.Servico, log *slog.Logger) <-chan struct{} {
+func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *push.Servico, armazenamento *financeiro.Armazenamento, log *slog.Logger) <-chan struct{} {
 	encerrou := make(chan struct{})
 	go func() {
 		defer close(encerrou)
 
 		executor := treinos.NovoExecutorDeLembretes(pool, servico)
 		servicoDeLigas := ligas.NovoServico(pool)
-		servicoFinanceiro := financeiro.NovoServico(pool, nil)
+		servicoFinanceiro := financeiro.NovoServicoComArmazenamento(pool, nil, armazenamento)
 		executar := func() {
 			// O encerramento das etapas vencidas aproveita o mesmo ciclo
 			// periódico dos lembretes. A atualização é condicional e
@@ -181,6 +196,32 @@ func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *p
 				log.Info("processamento de vencimentos das cobranças",
 					"cobrancas_vencidas", vencidas,
 					"duracao_ms", time.Since(inicioVencimentos).Milliseconds(),
+				)
+			}
+
+			// A guarda de comprovantes aproveita a mesma passagem: remove
+			// os objetos dos envios revisados com 90 dias ou mais (pendente
+			// nunca sai), sem tocar cobrança nem auditoria. O estágio tem
+			// prazo próprio para um storage indisponível não atrasar os
+			// lembretes desta passagem nem prender o ciclo; uma falha aqui
+			// é isolada e o log agrega só contagens, nunca chave nem URL.
+			inicioGuarda := time.Now()
+			ctxGuarda, cancelarGuarda := context.WithTimeout(ctx, prazoDaGuardaNoCiclo)
+			removidos, errGuarda := servicoFinanceiro.ProcessarGuardaDeComprovantes(ctxGuarda, time.Now().UTC())
+			cancelarGuarda()
+			if ctx.Err() != nil {
+				return
+			}
+			if errGuarda != nil {
+				log.Error("guarda de comprovantes falhou",
+					"erro", errGuarda,
+					"comprovantes_removidos", removidos,
+					"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
+				)
+			} else if removidos > 0 {
+				log.Info("guarda de comprovantes",
+					"comprovantes_removidos", removidos,
+					"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
 				)
 			}
 

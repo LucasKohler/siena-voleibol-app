@@ -289,3 +289,4 @@
 2026-12-13 | financeiro-pix 2.14 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1) | A passagem repete HEAD sobre todo histórico já apagado em ordem antiga e pode esgotar o prazo antes de alcançar arquivos ainda elegíveis. | 2 | pi ctx_b3c0cc449f94 | Codex
 2026-12-13 | financeiro-pix 2.13 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_b6dc3fcd22f4 | Codex
 2026-12-13 | financeiro-pix 2.14 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_a1a78f2930d0 | Codex
+2026-12-13 | financeiro-pix 2.16 | rejeitada | não rodou (rejeição no gate de diff) | A soma de valores int64 permitidos pela API pode estourar o cast bigint e derrubar a Home; JSON.parse arredonda totais além do inteiro seguro de JavaScript. | 1 | pi ctx_eae217090c83 | Codex

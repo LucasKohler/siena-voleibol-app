@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 5 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 5, 2.15 [worker]: testes RED da Home e do B01. Progresso 15/20.
+Próxima tarefa: Lote 5, 2.16 [worker]: integrar Home e B01 sobre o RED congelado 2.15. Progresso 15/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -23,6 +23,7 @@ Próxima tarefa: Lote 5, 2.15 [worker]: testes RED da Home e do B01. Progresso 1
 - 2.11/2.12 aceitas em 6eecaee. Validador integral passou pelo MCP e no shell com PostgreSQL obrigatório 55436 e SeaweedFS 8333, com 588 testes web. Os sete testes congelados em 3f49fa0 passaram em execução direcionada sem skips. Na integração, somente gofmt no código entregue. D.3 confirmou imediatamente remoção de fin-pix-211 e fin-pix-212 e suas branches, com rejeitados preservados.
 - 2.13 RED congelado em 57586b7, só guarda_test.go. MCP e shell reproduziram go vet por método ausente. Com PostgreSQL obrigatório e SeaweedFS, overlay Go temporário sem remoção mostrou duas falhas funcionais sem skips: 0 no lugar de 1 na fronteira de 90 dias e após a decisão. Overlay removido. Item original concluído no Orca só para liberar 2.14. Aceite e D.3 de ambos no verde.
 - Par 2.13/2.14 aceito em f509a46. Os dois testes RED congelados em 57586b7 passaram sem skips. As cinco checagens passaram no MCP e no shell com banco obrigatório, GOFLAGS=-p=1 e SeaweedFS (588 web). Overlay temporário confirmou que uma sessão PostgreSQL externa com o advisory lock impede outra de remover; após liberar, o objeto elegível saiu. Só gofmt na integração. D.3 imediato confirmou remoção de fin-pix-213 e fin-pix-214-progresso e das branches, rejeitados preservados. A guarda cruza as chaves elegíveis do banco com a listagem paginada do prefixo cobrancas/ no bucket, sob lock transacional. A credencial de storage do job precisa permitir listar esse prefixo.
+- 2.15 RED congelado em 68694a4, quatro arquivos de teste. MCP confirmou três novas falhas web (duas linhas do card e dados inválidos em B01, 590 passaram). Shell completo com banco obrigatório passou go vet e falhou apenas nos quatro novos testes Go: charges ausente da Home e totais B01 sem comprovantes, inclusive após decisões reais. Original 2.15 concluído no Orca só para liberar 2.16. Mantive os testes como entregues. Autorizei api/internal/perfil/consulta.go no briefing 2.16 para calcular agregados no mesmo snapshot da identidade e categoria autorizadas.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -40,6 +41,7 @@ Próxima tarefa: Lote 5, 2.15 [worker]: testes RED da Home e do B01. Progresso 1
 - 2.10 tentativa 1 (ctx_2dc61b570d64, fin-pix-210): `window.open` com noopener/noreferrer retornava null também em sucesso e podia ser bloqueado após await; a troca de categoria podia mostrar itens acionáveis do recorte anterior. Preserve filho e branch. Backend reportado verde em Go; segunda tentativa reaproveita, mexe só no componente e exige o validador completo no principal.
 - 2.14 tentativa 1 (ctx_1abd3e20eadd, fin-pix-214): HEAD e DELETE idempotente sem exclusão entre passagens podem contar o mesmo objeto duas vezes. Gate de diff rejeitado antes da integração. Preserve o filho e branch.
 - 2.14 tentativa 2 (ctx_b3c0cc449f94, fin-pix-214-gate): lock transacional resolve contagem concorrente e MCP passou cinco checagens (588 web), mas HEAD por registro histórico já apagado e reinício dos mais antigos podem consumir o prazo e impedir remoções novas. Preserve filho e branch.
+- 2.16 tentativa 1 (ctx_eae217090c83, fin-pix-216): sum(bigint)::bigint estoura para valores válidos somados, derrubando a Home. JavaScript JSON.parse também arredonda além da faixa exata. Reproduzido com 9223372036854775807 + 1 em PostgreSQL e 9007199254740993 no Node. Gate de diff bloqueou; preserve filho e branch.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
@@ -49,4 +51,3 @@ Próxima tarefa: Lote 5, 2.15 [worker]: testes RED da Home e do B01. Progresso 1
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_5bcb1bbd12f7: 2.15 RED em fin-pix-215, filho task_f00cc6ed9c0d vinculado ao original task_d7f56e3ad811. 2.16 depende do RED congelado.

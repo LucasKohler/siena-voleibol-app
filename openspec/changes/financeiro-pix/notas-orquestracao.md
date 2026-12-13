@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 8 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 3.3 [codex] Corrigir o achado R2 API sobre duração das travas da guarda e fechar a Change 6.
+Próxima tarefa: Change 6 concluída localmente, 20/20. Run run_86d0dfbab131, tarefa 3.3 task_5bc1ddf8dd55.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -25,7 +25,9 @@ Próxima tarefa: 3.3 [codex] Corrigir o achado R2 API sobre duração das travas
 - R1 web A12/B06/B07/SW integrado em par: callback de contagem após decisão/conflito, guardas B06, feedback por categoria de B07, texto manual do PIX, foco do comprovante, renotify e regressões. Gates obrigatórios MCP e shell verdes, 678 testes web.
 - R1 testes API: 5 novos casos reproduziram as falhas funcionais no MCP e no shell com PostgreSQL obrigatório (fake S3 no caso de órfão). Pareamento testa primeiro e congela só os dois arquivos novos. Build Next e novo Playwright passaram após R1 web, incluindo cópia manual em falha e foco no comprovante. R1 concluída: quatro achados da API e sete da web corrigidos. Os dois testes Go de 2fe787e ficaram congelados. A rodada direcionada passou cinco regressões, oito testes com SeaweedFS real e três casos de Web Push pós-commit, sem skips. Build Go e OpenSpec estrito passaram. Next de produção e Playwright passaram nas quatro telas após o último delta web (d02c708), usando API sintética; integração Go usou PostgreSQL/SeaweedFS reais. Os gates MCP e shell passaram as cinco checagens, com banco obrigatório serial e 678 testes web.
 - API R1 aceita em 92a2c39. D.3 imediatamente após o commit confirmou remoção de fin-pix-r1-api-testes e fin-pix-r1-api-prod e suas branches; rejeitados preservados. R1 registrada no log por área.
-- Os gates da R2 (MCP e shell) passaram cinco checagens e 678 testes web. A repetição sem cache passou 5 regressões R1, 8 casos SeaweedFS e 3 Web Push, com build Go. Next build e smoke A11/A12/B06/B07 com API sintética passaram. OpenSpec estrito válido.
+- R2 agy em 8790c49..287c031: web ctx_83f55edad885 confirmou os 7 ajustes e não abriu achado; API ctx_108462741cec confirmou os 4 ajustes e abriu um achado médio por travas de cobranças retidas durante a guarda. Logs por área. RED reproduzido em MCP e shell com 55P03, congelado em ce2b59a. Correção em 40782f2 com verificação sem trava e, só para órfão, trava compartilhada até o DELETE, liberada por savepoint. Ajuste local pequeno apenas na precisão do comentário sobre savepoints. D.3 confirmou remoção dos dois filhos aceitos e suas branches imediatamente após o commit. Rejeitados e testes congelados preservados.
+- Validação final: gates MCP e shell deram 5 checagens e 678 testes web, banco obrigatório em 127.0.0.1:55436 e GOFLAGS=-p=1, sem concorrência no bucket SeaweedFS 8333. Rodada sem cache: 6 regressões R1/R2, 8 casos reais do S3, 3 casos Web Push, sem skips. Builds Go/Next e OpenSpec strict verdes. Playwright Chromium A11/A12/B06/B07 passou com Next de produção e API sintética. Logs %TEMP%/siena-fin-pix-r2-green-{mcp,shell,integracao}.log e %TEMP%/siena-fin-pix-r2-playwright.log, capturas %TEMP%/siena-fin-pix-6-playwright.
+- Métricas deste change, pelas 46 linhas adicionadas ao log desde origin/main: 25 aceites de worker, 14 rejeições, 2 assumidas por correção pequena, 0 pendentes, 5 registros de revisão, 92,6% via worker. Agregado do MCP: 150 aceitas, 45 rejeitadas, 28 assumidas (1 terceira falha, 20 correções pequenas, 7 sem acesso), 11 pendentes históricos, 5 revisões, 80,3% via worker e 74 linhas históricas fora do formato.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -50,8 +52,5 @@ Próxima tarefa: 3.3 [codex] Corrigir o achado R2 API sobre duração das travas
 - 3.2 tentativa 2 (ctx_116b605f97f1, fin-pix-32-web-gate): Go/lint/tipos passaram e web ficou 645/646 no MCP obrigatório. Teste novo de PIX não configurado captura o span do valor no carregamento, desmontado antes da asserção. Filho, branch e stash dos 15 arquivos preservados. Os demais ajustes da tentativa 2 ficaram verdes.
 
 ## Pendências e dúvidas abertas
-- Validador via eng-fluxo stdio local com ambiente explícito (cliente temporário %TEMP%/siena-fin-pix-6-eng-fluxo.py, python do venv do MCP, argumento gate), e validador direto no shell. Ambos com SIENA_EXIGIR_BANCO_TESTE=1, GOFLAGS=-p=1 e PostgreSQL 127.0.0.1:55436.
-- Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
-- R2 em 8790c49..287c031: web ctx_83f55edad885 sem achados, log registrada; API ctx_108462741cec com um achado médio na guarda, tratar com teste congelado e produção separados. Sem R3.
 
 ## Workers em andamento (dispatch: tarefa)

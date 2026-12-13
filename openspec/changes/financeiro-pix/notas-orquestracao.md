@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
-Sessão 4 | Codex | 2026-12-12 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Conferir tentativa 2 de 2.10 [worker], revisão manual B06. Progresso 9/20 até o verde do par.
+Sessão 4 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Próxima tarefa: Conferir 2.11 [worker], RED de vencimento e cancelamento. Progresso 11/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -28,6 +28,8 @@ Próxima tarefa: Conferir tentativa 2 de 2.10 [worker], revisão manual B06. Pro
 - 2.7/2.8: os sete testes congelados de 1f65a59 passaram sem skips. Validador integral passou com PostgreSQL obrigatório na 55436 e 588 testes web. Leitura assinada testada no SeaweedFS 8333 com bytes exatos e uma verificação adicional do cabeçalho Cache-Control no-store pelo GET real. Na integração, só gofmt em armazenamento.go e sessao.go.
 - Aceite 2.7/2.8 no commit 96b489b. D.3 executado imediatamente: Orca confirmou fin-pix-27 e fin-pix-28 e as duas branches removidos. Rejeitados preservados.
 - 2.9 RED congelado em 7336c87, somente dois arquivos de teste. Validador com PostgreSQL obrigatório na 55436 passou go vet e falhou só nos dez testes novos por 404 de rota ausente, incluindo dois com SeaweedFS real na 8333. MCP passou as cinco checagens sem banco, com 588 testes web. No Orca a tarefa original foi concluída só para liberar 2.10; o filho fin-pix-29 permanece para D.3 após o aceite do par.
+- Par 2.9/2.10 aceito em 2d018e3. Os dez testes de 7336c87 ficaram intactos e passaram com PostgreSQL 55436 e SeaweedFS 8333. Go e web passaram as cinco checagens pelo MCP e no shell com banco obrigatório; 588 testes web. Apliquei gofmt e ajuste pequeno de lint na verificação de expiração do link, com relógio no evento e no timer.
+- Imediatamente após o aceite, D.3 confirmou a remoção de fin-pix-29 e fin-pix-210-gate e suas branches. fin-pix-210 e demais rejeitados foram preservados.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -47,7 +49,8 @@ Próxima tarefa: Conferir tentativa 2 de 2.10 [worker], revisão manual B06. Pro
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
-- Gate 2.10: compare todos os testes com 7336c87; valide com banco e SeaweedFS; marque os dois itens e aplique D.3 imediatamente a fin-pix-29 e fin-pix-210-gate após aceite. Preserve fin-pix-210 e os demais rejeitados. A composição e os testes web de interação da página ficam em 3.1.
+- Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
+- Em 3.1, monte B06 e cubra a preparação e abertura do link de comprovante, troca de categoria, feedback de conflito e atualização da fila.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_0987fcbfffba: tentativa 2 da 2.10 [worker], Pi novo em fin-pix-210-gate; item task_150e9543c025 vinculado ao original task_d3ef3db288e5.
+- ctx_e5760708c45f: 2.11 [worker], Pi novo em fin-pix-211; item task_b0d592d1af17 vinculado ao original task_833f5d7a1f88.

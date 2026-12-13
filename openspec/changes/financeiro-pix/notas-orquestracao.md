@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
-Sessão 5 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 6, 3.1 [worker]: composição administrativa B07/B06, item original task_95de5289e5fa. Progresso 17/20. Lote 5 fechado com 4 aceitas e 8 resultados tratados.
+Sessão 6 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Próxima tarefa: 3.2 [worker] A11/A12, filho task_99ce392d2982 do original task_11626cf87ca0. Progresso 18/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -25,6 +25,9 @@ Próxima tarefa: Lote 6, 3.1 [worker]: composição administrativa B07/B06, item
 - Par 2.13/2.14 aceito em f509a46. Os dois testes RED congelados em 57586b7 passaram sem skips. As cinco checagens passaram no MCP e no shell com banco obrigatório, GOFLAGS=-p=1 e SeaweedFS (588 web). Overlay temporário confirmou que uma sessão PostgreSQL externa com o advisory lock impede outra de remover; após liberar, o objeto elegível saiu. Só gofmt na integração. D.3 imediato confirmou remoção de fin-pix-213 e fin-pix-214-progresso e das branches, rejeitados preservados. A guarda cruza as chaves elegíveis do banco com a listagem paginada do prefixo cobrancas/ no bucket, sob lock transacional. A credencial de storage do job precisa permitir listar esse prefixo.
 - 2.15 RED congelado em 68694a4, quatro arquivos de teste. MCP confirmou três novas falhas web (duas linhas do card e dados inválidos em B01, 590 passaram). Shell completo com banco obrigatório passou go vet e falhou apenas nos quatro novos testes Go: charges ausente da Home e totais B01 sem comprovantes, inclusive após decisões reais. Original 2.15 concluído no Orca só para liberar 2.16. Mantive os testes como entregues. Autorizei api/internal/perfil/consulta.go no briefing 2.16 para calcular agregados no mesmo snapshot da identidade e categoria autorizadas.
 - 2.15/2.16 aceitas em 7a91b8c; quatro arquivos RED intactos desde 68694a4. MCP e shell obrigatório serial passaram cinco checagens (593 web); quatro testes Go direcionados passaram sem skips. Provas descartáveis confirmaram soma acima de int64 e formatação em JS. Ajuste pequeno do orquestrador converte números inteiros seguros para BigInt antes da divisão, preservando centavos também perto de MAX_SAFE_INTEGER. Sem context.source, o card fica indisponível só para totais fora da faixa segura. D.3 imediato removeu fin-pix-215 e fin-pix-216-exato e branches; fin-pix-216 rejeitado preservado.
+- O B01 fornece contagens e o backend não tem GET de destinatários B07 nem de cobranças A11/A12. Para conectar as telas à API real, o lote inclui um par sensível de leituras, com testes congelados, antes do aceite da composição.
+- Consultas RED congeladas em 598faf6; cinco testes falharam somente com 404 nas rotas ausentes, PostgreSQL obrigatório, sem skips. Nenhum teste anterior alterado.
+- 3.1 validada com 620 testes web e cinco checagens no MCP e shell com PostgreSQL obrigatório, GOFLAGS=-p=1 e SeaweedFS. As cinco consultas congeladas em 598faf6 passaram sem skips; mantidas intactas. Pequena correção no gate de API: lock de leitura na cobrança para sincronizar estado e histórico e filtro por remetente.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -43,12 +46,13 @@ Próxima tarefa: Lote 6, 3.1 [worker]: composição administrativa B07/B06, item
 - 2.14 tentativa 1 (ctx_1abd3e20eadd, fin-pix-214): HEAD e DELETE idempotente sem exclusão entre passagens podem contar o mesmo objeto duas vezes. Gate de diff rejeitado antes da integração. Preserve o filho e branch.
 - 2.14 tentativa 2 (ctx_b3c0cc449f94, fin-pix-214-gate): lock transacional resolve contagem concorrente e MCP passou cinco checagens (588 web), mas HEAD por registro histórico já apagado e reinício dos mais antigos podem consumir o prazo e impedir remoções novas. Preserve filho e branch.
 - 2.16 tentativa 1 (ctx_eae217090c83, fin-pix-216): sum(bigint)::bigint estoura para valores válidos somados, derrubando a Home. JavaScript JSON.parse também arredonda além da faixa exata. Reproduzido com 9223372036854775807 + 1 em PostgreSQL e 9007199254740993 no Node. Gate de diff bloqueou; preserve filho e branch.
+- 3.1 web tentativa 1 (ctx_14c390c04c9e, fin-pix-31): fixture B06 referencia decisores em vez de decisoes. B07 recria mock de router e entra em loop no efeito de destinatários, reproduzido com OOM. Stash e worktree preservados.
+- 3.1 web tentativa 2 (ctx_360cc4f321d2, fin-pix-31-web-gate): lint, tipos e 26/27 testes passaram; seleção B07 envia IDs na ordem de clique, não na ordem da lista exigida pelo teste. Preserve worktree, branch e stash.
 
 ## Pendências e dúvidas abertas
-- No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
-- Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
+- Validador via eng-fluxo stdio local com ambiente explícito (cliente temporário %TEMP%/siena-fin-pix-6-eng-fluxo.py, python do venv do MCP, argumento gate), e validador direto no shell. Ambos com SIENA_EXIGIR_BANCO_TESTE=1, GOFLAGS=-p=1 e PostgreSQL 127.0.0.1:55436.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
-- Em 3.1, monte B06 e cubra a preparação e abertura do link de comprovante, troca de categoria, feedback de conflito e atualização da fila.
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
+- Lote 6 tratou seis resultados até o aceite 3.1. Se atingir oito e ainda faltar a revisão, fechar o lote e abrir sucessora, sem aguardar Lucas.
 
 ## Workers em andamento (dispatch: tarefa)

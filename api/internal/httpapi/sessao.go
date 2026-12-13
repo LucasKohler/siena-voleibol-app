@@ -145,6 +145,16 @@ func NovoRoteadorComSessao(
 	servicoFinanceiro := financeiro.NovoServicoComArmazenamento(sessoes.Pool(), servicoDePush, armazenamento)
 	mux.Handle("POST "+caminhoDasCobrancasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarCobranca(sessoes, servicoFinanceiro))))))
 
+	// B07/A11/A12: as consultas financeiras de leitura. São GETs privados sem
+	// Origin, como as demais leituras: a seleção de destinatários usa
+	// ExigirAdmin e o escopo financeiro da categoria pedida; a lista e o
+	// detalhe do atleta usam ExigirAtletaAtivo e o recorte sai da sessão.
+	// Os três serviços revalidam conta, versão da sessão e escopo/posse a
+	// cada pedido, dentro da transação de leitura.
+	mux.Handle("GET "+caminhoDosDestinatariosDasCobrancasDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarDestinatariosDasCobrancas(servicoFinanceiro)))))
+	mux.Handle("GET "+caminhoDasCobrancasConsultadasDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarCobrancasDoAtleta(sessoes, servicoFinanceiro)))))
+	mux.Handle("GET "+caminhoDaCobrancaConsultadaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarCobrancaDoAtleta(sessoes, servicoFinanceiro)))))
+
 	// B06/A12: o PIX global do clube (D2). A edição exige a origem do app e o
 	// admin ativo, e o serviço revalida admin global ativo e versão de sessão
 	// na transação; as leituras são do admin (pré-preenchimento do B06) e do

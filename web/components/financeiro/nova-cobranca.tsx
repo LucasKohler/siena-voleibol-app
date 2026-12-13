@@ -1,0 +1,672 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import { formatarMoeda } from '../inicio/formato';
+import { Botao } from '../ui/botao';
+import { Card } from '../ui/card';
+import { Icone } from '../ui/icone';
+import { useToast } from '../ui/toast';
+import {
+  converterValorParaCentavos,
+  criarCobrancas,
+  dataCivilValida,
+  ErroDaCobranca,
+  listarDestinatarios,
+  type AtletaDestinatario,
+  type CobrancaCriada,
+} from './cobrancas-api';
+
+// B07 · Nova cobrança (change financeiro-pix, D1; tarefa 3.1).
+// Componente dono do seu carregamento de destinatários e do envio:
+// publica para a categoria inteira (sem atleta_ids; a API resolve os
+// atletas ativos no momento da criação) ou para os atletas selecionados
+// dela, sempre com título, valor em centavos e vencimento informados. A
+// categoria chega por prop do seletor compartilhado de B01/B06 e trocar a
+// prop limpa a seleção e relê os destinatários do novo recorte — uma
+// seleção da categoria anterior jamais é enviada na nova. A lista de
+// destinatários vem de GET /api/admin/cobrancas/destinatarios e falhas
+// dela só bloqueiam o modo de seleção, nunca a categoria inteira. A API
+// revalida papel, sessão e escopo financeiro a cada pedido: o seletor é
+// só o recorte de trabalho e o 403 do servidor é apenas traduzido aqui.
+//
+// A validação local espelha o contrato do lote (título presente, valor
+// positivo em reais convertido para centavos inteiros, vencimento como
+// data civil e, na seleção, ao menos um atleta) e bloqueia o envio: campo
+// inválido não chega à rede. O envio guarda um ref síncrono contra clique
+// duplo no mesmo tick, como a revisão de B06. O sucesso só é afirmado
+// depois do 201 com a lista persistida; aoConcluir deixa a navegação com
+// a página (o destino é o B06).
+export type PropriedadesDaNovaCobranca = {
+  categoria: string;
+  nomeDaCategoria: string;
+  atletasAtivos?: number;
+  aoConcluir?: (cobrancas: CobrancaCriada[]) => void;
+};
+
+type Modo = 'categoria' | 'selecionados';
+
+type ErrosDoFormulario = {
+  titulo?: string;
+  valor?: string;
+  vencimento?: string;
+  selecao?: string;
+};
+
+// A lista carrega a categoria e a tentativa que a pediram: só é mostrada
+// (e só oferece seleção) enquanto for exatamente a lista pedida pela prop
+// atual, como a fila de B06.
+type EstadoDosDestinatarios =
+  | { estado: 'carregando'; categoria: string; tentativa: number }
+  | {
+      estado: 'pronto';
+      categoria: string;
+      tentativa: number;
+      atletas: AtletaDestinatario[];
+    }
+  | { estado: 'erro'; categoria: string; tentativa: number }
+  | { estado: 'restrito'; categoria: string; tentativa: number };
+
+// A seleção mora junto da categoria que a escolheu: trocar de categoria
+// limpa os marcados dela na leitura do novo recorte, para que voltar à
+// categoria anterior não reative o conjunto antigo.
+type Selecao = {
+  categoria: string;
+  ids: string[];
+};
+
+function formatarVencimento(dataCivil: string): string {
+  const partes = dataCivil.split('-');
+  if (partes.length !== 3 || partes.some((parte) => parte === '')) {
+    return dataCivil;
+  }
+  return `${partes[2]}/${partes[1]}`;
+}
+
+function mensagemDaFalha(erro: unknown): string {
+  if (erro instanceof ErroDaCobranca) {
+    if (erro.status === 403) {
+      return 'Você não tem permissão para publicar cobranças nesta categoria.';
+    }
+    if (erro.status === 400) {
+      return 'Confira título, valor e vencimento e tente novamente.';
+    }
+    if (erro.status === 422) {
+      switch (erro.codigo) {
+        case 'invalid_category':
+          return 'Categoria inválida. Escolha uma categoria publicada e tente novamente.';
+        case 'invalid_data':
+          return 'A seleção inclui um atleta inelegível. Confira os destinatários selecionados e tente novamente.';
+        case 'no_eligible_recipients':
+          return 'Nenhum atleta ativo nesta categoria pode receber esta cobrança.';
+        default:
+          return 'Confira a categoria e os destinatários e tente novamente.';
+      }
+    }
+  }
+  return 'Não foi possível publicar a cobrança. Tente novamente em instantes.';
+}
+
+export function NovaCobranca({
+  categoria,
+  nomeDaCategoria,
+  atletasAtivos,
+  aoConcluir,
+}: PropriedadesDaNovaCobranca) {
+  const router = useRouter();
+  const { mostrar } = useToast();
+  const idBase = useId();
+  const [titulo, setTitulo] = useState('');
+  const [valorTexto, setValorTexto] = useState('');
+  const [vencimento, setVencimento] = useState('');
+  const [modo, setModo] = useState<Modo>('categoria');
+  const [selecao, setSelecao] = useState<Selecao>({
+    categoria: categoria.trim(),
+    ids: [],
+  });
+  const [erros, setErros] = useState<ErrosDoFormulario>({});
+  const [erroDaApi, setErroDaApi] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [sessaoExpirada, setSessaoExpirada] = useState(false);
+  const [destinatarios, setDestinatarios] = useState<EstadoDosDestinatarios>({
+    estado: 'carregando',
+    categoria: '',
+    tentativa: 0,
+  });
+  const [tentativaDosDestinatarios, setTentativaDosDestinatarios] = useState(0);
+
+  // Guarda síncrona do envio em curso: registrada antes de qualquer
+  // await, barra um segundo submit no mesmo tick, quando o estado React
+  // do primeiro ainda não foi aplicado.
+  const enviandoRef = useRef(false);
+  // Última categoria para a qual o carregamento já limpou a seleção: a
+  // releitura da mesma categoria (retentativa) não apaga os marcados
+  // dela, como a fila de B06 faz com o aviso e o acesso.
+  const categoriaLimpaRef = useRef('');
+
+  const categoriaPedida = categoria.trim();
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregarDestinatarios() {
+      // Trocar de categoria mata a seleção da anterior já nesta
+      // leitura: só esconder os marcados não basta, porque voltar à
+      // categoria anterior os reexibiria marcados.
+      if (categoriaLimpaRef.current !== categoriaPedida) {
+        categoriaLimpaRef.current = categoriaPedida;
+        setSelecao({ categoria: categoriaPedida, ids: [] });
+      }
+      if (categoriaPedida === '') {
+        return;
+      }
+      setDestinatarios({
+        estado: 'carregando',
+        categoria: categoriaPedida,
+        tentativa: tentativaDosDestinatarios,
+      });
+      try {
+        const atletas = await listarDestinatarios(categoriaPedida);
+        if (!ativo) {
+          return;
+        }
+        setDestinatarios({
+          estado: 'pronto',
+          categoria: categoriaPedida,
+          tentativa: tentativaDosDestinatarios,
+          atletas,
+        });
+      } catch (erro) {
+        if (!ativo) {
+          return;
+        }
+        if (erro instanceof ErroDaCobranca && erro.status === 401) {
+          setSessaoExpirada(true);
+          router.replace('/login');
+          return;
+        }
+        if (erro instanceof ErroDaCobranca && erro.status === 403) {
+          setDestinatarios({
+            estado: 'restrito',
+            categoria: categoriaPedida,
+            tentativa: tentativaDosDestinatarios,
+          });
+          return;
+        }
+        setDestinatarios({
+          estado: 'erro',
+          categoria: categoriaPedida,
+          tentativa: tentativaDosDestinatarios,
+        });
+      }
+    }
+
+    void carregarDestinatarios();
+    return () => {
+      ativo = false;
+    };
+    // A consulta é refeita pela troca de categoria e pela retentativa;
+    // o router não entra nas dependências para não repetir a leitura a
+    // cada render (o redirecionamento do 401 usa o router do render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoriaPedida, tentativaDosDestinatarios]);
+
+  // Só a lista pedida pela categoria e pela tentativa atuais existe para o
+  // usuário: a da categoria anterior não renderiza nem oferece seleção.
+  const destinatariosAtuais =
+    destinatarios.categoria === categoriaPedida &&
+    destinatarios.tentativa === tentativaDosDestinatarios
+      ? destinatarios
+      : null;
+
+  const idsDaCategoria =
+    selecao.categoria === categoriaPedida ? selecao.ids : [];
+  // Sem lista pronta não há como podar marcados de outro recorte; com ela,
+  // os marcados são derivados na ordem da lista retornada (não na do
+  // clique), e só quem continua destinatário ativo pode ser enviado.
+  const selecionados =
+    destinatariosAtuais?.estado === 'pronto'
+      ? destinatariosAtuais.atletas
+          .map((atleta) => atleta.id)
+          .filter((id) => idsDaCategoria.includes(id))
+      : idsDaCategoria;
+
+  const valorCentavos = converterValorParaCentavos(valorTexto);
+  const vencimentoValido = dataCivilValida(vencimento);
+
+  const tituloId = `${idBase}-titulo`;
+  const valorId = `${idBase}-valor`;
+  const vencimentoId = `${idBase}-vencimento`;
+
+  function limparErro(campo: keyof ErrosDoFormulario) {
+    setErros((atual) =>
+      atual[campo] === undefined ? atual : { ...atual, [campo]: undefined },
+    );
+    setSucesso(null);
+  }
+
+  function alternarAtleta(atletaId: string) {
+    setSelecao((atual) => {
+      const base = atual.categoria === categoriaPedida ? atual.ids : [];
+      const ids = base.includes(atletaId)
+        ? base.filter((id) => id !== atletaId)
+        : [...base, atletaId];
+      return { categoria: categoriaPedida, ids };
+    });
+    limparErro('selecao');
+  }
+
+  function validar(): ErrosDoFormulario {
+    const encontrados: ErrosDoFormulario = {};
+    if (titulo.trim() === '') {
+      encontrados.titulo = 'Informe o título da cobrança.';
+    }
+    if (valorCentavos === null || valorCentavos <= 0) {
+      encontrados.valor =
+        'Informe um valor maior que zero, como R$ 90,00.';
+    }
+    if (!vencimentoValido) {
+      encontrados.vencimento = 'Informe o vencimento da cobrança.';
+    }
+    if (modo === 'selecionados') {
+      if (destinatariosAtuais?.estado !== 'pronto') {
+        encontrados.selecao =
+          'Aguarde a lista de atletas desta categoria para selecionar.';
+      } else if (selecionados.length === 0) {
+        encontrados.selecao = 'Selecione pelo menos um atleta.';
+      }
+    }
+    return encontrados;
+  }
+
+  async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (enviandoRef.current || categoriaPedida === '') {
+      return;
+    }
+    const encontrados = validar();
+    setErros(encontrados);
+    if (Object.keys(encontrados).length > 0) {
+      return;
+    }
+    // validar() já garantiu valor e vencimento; a reconversão local mantém
+    // o corpo exato sem depender do estado renderizado.
+    const centavos = converterValorParaCentavos(valorTexto);
+    if (centavos === null || centavos <= 0) {
+      return;
+    }
+
+    enviandoRef.current = true;
+    setEnviando(true);
+    setErroDaApi(null);
+    setSucesso(null);
+    try {
+      const criadas = await criarCobrancas({
+        categoria: categoriaPedida,
+        titulo: titulo.trim(),
+        valorCentavos: centavos,
+        vencimento,
+        ...(modo === 'selecionados' ? { atletaIds: selecionados } : {}),
+      });
+      const mensagem =
+        criadas.length === 1
+          ? 'Cobrança publicada para 1 atleta'
+          : `Cobranças publicadas para ${criadas.length} atletas`;
+      setSucesso(mensagem);
+      mostrar({ mensagem });
+      if (modo === 'selecionados') {
+        setSelecao({ categoria: categoriaPedida, ids: [] });
+      }
+      aoConcluir?.(criadas);
+    } catch (erro) {
+      if (erro instanceof ErroDaCobranca && erro.status === 401) {
+        setSessaoExpirada(true);
+        router.replace('/login');
+        return;
+      }
+      setErroDaApi(mensagemDaFalha(erro));
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+  }
+
+  if (sessaoExpirada) {
+    return (
+      <Card className="flex flex-col gap-space-3">
+        <h2 className="font-title text-title-lg">Sua sessão expirou</h2>
+        <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+          Entre novamente para publicar cobranças do clube.
+        </p>
+      </Card>
+    );
+  }
+
+  const rotuloDoEnvio =
+    modo === 'categoria'
+      ? atletasAtivos === undefined
+        ? 'Lançar cobrança'
+        : atletasAtivos === 1
+          ? 'Lançar para 1 atleta'
+          : `Lançar para ${atletasAtivos} atletas`
+      : selecionados.length === 0
+        ? 'Lançar cobrança'
+        : selecionados.length === 1
+          ? 'Lançar para 1 atleta selecionado'
+          : `Lançar para ${selecionados.length} atletas selecionados`;
+
+  return (
+    <form
+      className="flex flex-col gap-space-4"
+      onSubmit={(evento) => void aoEnviar(evento)}
+      noValidate
+    >
+      <div className="flex flex-col gap-space-2">
+        <label
+          htmlFor={tituloId}
+          className="font-label text-label-lg text-on-surface"
+        >
+          Título da cobrança
+        </label>
+        <input
+          id={tituloId}
+          name="titulo"
+          type="text"
+          autoComplete="off"
+          value={titulo}
+          disabled={enviando}
+          onChange={(evento) => {
+            setTitulo(evento.target.value);
+            limparErro('titulo');
+          }}
+          className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+        />
+        {erros.titulo !== undefined && (
+          <p
+            role="alert"
+            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+          >
+            {erros.titulo}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-space-2">
+        <label
+          htmlFor={valorId}
+          className="font-label text-label-lg text-on-surface"
+        >
+          Valor por atleta
+        </label>
+        <input
+          id={valorId}
+          name="valor"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="R$ 0,00"
+          value={valorTexto}
+          disabled={enviando}
+          onChange={(evento) => {
+            setValorTexto(evento.target.value);
+            limparErro('valor');
+          }}
+          className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-display text-display-lg-mobile text-on-surface tabular-nums focus:outline-none focus:border-carmim-600"
+        />
+        <span className="font-body text-body-sm text-on-surface-variant">
+          Em reais, como R$ 90,00; a cobrança é gravada em centavos.
+        </span>
+        {erros.valor !== undefined && (
+          <p
+            role="alert"
+            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+          >
+            {erros.valor}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-space-2">
+        <label
+          htmlFor={vencimentoId}
+          className="font-label text-label-lg text-on-surface"
+        >
+          Vencimento
+        </label>
+        <input
+          id={vencimentoId}
+          name="vencimento"
+          type="date"
+          value={vencimento}
+          disabled={enviando}
+          onChange={(evento) => {
+            setVencimento(evento.target.value);
+            limparErro('vencimento');
+          }}
+          className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface tabular-nums focus:outline-none focus:border-carmim-600"
+        />
+        {erros.vencimento !== undefined && (
+          <p
+            role="alert"
+            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+          >
+            {erros.vencimento}
+          </p>
+        )}
+      </div>
+
+      <fieldset className="flex flex-col gap-space-2">
+        <legend className="font-label text-label-lg text-on-surface">
+          Quem paga
+        </legend>
+        <div className="mt-space-2 flex flex-col gap-space-2">
+          <label
+            className={`flex cursor-pointer items-center gap-space-3 rounded-lg border p-space-4 ${
+              modo === 'categoria'
+                ? 'border-2 border-carmim-600 bg-carmim-100'
+                : 'border-outline bg-surface-container'
+            }`}
+          >
+            <input
+              type="radio"
+              name="destinatarios-da-cobranca"
+              value="categoria"
+              checked={modo === 'categoria'}
+              disabled={enviando}
+              onChange={() => {
+                setModo('categoria');
+                limparErro('selecao');
+              }}
+            />
+            <span className="flex flex-col">
+              <span className="font-title text-title-lg text-on-surface">
+                Toda a categoria · {nomeDaCategoria}
+              </span>
+              {atletasAtivos !== undefined && (
+                <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                  {atletasAtivos === 1
+                    ? '1 atleta ativo'
+                    : `${atletasAtivos} atletas ativos`}
+                </span>
+              )}
+            </span>
+          </label>
+          <label
+            className={`flex cursor-pointer items-center gap-space-3 rounded-lg border p-space-4 ${
+              modo === 'selecionados'
+                ? 'border-2 border-carmim-600 bg-carmim-100'
+                : 'border-outline bg-surface-container'
+            }`}
+          >
+            <input
+              type="radio"
+              name="destinatarios-da-cobranca"
+              value="selecionados"
+              checked={modo === 'selecionados'}
+              disabled={enviando}
+              onChange={() => setModo('selecionados')}
+            />
+            <span className="font-title text-title-lg text-on-surface">
+              Selecionar atletas
+            </span>
+          </label>
+        </div>
+
+        {modo === 'categoria' && (
+          <p className="font-body text-body-sm text-on-surface-variant text-pretty">
+            Todos os atletas ativos de {nomeDaCategoria} recebem uma
+            cobrança com este título, valor e vencimento.
+          </p>
+        )}
+
+        {modo === 'selecionados' &&
+          (destinatariosAtuais === null ||
+          destinatariosAtuais.estado === 'carregando' ? (
+            <p
+              role="status"
+              className="font-body text-body-lg text-on-surface-variant"
+            >
+              Carregando os atletas da categoria…
+            </p>
+          ) : destinatariosAtuais.estado === 'restrito' ? (
+            <p
+              role="alert"
+              className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+            >
+              Você não tem acesso aos destinatários desta categoria.
+            </p>
+          ) : destinatariosAtuais.estado === 'erro' ? (
+            <div className="flex flex-col gap-space-2">
+              <p
+                role="alert"
+                className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+              >
+                Não foi possível carregar os atletas desta categoria.
+              </p>
+              <Botao
+                variante="secundario"
+                type="button"
+                disabled={enviando}
+                onClick={() =>
+                  setTentativaDosDestinatarios((valor) => valor + 1)
+                }
+                className="rounded"
+              >
+                Tentar novamente
+              </Botao>
+            </div>
+          ) : destinatariosAtuais.atletas.length === 0 ? (
+            <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+              Nenhum atleta ativo nesta categoria.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-space-2">
+              <ul
+                aria-label="Atletas da categoria"
+                className="flex flex-col gap-space-2"
+              >
+                {destinatariosAtuais.atletas.map((atleta) => (
+                  <li
+                    key={atleta.id}
+                    className="flex items-center gap-space-3 rounded-lg border border-outline bg-surface-container px-space-3 py-space-2"
+                  >
+                    <label className="flex min-h-[44px] w-full cursor-pointer items-center gap-space-3">
+                      <input
+                        type="checkbox"
+                        checked={selecionados.includes(atleta.id)}
+                        disabled={enviando}
+                        onChange={() => alternarAtleta(atleta.id)}
+                      />
+                      <span className="font-body text-body-lg text-on-surface">
+                        {atleta.nome}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                {selecionados.length === 1
+                  ? '1 selecionado'
+                  : `${selecionados.length} selecionados`}
+              </p>
+            </div>
+          ))}
+
+        {erros.selecao !== undefined && (
+          <p
+            role="alert"
+            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+          >
+            {erros.selecao}
+          </p>
+        )}
+      </fieldset>
+
+      <section
+        aria-label="Prévia no app do atleta"
+        className="flex flex-col gap-space-2"
+      >
+        <span className="font-label text-label-sm uppercase text-on-surface-variant">
+          Prévia no app do atleta
+        </span>
+        <div className="flex items-center justify-between gap-space-3 rounded-lg border border-outline bg-surface-container p-space-4">
+          <div className="flex min-w-0 items-center gap-space-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-atencao-suave text-atencao">
+              <Icone nome="calendar_today" className="text-[20px]" />
+            </div>
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-title text-title-lg text-on-surface">
+                {titulo.trim() === '' ? 'Nova cobrança' : titulo.trim()}
+              </span>
+              <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                Vence em {vencimentoValido ? formatarVencimento(vencimento) : '—'} ·
+                PIX
+              </span>
+            </div>
+          </div>
+          <span className="shrink-0 font-title text-title-lg text-on-surface tabular-nums">
+            {valorCentavos !== null
+              ? formatarMoeda(valorCentavos)
+              : 'R$ 0,00'}
+          </span>
+        </div>
+      </section>
+
+      {erroDaApi !== null && (
+        <p
+          role="alert"
+          className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+        >
+          {erroDaApi}
+        </p>
+      )}
+
+      {sucesso !== null && (
+        <p
+          role="status"
+          className="rounded-sm bg-sucesso-suave px-space-3 py-space-2 font-body text-body-sm text-sucesso"
+        >
+          {sucesso}
+        </p>
+      )}
+
+      <Botao
+        variante="primario"
+        type="submit"
+        icone="send"
+        carregando={enviando}
+        disabled={categoriaPedida === ''}
+        className="w-full rounded"
+      >
+        {rotuloDoEnvio}
+      </Botao>
+    </form>
+  );
+}

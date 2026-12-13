@@ -286,3 +286,4 @@
 2026-12-13 | financeiro-pix 2.11 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_e5760708c45f | codex
 2026-12-13 | financeiro-pix 2.12 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_c0f7d0eb54ce | codex
 2026-12-13 | financeiro-pix 2.14 | rejeitada | não rodou (rejeição no gate de diff) | HEAD e DELETE não são atômicos entre passagens concorrentes; o DELETE idempotente pode contar duas vezes o mesmo objeto já removido. | 1 | pi ctx_1abd3e20eadd | Codex
+2026-12-13 | financeiro-pix 2.14 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1) | A passagem repete HEAD sobre todo histórico já apagado em ordem antiga e pode esgotar o prazo antes de alcançar arquivos ainda elegíveis. | 2 | pi ctx_b3c0cc449f94 | Codex

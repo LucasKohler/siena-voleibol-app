@@ -38,6 +38,7 @@ Próxima tarefa: Lote 5, 2.14 [worker]: implementar guarda de comprovantes sobre
 - 2.6 tentativa 1 (ctx_5dfdea83104c, fin-pix-26): envioVinculado faz SELECT sem barreira após commit ambíguo. Um commit em curso ainda invisível pode completar após o SELECT negativo, deixando o vínculo sem o objeto removido. Preserve o filho e branch; nenhuma produção integrada.
 - 2.10 tentativa 1 (ctx_2dc61b570d64, fin-pix-210): `window.open` com noopener/noreferrer retornava null também em sucesso e podia ser bloqueado após await; a troca de categoria podia mostrar itens acionáveis do recorte anterior. Preserve filho e branch. Backend reportado verde em Go; segunda tentativa reaproveita, mexe só no componente e exige o validador completo no principal.
 - 2.14 tentativa 1 (ctx_1abd3e20eadd, fin-pix-214): HEAD e DELETE idempotente sem exclusão entre passagens podem contar o mesmo objeto duas vezes. Gate de diff rejeitado antes da integração. Preserve o filho e branch.
+- 2.14 tentativa 2 (ctx_b3c0cc449f94, fin-pix-214-gate): lock transacional resolve contagem concorrente e MCP passou cinco checagens (588 web), mas HEAD por registro histórico já apagado e reinício dos mais antigos podem consumir o prazo e impedir remoções novas. Preserve filho e branch.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
@@ -45,6 +46,6 @@ Próxima tarefa: Lote 5, 2.14 [worker]: implementar guarda de comprovantes sobre
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
 - Em 3.1, monte B06 e cubra a preparação e abertura do link de comprovante, troca de categoria, feedback de conflito e atualização da fila.
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
+- Briefing de 2.15 RED preparado pelo MCP em C:\Users\lucas\AppData\Local\Temp\eng-fluxo-briefings\financeiro-pix-2.15-red-home-painel.md; vincule ao original task_d7f56e3ad811 após aceite do par 2.13/2.14.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_b3c0cc449f94: 2.14 tentativa 2 no worktree fin-pix-214-gate, filho task_0cd9d7753ceb do original task_efb919e3b7d3. RED congelado em 57586b7, filho fin-pix-213 preservado até aceite. fin-pix-214 rejeitado e preservado.

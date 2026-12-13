@@ -281,3 +281,5 @@
 2026-12-12 | financeiro-pix 2.7 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_cd82b14807e6 | codex
 2026-12-12 | financeiro-pix 2.8 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_c944bd041b9e | codex
 2026-12-12 | financeiro-pix 2.10 | rejeitada | falhou | Gate de diff: abertura do arquivo acusa bloqueio em sucesso com noopener; troca de categoria pode renderizar itens acionáveis do recorte anterior. | 1 | pi ctx_2dc61b570d64 | codex
+2026-12-13 | financeiro-pix 2.9 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_5a3c4ec04ac6 | codex
+2026-12-13 | financeiro-pix 2.10 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_0987fcbfffba | codex

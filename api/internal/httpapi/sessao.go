@@ -169,6 +169,18 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDoAcessoAoComprovanteDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, acessarComprovanteDoAtleta(sessoes, servicoFinanceiro)))))
 	mux.Handle("GET "+caminhoDoAcessoAoComprovanteDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, acessarComprovanteDoAdmin(servicoFinanceiro)))))
 
+	// B06: a fila de comprovantes em análise por categoria e as decisões de
+	// revisão (2.10, D4/D5). A leitura é um GET privado sem Origin, como as
+	// demais; confirmar e recusar são mutações e exigem a origem do app, a
+	// sessão e o admin ativo, com o serviço revalidando conta, versão e
+	// escopo financeiro dentro da transação que trava a cobrança FOR UPDATE
+	// e grava auditoria e transição juntas. A identidade do envio vai no
+	// caminho, ao lado da cobrança, para uma decisão sobre um envio antigo
+	// jamais revisar o reenvio em análise.
+	mux.Handle("GET "+caminhoDaFilaDeRevisao, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarFilaDaRevisao(servicoFinanceiro)))))
+	mux.Handle("POST "+caminhoDaConfirmacaoDaRevisao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, confirmarComprovante(servicoFinanceiro))))))
+	mux.Handle("POST "+caminhoDaRecusaDaRevisao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarComprovante(servicoFinanceiro))))))
+
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a
 	// conta e a versão da sessão na consulta ou na transação de gravação.

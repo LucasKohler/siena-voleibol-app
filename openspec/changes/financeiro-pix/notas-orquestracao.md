@@ -1,5 +1,5 @@
 # Notas de orquestração: financeiro-pix
-Sessão 4 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
+Sessão 5 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
 Próxima tarefa: Lote 5, 2.13 [worker]: RED de guarda de comprovantes, item original task_a2f24348a259. Progresso 13/20.
 
 ## Decisões (com o porquê)
@@ -42,7 +42,8 @@ Próxima tarefa: Lote 5, 2.13 [worker]: RED de guarda de comprovantes, item orig
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
 - Em 3.1, monte B06 e cubra a preparação e abertura do link de comprovante, troca de categoria, feedback de conflito e atualização da fila.
-- Briefing 2.13 gerado pelo MCP em C:\Users\lucas\AppData\Local\Temp\eng-fluxo-briefings\financeiro-pix-2.13-red-guarda.md. Vincule à tarefa original task_a2f24348a259 em Pi novo. Siga 2.14, 2.15/2.16 e os lotes restantes.
+- Briefing 2.13 gerado com eng-fluxo e vinculado ao item original. Siga 2.14, 2.15/2.16 e os lotes restantes.
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_b6dc3fcd22f4: 2.13 RED em Pi novo, filho task_a3edff1d50f1 do original task_a2f24348a259, worktree fin-pix-213. Faça o gate dos testes antes de liberar 2.14 e preserve o filho até D.3 do par.

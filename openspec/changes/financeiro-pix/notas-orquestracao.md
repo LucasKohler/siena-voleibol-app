@@ -1,12 +1,11 @@
 # Notas de orquestração: financeiro-pix
 Sessão 6 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 3.2 [worker] A11/A12, filho task_99ce392d2982 do original task_11626cf87ca0. Progresso 18/20.
+Próxima tarefa: 3.2 [worker] A11/A12, tentativa 3 vinculada ao original task_11626cf87ca0. Progresso 18/20. Lote 6 fechado.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
 - O gate dos testes dos pares sensíveis exige falha reproduzível pela funcionalidade ausente. Congele em commit só de testes antes de iniciar outro worker para produção. Marque os dois itens e registre aceite somente após o verde do par, com testes sem alterações.
 - Preservar acesso global dos admins existentes e prever escopo financeiro explicitamente restrito, validado no servidor. O seletor de categoria B01 é um filtro; coach não recebe acesso financeiro.
-- Linha de base verde pelo MCP e pelo validador completo com SIENA_TEST_DATABASE_URL do AGENTS.md apontando para 127.0.0.1:55436. Nos briefings iniciais, use 55436 onde diz 5432. SeaweedFS está saudável em 8333 com bucket inicializado.
 - Par 2.1/2.2 aceito em c20c761. Correção exclusiva do cleanup no commit 4c269c0; testes preservados durante a implementação. O validador passou pelo MCP e no shell com PostgreSQL habilitado; 465 testes web passaram. O service worker também passou em quatro verificações direcionadas. Ambos os worktrees filhos e branches removidos pelo Orca imediatamente após o aceite.
 - Na publicação, `atleta_ids` ausente indica categoria inteira, vazio ou null é inválido. A migração 20261209120000 usa amount_cents bigint e a transação mantém travas compartilhadas sobre admin e destinatários elegíveis.
 - 2.3/2.4 aceitas em 4d2aa62. O eng-fluxo e a execução com SIENA_EXIGIR_BANCO_TESTE=1 passaram as cinco checagens, com 469 testes web. Testes inalterados desde o RED de 60b42df. Lock do qrcode.react 4.2.0 recuperado do stash da tentativa anterior. Imediatamente após o commit, D.3 removeu os três filhos aceitos e suas branches. Os dois filhos rejeitados fin-pix-23 e fin-pix-24 foram preservados.
@@ -27,7 +26,7 @@ Próxima tarefa: 3.2 [worker] A11/A12, filho task_99ce392d2982 do original task_
 - 2.15/2.16 aceitas em 7a91b8c; quatro arquivos RED intactos desde 68694a4. MCP e shell obrigatório serial passaram cinco checagens (593 web); quatro testes Go direcionados passaram sem skips. Provas descartáveis confirmaram soma acima de int64 e formatação em JS. Ajuste pequeno do orquestrador converte números inteiros seguros para BigInt antes da divisão, preservando centavos também perto de MAX_SAFE_INTEGER. Sem context.source, o card fica indisponível só para totais fora da faixa segura. D.3 imediato removeu fin-pix-215 e fin-pix-216-exato e branches; fin-pix-216 rejeitado preservado.
 - O B01 fornece contagens e o backend não tem GET de destinatários B07 nem de cobranças A11/A12. Para conectar as telas à API real, o lote inclui um par sensível de leituras, com testes congelados, antes do aceite da composição.
 - Consultas RED congeladas em 598faf6; cinco testes falharam somente com 404 nas rotas ausentes, PostgreSQL obrigatório, sem skips. Nenhum teste anterior alterado.
-- 3.1 validada com 620 testes web e cinco checagens no MCP e shell com PostgreSQL obrigatório, GOFLAGS=-p=1 e SeaweedFS. As cinco consultas congeladas em 598faf6 passaram sem skips; mantidas intactas. Pequena correção no gate de API: lock de leitura na cobrança para sincronizar estado e histórico e filtro por remetente.
+- 3.1 validada com 620 testes web e cinco checagens no MCP e shell com PostgreSQL obrigatório, GOFLAGS=-p=1 e SeaweedFS. As cinco consultas congeladas em 598faf6 passaram sem skips; mantidas intactas. Pequena correção no gate de API: lock de leitura na cobrança para sincronizar estado e histórico e filtro por remetente. Aceite 01149cd, D.3 imediato confirmou os três worktrees aceitos e respectivas branches removidos; as duas tentativas web rejeitadas permanecem.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -48,11 +47,13 @@ Próxima tarefa: 3.2 [worker] A11/A12, filho task_99ce392d2982 do original task_
 - 2.16 tentativa 1 (ctx_eae217090c83, fin-pix-216): sum(bigint)::bigint estoura para valores válidos somados, derrubando a Home. JavaScript JSON.parse também arredonda além da faixa exata. Reproduzido com 9223372036854775807 + 1 em PostgreSQL e 9007199254740993 no Node. Gate de diff bloqueou; preserve filho e branch.
 - 3.1 web tentativa 1 (ctx_14c390c04c9e, fin-pix-31): fixture B06 referencia decisores em vez de decisoes. B07 recria mock de router e entra em loop no efeito de destinatários, reproduzido com OOM. Stash e worktree preservados.
 - 3.1 web tentativa 2 (ctx_360cc4f321d2, fin-pix-31-web-gate): lint, tipos e 26/27 testes passaram; seleção B07 envia IDs na ordem de clique, não na ordem da lista exigida pelo teste. Preserve worktree, branch e stash.
+- 3.2 tentativa 1 (ctx_939293d2d266, fin-pix-32): MCP com banco obrigatório passou Go/lint/tipos e 643/646 web. Três testes novos consultam o estado PIX antes da consulta assíncrona, sem falha em testes congelados. Stash, worktree e branch preservados.
+- 3.2 tentativa 2 (ctx_116b605f97f1, fin-pix-32-web-gate): Go/lint/tipos passaram e web ficou 645/646 no MCP obrigatório. Teste novo de PIX não configurado captura o span do valor no carregamento, desmontado antes da asserção. Filho, branch e stash dos 15 arquivos preservados. Os demais ajustes da tentativa 2 ficaram verdes.
 
 ## Pendências e dúvidas abertas
 - Validador via eng-fluxo stdio local com ambiente explícito (cliente temporário %TEMP%/siena-fin-pix-6-eng-fluxo.py, python do venv do MCP, argumento gate), e validador direto no shell. Ambos com SIENA_EXIGIR_BANCO_TESTE=1, GOFLAGS=-p=1 e PostgreSQL 127.0.0.1:55436.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
-- No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
-- Lote 6 tratou seis resultados até o aceite 3.1. Se atingir oito e ainda faltar a revisão, fechar o lote e abrir sucessora, sem aguardar Lucas.
+- 3.3 pendente: repetir validador final, build Go/web, Playwright onde viável, confirmar Web Push e revisão cruzada por área em origin/main...HEAD conforme REVIEW.md; métricas. Os três TestCobrancasIntegracao(Push|Rollback) já passaram sem skips com Banco obrigatório após 3.1 (entrega após commit, erro simulado, rollback sem push). Chromium Playwright instalado em cache, use pacote em %LOCALAPPDATA%/npm-cache/_npx. Portas provisórias web 3166/API 8166.
+- Lote 6 fechado após oito resultados. 3.2 tentativa 3: linkar filho ao original task_11626cf87ca0 e recuperar 15 arquivos do filho preservado fin-pix-32-web-gate. Mover asserção do valor no novo teste PIX não configurado para depois de aguardar a mensagem final, consultando então no DOM atual; preservar asserções e testes congelados. Gate MCP + shell serial e D.3 imediato só no aceite; depois 3.3.
 
 ## Workers em andamento (dispatch: tarefa)

@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 5 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 5, 2.16 [worker]: integrar Home e B01 sobre o RED congelado 2.15. Progresso 15/20.
+Próxima tarefa: Lote 6, 3.1 [worker]: composição administrativa B07/B06, item original task_95de5289e5fa. Progresso 17/20. Lote 5 fechado com 4 aceitas e 8 resultados tratados.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -24,6 +24,7 @@ Próxima tarefa: Lote 5, 2.16 [worker]: integrar Home e B01 sobre o RED congelad
 - 2.13 RED congelado em 57586b7, só guarda_test.go. MCP e shell reproduziram go vet por método ausente. Com PostgreSQL obrigatório e SeaweedFS, overlay Go temporário sem remoção mostrou duas falhas funcionais sem skips: 0 no lugar de 1 na fronteira de 90 dias e após a decisão. Overlay removido. Item original concluído no Orca só para liberar 2.14. Aceite e D.3 de ambos no verde.
 - Par 2.13/2.14 aceito em f509a46. Os dois testes RED congelados em 57586b7 passaram sem skips. As cinco checagens passaram no MCP e no shell com banco obrigatório, GOFLAGS=-p=1 e SeaweedFS (588 web). Overlay temporário confirmou que uma sessão PostgreSQL externa com o advisory lock impede outra de remover; após liberar, o objeto elegível saiu. Só gofmt na integração. D.3 imediato confirmou remoção de fin-pix-213 e fin-pix-214-progresso e das branches, rejeitados preservados. A guarda cruza as chaves elegíveis do banco com a listagem paginada do prefixo cobrancas/ no bucket, sob lock transacional. A credencial de storage do job precisa permitir listar esse prefixo.
 - 2.15 RED congelado em 68694a4, quatro arquivos de teste. MCP confirmou três novas falhas web (duas linhas do card e dados inválidos em B01, 590 passaram). Shell completo com banco obrigatório passou go vet e falhou apenas nos quatro novos testes Go: charges ausente da Home e totais B01 sem comprovantes, inclusive após decisões reais. Original 2.15 concluído no Orca só para liberar 2.16. Mantive os testes como entregues. Autorizei api/internal/perfil/consulta.go no briefing 2.16 para calcular agregados no mesmo snapshot da identidade e categoria autorizadas.
+- 2.15/2.16 aceitas em 7a91b8c; quatro arquivos RED intactos desde 68694a4. MCP e shell obrigatório serial passaram cinco checagens (593 web); quatro testes Go direcionados passaram sem skips. Provas descartáveis confirmaram soma acima de int64 e formatação em JS. Ajuste pequeno do orquestrador converte números inteiros seguros para BigInt antes da divisão, preservando centavos também perto de MAX_SAFE_INTEGER. Sem context.source, o card fica indisponível só para totais fora da faixa segura. D.3 imediato removeu fin-pix-215 e fin-pix-216-exato e branches; fin-pix-216 rejeitado preservado.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -51,5 +52,3 @@ Próxima tarefa: Lote 5, 2.16 [worker]: integrar Home e B01 sobre o RED congelad
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_8eef4f8304f8: 2.16 tentativa 2 em fin-pix-216-exato, filho task_f818b8e635ea do original task_64078fe9dcb8. RED em fin-pix-215, ctx_5bcb1bbd12f7; preserve até D.3 do par. Rejeitado fin-pix-216 preservado.
-- Pergunta do Pi tratada: web no principal com cópia temporária passou 68 testes, incluindo as duas provas de precisão; typecheck detectou assinatura do reviver incompatível. Pi instruído a tipar terceiro argumento opcional e remover as provas antes da entrega. Web no principal restaurada. Esta pergunta é o 7º resultado do lote; encerre o lote 5 depois do próximo worker_done tratado.

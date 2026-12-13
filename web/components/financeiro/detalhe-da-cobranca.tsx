@@ -99,6 +99,17 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
 
   const pedidoDoDetalhe = useRef(0);
   const operacaoDeAcessoRef = useRef<string | null>(null);
+  // Foco do link preparado: quem ativou o botão, de que jeito e onde o
+  // foco estava. Só segue para o link quando a ativação foi por teclado
+  // e o foco ainda está no botão (ou órfão, porque o botão saiu da tela
+  // ao virar link); se o usuário já moveu o foco, ele fica onde está.
+  const linkPreparadoRef = useRef<HTMLAnchorElement | null>(null);
+  const focoPendenteRef = useRef<{
+    envioId: string;
+    elemento: HTMLElement | null;
+    porTeclado: boolean;
+  } | null>(null);
+  const ativacaoPorTecladoRef = useRef<string | null>(null);
 
   // O timer remove o link expirado. O clique confere o prazo se o timer atrasar.
   useEffect(() => {
@@ -115,6 +126,34 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
       Math.min(Math.max(restante, 0), 2147483647),
     );
     return () => clearTimeout(temporizador);
+  }, [acesso]);
+
+  // O botão de preparação some quando o link entra (e fica desabilitado
+  // durante a busca): sem este passo, o foco de quem ativou pelo teclado
+  // cairia no documento e o próximo Tab recomeçaria do topo. O link
+  // recebe o foco só quando a ativação foi por teclado e o usuário não
+  // o moveu para outro controle enquanto a URL era buscada.
+  useEffect(() => {
+    if (acesso === null) {
+      return;
+    }
+    const pendente = focoPendenteRef.current;
+    focoPendenteRef.current = null;
+    if (
+      pendente === null ||
+      pendente.envioId !== acesso.envioId ||
+      !pendente.porTeclado
+    ) {
+      return;
+    }
+    const ativo = document.activeElement;
+    const focoPermaneceNoBotao =
+      pendente.elemento !== null && ativo === pendente.elemento;
+    const focoOrfao = ativo === null || ativo === document.body;
+    if (!focoPermaneceNoBotao && !focoOrfao) {
+      return;
+    }
+    linkPreparadoRef.current?.focus();
   }, [acesso]);
 
   useEffect(() => {
@@ -204,11 +243,19 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
   // window.open depois do await e nenhuma URL reutilizada entre
   // aberturas. Negada ou expirada, nada é inventado: o aviso fica ao
   // lado do histórico e o resultado da revisão continua visível.
-  async function prepararAcessoDoComprovante(item: ComprovanteConsultado) {
+  async function prepararAcessoDoComprovante(
+    item: ComprovanteConsultado,
+    origem?: { elemento: HTMLElement | null; porTeclado: boolean },
+  ) {
     if (operacaoDeAcessoRef.current !== null) {
       return;
     }
     operacaoDeAcessoRef.current = item.id;
+    focoPendenteRef.current =
+      origem === undefined
+        ? null
+        : { envioId: item.id, elemento: origem.elemento, porTeclado: origem.porTeclado };
+    let preparou = false;
     setAbrindoId(item.id);
     setErroDoAcesso(null);
     try {
@@ -220,6 +267,7 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
         );
         return;
       }
+      preparou = true;
       setAcesso({ envioId: item.id, url: resposta.url, expiraEmMs });
     } catch (erro) {
       if (erro instanceof ErroDaConsultaDoAtleta && erro.status === 401) {
@@ -237,6 +285,10 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
         'Não foi possível abrir o comprovante. Tente novamente em instantes.',
       );
     } finally {
+      if (!preparou) {
+        // Sem link novo, o pedido de foco expira com a tentativa.
+        focoPendenteRef.current = null;
+      }
       if (operacaoDeAcessoRef.current === item.id) {
         operacaoDeAcessoRef.current = null;
       }
@@ -580,23 +632,44 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
                       {rotuloDoResultado(comprovante.resultado)}
                     </span>
                   </div>
-                  {acessoDoItem !== null && !ocupado ? (
-                    <a
-                      href={acessoDoItem.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      referrerPolicy="no-referrer"
-                      onClick={(evento) => {
-                        if (acessoDoItem.expiraEmMs <= Date.now()) {
-                          evento.preventDefault();
-                          void prepararAcessoDoComprovante(comprovante);
-                        }
-                      }}
-                      className="siena-press min-h-[44px] rounded-full inline-flex w-full items-center justify-center gap-1.5 font-label text-label-lg px-space-4 bg-surface-container border border-outline text-on-surface rounded"
+                  {abrindoId === comprovante.id && (
+                    <p
+                      role="status"
+                      className="font-body text-body-sm text-on-surface-variant"
                     >
-                      <Icone nome="visibility" className="text-[18px]" />
-                      Ver comprovante
-                    </a>
+                      Preparando o comprovante…
+                    </p>
+                  )}
+                  {acessoDoItem !== null && !ocupado ? (
+                    <>
+                      <a
+                        ref={linkPreparadoRef}
+                        href={acessoDoItem.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        referrerPolicy="no-referrer"
+                        onClick={(evento) => {
+                          if (acessoDoItem.expiraEmMs <= Date.now()) {
+                            evento.preventDefault();
+                            void prepararAcessoDoComprovante(comprovante, {
+                              elemento: evento.currentTarget,
+                              porTeclado: evento.detail === 0,
+                            });
+                          }
+                        }}
+                        className="siena-press min-h-[44px] rounded-full inline-flex w-full items-center justify-center gap-1.5 font-label text-label-lg px-space-4 bg-surface-container border border-outline text-on-surface rounded"
+                      >
+                        <Icone nome="visibility" className="text-[18px]" />
+                        Ver comprovante
+                      </a>
+                      <p
+                        role="status"
+                        className="font-body text-body-sm text-on-surface-variant"
+                      >
+                        Comprovante pronto. Ative “Ver comprovante” para
+                        abrir em uma nova aba.
+                      </p>
+                    </>
                   ) : (
                     <Botao
                       variante="secundario"
@@ -604,7 +677,21 @@ export function DetalheDaCobranca({ cobrancaId }: PropriedadesDoDetalheDaCobranc
                       icone="visibility"
                       carregando={abrindoId === comprovante.id}
                       disabled={ocupado}
-                      onClick={() => void prepararAcessoDoComprovante(comprovante)}
+                      onKeyDown={(evento) => {
+                        if (evento.key === 'Enter' || evento.key === ' ') {
+                          ativacaoPorTecladoRef.current = comprovante.id;
+                        }
+                      }}
+                      onClick={(evento) => {
+                        const porTeclado =
+                          evento.detail === 0 ||
+                          ativacaoPorTecladoRef.current === comprovante.id;
+                        ativacaoPorTecladoRef.current = null;
+                        void prepararAcessoDoComprovante(comprovante, {
+                          elemento: evento.currentTarget,
+                          porTeclado,
+                        });
+                      }}
                       className="w-full rounded"
                     >
                       Ver comprovante

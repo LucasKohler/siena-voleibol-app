@@ -1,7 +1,7 @@
 'use client';
 
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { formatarMoeda } from '../inicio/formato';
 import { Botao } from '../ui/botao';
 import { useToast } from '../ui/toast';
@@ -23,6 +23,11 @@ export type PropriedadesDoPagarComPix = {
 // a mesma string: o codigoPix inteiro, byte a byte, sem truncar nem prefixar.
 // Sem código configurado, o valor continua em destaque, nenhum QR ou botão é
 // renderizado e a indisponibilidade é informada.
+//
+// Além do botão de cópia automática, o código exato fica num campo
+// somente leitura, selecionável e rotulado, para a cópia manual quando o
+// navegador nega o clipboard: a falha mostra um aviso visível que aponta
+// para esse campo, sem toast de sucesso nem troca de ícone.
 export function PagarComPix({
   titulo,
   valorCentavos,
@@ -30,6 +35,9 @@ export function PagarComPix({
 }: PropriedadesDoPagarComPix) {
   const { mostrar } = useToast();
   const [copiado, setCopiado] = useState(false);
+  const [falhaNaCopia, setFalhaNaCopia] = useState(false);
+  const idDoCampoManual = useId();
+  const idDaInstrucaoManual = useId();
 
   // O check é o retorno visual da cópia; a referência A12 o troca de volta
   // para content_copy ao fim do toast.
@@ -48,9 +56,13 @@ export function PagarComPix({
     try {
       await navigator.clipboard.writeText(codigoPix);
     } catch {
-      // A falha da cópia não exibe o toast de sucesso nem troca o ícone.
+      // A falha da cópia não exibe o toast de sucesso nem troca o ícone:
+      // o aviso visível abaixo orienta a cópia manual no campo rotulado.
+      setCopiado(false);
+      setFalhaNaCopia(true);
       return;
     }
+    setFalhaNaCopia(false);
     setCopiado(true);
     mostrar({ mensagem: 'Código PIX copiado' });
   }
@@ -91,6 +103,32 @@ export function PagarComPix({
           <div className="mx-auto flex items-center justify-center rounded-lg border border-outline bg-surface-container p-space-4">
             <QRCodeSVG {...propriedadesDoQr} />
           </div>
+          <div className="flex flex-col gap-space-1">
+            <label
+              htmlFor={idDoCampoManual}
+              className="font-label text-label-lg text-on-surface"
+            >
+              Código PIX para cópia manual
+            </label>
+            <textarea
+              id={idDoCampoManual}
+              readOnly
+              rows={3}
+              value={codigoPix}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={idDaInstrucaoManual}
+              onFocus={(evento) => evento.currentTarget.select()}
+              className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-sm break-all focus:outline-none focus:border-carmim-600"
+            />
+            <span
+              id={idDaInstrucaoManual}
+              className="font-body text-body-sm text-on-surface-variant"
+            >
+              Selecione o código e copie manualmente se o botão de cópia
+              falhar.
+            </span>
+          </div>
           <Botao
             variante="primario"
             type="button"
@@ -100,6 +138,15 @@ export function PagarComPix({
           >
             {copiado ? 'Código PIX copiado!' : 'Copiar código PIX'}
           </Botao>
+          {falhaNaCopia && (
+            <p
+              role="alert"
+              className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+            >
+              Não foi possível copiar automaticamente. Copie manualmente
+              selecionando o código no campo acima.
+            </p>
+          )}
         </>
       )}
     </div>

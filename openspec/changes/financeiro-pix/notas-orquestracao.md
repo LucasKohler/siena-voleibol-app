@@ -26,6 +26,7 @@ Próxima tarefa: 3.3 [codex] Integrar correções R1, preservar testes congelado
 - 3.3: validador shell final sem cache passou 5 checagens (646 testes web) com banco obrigatório em 55436 e pacotes serializados. Rodada direcionada passou 8 testes com SeaweedFS real e 3 testes de Web Push (pós-commit só elegíveis, falha preserva cobrança/A21, rollback sem envio), sem skips. Build Go e Next.js passaram, OpenSpec estrito válido. Repetição final no MCP com banco obrigatório passou as mesmas 5 checagens. Playwright/Chromium com Next de produção e API sintética passou A11/A12 (lista, QR, cópia exata, check, toast, upload e retorno em análise), B06 (fila, confirmar, remoção) e B07 (criação por categoria, payload e retorno). Capturas em %TEMP%/siena-fin-pix-6-playwright.
 - Agy R1 sobre 54a5614...8790c49: API (ctx_b3b92e92a1c9), 4 achados — push síncrono no HTTP, A11 sem recorte de categoria, URL após 90 dias revisado e órfãos S3. Web (ctx_5b6dae18a1d5), 7 — cópia manual e falha clipboard, contagem e guarda B06, feedback assíncrono B07, foco do link assinado A12/B06, alerta charge_created com tag fixa, centavos B06 acima do inteiro seguro. Tratar todos; nova rodada só dos commits de correção.
 - R1 B06 web: parser exato número seguro ou string int64; tratamento integrado após ajuste mecânico de dois BigInt no teste novo para o target TS. MCP e shell obrigatórios verdes, 650 testes web. O contrato do backend será integrado com a produção API.
+- R1 web A12/B06/B07/SW integrado em par: callback de contagem após decisão/conflito, guardas B06, feedback por categoria de B07, texto manual do PIX, foco do comprovante, renotify e regressões. Gates obrigatórios MCP e shell verdes, 678 testes web.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -56,5 +57,3 @@ Próxima tarefa: 3.3 [codex] Integrar correções R1, preservar testes congelado
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_4be4f0536bca: testes API R1 e contrato monetário B06, filho fin-pix-r1-api-testes.
-- ctx_fd66c796b216: A12, acesso a comprovante e SW, filho fin-pix-r1-web-acesso.
-- ctx_0e94bddb216c: B06 e B07, filho fin-pix-r1-web-admin; integrar junto com o callback aoAtualizarContagem de web-acesso.

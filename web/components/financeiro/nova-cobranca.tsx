@@ -43,6 +43,18 @@ import {
 // duplo no mesmo tick, como a revisão de B06. O sucesso só é afirmado
 // depois do 201 com a lista persistida; aoConcluir deixa a navegação com
 // a página (o destino é o B06).
+//
+// O feedback mora junto da categoria que o produziu (como o aviso da
+// revisão de B06): trocar de categoria zera erros de campo, erro da API
+// e sucesso da anterior — voltar a ela não ressuscita o feedback antigo.
+// A conclusão ou o erro de um POST iniciado em outra categoria é
+// ignorado por completo ao chegar (sem sucesso, toast, navegação nem
+// limpeza da seleção nova), mas a guarda de envio não é liberada pela
+// troca de categoria: enquanto o POST não termina, o formulário segue
+// travado em qualquer recorte, então ir e voltar (A→B→A) não duplica o
+// envio da categoria do POST. É por isso que a troca não remonta o
+// formulário por chave: remontar perderia o preenchimento compartilhado
+// entre recortes e apagaria a guarda do envio ainda em curso.
 export type PropriedadesDaNovaCobranca = {
   categoria: string;
   nomeDaCategoria: string;
@@ -80,6 +92,14 @@ type Selecao = {
   categoria: string;
   ids: string[];
 };
+
+// Feedback de API (erro ou sucesso) preso à categoria que o produziu:
+// só é exibido enquanto essa for a categoria pedida, e a leitura da
+// categoria nova o apaga de vez (voltar à anterior não o reexibe).
+type FeedbackDaCategoria = {
+  categoria: string;
+  mensagem: string;
+} | null;
 
 function formatarVencimento(dataCivil: string): string {
   const partes = dataCivil.split('-');
@@ -122,6 +142,7 @@ export function NovaCobranca({
   const router = useRouter();
   const { mostrar } = useToast();
   const idBase = useId();
+  const categoriaPedida = categoria.trim();
   const [titulo, setTitulo] = useState('');
   const [valorTexto, setValorTexto] = useState('');
   const [vencimento, setVencimento] = useState('');
@@ -130,9 +151,13 @@ export function NovaCobranca({
     categoria: categoria.trim(),
     ids: [],
   });
-  const [erros, setErros] = useState<ErrosDoFormulario>({});
-  const [erroDaApi, setErroDaApi] = useState<string | null>(null);
-  const [sucesso, setSucesso] = useState<string | null>(null);
+  const [errosDaCategoria, setErrosDaCategoria] = useState<{
+    categoria: string;
+    erros: ErrosDoFormulario;
+  }>({ categoria: categoriaPedida, erros: {} });
+  const [erroDaApi, setErroDaApi] =
+    useState<FeedbackDaCategoria>(null);
+  const [sucesso, setSucesso] = useState<FeedbackDaCategoria>(null);
   const [enviando, setEnviando] = useState(false);
   const [sessaoExpirada, setSessaoExpirada] = useState(false);
   const [destinatarios, setDestinatarios] = useState<EstadoDosDestinatarios>({
@@ -150,19 +175,25 @@ export function NovaCobranca({
   // releitura da mesma categoria (retentativa) não apaga os marcados
   // dela, como a fila de B06 faz com o aviso e o acesso.
   const categoriaLimpaRef = useRef('');
+  const categoriaAtualRef = useRef(categoriaPedida);
 
-  const categoriaPedida = categoria.trim();
+  useEffect(() => {
+    categoriaAtualRef.current = categoriaPedida;
+  });
 
   useEffect(() => {
     let ativo = true;
 
     async function carregarDestinatarios() {
-      // Trocar de categoria mata a seleção da anterior já nesta
-      // leitura: só esconder os marcados não basta, porque voltar à
-      // categoria anterior os reexibiria marcados.
+      // Trocar de categoria mata a seleção e o feedback da anterior já
+      // nesta leitura: só escondê-los não basta, porque voltar à
+      // categoria anterior os reexibiria.
       if (categoriaLimpaRef.current !== categoriaPedida) {
         categoriaLimpaRef.current = categoriaPedida;
         setSelecao({ categoria: categoriaPedida, ids: [] });
+        setErrosDaCategoria({ categoria: categoriaPedida, erros: {} });
+        setErroDaApi(null);
+        setSucesso(null);
       }
       if (categoriaPedida === '') {
         return;
@@ -238,6 +269,14 @@ export function NovaCobranca({
           .filter((id) => idsDaCategoria.includes(id))
       : idsDaCategoria;
 
+  // Só os erros produzidos pela categoria atual existem para o
+  // usuário; os da anterior somem já na renderização da troca, antes
+  // mesmo de a limpeza acima rodar no efeito.
+  const erros =
+    errosDaCategoria.categoria === categoriaPedida
+      ? errosDaCategoria.erros
+      : {};
+
   const valorCentavos = converterValorParaCentavos(valorTexto);
   const vencimentoValido = dataCivilValida(vencimento);
 
@@ -246,9 +285,16 @@ export function NovaCobranca({
   const vencimentoId = `${idBase}-vencimento`;
 
   function limparErro(campo: keyof ErrosDoFormulario) {
-    setErros((atual) =>
-      atual[campo] === undefined ? atual : { ...atual, [campo]: undefined },
-    );
+    setErrosDaCategoria((atual) => {
+      const base =
+        atual.categoria === categoriaPedida ? atual.erros : {};
+      return base[campo] === undefined
+        ? atual
+        : {
+            categoria: categoriaPedida,
+            erros: { ...base, [campo]: undefined },
+          };
+    });
     setSucesso(null);
   }
 
@@ -292,7 +338,7 @@ export function NovaCobranca({
       return;
     }
     const encontrados = validar();
-    setErros(encontrados);
+    setErrosDaCategoria({ categoria: categoriaPedida, erros: encontrados });
     if (Object.keys(encontrados).length > 0) {
       return;
     }
@@ -303,35 +349,49 @@ export function NovaCobranca({
       return;
     }
 
+    const categoriaDaOperacao = categoriaPedida;
     enviandoRef.current = true;
     setEnviando(true);
     setErroDaApi(null);
     setSucesso(null);
     try {
       const criadas = await criarCobrancas({
-        categoria: categoriaPedida,
+        categoria: categoriaDaOperacao,
         titulo: titulo.trim(),
         valorCentavos: centavos,
         vencimento,
         ...(modo === 'selecionados' ? { atletaIds: selecionados } : {}),
       });
+      // Uma resposta que chega depois que a categoria trocou pertence
+      // ao envio da categoria anterior: não vira sucesso, toast nem
+      // navegação na nova. O finally libera a guarda — era ela, sem
+      // folga pela troca, que impedia um segundo envio concorrente.
+      if (categoriaAtualRef.current !== categoriaDaOperacao) {
+        return;
+      }
       const mensagem =
         criadas.length === 1
           ? 'Cobrança publicada para 1 atleta'
           : `Cobranças publicadas para ${criadas.length} atletas`;
-      setSucesso(mensagem);
+      setSucesso({ categoria: categoriaDaOperacao, mensagem });
       mostrar({ mensagem });
       if (modo === 'selecionados') {
-        setSelecao({ categoria: categoriaPedida, ids: [] });
+        setSelecao({ categoria: categoriaDaOperacao, ids: [] });
       }
       aoConcluir?.(criadas);
     } catch (erro) {
+      if (categoriaAtualRef.current !== categoriaDaOperacao) {
+        return;
+      }
       if (erro instanceof ErroDaCobranca && erro.status === 401) {
         setSessaoExpirada(true);
         router.replace('/login');
         return;
       }
-      setErroDaApi(mensagemDaFalha(erro));
+      setErroDaApi({
+        categoria: categoriaDaOperacao,
+        mensagem: mensagemDaFalha(erro),
+      });
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
@@ -639,21 +699,21 @@ export function NovaCobranca({
         </div>
       </section>
 
-      {erroDaApi !== null && (
+      {erroDaApi !== null && erroDaApi.categoria === categoriaPedida && (
         <p
           role="alert"
           className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
         >
-          {erroDaApi}
+          {erroDaApi.mensagem}
         </p>
       )}
 
-      {sucesso !== null && (
+      {sucesso !== null && sucesso.categoria === categoriaPedida && (
         <p
           role="status"
           className="rounded-sm bg-sucesso-suave px-space-3 py-space-2 font-body text-body-sm text-sucesso"
         >
-          {sucesso}
+          {sucesso.mensagem}
         </p>
       )}
 

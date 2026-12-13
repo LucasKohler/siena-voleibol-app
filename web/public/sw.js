@@ -40,10 +40,14 @@ const AVISO_PADRAO = {
   tag: 'aviso',
   destino: INICIO,
 };
+// A cobrança reaproveita a mesma tag (uma única notificação na bandeja,
+// sempre genérica e sem ID/valor do payload), mas com renotify: cada
+// nova cobrança volta a alertar em vez de trocar a bandeja em silêncio.
 const COBRANCA = {
   titulo: 'Nova cobrança',
   corpo: 'Você tem uma nova cobrança. Toque para ver os detalhes.',
   tag: 'charge_created',
+  renotify: true,
   destino: COBRANCAS,
 };
 const APROVACAO = {
@@ -330,6 +334,9 @@ self.addEventListener('push', (evento) => {
       icon: ICONE,
       lang: 'pt-BR',
       tag: aviso.tag,
+      // Só a cobrança pede renotify (com a tag acima); os demais avisos
+      // seguem sem a opção, como antes.
+      ...(aviso.renotify ? { renotify: true } : {}),
       data: { destino: aviso.destino },
     }),
   );

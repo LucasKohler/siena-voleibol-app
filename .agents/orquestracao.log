@@ -300,3 +300,5 @@
 2026-12-13 | financeiro-pix 3.2 [worker] A11/A12 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_deb70dfdda55 | codex
 2026-12-13 | financeiro-pix 3.3 R1 ajuste target TS no teste de centavos B06 | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
 2026-12-13 | financeiro-pix 3.3 [worker] R1 parser B06 centavos exatos | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_f152cdc91f56 | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 A12 B06 acesso e SW | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_fd66c796b216 | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 B06 B07 telas e recortes | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_0e94bddb216c | codex

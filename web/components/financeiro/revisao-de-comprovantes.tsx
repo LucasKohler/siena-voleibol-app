@@ -37,9 +37,16 @@ import {
 // antes, envio já revisado ou substituído) não inventa sucesso: avisa o
 // conflito e recarrega a fila do servidor. A API continua sendo a
 // autoridade sobre sessão, escopo financeiro e estado a cada pedido.
+//
+// `aoAtualizarContagem`, quando presente, avisa o pai (a página de B06,
+// que soma os pendentes de todas as categorias) depois de um confirmar/
+// recusar bem-sucedido ou de um 409 que recarrega a fila — inclusive se
+// a categoria trocou durante a operação, porque a contagem global pode
+// ter mudado mesmo sem mexer na fila exibida.
 
 export type PropriedadesDaRevisaoDeComprovantes = {
   categoria: string;
+  aoAtualizarContagem?: () => void;
 };
 
 type DecisaoEmCurso = {
@@ -107,6 +114,7 @@ function formatarEnvio(instante: string): string {
 
 export function RevisaoDeComprovantes({
   categoria,
+  aoAtualizarContagem,
 }: PropriedadesDaRevisaoDeComprovantes) {
   const router = useRouter();
   const { mostrar } = useToast();
@@ -130,6 +138,18 @@ export function RevisaoDeComprovantes({
   const categoriaPedida = categoria.trim();
 
   const operacaoRef = useRef<OperacaoEmCurso | null>(null);
+  // Foco do link preparado: quem ativou o botão, de que jeito e onde o
+  // foco estava. Só segue para o link quando a ativação foi por teclado
+  // e o foco ainda está no botão (ou órfão, porque o botão saiu da tela
+  // ao virar link); se o usuário já moveu o foco, ele fica onde está.
+  const linkPreparadoRef = useRef<HTMLAnchorElement | null>(null);
+  const focoPendenteRef = useRef<{
+    envioId: string;
+    categoria: string;
+    elemento: HTMLElement | null;
+    porTeclado: boolean;
+  } | null>(null);
+  const ativacaoPorTecladoRef = useRef<string | null>(null);
   const categoriaAtualRef = useRef(categoriaPedida);
   // Última categoria para a qual o carregamento já limpou aviso e acesso:
   // a releitura da mesma categoria (retry ou 409) não apaga o aviso dela.
@@ -154,6 +174,36 @@ export function RevisaoDeComprovantes({
       Math.min(Math.max(restante, 0), 2147483647),
     );
     return () => clearTimeout(temporizador);
+  }, [acesso]);
+
+  // O botão de preparação some quando o link entra (e fica desabilitado
+  // durante a busca): sem este passo, o foco de quem ativou pelo teclado
+  // cairia no documento e o próximo Tab recomeçaria do topo. O link
+  // recebe o foco só quando a ativação foi por teclado, ainda é da
+  // categoria atual e o usuário não o moveu para outro controle enquanto
+  // a URL era buscada.
+  useEffect(() => {
+    if (acesso === null) {
+      return;
+    }
+    const pendente = focoPendenteRef.current;
+    focoPendenteRef.current = null;
+    if (
+      pendente === null ||
+      pendente.envioId !== acesso.envioId ||
+      pendente.categoria !== acesso.categoria ||
+      !pendente.porTeclado
+    ) {
+      return;
+    }
+    const ativo = document.activeElement;
+    const focoPermaneceNoBotao =
+      pendente.elemento !== null && ativo === pendente.elemento;
+    const focoOrfao = ativo === null || ativo === document.body;
+    if (!focoPermaneceNoBotao && !focoOrfao) {
+      return;
+    }
+    linkPreparadoRef.current?.focus();
   }, [acesso]);
 
   useEffect(() => {
@@ -224,13 +274,26 @@ export function RevisaoDeComprovantes({
   // item: nenhum window.open depois do await, então nada de popup
   // bloqueado nem de retorno nulo disfarçando sucesso. O clique seguinte
   // no link abre a URL em nova aba, com noopener/noreferrer.
-  async function prepararAcessoDoComprovante(item: ComprovanteDaFila) {
+  async function prepararAcessoDoComprovante(
+    item: ComprovanteDaFila,
+    origem?: { elemento: HTMLElement | null; porTeclado: boolean },
+  ) {
     if (operacaoRef.current !== null) {
       return;
     }
     const operacao: OperacaoEmCurso = { tipo: 'abrir', envioId: item.id };
     operacaoRef.current = operacao;
     const categoriaDaOperacao = categoriaPedida;
+    focoPendenteRef.current =
+      origem === undefined
+        ? null
+        : {
+            envioId: item.id,
+            categoria: categoriaDaOperacao,
+            elemento: origem.elemento,
+            porTeclado: origem.porTeclado,
+          };
+    let preparou = false;
     setAbrindoId(item.id);
     setErroDaAcao(null);
     try {
@@ -246,6 +309,7 @@ export function RevisaoDeComprovantes({
         );
         return;
       }
+      preparou = true;
       setAcesso({
         envioId: item.id,
         categoria: categoriaDaOperacao,
@@ -278,6 +342,10 @@ export function RevisaoDeComprovantes({
         categoriaDaOperacao,
       );
     } finally {
+      if (!preparou) {
+        // Sem link novo, o pedido de foco expira com a tentativa.
+        focoPendenteRef.current = null;
+      }
       if (operacaoRef.current === operacao) {
         operacaoRef.current = null;
       }
@@ -302,6 +370,11 @@ export function RevisaoDeComprovantes({
         acao === 'confirmar'
           ? await confirmarComprovante(item.cobrancaId, item.id)
           : await recusarComprovante(item.cobrancaId, item.id);
+      // O servidor gravou a decisão: a contagem global de pendentes
+      // mudou mesmo se a categoria exibida já trocou durante a
+      // operação, então o pai é avisado antes da guarda de categoria
+      // que protege a fila exibida.
+      aoAtualizarContagem?.();
       if (!operacaoEhDaCategoriaAtual(categoriaDaOperacao)) {
         return;
       }
@@ -325,6 +398,11 @@ export function RevisaoDeComprovantes({
             : 'Comprovante recusado',
       });
     } catch (erro) {
+      // Um 409 também muda a contagem global (outro admin decidiu) e a
+      // fila será relida: avisar o pai mesmo se a categoria já trocou.
+      if (erro instanceof ErroDaRevisao && erro.status === 409) {
+        aoAtualizarContagem?.();
+      }
       if (!operacaoEhDaCategoriaAtual(categoriaDaOperacao)) {
         return;
       }
@@ -504,23 +582,44 @@ export function RevisaoDeComprovantes({
                   </span>
                 </div>
 
-                {acessoDoItem !== null && !ocupado ? (
-                  <a
-                    href={acessoDoItem.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    referrerPolicy="no-referrer"
-                    onClick={(evento) => {
-                      if (acessoDoItem.expiraEmMs <= Date.now()) {
-                        evento.preventDefault();
-                        void prepararAcessoDoComprovante(item);
-                      }
-                    }}
-                    className="siena-press min-h-[44px] rounded-full inline-flex items-center justify-center gap-1.5 font-label text-label-lg px-space-4 bg-surface-container border border-outline text-on-surface w-full rounded"
+                {abrindoId === item.id && (
+                  <p
+                    role="status"
+                    className="font-body text-body-sm text-on-surface-variant"
                   >
-                    <Icone nome="visibility" className="text-[18px]" />
-                    Ver comprovante
-                  </a>
+                    Preparando o comprovante…
+                  </p>
+                )}
+                {acessoDoItem !== null && !ocupado ? (
+                  <>
+                    <a
+                      ref={linkPreparadoRef}
+                      href={acessoDoItem.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      referrerPolicy="no-referrer"
+                      onClick={(evento) => {
+                        if (acessoDoItem.expiraEmMs <= Date.now()) {
+                          evento.preventDefault();
+                          void prepararAcessoDoComprovante(item, {
+                            elemento: evento.currentTarget,
+                            porTeclado: evento.detail === 0,
+                          });
+                        }
+                      }}
+                      className="siena-press min-h-[44px] rounded-full inline-flex items-center justify-center gap-1.5 font-label text-label-lg px-space-4 bg-surface-container border border-outline text-on-surface w-full rounded"
+                    >
+                      <Icone nome="visibility" className="text-[18px]" />
+                      Ver comprovante
+                    </a>
+                    <p
+                      role="status"
+                      className="font-body text-body-sm text-on-surface-variant"
+                    >
+                      Comprovante pronto. Ative “Ver comprovante” para
+                      abrir em uma nova aba.
+                    </p>
+                  </>
                 ) : (
                   <Botao
                     variante="secundario"
@@ -528,7 +627,21 @@ export function RevisaoDeComprovantes({
                     icone="visibility"
                     carregando={abrindoId === item.id}
                     disabled={ocupado}
-                    onClick={() => void prepararAcessoDoComprovante(item)}
+                    onKeyDown={(evento) => {
+                      if (evento.key === 'Enter' || evento.key === ' ') {
+                        ativacaoPorTecladoRef.current = item.id;
+                      }
+                    }}
+                    onClick={(evento) => {
+                      const porTeclado =
+                        evento.detail === 0 ||
+                        ativacaoPorTecladoRef.current === item.id;
+                      ativacaoPorTecladoRef.current = null;
+                      void prepararAcessoDoComprovante(item, {
+                        elemento: evento.currentTarget,
+                        porTeclado,
+                      });
+                    }}
                     className="w-full rounded"
                   >
                     Ver comprovante

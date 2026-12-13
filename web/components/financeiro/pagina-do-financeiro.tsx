@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCategoriaDoAdmin } from '../admin/categoria-compartilhada';
 import { useAdminId } from '../admin/contexto-admin';
 import { lerLinhasDoPainel, type LinhaDoPainel } from '../admin/painel-api';
@@ -23,8 +23,16 @@ import { RevisaoDeComprovantes } from './revisao-de-comprovantes';
 // escopo financeiro a cada leitura e decisão, então o seletor é só o
 // recorte de trabalho — trocar de categoria recarrega a fila da nova
 // (o componente da revisão descarta a anterior) e confirmar ou recusar
-// atualiza a fila exibida pelo próprio componente. O destino "Nova
-// cobrança" leva a B07 na mesma categoria compartilhada.
+// atualiza a fila exibida pelo próprio componente. Depois de decidir
+// (inclusive num conflito que recarrega a fila) a revisão avisa por
+// aoAtualizarContagem e esta tela relê o painel em segundo plano: as
+// contagens do seletor são revalidadas sem tirar a fila nem a
+// configuração do PIX da tela e sem apagar o estado delas durante a
+// releitura. A configuração do PIX e o atalho para B07 só são montados
+// com o painel autorizado (tela pronta); numa releitura em segundo
+// plano, 401/403 continuam valendo como sessão/restrito, mas uma falha
+// transitória mantém o painel já exibido em vez de derrubar a tela. O
+// destino "Nova cobrança" leva a B07 na mesma categoria compartilhada.
 type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 
 export function PaginaDoFinanceiro() {
@@ -33,9 +41,30 @@ export function PaginaDoFinanceiro() {
   const [tela, setTela] = useState<Tela>('carregando');
   const [linhas, setLinhas] = useState<LinhaDoPainel[]>([]);
   const [tentativa, setTentativa] = useState(0);
+  // Releitura em curso pedida pela revisão de comprovantes: ela não
+  // volta à tela de carregamento nem limpa as linhas exibidas — só a
+  // retentativa explícita a partir do erro faz isso.
+  const releituraEmSegundoPlanoRef = useRef(false);
+  // Sequência das consultas do painel: só a mais recente pode aplicar a
+  // resposta. Uma releitura antiga que chega depois de outra (decisão
+  // seguinte, troca de categoria) é ignorada em vez de ressuscitar
+  // contagens já superadas.
+  const consultaDoPainelRef = useRef(0);
+
+  const aoAtualizarContagem = useCallback(() => {
+    releituraEmSegundoPlanoRef.current = true;
+    setTentativa((valor) => valor + 1);
+  }, []);
 
   useEffect(() => {
     let ativo = true;
+    // A flag fica ligada até a retentativa explícita desligá-la: ela só
+    // muda a consequência de uma falha transitória (manter o painel
+    // exibido), nunca o caminho de sucesso ou das guardas 401/403.
+    const emSegundoPlano = releituraEmSegundoPlanoRef.current;
+    const consultaAtual = ++consultaDoPainelRef.current;
+    const ehConsultaAtual = () =>
+      ativo && consultaDoPainelRef.current === consultaAtual;
 
     async function carregarPainel() {
       try {
@@ -43,7 +72,7 @@ export function PaginaDoFinanceiro() {
           cache: 'no-store',
           credentials: 'same-origin',
         });
-        if (!ativo) {
+        if (!ehConsultaAtual()) {
           return;
         }
         if (resposta.status === 401) {
@@ -56,22 +85,26 @@ export function PaginaDoFinanceiro() {
           return;
         }
         if (!resposta.ok) {
-          setTela('erro');
+          if (!emSegundoPlano) {
+            setTela('erro');
+          }
           return;
         }
         const dados = (await resposta.json().catch(() => null)) as unknown;
-        if (!ativo) {
+        if (!ehConsultaAtual()) {
           return;
         }
         const lidas = lerLinhasDoPainel(dados);
         if (lidas === null) {
-          setTela('erro');
+          if (!emSegundoPlano) {
+            setTela('erro');
+          }
           return;
         }
         setLinhas(lidas);
         setTela('pronto');
       } catch {
-        if (ativo) {
+        if (ehConsultaAtual() && !emSegundoPlano) {
           setTela('erro');
         }
       }
@@ -81,8 +114,9 @@ export function PaginaDoFinanceiro() {
     return () => {
       ativo = false;
     };
-    // A consulta é refeita pela retentativa; o router não entra nas
-    // dependências para não repetir a leitura a cada render.
+    // A consulta é refeita pela retentativa e pela revalidação das
+    // contagens; o router não entra nas dependências para não repetir
+    // a leitura a cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tentativa]);
 
@@ -166,6 +200,7 @@ export function PaginaDoFinanceiro() {
               variante="secundario"
               type="button"
               onClick={() => {
+                releituraEmSegundoPlanoRef.current = false;
                 setTela('carregando');
                 setTentativa((valor) => valor + 1);
               }}
@@ -184,19 +219,24 @@ export function PaginaDoFinanceiro() {
           />
         )}
 
-        <ConfiguracaoDoPix />
+        {tela === 'pronto' && <ConfiguracaoDoPix />}
 
         {tela === 'pronto' && idSelecionada !== null && (
-          <RevisaoDeComprovantes categoria={idSelecionada} />
+          <RevisaoDeComprovantes
+            categoria={idSelecionada}
+            aoAtualizarContagem={aoAtualizarContagem}
+          />
         )}
 
-        <Link
-          href="/admin/financeiro/nova-cobranca"
-          className="siena-press flex min-h-[52px] w-full items-center justify-center gap-space-2 rounded bg-carmim-600 px-space-4 font-label text-label-lg text-on-primary"
-        >
-          <Icone nome="add" className="text-[18px]" />
-          Nova cobrança
-        </Link>
+        {tela === 'pronto' && (
+          <Link
+            href="/admin/financeiro/nova-cobranca"
+            className="siena-press flex min-h-[52px] w-full items-center justify-center gap-space-2 rounded bg-carmim-600 px-space-4 font-label text-label-lg text-on-primary"
+          >
+            <Icone nome="add" className="text-[18px]" />
+            Nova cobrança
+          </Link>
+        )}
       </main>
     </div>
   );

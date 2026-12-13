@@ -18,7 +18,10 @@ export type ComprovanteDaFila = {
   atletaId: string;
   atletaNome: string;
   titulo: string;
-  valorCentavos: number;
+  // Centavos exatos como a API transporta: number para inteiros seguros
+  // e bigint para o texto decimal acima de MAX_SAFE_INTEGER — os dois
+  // são aceitos por formatarMoeda sem perder o último centavo.
+  valorCentavos: number | bigint;
   vencimento: string;
   estado: string;
   enviadoEm: string;
@@ -60,12 +63,25 @@ function textoNaoVazio(valor: unknown): string | null {
   return typeof valor === 'string' && valor.trim() !== '' ? valor : null;
 }
 
-function inteiroNaoNegativo(valor: unknown): number | null {
-  return typeof valor === 'number' &&
-    Number.isInteger(valor) &&
-    valor >= 0
-    ? valor
-    : null;
+// Lê valor_centavos no valor exato. Número JSON só vale como inteiro
+// seguro não-negativo: acima de MAX_SAFE_INTEGER o parse já perdeu
+// precisão e o valor não é recuperável, então a leitura fecha em null
+// em vez de apresentar um centavo arredondado. Texto segue a lógica
+// exata de A11/A12 (só dígitos, até o int64 máximo do banco) e vira
+// bigint, que formatarMoeda apresenta intacto.
+function lerValorCentavosExato(valor: unknown): number | bigint | null {
+  if (typeof valor === 'number') {
+    return Number.isSafeInteger(valor) && valor >= 0 ? valor : null;
+  }
+  if (typeof valor !== 'string' || !/^\d+$/.test(valor)) {
+    return null;
+  }
+  try {
+    const convertido = BigInt(valor);
+    return convertido <= BigInt('9223372036854775807') ? convertido : null;
+  } catch {
+    return null;
+  }
 }
 
 // Lê um item da fila no contrato exato de dez campos; qualquer campo fora
@@ -83,7 +99,7 @@ export function lerComprovanteDaFila(
   const atletaId = textoNaoVazio(valor.atleta_id);
   const atletaNome = textoNaoVazio(valor.atleta_nome);
   const titulo = textoNaoVazio(valor.titulo);
-  const valorCentavos = inteiroNaoNegativo(valor.valor_centavos);
+  const valorCentavos = lerValorCentavosExato(valor.valor_centavos);
   const vencimento = textoNaoVazio(valor.vencimento);
   const estado = textoNaoVazio(valor.estado);
   const enviadoEm = textoNaoVazio(valor.enviado_em);

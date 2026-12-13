@@ -307,3 +307,7 @@
 2026-12-13 | revisão api R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_b3b92e92a1c9 | codex
 2026-12-13 | revisão web R1: 7 achados, 7 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_5b6dae18a1d5 | codex
 2026-12-13 | revisão web R2: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_83f55edad885 | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R2 teste congelado da trava da guarda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_bd69dfbdb1cb | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R2 correção da trava da guarda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_e2a194cf9bed | codex
+2026-12-13 | financeiro-pix 3.3 R2 precisão do comentário sobre savepoints | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
+2026-12-13 | revisão api R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_108462741cec | codex

@@ -26,13 +26,16 @@ const diasDeGuardaDoComprovante = 90
 // já rodaram, lembretes rodam na mesma passagem) além desse prazo.
 const prazoDaPassagemDaGuarda = 30 * time.Second
 
-// prazoParaLiberarLockDaGuarda é o prazo curto e próprio do rollback
-// que libera a transação (e, com ela, o advisory lock) nos caminhos
-// que não chegam ao commit. O contexto é desvinculado do cancelamento
-// da passagem — um contexto já expirado não pode ser a única chance de
-// soltar o lock — mas continua limitado, para a liberação também não
-// travar para sempre num banco indisponível; se ele falhar, a conexão
-// é descartada pelo pgx e a sessão morre levando o lock junto.
+// prazoParaLiberarLockDaGuarda é o prazo curto e próprio das
+// liberações que não podem depender do contexto da passagem: o
+// rollback que libera a transação (e, com ela, o advisory lock) nos
+// caminhos que não chegam ao commit e o ROLLBACK TO + RELEASE do
+// SAVEPOINT que solta a barreira de cada objeto candidato. O contexto
+// é desvinculado do cancelamento da passagem — um contexto já
+// expirado não pode ser a única chance de soltar a trava — mas
+// continua limitado, para a liberação também não travar para sempre
+// num banco indisponível; se ele falhar, a conexão é descartada pelo
+// pgx e a sessão morre levando o lock junto.
 const prazoParaLiberarLockDaGuarda = 5 * time.Second
 
 // namespaceDoLockDaGuarda nomeia a chave do advisory lock da guarda.
@@ -70,30 +73,14 @@ func cobrancaIDDaChaveDoComprovante(chave string) (string, bool) {
 	return casamento[1], true
 }
 
-// confirmarAusenciaDeObjeto confirma, dentro do ciclo serializado
-// da guarda, que nenhuma linha de charge_receipts referencia a chave
-// do objeto candidato a órfão. A ausência é relida no PostgreSQL depois
-// de o objeto aparecer na listagem — nunca inferida do conjunto
-// elegível lido no começo da passagem — e a linha da cobrança da chave
-// é travada FOR UPDATE antes da releitura: o vínculo de um envio trava
-// a mesma linha antes de gravar (vincularEnvio), então um commit em
-// curso fica do lado de lá da trava e a releitura, em Read Committed,
-// enxerga o vínculo já confirmado quando a trava é concedida; do lado
-// de cá, um envio que chegue depois espera a trava até o fim da
-// passagem. Cobrança inexistente não trava nada — e nenhuma linha pode
-// referenciá-la (a chave estrangeira do envio exige a cobrança) —, mas
-// a releitura roda do mesmo jeito. O erro devolvido nunca carrega a
+// existeVinculoDoObjeto relê, sem travar nada, se alguma linha de
+// charge_receipts referencia a chave do objeto. É a primeira
+// conferência feita sobre cada candidato antigo fora dos elegíveis:
+// havendo vínculo, o objeto é preservado sem que a passagem tome
+// trava alguma sobre a cobrança dele — cobrança vinculada examinada
+// não fica travada pela passagem. O erro devolvido nunca carrega a
 // chave: quem chama embrulha só a descrição da operação.
-func confirmarAusenciaDeObjeto(ctx context.Context, transacao pgx.Tx, chave, cobrancaID string) (bool, error) {
-	var cobrancaTravada string
-	err := transacao.QueryRow(ctx, `
-SELECT id::text
-FROM charges
-WHERE id = $1::uuid
-FOR UPDATE`, cobrancaID).Scan(&cobrancaTravada)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
-	}
+func existeVinculoDoObjeto(ctx context.Context, transacao pgx.Tx, chave string) (bool, error) {
 	var existe bool
 	if err := transacao.QueryRow(ctx, `
 SELECT EXISTS (
@@ -103,7 +90,150 @@ SELECT EXISTS (
 )`, chave).Scan(&existe); err != nil {
 		return false, err
 	}
-	return !existe, nil
+	return existe, nil
+}
+
+// liberarBarreiraDoObjetoDaGuarda solta a trava tomada no SAVEPOINT
+// nomeado da barreira de um objeto candidato: ROLLBACK TO SAVEPOINT
+// desfaz o efeito da subtransação e libera as travas adquiridas
+// depois dele (a do FOR SHARE sobre a cobrança) e o RELEASE SAVEPOINT
+// encerra o savepoint em seguida, para não acumulá-los ao longo da
+// listagem. Os dois comandos são SQL estático, de nome fixo no
+// código, sem montagem alguma. A liberação roda com contexto
+// desvinculado do cancelamento da passagem e prazo curto próprio: um
+// contexto já expirado (o prazo da passagem durante o DELETE ou
+// enquanto se esperava a trava) não pode ser a única chance de soltar
+// a barreira. De propósito não se usa pgx.Tx.Begin/Rollback para
+// isto: na versão do pgx instalada, o rollback de uma transação
+// simulada emite só o ROLLBACK TO e deixa o savepoint aberto na
+// conexão. O RELEASE evita que os savepoints se acumulem. Se
+// qualquer um dos dois comandos falhar, o erro é devolvido (o do
+// ROLLBACK TO tem prioridade) e quem chama encerra a passagem em vez
+// de seguir com a barreira insegura; o rollback da transação longa
+// ao fim da passagem é a rede final.
+func liberarBarreiraDoObjetoDaGuarda(ctx context.Context, transacao pgx.Tx) error {
+	liberacao, cancelar := context.WithTimeout(context.WithoutCancel(ctx), prazoParaLiberarLockDaGuarda)
+	defer cancelar()
+	_, erroRollback := transacao.Exec(liberacao, `ROLLBACK TO SAVEPOINT barreira_guarda`)
+	_, erroRelease := transacao.Exec(liberacao, `RELEASE SAVEPOINT barreira_guarda`)
+	if erroRollback != nil {
+		return erroRollback
+	}
+	return erroRelease
+}
+
+// resultadoDoCandidatoOrfaoDaGuarda é o desfecho de um candidato
+// antigo fora dos elegíveis avaliado sob a barreira por objeto.
+type resultadoDoCandidatoOrfaoDaGuarda struct {
+	// removido marca um DELETE bem-sucedido no S3. A contagem dele é
+	// mantida mesmo quando erro != nil (a liberação da barreira
+	// falhou depois do DELETE): quem chama incrementa antes de
+	// encerrar a passagem com o erro.
+	removido bool
+	// falhou marca um DELETE recusado pelo storage, na política de
+	// erro parcial: erro segue nil, a passagem marca a falha
+	// sanitizada e segue para os demais objetos da listagem.
+	falhou bool
+	// erro, quando preenchido, encerra a passagem na hora, já
+	// embrulhado e sem a chave do objeto, com a contagem do que já
+	// saiu preservada por quem chama.
+	erro error
+}
+
+// processarCandidatoOrfaoDaGuarda decide e, se for o caso, remove um
+// candidato antigo fora dos elegíveis sem segurar a trava da cobrança
+// dele durante a passagem inteira (regressão R2). A primeira
+// conferência de vínculo é sem trava (existeVinculoDoObjeto): havendo
+// vínculo atual, o objeto é preservado e nenhuma trava é tomada.
+// Só o candidato ainda sem vínculo abre o SAVEPOINT nomeado de
+// barreira, na mesma conexão e dentro da mesma transação longa que
+// serializa as passagens, trava UMA linha — a da cobrança da chave,
+// por chave primária — com FOR SHARE e relê a existência do vínculo.
+// O FOR SHARE conflita com o FOR UPDATE de vincularEnvio (um vínculo
+// em curso espera a barreira sair; um já travado faz a guarda esperar
+// e, em Read Committed, a releitura depois da trava concedida enxerga
+// o vínculo já confirmado), mas convive com outros FOR SHARE de leitura
+// concorrente. Cobrança inexistente não trava nada — e nenhuma linha
+// pode referenciá-la (a chave estrangeira do envio exige a cobrança)
+// —, mas a releitura roda do mesmo jeito. O S3 só é tocado se a
+// releitura confirmar a ausência, segurando a barreira até o DELETE
+// voltar; em todo caminho de saída depois do SAVEPOINT — inclusive o
+// sucesso — a barreira é liberada na hora (ROLLBACK TO + RELEASE,
+// ver liberarBarreiraDoObjetoDaGuarda), de modo que cobrança já
+// examinada, preservada ou removida, volta a estar livre antes do
+// próximo objeto da listagem. Sem liberação segura a passagem
+// encerra com erro em vez de seguir acumulando travas; o objeto já
+// removido continua contado. O erro bruto de storage nunca é
+// devolvido: pode repetir a chave ou o recurso, por isso um DELETE
+// recusado vira só falhou, na política de erro parcial.
+func (s *Servico) processarCandidatoOrfaoDaGuarda(ctx context.Context, transacao pgx.Tx, chave, cobrancaID string) resultadoDoCandidatoOrfaoDaGuarda {
+	vinculado, err := existeVinculoDoObjeto(ctx, transacao, chave)
+	if err != nil {
+		if errCtx := ctx.Err(); errCtx != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("processar a guarda de comprovantes: %w", errCtx)}
+		}
+		return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("confirmar a ausência do vínculo do objeto na guarda: %w", err)}
+	}
+	if vinculado {
+		return resultadoDoCandidatoOrfaoDaGuarda{}
+	}
+
+	if _, err := transacao.Exec(ctx, `SAVEPOINT barreira_guarda`); err != nil {
+		if errCtx := ctx.Err(); errCtx != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("processar a guarda de comprovantes: %w", errCtx)}
+		}
+		return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("abrir a barreira do objeto candidato na guarda: %w", err)}
+	}
+	// Daqui em diante todo caminho de saída libera a barreira antes
+	// de devolver; liberação que falha encerra a passagem, porque a
+	// trava do objeto seguiria insegura para os próximos candidatos.
+	var cobrancaTravada string
+	err = transacao.QueryRow(ctx, `
+SELECT id::text
+FROM charges
+WHERE id = $1::uuid
+FOR SHARE`, cobrancaID).Scan(&cobrancaTravada)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if erroLiberacao := liberarBarreiraDoObjetoDaGuarda(ctx, transacao); erroLiberacao != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("liberar a trava do objeto candidato na guarda: %w", erroLiberacao)}
+		}
+		if errCtx := ctx.Err(); errCtx != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("processar a guarda de comprovantes: %w", errCtx)}
+		}
+		return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("travar a cobrança do objeto candidato na guarda: %w", err)}
+	}
+
+	vinculadoAgora, err := existeVinculoDoObjeto(ctx, transacao, chave)
+	if err != nil {
+		if erroLiberacao := liberarBarreiraDoObjetoDaGuarda(ctx, transacao); erroLiberacao != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("liberar a trava do objeto candidato na guarda: %w", erroLiberacao)}
+		}
+		if errCtx := ctx.Err(); errCtx != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("processar a guarda de comprovantes: %w", errCtx)}
+		}
+		return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("confirmar a ausência do vínculo do objeto na guarda: %w", err)}
+	}
+	if vinculadoAgora {
+		if erroLiberacao := liberarBarreiraDoObjetoDaGuarda(ctx, transacao); erroLiberacao != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("liberar a trava do objeto candidato na guarda: %w", erroLiberacao)}
+		}
+		return resultadoDoCandidatoOrfaoDaGuarda{}
+	}
+
+	// Ausência confirmada sob a barreira: o DELETE roda segurando o
+	// FOR SHARE até voltar — é esse o intervalo em que um vínculo
+	// concorrente precisa esperar, e nenhum outro I/O da listagem
+	// acontece com a trava tomada.
+	if errRemocao := s.armazenamento.Remover(ctx, chave); errRemocao != nil {
+		if erroLiberacao := liberarBarreiraDoObjetoDaGuarda(ctx, transacao); erroLiberacao != nil {
+			return resultadoDoCandidatoOrfaoDaGuarda{erro: fmt.Errorf("liberar a trava do objeto candidato na guarda: %w", erroLiberacao)}
+		}
+		return resultadoDoCandidatoOrfaoDaGuarda{falhou: true}
+	}
+	if erroLiberacao := liberarBarreiraDoObjetoDaGuarda(ctx, transacao); erroLiberacao != nil {
+		return resultadoDoCandidatoOrfaoDaGuarda{removido: true, erro: fmt.Errorf("liberar a trava do objeto candidato na guarda: %w", erroLiberacao)}
+	}
+	return resultadoDoCandidatoOrfaoDaGuarda{removido: true}
 }
 
 // ProcessarGuardaDeComprovantes remove do bucket os objetos dos envios
@@ -124,8 +254,15 @@ SELECT EXISTS (
 // não zero com pelo menos 90 dias até o `agora` — o mesmo limite
 // inclusivo — e nenhuma linha em charge_receipts com aquela
 // object_key, relida no PostgreSQL depois de o objeto aparecer na
-// listagem e com a linha da cobrança travada antes da releitura
-// (confirmarAusenciaDeObjeto). A listagem paginada do prefixo roda em
+// listagem. A releitura é em duas camadas sem segurar trava pela
+// passagem (processarCandidatoOrfaoDaGuarda): primeiro uma
+// conferência sem trava, que preserva o vinculado sem travar nada;
+// só o candidato ainda sem vínculo entra na barreira por objeto —
+// SAVEPOINT nomeado na mesma transação longa, FOR SHARE sobre a
+// única cobrança dele, releitura da ausência em Read Committed e
+// DELETE segurando a barreira — e sai dela com ROLLBACK TO +
+// RELEASE assim que o DELETE volta, inclusive no sucesso. A
+// listagem paginada do prefixo roda em
 // toda passagem, mesmo sem nenhum vinculado elegível — é ela que
 // encontra o órfão. Pendente, recente e objeto de formato alheio
 // ficam preservados, com qualquer idade.
@@ -189,6 +326,16 @@ SELECT EXISTS (
 // (inclusive timeout), com contexto próprio desvinculado do
 // cancelamento; se o processo morrer no meio, a sessão cai junto e o
 // lock morre com ela, sem migração nenhuma.
+//
+// A trava sobre a cobrança de um candidato a órfão, essa, não vive
+// na transação longa: ela dura só o SAVEPOINT daquele objeto, do
+// FOR SHARE à liberação logo após o DELETE. Cobrança já examinada —
+// preservada pela conferência sem trava ou removida nesta passagem
+// — volta a estar livre para o FOR UPDATE do vínculo antes do
+// objeto seguinte da listagem, em vez de ficar travada até o fim
+// dos 30s da passagem bloqueando quem vincula, cancela, revisa ou
+// vence aquela cobrança. Só o advisory lock da guarda dura a
+// passagem inteira, e é o único que precisa durar.
 //
 // Falha parcial não para a passagem no meio: storage indisponível na
 // listagem interrompe a enumeração (o iterador é cancelado na hora,
@@ -308,25 +455,30 @@ WHERE reviewed_by IS NOT NULL
 				// e ela é completa: formato exato do upload,
 				// LastModified não zero com pelo menos 90 dias
 				// (o limite inclusivo da elegibilidade vinculada) e
-				// ausência relida agora no PostgreSQL, com a linha
-				// da cobrança travada antes da releitura. Pendente
-				// (a releitura acha o vínculo), recente e formato
-				// alheio ficam preservados.
+				// ausência relida agora no PostgreSQL. Pendente,
+				// recente e formato alheio ficam preservados. O
+				// candidato é avaliado sem trava duradoura:
+				// vinculado é preservado pela conferência sem
+				// trava e, sem vínculo, a barreira FOR SHARE do
+				// SAVEPOINT só vive até o DELETE deste objeto
+				// (processarCandidatoOrfaoDaGuarda) — a remoção já
+				// feita conta antes de qualquer erro de liberação.
 				cobrancaID, formatoCanonico := cobrancaIDDaChaveDoComprovante(objeto.Key)
 				if !formatoCanonico || objeto.LastModified.IsZero() || objeto.LastModified.After(limite) {
 					continue
 				}
-				orfao, errConfirmacao := confirmarAusenciaDeObjeto(ctxGuarda, transacao, objeto.Key, cobrancaID)
-				if errConfirmacao != nil {
-					if errCtx := ctxGuarda.Err(); errCtx != nil {
-						cancelarListagem()
-						return removidos, fmt.Errorf("processar a guarda de comprovantes: %w", errCtx)
-					}
-					return removidos, fmt.Errorf("confirmar a ausência do vínculo do objeto na guarda: %w", errConfirmacao)
+				candidato := s.processarCandidatoOrfaoDaGuarda(ctxGuarda, transacao, objeto.Key, cobrancaID)
+				if candidato.removido {
+					removidos++
 				}
-				if !orfao {
-					continue
+				if candidato.erro != nil {
+					cancelarListagem()
+					return removidos, candidato.erro
 				}
+				if candidato.falhou {
+					falhou = true
+				}
+				continue
 			}
 			if err := s.armazenamento.Remover(ctxGuarda, objeto.Key); err != nil {
 				// Não removido (ou desfecho incerto): a próxima passagem

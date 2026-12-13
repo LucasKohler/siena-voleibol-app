@@ -306,3 +306,4 @@
 2026-12-13 | financeiro-pix 3.3 [worker] R1 API produção e centavos B06 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_0a3372c5aa0a | codex
 2026-12-13 | revisão api R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_b3b92e92a1c9 | codex
 2026-12-13 | revisão web R1: 7 achados, 7 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_5b6dae18a1d5 | codex
+2026-12-13 | revisão web R2: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_83f55edad885 | codex

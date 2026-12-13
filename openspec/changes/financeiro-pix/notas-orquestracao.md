@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 5 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Lote 5, 2.13 [worker]: RED de guarda de comprovantes, item original task_a2f24348a259. Progresso 13/20.
+Próxima tarefa: Lote 5, 2.14 [worker]: implementar guarda de comprovantes sobre o RED congelado da 2.13. Progresso 13/20.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -21,6 +21,7 @@ Próxima tarefa: Lote 5, 2.13 [worker]: RED de guarda de comprovantes, item orig
 - Imediatamente após o aceite, D.3 confirmou a remoção de fin-pix-29 e fin-pix-210-gate e suas branches. fin-pix-210 e demais rejeitados foram preservados.
 - 2.11 RED congelado em 3f49fa0, apenas dois testes. MCP reproduziu go vet por ProcessarVencimentos ausente. Com banco obrigatório e SeaweedFS, overlay temporário Go de comportamento nulo mostrou três falhas funcionais de vencimento (0 transições onde esperadas 1/3/1) e quatro 404 do cancelamento, sem skips. Overlay removido, sem produção integrada.
 - 2.11/2.12 aceitas em 6eecaee. Validador integral passou pelo MCP e no shell com PostgreSQL obrigatório 55436 e SeaweedFS 8333, com 588 testes web. Os sete testes congelados em 3f49fa0 passaram em execução direcionada sem skips. Na integração, somente gofmt no código entregue. D.3 confirmou imediatamente remoção de fin-pix-211 e fin-pix-212 e suas branches, com rejeitados preservados.
+- 2.13 RED congelado em 57586b7, só guarda_test.go. MCP e shell reproduziram go vet por método ausente. Com PostgreSQL obrigatório e SeaweedFS, overlay Go temporário sem remoção mostrou duas falhas funcionais sem skips: 0 no lugar de 1 na fronteira de 90 dias e após a decisão. Overlay removido. Item original concluído no Orca só para liberar 2.14. Aceite e D.3 de ambos no verde.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -36,14 +37,13 @@ Próxima tarefa: Lote 5, 2.13 [worker]: RED de guarda de comprovantes, item orig
 - 2.5 tentativa 1 (ctx_c3871face665, fin-pix-25): fixtures impunham S3_ENDPOINT sem esquema e S3_SECURE, mas D5/.env.example usam URL completa e S3_BUCKET. Preserve o filho e sua branch. Correção no filho fin-pix-25-s3 já criado sobre a base sincronizada.
 - 2.6 tentativa 1 (ctx_5dfdea83104c, fin-pix-26): envioVinculado faz SELECT sem barreira após commit ambíguo. Um commit em curso ainda invisível pode completar após o SELECT negativo, deixando o vínculo sem o objeto removido. Preserve o filho e branch; nenhuma produção integrada.
 - 2.10 tentativa 1 (ctx_2dc61b570d64, fin-pix-210): `window.open` com noopener/noreferrer retornava null também em sucesso e podia ser bloqueado após await; a troca de categoria podia mostrar itens acionáveis do recorte anterior. Preserve filho e branch. Backend reportado verde em Go; segunda tentativa reaproveita, mexe só no componente e exige o validador completo no principal.
+- 2.14 tentativa 1 (ctx_1abd3e20eadd, fin-pix-214): HEAD e DELETE idempotente sem exclusão entre passagens podem contar o mesmo objeto duas vezes. Gate de diff rejeitado antes da integração. Preserve o filho e branch.
 
 ## Pendências e dúvidas abertas
 - No gate com serviços, execute o validador com os testes de PostgreSQL habilitados. O MCP valida sem herdar env de outro processo; complemente com o mesmo comando no shell com SIENA_TEST_DATABASE_URL ajustada quando necessário.
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
 - Em 3.1, monte B06 e cubra a preparação e abertura do link de comprovante, troca de categoria, feedback de conflito e atualização da fila.
-- Briefing 2.13 gerado com eng-fluxo e vinculado ao item original. Siga 2.14, 2.15/2.16 e os lotes restantes.
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_b6dc3fcd22f4: 2.13 RED em Pi novo, filho task_a3edff1d50f1 do original task_a2f24348a259, worktree fin-pix-213. Faça o gate dos testes antes de liberar 2.14 e preserve o filho até D.3 do par.

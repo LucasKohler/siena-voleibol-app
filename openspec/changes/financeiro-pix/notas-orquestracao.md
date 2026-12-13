@@ -47,3 +47,4 @@ Próxima tarefa: Lote 5, 2.14 [worker]: implementar guarda de comprovantes sobre
 - No encerramento do change, faça o build, validador com serviços locais, verificação Web Push de 3.3, revisão cruzada e métricas. Preserve os rejeitados conforme Lucas e mantenha a branch sem merge.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_b3c0cc449f94: 2.14 tentativa 2 no worktree fin-pix-214-gate, filho task_0cd9d7753ceb do original task_efb919e3b7d3. RED congelado em 57586b7, filho fin-pix-213 preservado até aceite. fin-pix-214 rejeitado e preservado.

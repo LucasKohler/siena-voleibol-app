@@ -43,6 +43,7 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
@@ -145,6 +146,7 @@ func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *p
 
 		executor := treinos.NovoExecutorDeLembretes(pool, servico)
 		servicoDeLigas := ligas.NovoServico(pool)
+		servicoFinanceiro := financeiro.NovoServico(pool, nil)
 		executar := func() {
 			// O encerramento das etapas vencidas aproveita o mesmo ciclo
 			// periódico dos lembretes. A atualização é condicional e
@@ -160,6 +162,25 @@ func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *p
 				log.Info("encerramento de etapas de liga",
 					"etapas_encerradas", encerradas,
 					"duracao_ms", time.Since(inicioEtapas).Milliseconds(),
+				)
+			}
+
+			// O processamento de vencimentos aproveita a mesma passagem:
+			// só open vencidas viram overdue (uma atualização condicional
+			// repetível pelo dia civil do clube), e uma falha aqui é
+			// isolada — não interrompe o ciclo de treinos. Nenhuma rota de
+			// job é exposta: o relógio é o oficial do processo.
+			inicioVencimentos := time.Now()
+			vencidas, errVencimentos := servicoFinanceiro.ProcessarVencimentos(ctx, time.Now().UTC())
+			if ctx.Err() != nil {
+				return
+			}
+			if errVencimentos != nil {
+				log.Error("processamento de vencimentos das cobranças falhou", "erro", errVencimentos)
+			} else if vencidas > 0 {
+				log.Info("processamento de vencimentos das cobranças",
+					"cobrancas_vencidas", vencidas,
+					"duracao_ms", time.Since(inicioVencimentos).Milliseconds(),
 				)
 			}
 

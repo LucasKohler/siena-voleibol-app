@@ -181,6 +181,13 @@ func NovoRoteadorComSessao(
 	mux.Handle("POST "+caminhoDaConfirmacaoDaRevisao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, confirmarComprovante(servicoFinanceiro))))))
 	mux.Handle("POST "+caminhoDaRecusaDaRevisao, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, recusarComprovante(servicoFinanceiro))))))
 
+	// B07: o cancelamento auditável da cobrança. É uma mutação como as
+	// decisões de revisão: exige a origem do app, a sessão e o admin
+	// ativo, com o serviço revalidando a cada pedido conta, versão e
+	// escopo financeiro dentro da transação que trava a cobrança
+	// FOR UPDATE e grava motivo, autor e horário junto da transição.
+	mux.Handle("POST "+caminhoDoCancelamentoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, cancelarCobranca(servicoFinanceiro))))))
+
 	// A22: a ficha do próprio atleta. A leitura é privada; a edição é uma
 	// mutação e exige a origem do app antes da sessão. As duas revalidam a
 	// conta e a versão da sessão na consulta ou na transação de gravação.

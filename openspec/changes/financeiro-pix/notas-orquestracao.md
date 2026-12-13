@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 4 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: Conferir 2.11 [worker], RED de vencimento e cancelamento. Progresso 11/20.
+Próxima tarefa: Conferir 2.12 [worker], vencimento e cancelamento auditável. Progresso 11/20 até o verde do par.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -30,6 +30,7 @@ Próxima tarefa: Conferir 2.11 [worker], RED de vencimento e cancelamento. Progr
 - 2.9 RED congelado em 7336c87, somente dois arquivos de teste. Validador com PostgreSQL obrigatório na 55436 passou go vet e falhou só nos dez testes novos por 404 de rota ausente, incluindo dois com SeaweedFS real na 8333. MCP passou as cinco checagens sem banco, com 588 testes web. No Orca a tarefa original foi concluída só para liberar 2.10; o filho fin-pix-29 permanece para D.3 após o aceite do par.
 - Par 2.9/2.10 aceito em 2d018e3. Os dez testes de 7336c87 ficaram intactos e passaram com PostgreSQL 55436 e SeaweedFS 8333. Go e web passaram as cinco checagens pelo MCP e no shell com banco obrigatório; 588 testes web. Apliquei gofmt e ajuste pequeno de lint na verificação de expiração do link, com relógio no evento e no timer.
 - Imediatamente após o aceite, D.3 confirmou a remoção de fin-pix-29 e fin-pix-210-gate e suas branches. fin-pix-210 e demais rejeitados foram preservados.
+- 2.11 RED congelado em 3f49fa0, apenas dois testes. MCP reproduziu go vet por ProcessarVencimentos ausente. Com banco obrigatório e SeaweedFS, overlay temporário Go de comportamento nulo mostrou três falhas funcionais de vencimento (0 transições onde esperadas 1/3/1) e quatro 404 do cancelamento, sem skips. Overlay removido, sem produção integrada.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -51,6 +52,7 @@ Próxima tarefa: Conferir 2.11 [worker], RED de vencimento e cancelamento. Progr
 - Continuar em lotes sem aguardar Lucas e sem merge. A aceitação de cada par permanece condicionada ao gate completo com PostgreSQL obrigatório e SeaweedFS onde aplicável, com D.3 imediato.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
 - Em 3.1, monte B06 e cubra a preparação e abertura do link de comprovante, troca de categoria, feedback de conflito e atualização da fila.
+- Gate 2.12: preserve testes de 3f49fa0; validador com PostgreSQL 55436 e S3 8333. Migração aditiva 20261212120200 permite auditoria nula histórica, mas a mutação preenche a tripla. Após o aceite do par, D.3 em fin-pix-211 e fin-pix-212. A próxima após o par é 2.13, em lote novo se o limite de resultados do lote 4 for atingido.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_e5760708c45f: 2.11 [worker], Pi novo em fin-pix-211; item task_b0d592d1af17 vinculado ao original task_833f5d7a1f88.
+- ctx_c0f7d0eb54ce: 2.12 [worker], Pi novo em fin-pix-212; item task_383b1d458e4a ligado a task_0007d449503c.

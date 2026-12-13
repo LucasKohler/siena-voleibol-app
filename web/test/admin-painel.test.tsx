@@ -10,12 +10,23 @@ import { PaginaAdminPainel } from '../components/admin/pagina-admin-painel';
 // ordem do catálogo com zeros e badge apenas quando há pendência, atualiza os
 // totais ao recuperar o foco, guarda a escolha por conta e encerra a sessão
 // pelo mesmo caminho de B02. As respostas da API são sintéticas.
+//
+// Contrato estendido (change financeiro-pix, tarefa 2.15; esperado de
+// 2.16): cada linha ganha `pending_receipts` (envio atual em análise, um
+// por cobrança) e `pending_total = pending_registrations +
+// pending_receipts`. O badge e a descrição acessível do seletor usam
+// `pending_total`; o resumo "Cadastros pendentes" e o atalho para B02 usam
+// só `pending_registrations` da categoria selecionada. `pending_receipts`
+// ausente é lido como 0 (respostas anteriores seguem válidas), mas
+// presente e não numérico invalida a resposta inteira: a tela falha
+// fechada, sem painel nem totais.
 
 type Linha = {
   category_id: string;
   name: string;
   active_athletes: number;
   pending_registrations: number;
+  pending_receipts: number;
   pending_total: number;
 };
 
@@ -25,6 +36,7 @@ const CATALOGO: Linha[] = [
     name: 'Masculino Competição',
     active_athletes: 6,
     pending_registrations: 2,
+    pending_receipts: 0,
     pending_total: 2,
   },
   {
@@ -32,6 +44,7 @@ const CATALOGO: Linha[] = [
     name: 'Masculino Base',
     active_athletes: 3,
     pending_registrations: 0,
+    pending_receipts: 0,
     pending_total: 0,
   },
   {
@@ -39,6 +52,7 @@ const CATALOGO: Linha[] = [
     name: 'Feminino Competição',
     active_athletes: 5,
     pending_registrations: 3,
+    pending_receipts: 0,
     pending_total: 3,
   },
   {
@@ -46,6 +60,7 @@ const CATALOGO: Linha[] = [
     name: 'Feminino Base',
     active_athletes: 2,
     pending_registrations: 0,
+    pending_receipts: 0,
     pending_total: 0,
   },
 ];
@@ -319,6 +334,53 @@ describe('B01 · painel administrativo', () => {
     );
 
     expect(await abrirSeletor()).toBeInTheDocument();
+  });
+
+  it('badge soma cadastros e comprovantes; atalho B02 segue só cadastros', async () => {
+    // masc_comp: 2 cadastros + 2 comprovantes em análise = badge 4, mas o
+    // resumo e o atalho continuam nos 2 cadastros da categoria selecionada
+    // (a primeira). fem_comp, sem comprovantes, mantém o badge só de
+    // cadastros que já tinha.
+    cenario.categorias[0] = {
+      ...cenario.categorias[0],
+      pending_registrations: 2,
+      pending_receipts: 2,
+      pending_total: 4,
+    };
+    renderizarPainel();
+    const seletor = await abrirSeletor();
+
+    expect(within(seletor).getByLabelText('4 pendências')).toBeInTheDocument();
+    expect(within(seletor).queryByLabelText('2 pendências')).toBeNull();
+    expect(within(seletor).getByLabelText('3 pendências')).toBeInTheDocument();
+    const mascComp = within(seletor).getByRole('button', {
+      name: 'Masculino Competição',
+    });
+    expect(mascComp).toHaveAccessibleDescription(
+      '6 atletas ativos e 4 pendências',
+    );
+
+    const resumo = screen.getByLabelText('Resumo de Masculino Competição');
+    expect(within(resumo).getByText('2')).toBeInTheDocument();
+    expect(within(resumo).getByText('Cadastros pendentes')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /2 cadastros aguardando você/i }),
+    ).toHaveAttribute('href', '/admin/cadastros?category_id=masc_comp');
+  });
+
+  it('pending_receipts presente mas não numérico falha fechado sem painel', async () => {
+    cenario.categorias[0] = {
+      ...cenario.categorias[0],
+      pending_receipts: '2' as unknown as number,
+    };
+    renderizarPainel();
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /não foi possível carregar o painel/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Categorias' })).toBeNull();
   });
 
   it('sai da conta pela mesma origem e volta à entrada', async () => {

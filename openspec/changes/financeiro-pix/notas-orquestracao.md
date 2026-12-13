@@ -28,6 +28,7 @@ Próxima tarefa: 3.3 [codex] R2 cruzada por área e fechamento final. Progresso 
 - R1 web A12/B06/B07/SW integrado em par: callback de contagem após decisão/conflito, guardas B06, feedback por categoria de B07, texto manual do PIX, foco do comprovante, renotify e regressões. Gates obrigatórios MCP e shell verdes, 678 testes web.
 - R1 testes API: 5 novos casos reproduziram as falhas funcionais no MCP e no shell com PostgreSQL obrigatório (fake S3 no caso de órfão). Pareamento testa primeiro e congela só os dois arquivos novos. Build Next e novo Playwright passaram após R1 web, incluindo cópia manual em falha e foco no comprovante.
 - R1 concluída: quatro achados da API e sete da web corrigidos. Os dois testes Go de 2fe787e ficaram congelados. A rodada direcionada passou cinco regressões, oito testes com SeaweedFS real e três casos de Web Push pós-commit, sem skips. Build Go e OpenSpec estrito passaram. Next de produção e Playwright passaram nas quatro telas após o último delta web (d02c708), usando API sintética; integração Go usou PostgreSQL/SeaweedFS reais. Os gates MCP e shell passaram as cinco checagens, com banco obrigatório serial e 678 testes web.
+- API R1 aceita em 92a2c39. D.3 imediatamente após o commit confirmou remoção de fin-pix-r1-api-testes e fin-pix-r1-api-prod e suas branches; rejeitados preservados. R1 registrada no log por área.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.

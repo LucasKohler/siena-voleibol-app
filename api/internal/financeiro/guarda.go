@@ -2,7 +2,9 @@ package financeiro
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -44,13 +46,70 @@ const namespaceDoLockDaGuarda = "siena.financeiro.guarda-de-comprovantes"
 // "cobrancas/<cobrança>/<envio><extensão>" e nenhum outro escritor grava
 // objeto neste bucket privado (D5). A listagem da guarda se restringe a
 // ele; o prefixo sozinho nunca autoriza apagar coisa alguma, porque a
-// remoção exige ainda que a chave esteja no conjunto elegível lido do
-// PostgreSQL.
+// remoção exige ainda a elegibilidade do envio ou a confirmação de
+// órfão no PostgreSQL.
 const prefixoDosObjetosDosComprovantes = "cobrancas/"
 
+// formatoDaChaveDoComprovante é exatamente o formato que o upload gera
+// (chaveDoObjeto em comprovante.go): o prefixo, o UUID canônico da
+// cobrança, o UUID canônico do envio e uma das extensões que o upload
+// aceita (.pdf, .jpg, .png) — os UUIDs em minúsculas, como o fmt %x do
+// gerador e o ::text do PostgreSQL os escrevem. Qualquer desvio —
+// segmento a mais ou a menos, nome avulso, extensão alheia — está fora
+// do formato e nunca vira órfão elegível.
+var formatoDaChaveDoComprovante = regexp.MustCompile(`^cobrancas/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|jpg|png)$`)
+
+// cobrancaIDDaChaveDoComprovante extrai o UUID da cobrança de uma chave
+// no formato exato do upload. Fora do formato devolve ("", false): a
+// chave é de outro formato e a guarda a preserva.
+func cobrancaIDDaChaveDoComprovante(chave string) (string, bool) {
+	casamento := formatoDaChaveDoComprovante.FindStringSubmatch(chave)
+	if casamento == nil {
+		return "", false
+	}
+	return casamento[1], true
+}
+
+// confirmarAusenciaDeObjeto confirma, dentro do ciclo serializado
+// da guarda, que nenhuma linha de charge_receipts referencia a chave
+// do objeto candidato a órfão. A ausência é relida no PostgreSQL depois
+// de o objeto aparecer na listagem — nunca inferida do conjunto
+// elegível lido no começo da passagem — e a linha da cobrança da chave
+// é travada FOR UPDATE antes da releitura: o vínculo de um envio trava
+// a mesma linha antes de gravar (vincularEnvio), então um commit em
+// curso fica do lado de lá da trava e a releitura, em Read Committed,
+// enxerga o vínculo já confirmado quando a trava é concedida; do lado
+// de cá, um envio que chegue depois espera a trava até o fim da
+// passagem. Cobrança inexistente não trava nada — e nenhuma linha pode
+// referenciá-la (a chave estrangeira do envio exige a cobrança) —, mas
+// a releitura roda do mesmo jeito. O erro devolvido nunca carrega a
+// chave: quem chama embrulha só a descrição da operação.
+func confirmarAusenciaDeObjeto(ctx context.Context, transacao pgx.Tx, chave, cobrancaID string) (bool, error) {
+	var cobrancaTravada string
+	err := transacao.QueryRow(ctx, `
+SELECT id::text
+FROM charges
+WHERE id = $1::uuid
+FOR UPDATE`, cobrancaID).Scan(&cobrancaTravada)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	var existe bool
+	if err := transacao.QueryRow(ctx, `
+SELECT EXISTS (
+  SELECT 1
+  FROM charge_receipts
+  WHERE object_key = $1
+)`, chave).Scan(&existe); err != nil {
+		return false, err
+	}
+	return !existe, nil
+}
+
 // ProcessarGuardaDeComprovantes remove do bucket os objetos dos envios
-// elegíveis e devolve quantos objetos aquela passagem efetivamente
-// removeu. A elegibilidade é por envio, nunca pela cobrança como um
+// elegíveis, limpa os órfãos confirmados e devolve quantos objetos
+// aquela passagem efetivamente removeu. A elegibilidade é por envio,
+// nunca pela cobrança como um
 // todo: submitted_at com pelo menos 90 dias completos até o `agora`
 // explícito (o limite é inclusivo) e revisão completa — reviewed_by,
 // reviewed_at e review_outcome preenchidos juntos. O prazo conta do
@@ -59,7 +118,19 @@ const prefixoDosObjetosDosComprovantes = "cobrancas/"
 // pendente nunca sai, com qualquer idade — a guarda se estende até a
 // decisão administrativa.
 //
-// O único efeito é a remoção do object_key daquele envio: nenhuma
+// Além dos vinculados elegíveis, a mesma passagem limpa o órfão que
+// um upload pode deixar (D3/Risks): objeto sob chave no formato exato
+// gerado (dois UUIDs canônicos e extensão permitida), LastModified
+// não zero com pelo menos 90 dias até o `agora` — o mesmo limite
+// inclusivo — e nenhuma linha em charge_receipts com aquela
+// object_key, relida no PostgreSQL depois de o objeto aparecer na
+// listagem e com a linha da cobrança travada antes da releitura
+// (confirmarAusenciaDeObjeto). A listagem paginada do prefixo roda em
+// toda passagem, mesmo sem nenhum vinculado elegível — é ela que
+// encontra o órfão. Pendente, recente e objeto de formato alheio
+// ficam preservados, com qualquer idade.
+//
+// O único efeito é a remoção daqueles objetos: nenhuma
 // linha muda. A passagem não escreve em charge_receipts nem em charges
 // (sem coluna nova neste contrato, a presença no bucket é o estado
 // observável), preservando histórico, auditoria e status da cobrança
@@ -73,19 +144,22 @@ const prefixoDosObjetosDosComprovantes = "cobrancas/"
 // Depois a passagem itera paginadamente apenas os objetos que EXISTEM
 // no bucket sob o prefixo dos comprovantes (ListarObjetos — a
 // ListObjectsIter do minio-go, Recursive) e
-// remove somente a interseção exata: chave devolvida pela listagem e
-// presente no conjunto elegível. Quem está no histórico elegível mas já
-// foi removido não é devolvido pela listagem, logo não custa pedido
-// algum ao S3 — é isso que destrava o progresso: com um HEAD por chave
+// remove essa interseção exata e, fora dela, somente o órfão
+// confirmado na releitura atual do PostgreSQL. Quem está no histórico
+// elegível mas já foi removido não é devolvido pela listagem, logo
+// não custa pedido algum ao S3 — é isso que destrava o progresso:
+// com um HEAD por chave
 // em ordem de envio, cada passagem recomeçaria confirmando as ausências
 // mais antigas e poderia gastar os 30s inteiros só com objetos já
 // apagados, sem nunca alcançar um elegível novo ainda presente. Aqui o
 // custo de S3 é dirigido pelo que existe no bucket (páginas de até 1000
 // chaves por pedido de listagem), não pelo tamanho do histórico já
-// apagado. E objeto estranho ao conjunto elegível — de envio pendente,
-// recente, ou chave que nenhum envio elegível referencia — quando muito
-// é listado; nunca é removido, porque a interseção é por chave exata e
-// a listagem não concede direitos, só enumera presença. A remoção é
+// apagado. E objeto fora do conjunto elegível quando muito é
+// candidato a órfão: só sai se a chave estiver no formato exato do
+// upload, o LastModified tiver pelo menos 90 dias e a releitura atual
+// confirmar ausência de vínculo — presença na listagem, sozinha,
+// nunca autoriza a remoção, e a ausência também não se infere do
+// conjunto elegível lido no começo. A remoção é
 // síncrona durante a iteração: cada objeto elegível encontrado é
 // apagado e contado antes de a paginação pedir a página seguinte, então
 // um prazo que expira no meio da listagem devolve o já removido nesta
@@ -199,7 +273,10 @@ WHERE reviewed_by IS NOT NULL
 
 	removidos := 0
 	falhou := false
-	if len(elegiveis) > 0 {
+	// A enumeração roda em toda passagem, mesmo sem nenhum vinculado
+	// elegível: é a listagem que enxerga o órfão a confirmar. O bloco
+	// só dá escopo ao contexto da enumeração.
+	{
 		// Contexto próprio da enumeração: cancelar interrompe o
 		// iterador paginado (nenhuma página nova é pedida) sem tocar
 		// no ctxGuarda dos DELETEs que já estiverem em andamento.
@@ -227,10 +304,29 @@ WHERE reviewed_by IS NOT NULL
 				break
 			}
 			if _, elegivel := elegiveis[objeto.Key]; !elegivel {
-				// Estranho ao conjunto elegível (pendente, recente
-				// ou sem envio elegível): a listagem só enumerou;
-				// presença, sozinha, nunca autoriza a remoção.
-				continue
+				// Fora do conjunto elegível, só a via do órfão remove,
+				// e ela é completa: formato exato do upload,
+				// LastModified não zero com pelo menos 90 dias
+				// (o limite inclusivo da elegibilidade vinculada) e
+				// ausência relida agora no PostgreSQL, com a linha
+				// da cobrança travada antes da releitura. Pendente
+				// (a releitura acha o vínculo), recente e formato
+				// alheio ficam preservados.
+				cobrancaID, formatoCanonico := cobrancaIDDaChaveDoComprovante(objeto.Key)
+				if !formatoCanonico || objeto.LastModified.IsZero() || objeto.LastModified.After(limite) {
+					continue
+				}
+				orfao, errConfirmacao := confirmarAusenciaDeObjeto(ctxGuarda, transacao, objeto.Key, cobrancaID)
+				if errConfirmacao != nil {
+					if errCtx := ctxGuarda.Err(); errCtx != nil {
+						cancelarListagem()
+						return removidos, fmt.Errorf("processar a guarda de comprovantes: %w", errCtx)
+					}
+					return removidos, fmt.Errorf("confirmar a ausência do vínculo do objeto na guarda: %w", errConfirmacao)
+				}
+				if !orfao {
+					continue
+				}
 			}
 			if err := s.armazenamento.Remover(ctxGuarda, objeto.Key); err != nil {
 				// Não removido (ou desfecho incerto): a próxima passagem

@@ -302,3 +302,7 @@
 2026-12-13 | financeiro-pix 3.3 [worker] R1 parser B06 centavos exatos | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_f152cdc91f56 | codex
 2026-12-13 | financeiro-pix 3.3 [worker] R1 A12 B06 acesso e SW | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_fd66c796b216 | codex
 2026-12-13 | financeiro-pix 3.3 [worker] R1 B06 B07 telas e recortes | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_0e94bddb216c | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 API testes congelados | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_4be4f0536bca | codex
+2026-12-13 | financeiro-pix 3.3 [worker] R1 API produção e centavos B06 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_0a3372c5aa0a | codex
+2026-12-13 | revisão api R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_b3b92e92a1c9 | codex
+2026-12-13 | revisão web R1: 7 achados, 7 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_5b6dae18a1d5 | codex

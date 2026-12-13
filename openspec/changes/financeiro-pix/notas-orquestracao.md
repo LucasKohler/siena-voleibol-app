@@ -1,6 +1,6 @@
 # Notas de orquestração: financeiro-pix
 Sessão 7 | Codex | 2026-12-13 | ADE: Orca local, Run run_86d0dfbab131 | branch: LucasKohler/change-6
-Próxima tarefa: 3.3 [codex] Integrar correções R1, preservar testes congelados e registrar RED antes da produção API. Se oito resultados tratados, abrir lote sucessor para R2.
+Próxima tarefa: 3.3 [codex] R2 cruzada por área e fechamento final. Progresso 19/20. Lote 7 fechado com oito resultados tratados.
 
 ## Decisões (com o porquê)
 - Proposta aprovada, validada estritamente e registrada no commit 18e5637 antes do primeiro lote; preparação 1.1 concluída.
@@ -10,7 +10,6 @@ Próxima tarefa: 3.3 [codex] Integrar correções R1, preservar testes congelado
 - 2.3/2.4 aceitas em 4d2aa62. O eng-fluxo e a execução com SIENA_EXIGIR_BANCO_TESTE=1 passaram as cinco checagens, com 469 testes web. Testes inalterados desde o RED de 60b42df. Lock do qrcode.react 4.2.0 recuperado do stash da tentativa anterior. Imediatamente após o commit, D.3 removeu os três filhos aceitos e suas branches. Os dois filhos rejeitados fin-pix-23 e fin-pix-24 foram preservados.
 - Sincronização local por rebase sobre origin/main 54a5614 (PR #11 da Change 5). Resolução preserva rotas de ligas e financeiro, validação dos IDs e destinos /convocacoes e /cobrancas em avisos, push e service worker. Validador com PostgreSQL obrigatório passou nas 5 checagens, com 588 testes web. OpenSpec estrito passou. Equivalentes rebased: teste BR Code 3e1bf60, aceite PIX b986989, publicação 89c52a8. Nenhum push ou merge da Change 6.
 - 2.5/2.6 aceitas em 3bb6165. Dez testes congelados de 043d3eb passaram sem skips, incluindo dois com SeaweedFS real. Remoção em rollback definitivo e preservação do objeto ante commit ambíguo. D.3 confirmou remoção de fin-pix-25-s3 e fin-pix-26-commit e branches.
-- 2.9 RED congelado em 7336c87, somente dois arquivos de teste. Validador com PostgreSQL obrigatório na 55436 passou go vet e falhou só nos dez testes novos por 404 de rota ausente, incluindo dois com SeaweedFS real na 8333. MCP passou as cinco checagens sem banco, com 588 testes web. No Orca a tarefa original foi concluída só para liberar 2.10; o filho fin-pix-29 permanece para D.3 após o aceite do par.
 - Par 2.9/2.10 aceito em 2d018e3. Os dez testes de 7336c87 ficaram intactos e passaram com PostgreSQL 55436 e SeaweedFS 8333. Go e web passaram as cinco checagens pelo MCP e no shell com banco obrigatório; 588 testes web. Apliquei gofmt e ajuste pequeno de lint na verificação de expiração do link, com relógio no evento e no timer.
 - Imediatamente após o aceite, D.3 confirmou a remoção de fin-pix-29 e fin-pix-210-gate e suas branches. fin-pix-210 e demais rejeitados foram preservados.
 - 2.11 RED congelado em 3f49fa0, apenas dois testes. MCP reproduziu go vet por ProcessarVencimentos ausente. Com banco obrigatório e SeaweedFS, overlay temporário Go de comportamento nulo mostrou três falhas funcionais de vencimento (0 transições onde esperadas 1/3/1) e quatro 404 do cancelamento, sem skips. Overlay removido, sem produção integrada.
@@ -27,6 +26,8 @@ Próxima tarefa: 3.3 [codex] Integrar correções R1, preservar testes congelado
 - Agy R1 sobre 54a5614...8790c49: API (ctx_b3b92e92a1c9), 4 achados — push síncrono no HTTP, A11 sem recorte de categoria, URL após 90 dias revisado e órfãos S3. Web (ctx_5b6dae18a1d5), 7 — cópia manual e falha clipboard, contagem e guarda B06, feedback assíncrono B07, foco do link assinado A12/B06, alerta charge_created com tag fixa, centavos B06 acima do inteiro seguro. Tratar todos; nova rodada só dos commits de correção.
 - R1 B06 web: parser exato número seguro ou string int64; tratamento integrado após ajuste mecânico de dois BigInt no teste novo para o target TS. MCP e shell obrigatórios verdes, 650 testes web. O contrato do backend será integrado com a produção API.
 - R1 web A12/B06/B07/SW integrado em par: callback de contagem após decisão/conflito, guardas B06, feedback por categoria de B07, texto manual do PIX, foco do comprovante, renotify e regressões. Gates obrigatórios MCP e shell verdes, 678 testes web.
+- R1 testes API: 5 novos casos reproduziram as falhas funcionais no MCP e no shell com PostgreSQL obrigatório (fake S3 no caso de órfão). Pareamento testa primeiro e congela só os dois arquivos novos. Build Next e novo Playwright passaram após R1 web, incluindo cópia manual em falha e foco no comprovante.
+- R1 concluída: quatro achados da API e sete da web corrigidos. Os dois testes Go de 2fe787e ficaram congelados. A rodada direcionada passou cinco regressões, oito testes com SeaweedFS real e três casos de Web Push pós-commit, sem skips. Build Go e OpenSpec estrito passaram. Next de produção e Playwright passaram nas quatro telas após o último delta web (d02c708), usando API sintética; integração Go usou PostgreSQL/SeaweedFS reais. Os gates MCP e shell passaram as cinco checagens, com banco obrigatório serial e 678 testes web.
 
 ## Preferências e correções do Lucas
 - Usar eng-fluxo para os gates e Pi por padrão. Dinheiro e comprovantes seguem testes congelados antes de implementação, em sessões distintas.
@@ -53,7 +54,6 @@ Próxima tarefa: 3.3 [codex] Integrar correções R1, preservar testes congelado
 ## Pendências e dúvidas abertas
 - Validador via eng-fluxo stdio local com ambiente explícito (cliente temporário %TEMP%/siena-fin-pix-6-eng-fluxo.py, python do venv do MCP, argumento gate), e validador direto no shell. Ambos com SIENA_EXIGIR_BANCO_TESTE=1, GOFLAGS=-p=1 e PostgreSQL 127.0.0.1:55436.
 - Nos gates com banco, use GOFLAGS=-p=1 para serializar pacotes que compartilham o bucket real; evite rodar outro teste com SeaweedFS em paralelo. Serviços existentes change-6-postgres-1 e change-6-s3-1 foram reativados e verificados.
-- Fechar R1 com log por área quando corrigidos. Revalidar MCP/shell serial, build e Playwright com o delta, rodar R2 no intervalo 8790c49..HEAD, anotar métricas e finalizar 3.3. Preservar filhos rejeitados.
+- Lote 8: abrir agy padrão somente leitura, API e web em paralelo, no worktree atual, sobre 8790c49..HEAD em R2. Referir os relatórios R1 anotados acima. Registrar o commit final revisado. Tratar achados conforme REVIEW.md, fechar métricas do change (além do agregado histórico), marcar 3.3 no OpenSpec e no Run, e concluir localmente sem merge, push ou aguardar Lucas.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_4be4f0536bca: testes API R1 e contrato monetário B06, filho fin-pix-r1-api-testes.

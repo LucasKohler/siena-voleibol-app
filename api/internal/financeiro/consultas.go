@@ -133,11 +133,17 @@ ORDER BY p.name, p.user_id`, categoria)
 }
 
 // ListarCobrancasDoAtleta lista somente as cobranças do titular da
-// sessão, em qualquer estado persistido — inclusive cancelled, que
-// permanece consultável no histórico. A conta é revalidada a cada pedido
-// dentro da transação, travada FOR SHARE pela guarda do atleta ativo:
-// versão da sessão (401) e papel/status de atleta ativo (403). O recorte
-// é sempre o athlete_id da sessão, nunca um valor enviado pelo cliente.
+// sessão que estão no recorte da categoria aprovada da ficha, em
+// qualquer estado persistido — inclusive cancelled, que permanece
+// consultável no histórico enquanto a cobrança for da categoria atual.
+// A conta é revalidada a cada pedido dentro da transação, travada FOR
+// SHARE pela guarda do atleta ativo: versão da sessão (401) e
+// papel/status de atleta ativo (403). O recorte é sempre o athlete_id
+// da sessão, nunca um valor enviado pelo cliente, e a categoria vem da
+// ficha (athlete_profiles.category_id) no mesmo comando: cobrança de
+// categoria anterior à atual não aparece na lista, sem deixar de ser
+// alcançável pelo detalhe e pelo acesso histórico por id, que guardam
+// as suas próprias decisões de posse.
 func (s *Servico) ListarCobrancasDoAtleta(
 	ctx context.Context,
 	atletaID string,
@@ -154,10 +160,12 @@ func (s *Servico) ListarCobrancasDoAtleta(
 	}
 
 	linhas, err := transacao.Query(ctx, `
-SELECT id::text, category_id, title, amount_cents::text, due_date::text, status
-FROM charges
-WHERE athlete_id = $1::uuid
-ORDER BY due_date, id`, atletaID)
+SELECT c.id::text, c.category_id, c.title, c.amount_cents::text, c.due_date::text, c.status
+FROM charges c
+JOIN athlete_profiles p ON p.user_id = c.athlete_id
+WHERE c.athlete_id = $1::uuid
+  AND c.category_id = p.category_id
+ORDER BY c.due_date, c.id`, atletaID)
 	if err != nil {
 		return ListaDeCobrancasConsultadas{}, fmt.Errorf("listar as cobranças do atleta: %w", err)
 	}

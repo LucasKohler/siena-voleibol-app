@@ -30,9 +30,13 @@ type AcessoAoComprovante struct {
 // mesmo validador do envio — e o vínculo é conferido: o envio precisa
 // pertencer à cobrança do caminho e ter sido enviado pela atleta da
 // sessão. Outro autor, outro vínculo e inexistência são o mesmo 404, sem
-// vazar a posse alheia. Só então a disponibilidade do objeto é conferida
-// no storage e a URL é assinada por 5 minutos; acesso negado não assina
-// nada, e ler não muda envio nem cobrança.
+// vazar a posse alheia. O envio já fora da guarda (revisão completa e
+// submitted_at no limite de 90 dias ou antes, o mesmo prazo inclusivo
+// da guarda) recebe o mesmo 404 decidido só no banco, antes de tocar o
+// storage — o arquivo pode já ter saído, ou a URL simplesmente não é
+// mais emitida para ele. Só então a disponibilidade do objeto é
+// conferida no storage e a URL é assinada por 5 minutos; acesso negado
+// não assina nada, e ler não muda envio nem cobrança.
 func (s *Servico) AcessarComprovanteDoAtleta(
 	ctx context.Context,
 	atletaID string,
@@ -60,8 +64,12 @@ func (s *Servico) AcessarComprovanteDoAtleta(
 // vazia) nega com 403, e o vínculo de comissão jamais concede acesso. A
 // cobrança inexistente é 404 antes do escopo, porque sem ela não há
 // categoria a conferir; com ela, um admin fora do escopo é negado antes
-// mesmo de o vínculo do envio ser revelado. Conta, papel, status e versão
-// da sessão são revalidados na transação de autorização, a cada pedido.
+// mesmo de o vínculo do envio ser revelado. Confirmados escopo e
+// vínculo, o envio já fora da guarda (revisão completa e submitted_at
+// no limite de 90 dias ou antes) recebe o mesmo 404 do atleta, decidido
+// só no banco e antes de qualquer ida ao storage. Conta, papel, status
+// e versão da sessão são revalidados na transação de autorização, a
+// cada pedido.
 func (s *Servico) AcessarComprovanteDoAdmin(
 	ctx context.Context,
 	adminID string,
@@ -112,14 +120,17 @@ func (s *Servico) autorizarLeituraDoAtleta(
 	}
 
 	var (
-		chargeID string
-		senderID string
-		chave    string
+		chargeID         string
+		senderID         string
+		chave            string
+		submetidoEm      time.Time
+		revisaoCompleta  bool
 	)
 	err = transacao.QueryRow(ctx, `
-SELECT charge_id::text, sender_id::text, object_key
+SELECT charge_id::text, sender_id::text, object_key, submitted_at,
+       reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND review_outcome IS NOT NULL
 FROM charge_receipts
-WHERE id = $1::uuid`, envioID).Scan(&chargeID, &senderID, &chave)
+WHERE id = $1::uuid`, envioID).Scan(&chargeID, &senderID, &chave, &submetidoEm, &revisaoCompleta)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrComprovanteNaoEncontrado
 	}
@@ -127,6 +138,9 @@ WHERE id = $1::uuid`, envioID).Scan(&chargeID, &senderID, &chave)
 		return "", fmt.Errorf("consultar o envio do comprovante: %w", err)
 	}
 	if chargeID != cobrancaID || senderID != atletaID {
+		return "", ErrComprovanteNaoEncontrado
+	}
+	if envioForaDaGuarda(submetidoEm, revisaoCompleta, time.Now().UTC()) {
 		return "", ErrComprovanteNaoEncontrado
 	}
 	return chave, nil
@@ -166,13 +180,16 @@ WHERE id = $1::uuid`, cobrancaID).Scan(&categoria)
 	}
 
 	var (
-		chargeID string
-		chave    string
+		chargeID        string
+		chave           string
+		submetidoEm     time.Time
+		revisaoCompleta bool
 	)
 	err = transacao.QueryRow(ctx, `
-SELECT charge_id::text, object_key
+SELECT charge_id::text, object_key, submitted_at,
+       reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND review_outcome IS NOT NULL
 FROM charge_receipts
-WHERE id = $1::uuid`, envioID).Scan(&chargeID, &chave)
+WHERE id = $1::uuid`, envioID).Scan(&chargeID, &chave, &submetidoEm, &revisaoCompleta)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrComprovanteNaoEncontrado
 	}
@@ -182,7 +199,27 @@ WHERE id = $1::uuid`, envioID).Scan(&chargeID, &chave)
 	if chargeID != cobrancaID {
 		return "", ErrComprovanteNaoEncontrado
 	}
+	if envioForaDaGuarda(submetidoEm, revisaoCompleta, time.Now().UTC()) {
+		return "", ErrComprovanteNaoEncontrado
+	}
 	return chave, nil
+}
+
+// envioForaDaGuarda é o lado de leitura do prazo da guarda (D5): um
+// envio cuja revisão está completa (reviewed_by, reviewed_at e
+// review_outcome presentes juntos) e cujo submitted_at chegou ao
+// limite de diasDeGuardaDoComprovante ou passou dele está fora do
+// período de guarda — o mesmo limite inclusivo que a passagem de
+// ProcessarGuardaDeComprovantes usa para eleger o objeto, aqui com o
+// relógio do pedido. Envio pendente, qualquer que seja a idade, nunca
+// está fora: a guarda se estende até a decisão administrativa, e a
+// autorização vigente segue valendo para ele.
+func envioForaDaGuarda(submetidoEm time.Time, revisaoCompleta bool, agora time.Time) bool {
+	if !revisaoCompleta {
+		return false
+	}
+	limite := agora.AddDate(0, 0, -diasDeGuardaDoComprovante)
+	return !submetidoEm.After(limite)
 }
 
 // emitirAcessoAoComprovante fecha o acesso já autorizado: confere a

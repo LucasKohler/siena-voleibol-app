@@ -2,8 +2,10 @@ package financeiro
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,10 +19,18 @@ var (
 	ErrRevisaoConflito = errors.New("estado incompatível com a revisão do comprovante")
 )
 
+// maiorInteiroJSONSeguro é o maior inteiro que um number JSON
+// sobrevive intacto em JavaScript (2^53-1): até ele, valor_centavos
+// viaja como número, como o contrato atual da fila; acima dele, só
+// como string decimal exata.
+const maiorInteiroJSONSeguro = 9007199254740991
+
 // ComprovanteDaFila é um envio pendente da fila de B06: um item por linha
 // de charge_receipts ainda sem revisão, de uma cobrança em análise da
 // categoria pedida. Nenhum campo expõe object_key, URL ou assinatura: o
 // arquivo é lido pela rota de acesso do admin (2.8), nunca pela fila.
+// O domínio segue em int64; só a serialização deste item é dual (ver
+// MarshalJSON), sem tocar A11/A12 nem os demais contratos de centavos.
 type ComprovanteDaFila struct {
 	ID            string    `json:"id"`
 	CobrancaID    string    `json:"cobranca_id"`
@@ -32,6 +42,47 @@ type ComprovanteDaFila struct {
 	Vencimento    string    `json:"vencimento"`
 	Estado        string    `json:"estado"`
 	EnviadoEm     time.Time `json:"enviado_em"`
+}
+
+// MarshalJSON serializa o item da fila com valor_centavos no formato
+// que o JavaScript do B06 recebe sem perder o último centavo: número
+// JSON até maiorInteiroJSONSeguro (inclusive) e string decimal exata
+// acima dele — um number acima da faixa segura já chegaria arredondado
+// ao cliente. É a serialização de abrangência mínima: só este tipo
+// (a fila de B06) tem o formato dual; o int64 de domínio não muda e
+// A11/A12 seguem com o seu contrato próprio em texto. Todas as demais
+// chaves e a ordem dos campos são as do struct.
+func (c ComprovanteDaFila) MarshalJSON() ([]byte, error) {
+	var valorCentavos json.RawMessage
+	if c.ValorCentavos > maiorInteiroJSONSeguro || c.ValorCentavos < -maiorInteiroJSONSeguro {
+		valorCentavos = json.RawMessage(strconv.Quote(strconv.FormatInt(c.ValorCentavos, 10)))
+	} else {
+		valorCentavos = json.RawMessage(strconv.FormatInt(c.ValorCentavos, 10))
+	}
+	tipo := struct {
+		ID            string          `json:"id"`
+		CobrancaID    string          `json:"cobranca_id"`
+		Categoria     string          `json:"categoria"`
+		AtletaID      string          `json:"atleta_id"`
+		AtletaNome    string          `json:"atleta_nome"`
+		Titulo        string          `json:"titulo"`
+		ValorCentavos json.RawMessage `json:"valor_centavos"`
+		Vencimento    string          `json:"vencimento"`
+		Estado        string          `json:"estado"`
+		EnviadoEm     time.Time       `json:"enviado_em"`
+	}{
+		ID:            c.ID,
+		CobrancaID:    c.CobrancaID,
+		Categoria:     c.Categoria,
+		AtletaID:      c.AtletaID,
+		AtletaNome:    c.AtletaNome,
+		Titulo:        c.Titulo,
+		ValorCentavos: valorCentavos,
+		Vencimento:    c.Vencimento,
+		Estado:        c.Estado,
+		EnviadoEm:     c.EnviadoEm,
+	}
+	return json.Marshal(tipo)
 }
 
 // FilaDaRevisao é o envelope exato da fila de B06. A lista é sempre não

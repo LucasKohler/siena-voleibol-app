@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -82,6 +84,21 @@ type EnviadorDePush interface {
 // ttlDaCobranca é a validade do aviso de nova cobrança no provedor.
 const ttlDaCobranca = 24 * time.Hour
 
+// prazoAgregadoDoPushDaCobranca limita o despacho inteiro feito em
+// segundo plano depois do commit — seleção das inscrições e todos os
+// envios — contado de um contexto desvinculado do pedido. É um prazo
+// agregado, não por inscrição: ao vencer, as tentativas que restam são
+// abandonadas sem retry e sem desfazer nada do que já foi persistido.
+// O valor cobre com folga o prazo HTTP de cada envio do transporte
+// real, sem deixar um provedor pendurado segurar a goroutine para
+// sempre.
+const prazoAgregadoDoPushDaCobranca = 30 * time.Second
+
+// enviosSimultaneosDoPushDaCobranca é o teto de envios em voo do
+// despacho em segundo plano. O número de workers é fixo: o lote nunca
+// vira uma goroutine por inscrição sem limite.
+const enviosSimultaneosDoPushDaCobranca = 4
+
 var (
 	formatoDaDataCivil = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	formatoDoUUID      = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -124,9 +141,10 @@ type pedidoValidado struct {
 // escopo financeiro da categoria, confere os destinatários, grava uma
 // cobrança por destinatário e publica o aviso charge_created de cada uma
 // com o id da cobrança como chave estável. Qualquer falha desfaz charges e
-// notifications inteiros. Só depois do commit despacha o Web Push de nova
-// cobrança para as instalações elegíveis dos titulares; falha do push não
-// desfaz a publicação.
+// notifications inteiros. Só depois do commit o Web Push de nova cobrança
+// é disparado em segundo plano para as instalações elegíveis dos
+// titulares; a resposta não espera o provedor e falha do push não desfaz
+// a publicação.
 func (s *Servico) Criar(ctx context.Context, adminID string, versaoDaSessao int, escrita Escrita) ([]Cobranca, error) {
 	pedido, err := validarPedido(escrita)
 	if err != nil {
@@ -186,8 +204,10 @@ RETURNING id::text, category_id, title, amount_cents, due_date::text, athlete_id
 	}
 
 	// Depois do commit, o estado persistido já é visível a qualquer conexão:
-	// o push sai só agora, e o seu desfecho não altera a resposta.
-	s.despacharPush(ctx, destinatarios)
+	// só agora o push é disparado, em segundo plano e desvinculado do
+	// pedido, e o seu desfecho não altera a resposta — a publicação
+	// retorna sem esperar o provedor.
+	s.despacharPushEmSegundoPlano(ctx, destinatarios)
 
 	return criadas, nil
 }
@@ -392,18 +412,45 @@ FOR SHARE OF u, p`, pedido.categoria)
 	return destinatarios, nil
 }
 
-// despacharPush avisa, depois do commit, cada instalação ativa dos titulares
-// com a preferência de liga e cobrança habilitada. A seleção é só o ponto de
-// partida: o Enviador relê inscrição, conta, ficha e preferência na chamada,
-// e qualquer falha é ignorada — a cobrança e o aviso já estão persistidos.
+// despacharPushEmSegundoPlano dispara o despacho pós-commit sem segurar a
+// resposta. Com o canal desligado (enviador nil ou Habilitado falso) nem
+// goroutine nasce: sem push configurado, a publicação persiste cobrança
+// e aviso sem nenhuma tentativa, como antes. A goroutine única recebe
+// uma cópia dos destinatários e deriva o seu próprio contexto dentro de
+// despacharPush, desvinculado do cancelamento do pedido.
+func (s *Servico) despacharPushEmSegundoPlano(ctx context.Context, destinatarios []string) {
+	if s.enviador == nil || !s.enviador.Habilitado() {
+		return
+	}
+	copia := append([]string(nil), destinatarios...)
+	go s.despacharPush(ctx, copia)
+}
+
+// despacharPush avisa, depois do commit e já fora do caminho do pedido,
+// cada instalação ativa dos titulares com a preferência de liga e
+// cobrança habilitada. A seleção é só o ponto de partida: o Enviador relê
+// inscrição, conta, ficha e preferência na chamada, e qualquer falha é
+// ignorada — a cobrança e o aviso já estão persistidos e o payload é o
+// mesmo de sempre (só o tipo genérico), sem promessa de entrega durável.
+// O contexto do despacho nasce de WithoutCancel sobre o do pedido, com o
+// prazo agregado explícito de prazoAgregadoDoPushDaCobranca cobrindo a
+// seleção e todos os envios: o fim do HTTP não cancela a tentativa, mas
+// um provedor pendurado não segura o despacho para sempre. Os envios
+// rodam em workers fixos (enviosSimultaneosDoPushDaCobranca), nunca numa
+// goroutine por inscrição sem limite.
 func (s *Servico) despacharPush(ctx context.Context, destinatarios []string) {
 	if s.enviador == nil || !s.enviador.Habilitado() {
 		return
 	}
+	ctxPush, cancelarPush := context.WithTimeout(context.WithoutCancel(ctx), prazoAgregadoDoPushDaCobranca)
+	defer cancelarPush()
 
 	inscricoes := make([]string, 0)
 	for _, atletaID := range destinatarios {
-		linhas, err := s.pool.Query(ctx, `
+		if ctxPush.Err() != nil {
+			return
+		}
+		linhas, err := s.pool.Query(ctxPush, `
 SELECT s.id::text
 FROM push_subscriptions s
 JOIN users u ON u.id = s.user_id
@@ -432,8 +479,33 @@ ORDER BY s.id`, atletaID)
 		}
 	}
 
-	for _, inscricaoID := range inscricoes {
-		_ = s.enviador.Enviar(ctx, inscricaoID,
-			push.Mensagem{Tipo: push.TipoCobrancaCriada}, ttlDaCobranca)
+	if len(inscricoes) == 0 {
+		return
 	}
+
+	// Workers fixos puxando índices de um contador atômico: no máximo
+	// enviosSimultaneosDoPushDaCobranca envios em voo, com o prazo
+	// agregado cobrindo o conjunto inteiro. Cada envio revalida o
+	// destino no Enviador antes da rede, como no despacho síncrono.
+	var proximo atomic.Int64
+	var grupo sync.WaitGroup
+	trabalhadores := enviosSimultaneosDoPushDaCobranca
+	if len(inscricoes) < trabalhadores {
+		trabalhadores = len(inscricoes)
+	}
+	grupo.Add(trabalhadores)
+	for i := 0; i < trabalhadores; i++ {
+		go func() {
+			defer grupo.Done()
+			for ctxPush.Err() == nil {
+				indice := int(proximo.Add(1) - 1)
+				if indice >= len(inscricoes) {
+					return
+				}
+				_ = s.enviador.Enviar(ctxPush, inscricoes[indice],
+					push.Mensagem{Tipo: push.TipoCobrancaCriada}, ttlDaCobranca)
+			}
+		}()
+	}
+	grupo.Wait()
 }

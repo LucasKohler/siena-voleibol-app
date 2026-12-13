@@ -49,3 +49,4 @@ Próxima tarefa: Lote 5, 2.14 [worker]: implementar guarda de comprovantes sobre
 - Briefing de 2.15 RED preparado pelo MCP em C:\Users\lucas\AppData\Local\Temp\eng-fluxo-briefings\financeiro-pix-2.15-red-home-painel.md; vincule ao original task_d7f56e3ad811 após aceite do par 2.13/2.14.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_a1a78f2930d0: 2.14 tentativa 3 no worktree fin-pix-214-progresso, filho task_8e03816406f9 do original task_efb919e3b7d3. Preserve fin-pix-214 e fin-pix-214-gate. RED em fin-pix-213 até o aceite.

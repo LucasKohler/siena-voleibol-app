@@ -33,8 +33,9 @@
 // persistido inclusivo no mesmo instante); virada de mes da Agenda
 // (janela semiaberta [dia 1, dia 1 seguinte) em America/Sao_Paulo);
 // vencimento de cobranca (so apos o dia civil do vencimento no clube);
-// guarda de comprovantes (inclusiva aos 90 dias por envio, linha e cobranca
-// intactas); recuperacao assistida (limite de 30 minutos exclusivo e
+// guarda de comprovantes (inclusiva aos 90 dias por envio, em cobranca
+// exclusiva criada no caso a partir do relogio de parede, com linha e
+// cobranca intactas); recuperacao assistida (limite de 30 minutos exclusivo e
 // recusa que nao consome o acesso, com a conta restaurada ao final).
 //
 // Arquivo zz-*: por ultimo na selecao padrao do diretorio, porque fixar o
@@ -42,7 +43,7 @@
 
 import { expect, type Page } from '@playwright/test';
 
-import { CONTAS, COBRANCAS, SENHA_ATLETA_E2E } from './fixtures/dados';
+import { CONTAS, SENHA_ATLETA_E2E } from './fixtures/dados';
 import { COMPROVANTE_PNG } from './fixtures/arquivos';
 import { testComPapeis } from './fixtures/papeis';
 
@@ -123,10 +124,40 @@ function somarMs(iso: string, ms: number): string {
   return new Date(Date.parse(iso) + ms).toISOString();
 }
 
+/**
+ * Codigo do envelope unico de erro da API (api/internal/httpapi/erros.go):
+ * { "error": { "code": "...", "message": "..." } } — nunca um campo solto
+ * "codigo" no topo do corpo.
+ */
 function codigoDoErro(corpo: unknown): string {
   if (typeof corpo !== 'object' || corpo === null) return '';
-  const codigo = (corpo as Record<string, unknown>).codigo;
+  const erro = (corpo as Record<string, unknown>).error;
+  if (typeof erro !== 'object' || erro === null) return '';
+  const codigo = (erro as Record<string, unknown>).code;
   return typeof codigo === 'string' ? codigo : '';
+}
+
+/**
+ * Forma segura de um corpo para mensagens de erro do expect: omite valores
+ * de chaves que carregam segredo (url de recuperacao com o token no
+ * fragmento, URL assinada do comprovante, token/senha/cookie), para o
+ * diagnostico nunca vazar link, credencial ou URL assinada.
+ */
+function descreverCorpo(corpo: unknown): string {
+  const seguro = (valor: unknown): unknown => {
+    if (Array.isArray(valor)) return valor.map(seguro);
+    if (typeof valor === 'object' && valor !== null) {
+      const saida: Record<string, unknown> = {};
+      for (const [chave, filho] of Object.entries(valor as Record<string, unknown>)) {
+        saida[chave] = /url|token|acesso|senha|password|secret|cookie|authorization/i.test(chave)
+          ? '[omitido]'
+          : seguro(filho);
+      }
+      return saida;
+    }
+    return valor;
+  };
+  return JSON.stringify(seguro(corpo));
 }
 
 // ---------------------------------------------------------------------------
@@ -172,7 +203,7 @@ async function chamarControle(
   const lido: unknown = await resposta.json().catch(() => null);
   if (!resposta.ok) {
     throw new Error(
-      `CONTRATO13-CONTROLE: ${metodo} ${caminho} respondeu ${resposta.status}: ${JSON.stringify(lido)}`,
+      `CONTRATO13-CONTROLE: ${metodo} ${caminho} respondeu ${resposta.status}: ${descreverCorpo(lido)}`,
     );
   }
   return lido;
@@ -274,7 +305,11 @@ const paginasComRelogio = new WeakSet<Page>();
 /** Alinha o relogio falso do navegador ao instante devolvido pelo servidor. */
 async function alinharNavegador(pagina: Page, iso: string): Promise<void> {
   if (!paginasComRelogio.has(pagina)) {
+    // setFixedTime imediato apos o install: sem ele o relogio falso corre
+    // com o tempo real desde o install e o Date do navegador diverge do
+    // instante fixado no servidor por alguns milissegundos.
     await pagina.clock.install({ time: new Date(iso) });
+    await pagina.clock.setFixedTime(new Date(iso));
     paginasComRelogio.add(pagina);
   } else {
     await pagina.clock.setFixedTime(new Date(iso));
@@ -742,14 +777,89 @@ if (CONTRATO_ATIVO) {
       expect(atual.status).toBe('overdue');
     });
 
-    test('guarda: comprovante revisado sai do bucket exatamente aos 90 dias', async ({ abrirPaginaDe }) => {
-      const cobranca = COBRANCAS[3];
-      const envioId = cobranca.envios[0].id;
-      const { pagina: paginaDono } = await abrirPaginaDe(cobranca.atletaChave);
+    test('guarda: comprovante revisado sai do bucket exatamente aos 90 dias', async ({
+      paginaAdmin,
+      abrirPaginaDe,
+    }) => {
+      // Ordem independente: o caso nao depende dos objetos da seed, que um
+      // ciclo anterior no futuro pode ja ter removido. Comeca no relogio de
+      // parede (coerente com o submitted_at do PostgreSQL no upload) e cria
+      // a propria cobranca, o envio e a revisao pelas APIs reais; so depois
+      // de reler os ids e instantes retornados o relogio avanca ao limite.
+      await restaurarRelogioReal();
+
+      const criacao = await lerJson(paginaAdmin, 'POST', '/api/admin/cobrancas', {
+        categoria: 'masc_comp',
+        titulo: 'Cobranca Contrato Guarda',
+        valor_centavos: 9100,
+        vencimento: new Date(Date.now() + 30 * DIA).toISOString().slice(0, 10),
+        atleta_ids: [CONTAS.mascCompTelefone.id],
+      });
+      expect([200, 201], descreverCorpo(criacao.corpo)).toContain(criacao.status);
+      const cobrancasCriadas = listaDe(
+        comoRegistro(criacao.corpo, 'criacao da cobranca da guarda'),
+        'cobrancas',
+        'criacao da cobranca da guarda',
+      );
+      expect(cobrancasCriadas.length).toBe(1);
+      const cobrancaCriada = comoRegistro(cobrancasCriadas[0], 'cobranca da guarda criada');
+      const cobrancaId = textoDe(cobrancaCriada, 'id', 'cobranca da guarda criada');
+      expect(cobrancaCriada.estado).toBe('open');
+      expect(cobrancaCriada.atleta_id).toBe(CONTAS.mascCompTelefone.id);
+
+      const { pagina: paginaDono } = await abrirPaginaDe('mascCompTelefone');
+
+      // Upload dos bytes sinteticos pelo dono, no campo "arquivo" de A12:
+      // multipart real na sessao do navegador (cookie e origem do app), sem
+      // cabecalho content-type manual para o navegador fechar o boundary.
+      const envioAceito = await paginaDono.evaluate(
+        async (pedido) => {
+          const formulario = new FormData();
+          formulario.append(
+            'arquivo',
+            new Blob([new Uint8Array(pedido.bytes)], { type: pedido.tipoConteudo }),
+            pedido.nome,
+          );
+          const resposta = await fetch(`/api/atleta/cobrancas/${pedido.cobrancaId}/comprovante`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formulario,
+          });
+          const lido: unknown = await resposta.json().catch(() => null);
+          return { status: resposta.status, corpo: lido };
+        },
+        {
+          cobrancaId,
+          bytes: Array.from(COMPROVANTE_PNG.bytes),
+          nome: COMPROVANTE_PNG.nome,
+          tipoConteudo: COMPROVANTE_PNG.tipoConteudo,
+        },
+      );
+      expect(envioAceito.status, descreverCorpo(envioAceito.corpo)).toBe(201);
+      const envio = comoRegistro(envioAceito.corpo, 'envio aceito da guarda');
+      const envioId = textoDe(envio, 'id', 'envio aceito da guarda');
+      expect(envio.cobranca_id).toBe(cobrancaId);
+      expect(envio.estado).toBe('receipt_under_review');
+
+      // Revisao admin real (B06): confirma o envio e paga a cobranca,
+      // gravando a auditoria que a guarda preserva apos remover o objeto.
+      const decisaoResposta = await lerJson(
+        paginaAdmin,
+        'POST',
+        `/api/admin/cobrancas/${cobrancaId}/comprovantes/${envioId}/confirmar`,
+        {},
+      );
+      expect(decisaoResposta.status, descreverCorpo(decisaoResposta.corpo)).toBe(200);
+      const decisao = comoRegistro(decisaoResposta.corpo, 'confirmacao da revisao da guarda');
+      expect(decisao.id).toBe(envioId);
+      expect(decisao.cobranca_id).toBe(cobrancaId);
+      expect(decisao.estado).toBe('paid');
+      expect(decisao.resultado).toBe('confirmed');
+      expect(Date.parse(textoDe(decisao, 'revisado_em', 'confirmacao da revisao'))).toBeGreaterThan(0);
 
       const detalhe = async (): Promise<Record<string, unknown>> => {
-        const { status, corpo } = await lerJson(paginaDono, 'GET', `/api/atleta/cobrancas/${cobranca.id}`);
-        expect(status, JSON.stringify(corpo)).toBe(200);
+        const { status, corpo } = await lerJson(paginaDono, 'GET', `/api/atleta/cobrancas/${cobrancaId}`);
+        expect(status, descreverCorpo(corpo)).toBe(200);
         return comoRegistro(corpo, 'detalhe da cobranca paga');
       };
       const envioDoContrato = (registro: Record<string, unknown>): Record<string, unknown> => {
@@ -765,10 +875,10 @@ if (CONTRATO_ATIVO) {
         const { status, corpo } = await lerJson(
           paginaDono,
           'GET',
-          `/api/atleta/cobrancas/${cobranca.id}/comprovantes/${envioId}`,
+          `/api/atleta/cobrancas/${cobrancaId}/comprovantes/${envioId}`,
         );
         if (status === 404) return null;
-        expect(status, JSON.stringify(corpo)).toBe(200);
+        expect(status, descreverCorpo(corpo)).toBe(200);
         const url = textoDe(comoRegistro(corpo, 'acesso ao comprovante'), 'url', 'acesso');
         const resposta = await fetch(url);
         expect(resposta.status).toBe(200);
@@ -778,7 +888,9 @@ if (CONTRATO_ATIVO) {
       let atual = envioDoContrato(await detalhe());
       expect(atual.resultado).toBe('confirmed');
       const enviadoEm = textoDe(atual, 'enviado_em', 'envio do contrato');
-      const limite = somarMs(enviadoEm, 90 * DIA);
+      // Date preserva só milissegundos, mas o PostgreSQL guarda microssegundos.
+      // O DTO está em UTC. Some dias inteiros e mantenha a fração original.
+      const limite = somarMs(enviadoEm, 90 * DIA).slice(0, 19) + enviadoEm.slice(19);
       expect((await lerBytesDoComprovante())?.equals(COMPROVANTE_PNG.bytes)).toBe(true);
 
       // Um segundo antes dos 90 dias: a passagem nao remove este envio e os
@@ -819,7 +931,7 @@ if (CONTRATO_ATIVO) {
           `/api/admin/cadastros/${atletaId}/recuperacao`,
           {},
         );
-        expect(status, JSON.stringify(corpo)).toBe(201);
+        expect(status, descreverCorpo(corpo)).toBe(201);
         const registro = comoRegistro(corpo, 'emissao de recuperacao');
         const url = textoDe(registro, 'url', 'emissao de recuperacao');
         const fragmento = url.split('#')[1] ?? '';
@@ -867,20 +979,20 @@ if (CONTRATO_ATIVO) {
         // consumir o acesso (a senha antiga segue entrando).
         await fixarRelogio(primeiro.expiraEm);
         let tentativa = await consumir(primeiro.token, senhaNova);
-        expect(tentativa.status, JSON.stringify(tentativa.corpo)).toBe(410);
+        expect(tentativa.status, descreverCorpo(tentativa.corpo)).toBe(410);
         expect(codigoDoErro(tentativa.corpo)).toBe('recovery_invalid');
         expect((await tentarLogin(SENHA_ATLETA_E2E)).status).toBe(200);
 
         await fixarRelogio(somarMs(primeiro.expiraEm, SEGUNDO));
         tentativa = await consumir(primeiro.token, senhaNova);
-        expect(tentativa.status, JSON.stringify(tentativa.corpo)).toBe(410);
+        expect(tentativa.status, descreverCorpo(tentativa.corpo)).toBe(410);
         expect(codigoDoErro(tentativa.corpo)).toBe('recovery_invalid');
 
         // UM SEGUNDO ANTES do limite: o MESMO acesso troca — prova de que as
         // recusas acima nao deixaram efeito persistido algum.
         await fixarRelogio(somarMs(primeiro.expiraEm, -SEGUNDO));
         tentativa = await consumir(primeiro.token, senhaNova);
-        expect(tentativa.status, JSON.stringify(tentativa.corpo)).toBe(200);
+        expect(tentativa.status, descreverCorpo(tentativa.corpo)).toBe(200);
         expect((await tentarLogin(senhaNova)).status).toBe(200);
         expect((await tentarLogin(SENHA_ATLETA_E2E)).status).toBe(401);
 
@@ -890,10 +1002,10 @@ if (CONTRATO_ATIVO) {
         const segundo = await emitir();
         await fixarRelogio(segundo.expiraEm);
         tentativa = await consumir(segundo.token, SENHA_ATLETA_E2E);
-        expect(tentativa.status, JSON.stringify(tentativa.corpo)).toBe(410);
+        expect(tentativa.status, descreverCorpo(tentativa.corpo)).toBe(410);
         await fixarRelogio(somarMs(segundo.expiraEm, -SEGUNDO));
         tentativa = await consumir(segundo.token, SENHA_ATLETA_E2E);
-        expect(tentativa.status, JSON.stringify(tentativa.corpo)).toBe(200);
+        expect(tentativa.status, descreverCorpo(tentativa.corpo)).toBe(200);
         expect((await tentarLogin(SENHA_ATLETA_E2E)).status).toBe(200);
       } finally {
         await restaurarRelogioReal().catch(() => undefined);

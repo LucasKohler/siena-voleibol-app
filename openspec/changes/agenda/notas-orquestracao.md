@@ -1,6 +1,6 @@
 # Notas de orquestração: agenda
 Sessão 3 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
-Próxima tarefa: Tratar a revisão cruzada 5.2 nas áreas API e web.
+Próxima tarefa: Receber a revisão web e tratar a tarefa 5.2.
 
 ## Decisões (com o porquê)
 - Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 já registradas; consultar task-list --environment local --run run_5925b6c045d9 --ready --brief. Reutilizar os briefings agenda-<tarefa>.md em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/.
@@ -24,6 +24,8 @@ Próxima tarefa: Tratar a revisão cruzada 5.2 nas áreas API e web.
 - 5.1 passou no validador com PostgreSQL em 57529 (go vet, suíte Go incluindo integração, lint, typecheck e 721 testes web), go build ./cmd/api e npm run build.
 - 5.1: Playwright/Chromium em 390 e 1440 px na build de produção, com base descartável agenda_browser e duas categorias sintéticas. Confirmados A09 com três origens, isolamento e detalhe 404 indevido, A10 com só nome/dia/mês, B08 e Home. Publicação sem aviso; edição e cancelamento refletidos na Home e com avisos A21 só para o destinatário elegível, ambos levando à Agenda.
 - Capturas A09, A10, B08, Home e A21 em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/7ce7cb645e43e10c2b5df9c68cd36762/agenda-evidencias/.
+- Revisão cruzada local rodada 1 sobre main...HEAD no commit 98314d6de003086bf2ec354b5d7bb3ab05c12758.
+- Revisão API R1 por agy ctx_cc428d422ceb: nenhum achado nos 11 arquivos de produção. Seis arquivos de teste ficaram fora da leitura detalhada do revisor. O validador com PostgreSQL executou a suíte Go.
 
 ## Preferências e correções do Lucas
 - Worker Pi e revisor agy com os argumentos de modelos_padrao.
@@ -35,6 +37,7 @@ Próxima tarefa: Tratar a revisão cruzada 5.2 nas áreas API e web.
 - 4.3, tentativa 1, ctx_46837f4e62ef. Dois testes de navegação (protecao-admin e cobrancas-atleta-navegacao) fora dos ALVOS originais. Novo briefing autoriza somente as expectativas administrativas necessárias para ativar /admin/agenda, preservando a parte de atleta.
 
 ## Pendências e dúvidas abertas
-- OpenSpec 10/11 após validação integrada. 5.2 em revisão cruzada local, intervalo main...HEAD, implementação bea74d4.
+- OpenSpec 10/11. 5.2 aguarda o relatório web. Implementação bea74d4, validação 98314d6.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_96a7c795609b: agy, revisão web, task_e4e32571f137.

@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 1.3 — Conferir testes de contrato de tempo e persistência e provar a falha esperada antes de 1.4
+Próxima tarefa: 1.3 — validar a segunda entrega Go e reproduzir a falha inicial Playwright antes de 1.4
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -18,10 +18,11 @@ Próxima tarefa: 1.3 — Conferir testes de contrato de tempo e persistência e 
 ## Tentativas rejeitadas (tarefa: motivo)
 - 1.1 — três tentativas por stderr do Compose no PS 5.1, extração do Chromium 1187 e ExitCode vazio. Aceite após correção menor do handle e seletor exato. Duas rodadas reais e uma falha simulada confirmaram limpeza. Validador web com 678 testes.
 - 1.2 — primeira tentativa: falso positivo de marcadores em comentário abortou antes do psql, com limpeza. Lint reprovou papeis.ts. Segunda: 9/10, a etapa 501 fechou por prazo vencido, com limpeza zero/zero e 726 testes do validador web. Terceira: descoberta Playwright recusou wrapper sem desestruturação, corrigido em uma linha.
+- 1.3 — Pi ctx_8fb919869822 rejeitado: 5 contratos baseline Go passaram com PostgreSQL e SeaweedFS, treinos falhou por binding não usado e comparação text = uuid na consulta de avisos. Tag contrato13suporte falhou apenas nos símbolos esperados. Validador e runner E2E falharam no build por incompatibilidade com fixtures e tipos; execução siena-e2e-39404-0e07ef6e limpou zero/zero. Candidato em stash 26c4dab.
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_8fb919869822: 1.3 (Pi)
+- ctx_0e054e0a45f1: 1.3 (segunda tentativa Pi, mesmo filho com setup original skip, briefing integral em handoff msg_03d615ad59ee).

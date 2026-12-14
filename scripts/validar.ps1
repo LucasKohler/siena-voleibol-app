@@ -2,6 +2,9 @@
 #   api/  (Go)      -> go vet ./... e go test ./...
 #   web/  (Next.js) -> npm run lint, checagem de tipos e npm test (os que estiverem definidos)
 # Parte que ainda não existe é pulada. Sai com código diferente de 0 na primeira falha.
+# -Parte api ou -Parte web valida só aquela parte (validador da área, em .agents/validadores.txt).
+
+param([ValidateSet('api', 'web')][string]$Parte)
 
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
@@ -23,14 +26,14 @@ function Invoke-Passo([string]$pasta, [string]$rotulo, [scriptblock]$comando) {
 }
 
 $api = Join-Path $raiz 'api'
-if (Test-Path (Join-Path $api 'go.mod')) {
+if ($Parte -ne 'web' -and (Test-Path (Join-Path $api 'go.mod'))) {
     Invoke-Passo $api 'api: go vet' { go vet ./... }
     Invoke-Passo $api 'api: go test' { go test ./... }
 }
 
 $web = Join-Path $raiz 'web'
 $pacote = Join-Path $web 'package.json'
-if (Test-Path $pacote) {
+if ($Parte -ne 'api' -and (Test-Path $pacote)) {
     $scripts = (Get-Content $pacote -Raw | ConvertFrom-Json).scripts
     $tem = { param($nome) $null -ne $scripts -and $null -ne $scripts.PSObject.Properties[$nome] }
     $env:CI = 'true'   # evita modo watch nos testes

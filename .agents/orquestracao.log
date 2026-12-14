@@ -312,3 +312,4 @@
 2026-12-13 | financeiro-pix 3.3 R2 precisão do comentário sobre savepoints | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
 2026-12-13 | revisão api R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_108462741cec | codex
 2026-12-14 | cobertura-e2e-integral 1.1 | rejeitada | falhou | PowerShell 5.1 interrompe Compose no stderr normal na subida e no down; runner de aceite falhou antes do login. | 1 | pi ctx_1893948b85df | codex
+2026-12-14 | cobertura-e2e-integral 1.1 | rejeitada | falhou | Chromium do Playwright 1.55 travou na extração em Node 26/Windows. O down concluiu com código zero, mas o runner o rejeitou pelo $? falso da pipeline de stderr. | 2 | pi ctx_a4153640314d | codex

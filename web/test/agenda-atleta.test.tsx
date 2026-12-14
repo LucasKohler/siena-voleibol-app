@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -659,6 +659,25 @@ describe('A09 · calendário mensal do atleta', () => {
     render(<PaginaAgenda />);
 
     await screen.findByText('Acesso restrito à agenda');
+  });
+
+  it.each([200, 500])('preserva o acesso restrito quando a lista responde %i depois do 403 do detalhe', async (status) => {
+    let concluirLista: (valor: Response) => void = () => undefined;
+    const lista = new Promise<Response>((resolve) => {
+      concluirLista = resolve;
+    });
+    vi.mocked(fetch).mockImplementationOnce(() => lista);
+    navegacao.search = `evento=${ID_EVENTO}`;
+    cenario.detalhes.set(ID_EVENTO, erroResposta(403, 'forbidden'));
+
+    render(<PaginaAgenda />);
+    await screen.findByRole('heading', { name: 'Acesso restrito à agenda' });
+    await act(async () => {
+      concluirLista(resposta({ mes: MES_ATUAL.texto, itens: [itemEvento()] }, status));
+    });
+
+    expect(screen.getByRole('heading', { name: 'Acesso restrito à agenda' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('transita para o acesso restrito quando o detalhe responde 403 após a lista', async () => {

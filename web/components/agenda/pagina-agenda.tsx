@@ -237,6 +237,8 @@ export function PaginaAgenda() {
           return;
         }
         if (erro instanceof ErroDaConsultaDaAgenda && erro.status === 403) {
+          pedidoDaLista.current += 1;
+          definirEventoSelecionado(null);
           setTela('restrito');
           return;
         }

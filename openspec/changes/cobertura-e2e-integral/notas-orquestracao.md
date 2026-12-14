@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 1.5 — revalidar a descoberta real, os casos de lacuna e o runner Playwright
+Próxima tarefa: 2.1 — conferir captura reproduzível, revisão de referência e diff visual
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -15,7 +15,9 @@ Próxima tarefa: 1.5 — revalidar a descoberta real, os casos de lacuna e o run
 - 1.3 reaceita em 1a95281. O Pi isolou a cobrança da guarda, alinhou o relógio da página e acertou a leitura de error.code. Correção menor do orquestrador preservou microssegundos do timestamp Go/PostgreSQL ao calcular 90 dias. Integrada temporariamente com o candidato 1.4, siena-e2e-42868-e6b04af2 passou 8/8, limpou 0/0 e o validador passou 5/5 (726 testes web).
 - 1.3 pós-correção sem controle: siena-e2e-29332-724d4a35 confirmou 8/8 falhas explícitas da pré-condição, sem skip, e limpeza 0/0.
 - 1.4 aceita em 9429f88, Pi ctx_d82802b37007. Relógio compartilhado cobre a leitura da guarda, modo dedicado segue a parede até PUT, modo padrão usa relógio vivo em cada etapa. Go com ambas tags 8/8 em PostgreSQL e SeaweedFS descartáveis, Playwright controlado siena-e2e-17292-7687bc9f 8/8 com spec 1.3 intacto, padrão siena-e2e-39828-52298811 10/10 com ciclo periódico inicial no log. Limpeza 0/0 nos dois runners, validador 5/5 e filho removido.
-- Briefing 1.5 em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.5.md. Na sessão 2, aceitaram-se 1.3 e 1.4. Houve seis devolutivas válidas tratadas dos workers até o primeiro gate 1.5; a rejeição técnica de worker_done sem task-id foi reenviada.
+- Briefing 1.5 em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.5.md. Na sessão 2, aceitaram-se 1.3 e 1.4. Houve sete devolutivas válidas tratadas dos workers até o aceite 1.5; a rejeição técnica de worker_done sem task-id foi reenviada.
+- 1.5 aceita em e76faa9. Coleta das duas seleções sem erro: 30 telas (Agenda incluída), 251 cenários, 26 vinculados (15 parciais), 225 SEM_TESTE, 15 cenários com homologação pendente. Auto-teste 7/7, runner siena-e2e-41240-55430abd 4/4, limpeza 0/0 e validador 5/5. Correção menor do orquestrador usou test.info() e normalizou arquivos do Playwright relativos a e2e/. Modo estrito deve continuar vermelho enquanto houver lacunas.
+- 2.1 é a última devolutiva que cabe neste lote pelo limite de oito. Briefing em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-2.1.md. A revisão das referências deve tentar projeto Stitch original da proposta; preservar alternativa reproduzível nos HTMLs locais e registrar bloqueio, se houver.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -33,4 +35,4 @@ Próxima tarefa: 1.5 — revalidar a descoberta real, os casos de lacuna e o run
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_414c90a39793: correção da 1.5 (Pi, filho e2e-1-5-matriz criado com --setup skip, handoff msg_a411f06f8f65).
+- ctx_52f77e86b0ce: 2.1 Comparação com o Stitch (Pi, filho e2e-2-1-stitch, --setup skip, handoff msg_ae3be4c39c3a).

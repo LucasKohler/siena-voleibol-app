@@ -23,6 +23,10 @@ import { PaginaInicio } from '../components/inicio/pagina-inicio';
 //     API de atleta, desempata por início e ID, não expõe etapa alheia nem a
 //     que fecha entre lista e detalhe, e mostra a resposta do titular com o
 //     destino direto /convocacoes?etapa=<uuid>;
+//   - o card Agenda (tarefa 4.2) lê GET /api/atleta/agenda/proximos na fonte
+//     própria, limita a três itens nas origens treino/evento/competicao com
+//     os destinos da API, mostra o vazio com "Ver agenda" após o sucesso,
+//     isola a falha com nova tentativa e revalida ao voltar para a Home;
 //   - com a Home visível e sem evento de janela, ao vencer o prazo da etapa
 //     exibida o link vencido some e a seguinte elegível entra pela
 //     reconsulta (ou o vazio), preservando os demais cards;
@@ -134,6 +138,42 @@ const TREINO_DA_HOME = {
   resposta: 'pending' as const,
 };
 
+const ITEM_TREINO_DA_AGENDA = {
+  id: '77777777-7777-4777-8777-777777777777',
+  tipo: 'treino',
+  titulo: 'Treino da agenda da Home',
+  inicio: '2026-11-18T22:30:00Z',
+  local: 'Ginásio Siena · Quadra 1',
+  destino: '/treino?treino=77777777-7777-4777-8777-777777777777',
+};
+
+const ITEM_EVENTO_DA_AGENDA = {
+  id: '88888888-8888-4888-8888-888888888888',
+  tipo: 'evento',
+  titulo: 'Evento da agenda da Home',
+  inicio: '2026-11-20T22:00:00Z',
+  local: 'Sede do clube',
+  destino: '/agenda?evento=88888888-8888-4888-8888-888888888888',
+};
+
+const ITEM_COMPETICAO_DA_AGENDA = {
+  id: '99999999-9999-4999-8999-999999999999',
+  tipo: 'competicao',
+  titulo: 'Etapa da agenda da Home',
+  inicio: '2026-11-22T13:00:00Z',
+  local: 'Quadra da Liga',
+  destino: '/convocacoes?etapa=99999999-9999-4999-8999-999999999999',
+};
+
+const ITEM_QUARTO_DA_AGENDA = {
+  id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  tipo: 'treino',
+  titulo: 'Quarto item da agenda oculto',
+  inicio: '2026-11-25T22:30:00Z',
+  local: 'Ginásio Siena · Quadra 2',
+  destino: '/treino?treino=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+};
+
 const CATEGORIAS: Array<{
   categoria: CategoriaDaHome;
   variante: 'competicao' | 'base';
@@ -192,6 +232,8 @@ const cenario = vi.hoisted(() => ({
   resposta: undefined as unknown,
   proximoStatus: 200,
   proximoResposta: null as unknown,
+  agendaStatus: 200,
+  agendaResposta: undefined as unknown,
   notificacoesStatus: 200,
   naoLidas: 0,
   etapas: [] as EtapaBruta[],
@@ -248,6 +290,8 @@ beforeEach(() => {
   cenario.resposta = responderHome(CATEGORIAS[0].categoria);
   cenario.proximoStatus = 200;
   cenario.proximoResposta = null;
+  cenario.agendaStatus = 200;
+  cenario.agendaResposta = { itens: [] };
   cenario.notificacoesStatus = 200;
   cenario.naoLidas = 0;
   cenario.etapas = [];
@@ -280,6 +324,18 @@ beforeEach(() => {
             : null,
           {
             status: cenario.proximoStatus,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      if (url.pathname === '/api/atleta/agenda/proximos' && metodo === 'GET') {
+        return new Response(
+          cenario.agendaStatus === 200
+            ? JSON.stringify(cenario.agendaResposta)
+            : null,
+          {
+            status: cenario.agendaStatus,
             headers: { 'Content-Type': 'application/json' },
           },
         );
@@ -440,6 +496,12 @@ describe('A07/A08 · Início', () => {
       screen.getByText('Nenhuma etapa aberta para mostrar.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Nenhum evento para mostrar.')).toBeInTheDocument();
+    // O vazio da Agenda é sucesso sem atividades (tarefa 4.2): oferece
+    // "Ver agenda" em /agenda, sem nova tentativa.
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
 
     // Nada do protótipo é simulado no estado vazio.
     expect(screen.queryByText(/R\$/)).toBeNull();
@@ -850,6 +912,152 @@ describe('A07/A08 · Início', () => {
       `/convocacoes?etapa=${ETAPA_MENOR_ID}`,
     );
     expect(chamadasPara('/api/atleta/inicio')).toHaveLength(resumosAntes);
+  });
+
+  it('Agenda: consulta a fonte própria, limita a três e abre os destinos de cada origem', async () => {
+    cenario.agendaResposta = {
+      itens: [
+        ITEM_TREINO_DA_AGENDA,
+        ITEM_EVENTO_DA_AGENDA,
+        ITEM_COMPETICAO_DA_AGENDA,
+        ITEM_QUARTO_DA_AGENDA,
+      ],
+    };
+    const { container } = render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Treino da agenda da Home'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Evento da agenda da Home')).toBeInTheDocument();
+    expect(screen.getByText('Etapa da agenda da Home')).toBeInTheDocument();
+    expect(screen.queryByText('Quarto item da agenda oculto')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: /Treino da agenda da Home/ }),
+    ).toHaveAttribute(
+      'href',
+      `/treino?treino=${ITEM_TREINO_DA_AGENDA.id}`,
+    );
+    expect(
+      screen.getByRole('link', { name: /Evento da agenda da Home/ }),
+    ).toHaveAttribute(
+      'href',
+      `/agenda?evento=${ITEM_EVENTO_DA_AGENDA.id}`,
+    );
+    expect(
+      screen.getByRole('link', { name: /Etapa da agenda da Home/ }),
+    ).toHaveAttribute(
+      'href',
+      `/convocacoes?etapa=${ITEM_COMPETICAO_DA_AGENDA.id}`,
+    );
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+
+    const agenda = container.querySelector('[data-card="agenda"]');
+    expect(agenda?.textContent).toContain('Treino · Ginásio Siena · Quadra 1');
+    expect(agenda?.textContent).toContain('Evento · Sede do clube');
+    expect(agenda?.textContent).toContain('Competição · Quadra da Liga');
+
+    const chamada = chamadasPara('/api/atleta/agenda/proximos')[0];
+    expect(chamada).toBeDefined();
+    if (chamada !== undefined) {
+      expect(urlDaChamada(chamada).search).toBe('');
+      expect(chamada.init?.cache).toBe('no-store');
+      expect(chamada.init?.credentials ?? 'same-origin').not.toBe('omit');
+    }
+  });
+
+  it('Agenda: falha fica isolada dos demais cards e a nova tentativa não recarrega a Home', async () => {
+    cenario.agendaStatus = 500;
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Não foi possível carregar este card agora.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
+    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Nenhuma etapa aberta para mostrar.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum evento para mostrar.')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver agenda' })).toBeNull();
+
+    const resumosAntes = chamadasPara('/api/atleta/inicio').length;
+    expect(resumosAntes).toBe(1);
+
+    cenario.agendaStatus = 200;
+    cenario.agendaResposta = { itens: [ITEM_EVENTO_DA_AGENDA] };
+    await usuario.click(
+      screen.getByRole('button', { name: 'Tentar novamente' }),
+    );
+
+    expect(
+      await screen.findByText('Evento da agenda da Home'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Evento da agenda da Home/ }),
+    ).toHaveAttribute('href', `/agenda?evento=${ITEM_EVENTO_DA_AGENDA.id}`);
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+    expect(chamadasPara('/api/atleta/inicio')).toHaveLength(resumosAntes);
+  });
+
+  it('Agenda: revalida ao voltar para a Home e reflete publicação, edição e cancelamento', async () => {
+    cenario.agendaResposta = {
+      itens: [ITEM_TREINO_DA_AGENDA, ITEM_EVENTO_DA_AGENDA],
+    };
+    const { container } = render(<PaginaInicio />);
+
+    expect(
+      await screen.findByText('Evento da agenda da Home'),
+    ).toBeInTheDocument();
+    expect(chamadasPara('/api/atleta/agenda/proximos')).toHaveLength(1);
+
+    // Um evento mais próximo é publicado, o treino é editado e o evento
+    // anterior é cancelado: a próxima consulta reflete o estado novo.
+    cenario.agendaResposta = {
+      itens: [
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          tipo: 'evento',
+          titulo: 'Evento publicado agora',
+          inicio: '2026-11-17T22:00:00Z',
+          local: 'Sede do clube',
+          destino: '/agenda?evento=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        },
+        {
+          ...ITEM_TREINO_DA_AGENDA,
+          titulo: 'Treino editado da Home',
+          local: 'Ginásio Editado',
+        },
+      ],
+    };
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+
+    expect(
+      await screen.findByText('Evento publicado agora'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Treino editado da Home')).toBeInTheDocument();
+    expect(screen.queryByText('Treino da agenda da Home')).toBeNull();
+    expect(screen.queryByText('Evento da agenda da Home')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: /Evento publicado agora/ }),
+    ).toHaveAttribute(
+      'href',
+      '/agenda?evento=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    );
+
+    const agenda = container.querySelector('[data-card="agenda"]');
+    expect(agenda?.textContent).toContain('Treino · Ginásio Editado');
+    expect(chamadasPara('/api/atleta/agenda/proximos').length).toBeGreaterThan(1);
   });
 
   it('o sino abre A21, o escudo abre A18 e o resumo abre A22', async () => {

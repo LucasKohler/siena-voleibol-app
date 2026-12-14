@@ -8,10 +8,11 @@ import {
 } from './estado-do-card';
 import { formatarDia } from '../formato';
 
-// Posição 4 da Home (D2): próximos eventos acessíveis à categoria. A Change 3
-// entrega o estado vazio; o módulo de agenda preenche até três itens em ordem
-// cronológica com tipo, título, data e destino interno seguro. "Ver agenda"
-// abre /agenda quando o módulo existir.
+// Posição 4 da Home (D2): próximos eventos acessíveis à categoria. A fonte
+// própria (GET /api/atleta/agenda/proximos) preenche até três itens em ordem
+// cronológica com tipo, título, data e destino interno seguro. Depois de uma
+// consulta bem-sucedida — com itens ou sem nenhum — o card oferece "Ver agenda"
+// em /agenda; na falha, oferece nova tentativa em vez do link.
 export type TipoDaAgenda = 'treino' | 'competicao' | 'aniversario' | 'evento';
 
 export type ItemDaAgendaDoInicio = {
@@ -96,9 +97,17 @@ export function CardDaAgenda({ estado }: Props) {
       icone="calendar_today"
     >
       {estado.estado === 'vazio' && (
-        <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-          Nenhum evento para mostrar.
-        </p>
+        <div className="flex flex-col gap-space-2">
+          <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+            Nenhum evento para mostrar.
+          </p>
+          <Link
+            href="/agenda"
+            className="siena-press inline-flex min-h-[44px] items-center font-label text-label-lg text-carmim-600"
+          >
+            Ver agenda
+          </Link>
+        </div>
       )}
       {estado.estado === 'carregando' && <CarregandoCard />}
       {estado.estado === 'indisponivel' && (

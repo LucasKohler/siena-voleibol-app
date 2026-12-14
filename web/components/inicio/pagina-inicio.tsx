@@ -10,6 +10,7 @@ import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de
 import { CabecalhoDaHome } from './cabecalho-da-home';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
 import { useEtapaAberta } from './use-etapa-aberta';
+import { useProximosItensDaAgenda } from './use-proximos-itens-da-agenda';
 import { useProximoTreino } from './use-proximo-treino';
 import {
   CardDaAgenda,
@@ -170,12 +171,14 @@ export function PaginaInicio() {
   const [resumo, setResumo] = useState<ResumoDaHome | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const naoLidas = useContagemDeNaoLidas();
-  // As posições 2 e 3 consultam as próprias fontes; a posição 1 vem no
-  // resumo financeiro do payload da Home e a Agenda segue o vazio até o seu
-  // módulo. A etapa aberta só consulta depois do resumo, recortada pela
-  // categoria autorizada da sessão que ele devolveu.
+  // As posições 2, 3 e 4 consultam as próprias fontes; a posição 1 vem no
+  // resumo financeiro do payload da Home. A etapa aberta só consulta depois
+  // do resumo, recortada pela categoria autorizada da sessão que ele
+  // devolveu; o próximo treino e os próximos itens da Agenda leem o recorte
+  // da sessão direto na API, como nas demais consultas próprias.
   const proximoTreino = useProximoTreino();
   const etapaAberta = useEtapaAberta(resumo?.category.id ?? null);
+  const proximosItensDaAgenda = useProximosItensDaAgenda();
 
   useEffect(() => {
     let ativo = true;
@@ -343,7 +346,7 @@ export function PaginaInicio() {
         />
         <CardDoProximoTreino estado={proximoTreino} />
         <CardDaEtapaAberta estado={etapaAberta} />
-        <CardDaAgenda estado={{ estado: 'vazio' }} />
+        <CardDaAgenda estado={proximosItensDaAgenda} />
       </section>
     </main>
   );

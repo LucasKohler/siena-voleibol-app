@@ -315,3 +315,24 @@
 2026-12-14 | cobertura-e2e-integral 1.1 | rejeitada | falhou | Chromium do Playwright 1.55 travou na extração em Node 26/Windows. O down concluiu com código zero, mas o runner o rejeitou pelo $? falso da pipeline de stderr. | 2 | pi ctx_a4153640314d | codex
 2026-12-14 | cobertura-e2e-integral 1.1 | rejeitada | falhou | Windows PowerShell 5.1 devolveu ExitCode nulo após o Playwright cacheado terminar, apesar de WaitForExit retornar true. Reprodução confirmou código zero ao manter Handle aberto; limpeza Docker validada. | 3 | pi ctx_6d2399a77a48 | codex
 2026-12-14 | cobertura-e2e-integral 1.1 | assumida | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | 3ª falha | 3 | - | codex
+2026-12-14 | agenda 1.1 [worker] Testes da migração | rejeitada | não rodou (gate completo aguarda ajuste do diff) | A identificação e a reversão incluem migrações futuras alheias à Agenda | 1 | pi ctx_322825d417ef | codex
+2026-12-14 | agenda 1.1 [worker] Testes da migração | rejeitada | não rodou (gate completo aguarda isolamento do Goose) | A lista filtra apenas as asserções e o Goose ainda aplica e reverte versões futuras | 2 | pi ctx_d734dbfca9fe | codex
+2026-12-14 | agenda 1.1 [worker] Testes da migração | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_4a0bc87f6572 | codex
+2026-12-14 | agenda 1.2 [worker] Migração Goose | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_d5fda55c873a | codex
+2026-12-14 | agenda 3.1 [worker] Testes de calendário e aniversários | rejeitada | não rodou (gate completo aguarda correção do contrato e da fixture) | O teste exige hoje como objeto apesar do briefing numérico e a fixture de outra categoria adiciona um aniversário inesperado em março | 1 | pi ctx_5fcfeecbec3a | codex
+2026-12-14 | agenda 2.1 [worker] Testes de gestão e avisos | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_bcc3ad737c09 | codex
+2026-12-14 | agenda 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_53cc08cd872f | Codex
+2026-12-14 | agenda 2.1 — ajustar leitura do envelope no teste de publicação | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | Codex
+2026-12-14 | agenda 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_eb71e600cce3 | Codex
+2026-12-14 | agenda 4.3 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1) | dois testes existentes fora dos ALVOS originais; autorizar somente as expectativas de navegação administrativa em novo briefing | 1 | pi ctx_46837f4e62ef | Codex
+2026-12-14 | agenda 4.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_8b7bc64e1de7 | Codex
+2026-12-14 | agenda 3.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_099237513f01 | Codex
+2026-12-14 | agenda 4.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_825728f0da68 | Codex
+2026-12-14 | agenda 4.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_340b9a558d5d | codex
+2026-12-14 | revisão API R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | agy ctx_cc428d422ceb | codex
+2026-12-14 | agenda correções web R1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_74303d627224 | codex
+2026-12-14 | revisão web R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | agy ctx_96a7c795609b | codex
+2026-12-14 | agenda correção pontual web R2 | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
+2026-12-14 | revisão web R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | agy ctx_9eb294eeea9c | codex
+2026-12-14 | ci-prazo-convocacoes | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_236260c8181d | codex
+2026-12-14 | revisão web R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_9eb83270096d | codex

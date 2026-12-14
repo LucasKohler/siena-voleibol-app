@@ -14,7 +14,9 @@ import { consultarSessao } from '@/lib/sessao';
 // acessível pelo painel como tela auxiliar dele, sem item próprio na barra.
 // O Financeiro (B06/B07) é módulo próprio da barra desde a entrega de
 // A11/A12; a guarda e o escopo financeiro de cada categoria continuam
-// decididos pela API a cada pedido.
+// decididos pela API a cada pedido. A Agenda (B08) entra na barra com a
+// mesma guarda do layout: a categoria compartilhada e o recorte de cada
+// leitura e mutação continuam decididos pela API a cada pedido.
 
 export default async function LayoutAdministrativo({
   children,
@@ -36,7 +38,7 @@ export default async function LayoutAdministrativo({
         {children}
         <BarraInferior
           variante="admin"
-          modulosDisponiveis={['/admin', '/admin/treinos', '/admin/convocacoes', '/admin/financeiro']}
+          modulosDisponiveis={['/admin', '/admin/agenda', '/admin/treinos', '/admin/convocacoes', '/admin/financeiro']}
         />
       </div>
     </ProvedorDoAdmin>

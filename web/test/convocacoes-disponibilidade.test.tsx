@@ -798,42 +798,120 @@ describe('A15/A17 · Convocações', () => {
   it('cruzar o prazo com a alteração aberta volta a A17 e esconde o formulário', async () => {
     const etapaA = cenario.etapas.find((item) => item.id === A);
     expect(etapaA).toBeDefined();
+    const prazoMs = Date.now() + 60_000;
     if (etapaA !== undefined) {
-      etapaA.prazo_disponibilidade = new Date(
-        Date.now() + 5_000,
-      ).toISOString();
+      etapaA.prazo_disponibilidade = new Date(prazoMs).toISOString();
     }
     cenario.disponibilidades[A] = { disponivel: true, revisao: 1 };
     window.history.replaceState({}, '', `/convocacoes?etapa=${A}`);
-    const usuario = userEvent.setup();
-    montar();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Lista ainda não publicada' }),
-    ).toBeInTheDocument();
-    await usuario.click(screen.getByRole('button', { name: 'Alterar' }));
-    expect(
-      await screen.findByText('Alterar sua disponibilidade'),
-    ).toBeInTheDocument();
-    await usuario.click(
-      screen.getByRole('button', { name: 'Não estarei disponível' }),
-    );
-    expect(
-      screen.getByRole('button', { name: 'Salvar alteração' }),
-    ).toBeEnabled();
+    // Captura os timers via window.setTimeout para disparar manualmente o
+    // da fronteira do prazo, sem depender do relógio real nem de esperas.
+    type TemporizadorCapturado = {
+      id: number;
+      callback: TimerHandler;
+      atraso: number | undefined;
+      cancelado: boolean;
+    };
+    const capturados: TemporizadorCapturado[] = [];
+    const setTimeoutOriginal = window.setTimeout;
+    const clearTimeoutOriginal = window.clearTimeout;
+    window.setTimeout = ((
+      callback: TimerHandler,
+      atraso?: number,
+      ...args: unknown[]
+    ) => {
+      const id = setTimeoutOriginal(callback, atraso, ...args);
+      capturados.push({ id, callback, atraso, cancelado: false });
+      return id;
+    }) as typeof window.setTimeout;
+    window.clearTimeout = ((id?: number) => {
+      const capturado = capturados.find((item) => item.id === id);
+      if (capturado !== undefined) {
+        capturado.cancelado = true;
+      }
+      clearTimeoutOriginal(id);
+    }) as typeof window.clearTimeout;
+
+    try {
+      const usuario = userEvent.setup();
+      montar();
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Lista ainda não publicada',
+        }),
+      ).toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Alterar' }));
+      expect(
+        await screen.findByText('Alterar sua disponibilidade'),
+      ).toBeInTheDocument();
+      await usuario.click(
+        screen.getByRole('button', { name: 'Não estarei disponível' }),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Salvar alteração' }),
+      ).toBeEnabled();
+
+      // O timer do prazo é o único agendado para dezenas de segundos.
+      const temporizadorDoPrazo = capturados
+        .filter((item) => !item.cancelado && (item.atraso ?? 0) > 10_000)
+        .at(-1);
+      expect(temporizadorDoPrazo).toBeDefined();
+      if (temporizadorDoPrazo === undefined) {
+        throw new Error('timer do prazo não capturado');
+      }
+      clearTimeoutOriginal(temporizadorDoPrazo.id);
+      temporizadorDoPrazo.cancelado = true;
+
+      // Corrida reproduzida: o timer dispara 1 ms antes do prazo (o `agora`
+      // registrado ainda está anterior ao prazo), mas o relógio avança para
+      // o prazo antes de o efeito seguinte rodar. Enquanto o estado estiver
+      // anterior ao prazo, o efeito precisa reagendar um timer corretivo de
+      // atraso zero em vez de abandonar o agendamento.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(prazoMs - 1);
+        const totalAntesDaCorrida = capturados.length;
+        act(() => {
+          if (typeof temporizadorDoPrazo.callback === 'function') {
+            (temporizadorDoPrazo.callback as () => void)();
+          }
+          vi.setSystemTime(prazoMs);
+        });
+        expect(
+          screen.getByRole('button', { name: 'Salvar alteração' }),
+        ).toBeEnabled();
+
+        const temporizadorCorretivo = capturados
+          .slice(totalAntesDaCorrida)
+          .find((item) => !item.cancelado && item.atraso === 0);
+        expect(temporizadorCorretivo).toBeDefined();
+        if (temporizadorCorretivo === undefined) {
+          throw new Error('timer corretivo de atraso zero não agendado');
+        }
+        clearTimeoutOriginal(temporizadorCorretivo.id);
+        temporizadorCorretivo.cancelado = true;
+        act(() => {
+          if (typeof temporizadorCorretivo.callback === 'function') {
+            (temporizadorCorretivo.callback as () => void)();
+          }
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      window.setTimeout = setTimeoutOriginal;
+      window.clearTimeout = clearTimeoutOriginal;
+    }
 
     // O timeout da fronteira fecha a janela sem esperar nenhuma releitura.
-    await waitFor(
-      () => {
-        expect(
-          screen.getByText('O prazo para alterar encerrou.'),
-        ).toBeInTheDocument();
-        expect(
-          screen.queryByRole('button', { name: 'Salvar alteração' }),
-        ).toBeNull();
-      },
-      { timeout: 8_000 },
-    );
+    expect(
+      screen.getByText('O prazo para alterar encerrou.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Salvar alteração' }),
+    ).toBeNull();
     expect(
       screen.getByRole('heading', { name: 'Lista ainda não publicada' }),
     ).toBeInTheDocument();

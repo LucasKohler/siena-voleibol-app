@@ -23,9 +23,12 @@ var (
 	// ErrSessaoRevogada indica que a conta ou a versão de sessão mudou depois
 	// da autorização. O chamador responde 401.
 	ErrSessaoRevogada = errors.New("sessão revogada para a agenda")
-	// ErrPapelNaoAutorizado indica que a conta deixou de ser um admin ativo.
-	// O chamador responde 403.
-	ErrPapelNaoAutorizado = errors.New("papel sem acesso à gestão da agenda")
+	// ErrPapelNaoAutorizado indica que a conta deixou de ser um admin ativo
+	// ou um atleta ativo, conforme a operação. O chamador responde 403.
+	ErrPapelNaoAutorizado = errors.New("papel sem acesso à agenda")
+	// ErrFichaAusente indica um atleta ativo sem ficha vinculada. O
+	// chamador responde 500, como nas demais leituras do atleta.
+	ErrFichaAusente = errors.New("ficha do atleta ausente")
 	// ErrNaoEncontrado cobre a ocorrência inexistente e o ID malformado.
 	// O chamador responde 404 sem revelar presença de terceiros.
 	ErrNaoEncontrado = errors.New("evento não encontrado")
@@ -89,14 +92,33 @@ type Edicao struct {
 	Revisao   *int
 }
 
-// Servico atende as rotas administrativas da agenda sobre o pool da API.
+// Servico atende as rotas administrativas e as leituras do atleta da
+// agenda sobre o pool da API.
 type Servico struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	relogio func() time.Time
 }
 
 // NovoServico monta o serviço de agenda sobre o pool da API.
 func NovoServico(pool *pgxpool.Pool) *Servico {
-	return &Servico{pool: pool}
+	return NovoServicoComRelogio(pool, time.Now)
+}
+
+// NovoServicoComRelogio monta o serviço com o relógio informado; nil vale
+// time.Now. O relógio decide o mês corrente, os próximos itens e a
+// referência dos aniversários nas leituras do atleta.
+func NovoServicoComRelogio(pool *pgxpool.Pool, relogio func() time.Time) *Servico {
+	if relogio == nil {
+		relogio = time.Now
+	}
+	return &Servico{pool: pool, relogio: relogio}
+}
+
+func (s *Servico) agora() time.Time {
+	if s.relogio == nil {
+		return time.Now()
+	}
+	return s.relogio()
 }
 
 // leitorSQL é satisfeito pelo pool e pela transação de leitura.

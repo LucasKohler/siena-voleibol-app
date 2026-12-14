@@ -118,6 +118,17 @@ func NovoRoteadorComSessao(
 	mux.Handle("PATCH "+caminhoDoEventoDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
 	mux.Handle("POST "+caminhoDoCancelamentoDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, cancelarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
 
+	// A09/A10 e o card Agenda da Home: o calendário mensal unificado, os
+	// próximos itens, o detalhe do evento e os aniversários são leituras
+	// privadas reservadas ao atleta ativo, recortadas pela categoria da
+	// ficha da sessão no serviço, sobre o mesmo instantâneo das três
+	// fontes. A projeção legada de etapas segue na rota de ligas abaixo,
+	// com a mesma sessão.
+	mux.Handle("GET "+caminhoDosItensDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarItensDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+	mux.Handle("GET "+caminhoDosProximosDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarProximosDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+	mux.Handle("GET "+caminhoDoEventoDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarEventoDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+	mux.Handle("GET "+caminhoDosAniversariosDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarAniversariosDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+
 	// B04/A15/A17: etapas e disponibilidade por categoria. O admin seleciona a
 	// categoria nas leituras e escritas; o atleta só enxerga a da própria ficha.
 	// As mutações exigem a origem do app antes da sessão, como nos treinos.

@@ -15,6 +15,22 @@ const colunasDaSessao = `
 SELECT id::text, category_id, title, starts_at, ends_at, location, notes, revision
 FROM training_sessions`
 
+// SessaoDaAgenda é a projeção enxuta do treino para a agenda unificada:
+// somente identidade, título, início e local, sem categoria, revisão,
+// observações nem resposta de presença.
+type SessaoDaAgenda struct {
+	ID     string    `json:"id"`
+	Titulo string    `json:"titulo"`
+	Inicio time.Time `json:"inicio"`
+	Local  string    `json:"local"`
+}
+
+// truncarEmMicrossegundos normaliza o instante para a granularidade que o
+// pgx grava e compara no PostgreSQL.
+func truncarEmMicrossegundos(instante time.Time) time.Time {
+	return instante.Truncate(time.Microsecond)
+}
+
 // Proximo devolve o primeiro treino futuro da categoria do atleta, com a
 // resposta do próprio titular. Empates de início são desempatados pelo ID, a
 // mesma ordenação usada pela Home e por A13. Sem sessão elegível devolve nil,
@@ -92,6 +108,64 @@ func (s *Servico) ListarDoAtleta(ctx context.Context, usuarioID string, versaoDa
 	})
 	if err != nil {
 		return nil, err
+	}
+	return sessoes, nil
+}
+
+// ProjetarSessoesDaAgenda projeta as sessões da categoria já autorizada,
+// com início no intervalo semiaberto [inicio, fim), na visão já aberta
+// pelo chamador. A agenda unificada compõe esta projeção na mesma
+// transação em que valida a sessão, para que uma reclassificação
+// concorrente não misture categorias; a autorização é responsabilidade
+// do chamador e não é refeita aqui.
+func ProjetarSessoesDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, inicio, fim time.Time) ([]SessaoDaAgenda, error) {
+	return consultarSessoesDaAgenda(ctx, leitor,
+		`AND starts_at >= $2 AND starts_at < $3`,
+		[]any{categoria, truncarEmMicrossegundos(inicio), truncarEmMicrossegundos(fim)}, 0)
+}
+
+// ProjetarProximasSessoesDaAgenda projeta, na visão já aberta pelo
+// chamador, as primeiras sessões da categoria já autorizada com início
+// estritamente depois do instante informado, com o limite por origem
+// aplicado antes da combinação das fontes. A autorização é
+// responsabilidade do chamador.
+func ProjetarProximasSessoesDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, depois time.Time, limite int) ([]SessaoDaAgenda, error) {
+	return consultarSessoesDaAgenda(ctx, leitor,
+		`AND starts_at > $2`,
+		[]any{categoria, truncarEmMicrossegundos(depois)}, limite)
+}
+
+// consultarSessoesDaAgenda lê a projeção enxuta da agenda na condição e
+// nos argumentos recebidos, sempre com a categoria como primeiro
+// argumento. Limite positivo acrescenta LIMIT ao final da ordenação.
+func consultarSessoesDaAgenda(ctx context.Context, leitor leitorSQL, condicao string, argumentos []any, limite int) ([]SessaoDaAgenda, error) {
+	consulta := `
+SELECT id::text, title, starts_at, location
+FROM training_sessions
+WHERE category_id = $1
+` + condicao + `
+ORDER BY starts_at, id`
+	if limite > 0 {
+		argumentos = append(argumentos, limite)
+		consulta += fmt.Sprintf(" LIMIT $%d", len(argumentos))
+	}
+
+	linhas, err := leitor.Query(ctx, consulta, argumentos...)
+	if err != nil {
+		return nil, fmt.Errorf("consultar as sessões da agenda: %w", err)
+	}
+	defer linhas.Close()
+
+	sessoes := make([]SessaoDaAgenda, 0)
+	for linhas.Next() {
+		var sessao SessaoDaAgenda
+		if err := linhas.Scan(&sessao.ID, &sessao.Titulo, &sessao.Inicio, &sessao.Local); err != nil {
+			return nil, fmt.Errorf("ler a sessão da agenda: %w", err)
+		}
+		sessoes = append(sessoes, sessao)
+	}
+	if err := linhas.Err(); err != nil {
+		return nil, fmt.Errorf("ler as sessões da agenda: %w", err)
 	}
 	return sessoes, nil
 }

@@ -190,7 +190,7 @@ RETURNING id::text, category_id, type, title, starts_at, location, description, 
 		return Evento{}, fmt.Errorf("editar o evento: %w", err)
 	}
 
-	if err := registrarAvisosDaMutacao(ctx, transacao, editado, "updated", time.Now().UTC()); err != nil {
+	if err := registrarAvisosDaMutacao(ctx, transacao, editado, "updated", s.agora().UTC()); err != nil {
 		return Evento{}, err
 	}
 
@@ -244,7 +244,7 @@ RETURNING id::text, category_id, type, title, starts_at, location, description, 
 		return Evento{}, fmt.Errorf("cancelar o evento: %w", err)
 	}
 
-	if err := registrarAvisosDaMutacao(ctx, transacao, cancelado, "cancelled", time.Now().UTC()); err != nil {
+	if err := registrarAvisosDaMutacao(ctx, transacao, cancelado, "cancelled", s.agora().UTC()); err != nil {
 		return Evento{}, err
 	}
 

@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
-Sessão 3 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.2 — Provedor OAuth local (task_0f0bbfbee2a6), Run run_9e004abdc2f8, sessão sucessora do lote 3
+Sessão 4 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
+Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), Run run_9e004abdc2f8
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -27,6 +27,9 @@ Próxima tarefa: 3.2 — Provedor OAuth local (task_0f0bbfbee2a6), Run run_9e004
 - 3.1 aceita após correções do Pi ctx_b4d29d305a70. Rodada final siena-e2e-25236-0e5804f6 passou 23/23 e relógio siena-e2e-44524-5b7e4a36 passou 3/3. Limpeza 0/0 nas duas. Matriz real com 30 telas, 251 cenários, 77 vinculados (22 parciais), 174 sem teste, 15 homologações pendentes, 0 erros e auto-teste 7/7.
 - 3.1: seleção normal 23 casos, relógio 26 incluindo os 3 adicionais, OAuth 29 incluindo os 6 exclusivos. Os 6 contratos OAuth falharam exclusivamente pela pré-condição esperada sem provedor, sem skips. Casos congelados em identidade-oauth.spec.ts para a 3.2, com a fronteira sintética descrita no cabeçalho.
 - Resultado sanitizado da 3.1 (23+3 casos e limpeza): C:/Users/lucas/AppData/Roaming/orca/chat-scratch/c20531a6542d8ecaa084f16d59f526cb/run_9e004abdc2f8/evidencias-3.1. Validador completo de fechamento 5/5, 726 testes web. Sessão 4 começa na 3.2. Run preservada.
+- 3.2 aceita (Pi ctx_babdcfdda6c6). Contrato OAuth sintético passou 6/6 em duas execuções (siena-e2e-38668-2f878dd8 e siena-e2e-45764-86d7c93c). Seis casos congelados intactos (blob df0b6f6). Correções menores do orquestrador mantiveram o binário padrão consultando só a configuração normal e forçaram um worker no modo OAuth mesmo com opção explícita maior. Provedor em loopback com chave efêmera e validação Go normal.
+- 3.2: smoke padrão 1/1 (siena-e2e-17548-03af3c44), sem provedor 6/6 falham só pela pré-condição (siena-e2e-30072-6ddae277), todos com limpeza 0/0. Porta do provedor fechada no gate. Validador API 2/2, matriz 30 telas/251 cenários/77 vinculados/174 sem teste/15 homologações pendentes/0 erros e auto-teste 7/7.
+- Evidências sanitizadas de 3.2: C:/Users/lucas/AppData/Roaming/orca/chat-scratch/0479e9b57b795f1abdc02a1edb2d6104/run_9e004abdc2f8/evidencias-3.2. Reusar no índice/ZIP. O resultado local não altera o aceite do Google real.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.

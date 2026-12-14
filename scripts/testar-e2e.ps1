@@ -27,6 +27,18 @@
 #      uma única vez e nenhum caso é reexecutado por reconstrução. Sem a
 #      chave, a ordem é a direta do arquivo; o smoke não muda. A variável
 #      herdada do ambiente também é respeitada (execução direta da spec).
+#      -ProvedorOAuthLocal (tarefa 3.2) sobe o provedor OAuth local de
+#      teste (scripts/e2e/provedor-oauth.mjs, chave efêmera por execução,
+#      só loopback) e compila o binário dedicado (-tags e2econtrole) com
+#      as variáveis SIENA_E2E_OAUTH_* do cliente sintético desta execução
+#      e SIENA_E2E_CONTRATO_OAUTH=1 para o Playwright: é o modo dos seis
+#      casos congelados de identidade-oauth.spec.ts (3.1), exercitando
+#      autorização, token e JWKS pela validação normal da sessão Go.
+#      Sem a flag, o binário padrão preserva só os endpoints oficiais
+#      do Google e nenhuma variável do provedor existe nesta execução;
+#      com SIENA_E2E_CONTRATO_OAUTH=1 herdada sem a flag, os casos
+#      registram e falham na pré-condição explícita de provedor ausente
+#      — nunca como skip nem como homologação real do Google.
 #
 # Isolamento: projeto Compose, portas de loopback, senhas e banco/bucket
 # novos a cada execução; o Compose recebe apenas um env-file temporário
@@ -44,6 +56,7 @@
 param(
     [switch]$SemPix,
     [switch]$RelogioControlado,
+    [switch]$ProvedorOAuthLocal,
     [switch]$OrdemInvertida,
     [switch]$SimularFalhaDePreparacao,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgumentosRestantes
@@ -246,7 +259,9 @@ $nomesAmbiente = @(
     'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
     'SIENA_E2E_SEED_COM_PIX', 'SIENA_E2E_ORDEM_INVERTIDA', 'SIENA_E2E_S3_ENDPOINT', 'SIENA_E2E_S3_BUCKET',
     'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY',
-    'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO'
+    'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO',
+    'SIENA_E2E_OAUTH_BASE_URL', 'SIENA_E2E_OAUTH_CONTROLE_URL',
+    'SIENA_E2E_OAUTH_CLIENT_ID', 'SIENA_E2E_OAUTH_CLIENT_SECRET', 'SIENA_E2E_CONTRATO_OAUTH'
 )
 $ambienteSalvo = @{}
 foreach ($nome in $nomesAmbiente) {
@@ -255,6 +270,7 @@ foreach ($nome in $nomesAmbiente) {
 
 $procApi = $null
 $procWeb = $null
+$procProvedor = $null
 $dirExecucao = $null
 $projetoCompose = $null
 $arqEnvCompose = $null
@@ -269,8 +285,14 @@ try {
         'SIENA_GOOGLE_CLIENT_ID', 'SIENA_GOOGLE_CLIENT_SECRET',
         'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
         'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
-        'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO'
+        'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO',
+        'SIENA_E2E_OAUTH_BASE_URL', 'SIENA_E2E_OAUTH_CONTROLE_URL',
+        'SIENA_E2E_OAUTH_CLIENT_ID', 'SIENA_E2E_OAUTH_CLIENT_SECRET'
     )) {
+    # SIENA_E2E_CONTRATO_OAUTH herdada NÃO é removida de propósito: sem
+    # -ProvedorOAuthLocal ela registra os casos congelados, que falham
+    # na pré-condição de provedor ausente (prova negativa da 3.2). Com a
+    # flag, a seção da suíte a fixa em 1 para esta execução.
         Remove-Item "Env:$nome" -ErrorAction SilentlyContinue
     }
     $env:NEXT_TELEMETRY_DISABLED = '1'
@@ -300,6 +322,12 @@ try {
     if ($RelogioControlado) {
         $portaControle = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaControle
     }
+    # Provedor OAuth local (3.2): porta de loopback só com a flag; sem
+    # ela o provedor nem é montado e nenhuma variável dele existe.
+    $portaProvedor = $null
+    if ($ProvedorOAuthLocal) {
+        $portaProvedor = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaProvedor
+    }
 
     $segredoPostgres = Novo-SegredoSintetico
     $segredoS3 = Novo-SegredoSintetico
@@ -308,9 +336,21 @@ try {
     $urlApi = "http://127.0.0.1:$portaApi"
     $baseUrl = "http://127.0.0.1:$portaWeb"
     $urlBanco = "postgres://siena_e2e:$([uri]::EscapeDataString($segredoPostgres))@127.0.0.1:$portaPostgres/siena_e2e?sslmode=disable"
+    # Provedor OAuth local (3.2): base de loopback e cliente sintéticos
+    # desta execução, gerados aqui e entregues só pelo ambiente do
+    # provedor e da API; sem a flag os três ficam nulos/ausentes.
+    $urlProvedorOAuth = $null
+    $clienteOAuthId = $null
+    $clienteOAuthSegredo = $null
+    if ($ProvedorOAuthLocal) {
+        $urlProvedorOAuth = "http://127.0.0.1:$portaProvedor"
+        $clienteOAuthId = 'siena-e2e-oauth-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.invalid'
+        $clienteOAuthSegredo = Novo-SegredoSintetico
+    }
 
     $rotuloPortas = "execução $projetoCompose (postgres $portaPostgres, s3 $portaS3, api $portaApi, web $portaWeb"
     if ($RelogioControlado) { $rotuloPortas += ", controle $portaControle" }
+    if ($ProvedorOAuthLocal) { $rotuloPortas += ", provedor oauth $portaProvedor" }
     $rotuloPortas += ')'
     Escrever-Passo $rotuloPortas
     Write-Host "==> [e2e] logs e saída do Playwright em $dirExecucao"
@@ -342,9 +382,13 @@ try {
     # Modo controlado compila o binário dedicado com o canal de controle;
     # o padrão é o binário de sempre, sem a tag e sem listener nenhum.
     $argumentosBuildApi = @('build')
-    if ($RelogioControlado) { $argumentosBuildApi += @('-tags', 'e2econtrole') }
+    $binarioDedicado = $RelogioControlado -or $ProvedorOAuthLocal
+    if ($binarioDedicado) { $argumentosBuildApi += @('-tags', 'e2econtrole') }
     $argumentosBuildApi += @('-o', $exeApi, './cmd/api')
-    $rotuloBuildApi = $(if ($RelogioControlado) { 'compilando a API dedicada de controle E2E (-tags e2econtrole)' } else { 'compilando a API' })
+    $rotuloBuildApi = 'compilando a API'
+    if ($RelogioControlado -and $ProvedorOAuthLocal) { $rotuloBuildApi = 'compilando a API dedicada E2E (relógio controlado + provedor OAuth local, -tags e2econtrole)' }
+    elseif ($RelogioControlado) { $rotuloBuildApi = 'compilando a API dedicada de controle E2E (-tags e2econtrole)' }
+    elseif ($ProvedorOAuthLocal) { $rotuloBuildApi = 'compilando a API dedicada ao provedor OAuth local E2E (-tags e2econtrole)' }
     Invoke-PassoE2e $rotuloBuildApi $apiDir (Join-Path $dirExecucao 'api-build.log') { & go @argumentosBuildApi }
     $env:DATABASE_URL = $urlBanco
     Invoke-PassoE2e 'aplicando as migrações (api migrate up)' $apiDir (Join-Path $dirExecucao 'migrate.log') { & $exeApi migrate up }
@@ -408,6 +452,38 @@ try {
         Remove-Item Env:SIENA_E2E_S3_SECRET_KEY -ErrorAction SilentlyContinue
     }
 
+    # 2c. Provedor OAuth local de teste (3.2): processo Node descartável
+    # em loopback, com chave efêmera própria, cliente da execução e o
+    # callback exato do app. A prontidão é conferida antes da API subir
+    # e o processo é encerrado no finally, como os demais desta run.
+    # As variáveis só do provedor saem do ambiente do runner logo após
+    # o início (o processo já nasceu com a cópia); base e cliente seguem
+    # para a API na seção seguinte.
+    if ($ProvedorOAuthLocal) {
+        $arqProvedorOAuth = Join-Path $raiz 'scripts\e2e\provedor-oauth.mjs'
+        if (-not (Test-Path -PathType Leaf -Path $arqProvedorOAuth)) {
+            throw "provedor OAuth local não encontrado: $arqProvedorOAuth"
+        }
+        $env:SIENA_E2E_OAUTH_ADDR = "127.0.0.1:$portaProvedor"
+        $env:SIENA_E2E_OAUTH_ISSUER = $urlProvedorOAuth
+        $env:SIENA_E2E_OAUTH_REDIRECT_URI = "$baseUrl/api/auth/google/callback"
+        $env:SIENA_E2E_OAUTH_CLIENT_ID = $clienteOAuthId
+        $env:SIENA_E2E_OAUTH_CLIENT_SECRET = $clienteOAuthSegredo
+        try {
+            Escrever-Passo 'subindo o provedor OAuth local de teste em segundo plano (loopback)'
+            $nodeExeProvedor = (Get-Command node).Source
+            $procProvedor = Start-Process -FilePath $nodeExeProvedor -WorkingDirectory $raiz -WindowStyle Hidden -PassThru `
+                -ArgumentList "`"$arqProvedorOAuth`"" `
+                -RedirectStandardOutput (Join-Path $dirExecucao 'provedor-saida.log') `
+                -RedirectStandardError (Join-Path $dirExecucao 'provedor-erro.log')
+        } finally {
+            Remove-Item Env:SIENA_E2E_OAUTH_ADDR -ErrorAction SilentlyContinue
+            Remove-Item Env:SIENA_E2E_OAUTH_ISSUER -ErrorAction SilentlyContinue
+            Remove-Item Env:SIENA_E2E_OAUTH_REDIRECT_URI -ErrorAction SilentlyContinue
+        }
+        Esperar-HttpOk 'provedor OAuth local /healthz (loopback)' "$urlProvedorOAuth/healthz" 60 $procProvedor
+    }
+
     # 3. API padrão em segundo plano, só com a configuração sintética.
     $env:API_ADDR = "127.0.0.1:$portaApi"
     $env:SIENA_WEB_ORIGIN = $baseUrl
@@ -422,6 +498,16 @@ try {
         $env:SIENA_E2E_CONTROLE_ADDR = "127.0.0.1:$portaControle"
         $env:SIENA_E2E_CONTROLE_URL = "http://127.0.0.1:$portaControle"
         $env:SIENA_E2E_CONTRATO_TEMPO = '1'
+    }
+    # Provedor OAuth local (3.2): só o binário dedicado lê estas
+    # variáveis (oauth_e2e.go) e aponta a sessão Go para o provedor
+    # desta execução pelas opções normais de autenticação. Sem a flag,
+    # nenhuma delas existe e o Google segue só na configuração normal.
+    if ($ProvedorOAuthLocal) {
+        $env:SIENA_E2E_OAUTH_BASE_URL = $urlProvedorOAuth
+        $env:SIENA_E2E_OAUTH_CONTROLE_URL = $urlProvedorOAuth
+        $env:SIENA_E2E_OAUTH_CLIENT_ID = $clienteOAuthId
+        $env:SIENA_E2E_OAUTH_CLIENT_SECRET = $clienteOAuthSegredo
     }
     Escrever-Passo 'subindo a API em segundo plano'
     $procApi = Start-Process -FilePath $exeApi -WorkingDirectory $apiDir -NoNewWindow -PassThru `
@@ -525,7 +611,23 @@ try {
     }
     $rotuloOrdem = $(if ($env:SIENA_E2E_ORDEM_INVERTIDA -eq '1') { ' (ordem invertida da massa: SIENA_E2E_ORDEM_INVERTIDA=1)' } else { ' (ordem direta da massa)' })
     if ($RelogioControlado) { $rotuloOrdem += ' (relógio controlado: SIENA_E2E_CONTRATO_TEMPO=1)' }
+    # Provedor OAuth local (3.2): a API já nasceu com base e cliente; o
+    # Playwright recebe base/controle e a seleção congelada. O segredo
+    # do cliente sai do ambiente do runner antes da suíte — a suíte
+    # nunca o lê e nenhum artefato dele precisa existir.
+    if ($ProvedorOAuthLocal) {
+        $env:SIENA_E2E_OAUTH_BASE_URL = $urlProvedorOAuth
+        $env:SIENA_E2E_OAUTH_CONTROLE_URL = $urlProvedorOAuth
+        $env:SIENA_E2E_CONTRATO_OAUTH = '1'
+        Remove-Item Env:SIENA_E2E_OAUTH_CLIENT_ID -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_E2E_OAUTH_CLIENT_SECRET -ErrorAction SilentlyContinue
+        $rotuloOrdem += ' (provedor OAuth local: SIENA_E2E_CONTRATO_OAUTH=1)'
+    }
     $todosArgumentos = @(@('test') + @($ArgumentosRestantes) | Where-Object { $_ })
+    if ($ProvedorOAuthLocal) {
+        # A identidade corrente do provedor é compartilhada entre os casos.
+        $todosArgumentos += '--workers=1'
+    }
     Invoke-PassoE2e "executando o Playwright$rotuloOrdem" $webDir (Join-Path $dirExecucao 'playwright.log') { & $playwrightCmd @todosArgumentos }
 } catch {
     $codigoSaida = 1
@@ -573,6 +675,8 @@ try {
         Mostrar-Cauda (Join-Path $dirExecucao 'seed-massa.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'seed-objetos.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'api-erro.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'provedor-erro.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'provedor-saida.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'web-build.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'web-erro.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'playwright-install.log')
@@ -584,6 +688,7 @@ try {
     # (contêineres e volumes nomeados) e os arquivos sensíveis do temp.
     if (-not (Parar-ProcessoDaExecucao $procWeb 'o web')) { $falhaLimpeza = $true }
     if (-not (Parar-ProcessoDaExecucao $procApi 'a API')) { $falhaLimpeza = $true }
+    if (-not (Parar-ProcessoDaExecucao $procProvedor 'o provedor OAuth local')) { $falhaLimpeza = $true }
     if ($projetoCompose -and $arqEnvCompose) {
         try {
             Escrever-Passo 'derrubando o projeto Compose (contêineres e volumes)'

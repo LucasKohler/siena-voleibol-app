@@ -104,8 +104,18 @@ func servir() error {
 
 	// A entrada com Google é opcional no bootstrap: sem as variáveis do
 	// cliente, o fluxo fica indisponível e o login local segue funcionando.
+	// Quem monta a configuração é a composição deste binário
+	// (googleDaComposicao em oauth_padrao.go/oauth_e2e.go): no padrão,
+	// só os endpoints oficiais do Google; no dedicado E2E
+	// (-tags e2econtrole) com SIENA_E2E_OAUTH_BASE_URL de loopback, o
+	// provedor OAuth local da execução (tarefa 3.2), sempre pela mesma
+	// validação real de ComGoogle.
 	opcoes := make([]autenticacao.OpcaoDeSessao, 0, 1)
-	if google, ok := autenticacao.ConfigGoogleDoAmbiente(os.Getenv, origemWeb); ok {
+	google, googleOk, errGoogle := googleDaComposicao(os.Getenv, origemWeb)
+	if errGoogle != nil {
+		return errGoogle
+	}
+	if googleOk {
 		opcoes = append(opcoes, autenticacao.ComGoogle(google))
 	}
 	// Composição E2E (tarefa 1.4): só o binário dedicado (-tags e2econtrole)

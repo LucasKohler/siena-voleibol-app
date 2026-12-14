@@ -353,3 +353,4 @@
 2026-12-14 | 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 4 | pi ctx_40301c9e0ac5 | Codex
 2026-12-14 | 3.1 | rejeitada | falhou | Runner normal 16/23. Falhas de seleção de alerta, espera de rota e cartão de recuperação. Web 3/3 e coleta sem erros. | 1 | pi ctx_a8274ec5f161 | Codex
 2026-12-14 | cobertura-e2e-integral 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | pi | codex
+2026-12-14 | cobertura-e2e-integral/3.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte api) | - | 1 | pi ctx_babdcfdda6c6 | Codex

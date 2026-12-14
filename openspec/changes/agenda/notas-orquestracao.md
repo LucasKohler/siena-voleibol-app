@@ -1,6 +1,6 @@
 # Notas de orquestração: agenda
 Sessão 3 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
-Próxima tarefa: Aceitar as correções de A09, revalidar e abrir a segunda rodada web só sobre os commits novos.
+Próxima tarefa: Nenhuma. Implementação, verificação e revisão concluídas.
 
 ## Decisões (com o porquê)
 - Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 já registradas; consultar task-list --environment local --run run_5925b6c045d9 --ready --brief. Reutilizar os briefings agenda-<tarefa>.md em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/.
@@ -27,6 +27,11 @@ Próxima tarefa: Aceitar as correções de A09, revalidar e abrir a segunda roda
 - Revisão cruzada local rodada 1 sobre main...HEAD no commit 98314d6de003086bf2ec354b5d7bb3ab05c12758.
 - Revisão API R1 por agy ctx_cc428d422ceb: nenhum achado nos 11 arquivos de produção. Seis arquivos de teste ficaram fora da leitura detalhada do revisor. O validador com PostgreSQL executou a suíte Go.
 - Revisão web R1 por agy ctx_96a7c795609b: quatro achados baixos de A09 nos 20 arquivos de produção revisados; oito arquivos de teste não foram inspecionados. Correções delegadas ao Pi: estado antigo ao reabrir evento, 403 no detalhe, alvo de toque do mês atual e aria-current na data corrente.
+- Os quatro ajustes web foram aceitos em b52d23af6943050c6980c9991d07f99699ae63e0. Validador no worktree principal passou nas 5 checagens (724 testes web) e npm run build passou. Produção e testes da API idênticos à validação com PostgreSQL.
+- Revisão web R2 por agy ctx_9eb294eeea9c, intervalo 98314d6..b52d23a: quatro ajustes da R1 confirmados. Um achado baixo: em acesso direto, GET mensal atrasado sobrescrevia um 403 do detalhe e reabria a folha em carregamento.
+- Correção pontual do Codex em ad8c6b3 invalida a resposta mensal pendente e fecha a seleção no 403 do detalhe. Dois casos de regressão (lista 200 e 500 tardias) falharam antes e passaram após o ajuste. Gate final com 726 testes web, builds Go e Next aprovados. A revisão cruzada encerrou na segunda rodada; a correção final foi verificada pelas regressões e pelo validador.
+- Agenda: 10 entregas aceitas do Pi, quatro tentativas rejeitadas e reprocessadas e duas correções pontuais assumidas pelo Codex; 83,3% das entregas aceitas/assumidas vieram do Pi. API R1: 0 achados. Web R1/R2: cinco achados corrigidos.
+- Após ad8c6b3, go test ./... com PostgreSQL na porta 57529 passou novamente, incluindo a suíte HTTP de integração.
 
 ## Preferências e correções do Lucas
 - Worker Pi e revisor agy com os argumentos de modelos_padrao.
@@ -38,7 +43,5 @@ Próxima tarefa: Aceitar as correções de A09, revalidar e abrir a segunda roda
 - 4.3, tentativa 1, ctx_46837f4e62ef. Dois testes de navegação (protecao-admin e cobrancas-atleta-navegacao) fora dos ALVOS originais. Novo briefing autoriza somente as expectativas administrativas necessárias para ativar /admin/agenda, preservando a parte de atleta.
 
 ## Pendências e dúvidas abertas
-- OpenSpec 10/11. 5.2 aguarda as correções e a segunda rodada web. Registrar o resultado web R1 após confirmar quantos achados foram corrigidos; sem nova rodada API se a API não mudar.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_74303d627224: Pi, correções web R1, task_661cb8f7c60d.

@@ -24,4 +24,4 @@
 ## 5. Verificação integrada
 
 - [x] 5.1 [codex] Executar `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL configurado e os builds de produção. Verificar em navegador A09, A10, B08 e a Home em tela estreita e larga. Confirmar de ponta a ponta entre duas categorias a publicação sem aviso, a edição e o cancelamento com aviso em A21, o calendário integrado e os campos de aniversário. Registrar os resultados e as evidências visuais.
-- [ ] 5.2 [codex] Solicitar a revisão cruzada do diff pelo agy no fluxo do projeto, com foco em autorização das projeções, privacidade de A10 e atomicidade de publicação e avisos. Registrar o resultado e revalidar as correções apontadas.
+- [x] 5.2 [codex] Solicitar a revisão cruzada do diff pelo agy no fluxo do projeto, com foco em autorização das projeções, privacidade de A10 e atomicidade de publicação e avisos. Registrar o resultado e revalidar as correções apontadas.

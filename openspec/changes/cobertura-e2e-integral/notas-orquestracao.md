@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 3 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.1 — Casos de identidade (task_346d6a229664), Run run_9e004abdc2f8
+Próxima tarefa: 3.2 — Provedor OAuth local (task_0f0bbfbee2a6), Run run_9e004abdc2f8, sessão sucessora do lote 3
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -22,6 +22,11 @@ Próxima tarefa: 3.1 — Casos de identidade (task_346d6a229664), Run run_9e004a
 - 2.2: corrigir a acessibilidade já especificada da barra com tabIndex=0 nos links disponíveis. Prova mínima em WebKit Windows confirmou que Tab pula links implícitos e alcança links com tabindex explícito. Encaminhar esta linha para a revisão cruzada.
 - 2.2 aceita (Pi ctx_40301c9e0ac5): runner siena-e2e-28500-8bb6a001 passou 8/8 em Chromium móvel, 8/8 em desktop e 8/8 em WebKit móvel; pilotos A01/A14 2/2. Contratos controlados siena-e2e-38144-c3c2ed65 8/8. Ambos limparam 0/0. Web 3/3 com 726 testes. Matriz 30 telas/251 cenários, 37 vinculados (20 parciais), 214 sem teste, 15 homologações pendentes e 0 erros.
 - Evidências da 2.2: 18 PNGs e resultados sanitizados de 26 casos em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/c20531a6542d8ecaa084f16d59f526cb/run_9e004abdc2f8/evidencias-2.2. Usar no índice/ZIP da 7.4.
+- Commit da 2.2: ce4aa90. Filho de 2.2 removido após aceite. Próximo lote de identidade usa testes congelados da fronteira OAuth para 3.2.
+- 3.1: três casos de limite com relógio passaram na candidata inicial em siena-e2e-43540-15f2599a, limpeza 0/0. Repetir na candidata de aceite.
+- 3.1 aceita após correções do Pi ctx_b4d29d305a70. Rodada final siena-e2e-25236-0e5804f6 passou 23/23 e relógio siena-e2e-44524-5b7e4a36 passou 3/3. Limpeza 0/0 nas duas. Matriz real com 30 telas, 251 cenários, 77 vinculados (22 parciais), 174 sem teste, 15 homologações pendentes, 0 erros e auto-teste 7/7.
+- 3.1: seleção normal 23 casos, relógio 26 incluindo os 3 adicionais, OAuth 29 incluindo os 6 exclusivos. Os 6 contratos OAuth falharam exclusivamente pela pré-condição esperada sem provedor, sem skips. Casos congelados em identidade-oauth.spec.ts para a 3.2, com a fronteira sintética descrita no cabeçalho.
+- Resultado sanitizado da 3.1 (23+3 casos e limpeza): C:/Users/lucas/AppData/Roaming/orca/chat-scratch/c20531a6542d8ecaa084f16d59f526cb/run_9e004abdc2f8/evidencias-3.1. Validador completo de fechamento 5/5, 726 testes web. Sessão 4 começa na 3.2. Run preservada.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -36,6 +41,8 @@ Próxima tarefa: 3.1 — Casos de identidade (task_346d6a229664), Run run_9e004a
 - 2.2 — Pi ctx_55a051ecfccf falhou por 503 do opencode-go antes de entregar. Validador não rodou; retry no mesmo filho.
 - 2.2 — Pi ctx_78dc96c3e45b: web 3/3 e 726 testes, matriz 30 telas/251 cenários/37 vinculados (20 parciais), sem erros. Runner siena-e2e-9600-cd0e5d4c: 5/8 por projeto, pilotos 2/2, limpeza 0/0. Foco capturou link da Home em Chromium e não alcançou links em WebKit; Clube extraiu iniciais em Chromium e leu antes de carregar em WebKit; coluna leu div de largura zero. Candidata guardada em stash por ALVOS.
 - 2.2 — Pi ctx_b28581926344: runner siena-e2e-44908-047ca4fa, 25/26 (pilotos 2/2), única falha em Alt+Tab no WebKit móvel. Layout, Clube e teclado Chromium passaram. Limpeza 0/0, validador web 3/3 e matriz 0 erros. Candidata em stash por ALVOS.
+- 3.1 — Pi ctx_a8274ec5f161: runner normal siena-e2e-45936-dd9f75ef, 16/23 e limpeza 0/0. Sete falhas por alertas genéricos, espera de rota de cadastro e contêiner de recuperação. Web 3/3 com 726 testes; matriz 77 vínculos por cenário, 174 sem teste e 0 erros. Pré-condição OAuth isolada 6/6, sem skips ou outros motivos de falha.
+- 3.1 — gate intermediário do Pi ctx_b4d29d305a70: coleta falhou por opção trace em describe e runner siena-e2e-31980-703e8a22 passou 22/23, limpeza 0/0. Correções pequenas do orquestrador: declarar trace no escopo de arquivo e remover o dígito da senha sintética do cenário que exige ausência de número.
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.

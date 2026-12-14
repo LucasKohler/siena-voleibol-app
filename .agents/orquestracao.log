@@ -351,3 +351,5 @@
 2026-12-14 | 2.2 | rejeitada | falhou | Runner real 15/24 e 2/2 pilotos; falharam foco, Clube e seletor da coluna nos três projetos. | 2 | pi ctx_78dc96c3e45b | Codex
 2026-12-14 | 2.2 | rejeitada | falhou | Runner real 25/26. WebKit Windows pulou links da barra mesmo com Alt+Tab. Reproduzido em página mínima; tabindex explícito habilitou foco nativo. | 3 | pi ctx_b28581926344 | Codex
 2026-12-14 | 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 4 | pi ctx_40301c9e0ac5 | Codex
+2026-12-14 | 3.1 | rejeitada | falhou | Runner normal 16/23. Falhas de seleção de alerta, espera de rota e cartão de recuperação. Web 3/3 e coleta sem erros. | 1 | pi ctx_a8274ec5f161 | Codex
+2026-12-14 | cobertura-e2e-integral 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | pi | codex

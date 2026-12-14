@@ -3,8 +3,9 @@
 // Compara, a cada lote: (1) o inventário de telas de screens/ (A01-A22,
 // B01-B08), (2) web/e2e/matriz/cobertura.json e (3) os cenários vigentes do
 // OpenSpec e os testes Playwright REAIS — descobertos com
-// `playwright test --list` (seleção normal e seleção do contrato de tempo),
-// não por varredura de títulos decorados. Sem dependências instaladas ou com
+// `playwright test --list` (seleção normal, contrato de tempo e contrato
+// OAuth com flag exclusiva só desta coleta), não por varredura de títulos
+// decorados. Sem dependências instaladas ou com
 // --sem-descoberta, a conferência de títulos cai para a varredura estática do
 // texto dos specs (o relatório diz qual modo foi usado; nunca finge o outro).
 //
@@ -399,7 +400,8 @@ export function montarEntrada({ raiz, matriz, testesDescobertos = null, resultad
 }
 
 // ---------------------------------------------------------------------------
-// Descoberta real: `playwright test --list` (texto), seleção normal + contrato
+// Descoberta real: `playwright test --list` (texto): seleção normal +
+// contrato de tempo + contrato OAuth (flag exclusiva da coleta)
 // ---------------------------------------------------------------------------
 
 export function analisarListagem(texto) {
@@ -433,8 +435,16 @@ function descobrirTestes(webDir) {
       .slice(-8)
       .join(' | ')
       .slice(0, 600) || '(sem saída)';
-  const rodar = (selecao, contrato) => {
-    const env = { ...process.env, SIENA_E2E_BASE_URL: base, SIENA_E2E_CONTRATO_TEMPO: contrato ? '1' : '0' };
+  const rodar = (selecao, { tempo = false, oauth = false } = {}) => {
+    // Flags explícitas nas três seleções: nenhuma herda estado do ambiente.
+    // O OAuth só aparece na coleta exclusiva dele — o contrato de tempo não
+    // revela os casos OAuth, que registram apenas com a flag própria.
+    const env = {
+      ...process.env,
+      SIENA_E2E_BASE_URL: base,
+      SIENA_E2E_CONTRATO_TEMPO: tempo ? '1' : '0',
+      SIENA_E2E_CONTRATO_OAUTH: oauth ? '1' : '0',
+    };
     const r = spawnSync(process.execPath, [cli, 'test', '--list'], { cwd: webDir, env, encoding: 'utf8', timeout: 180_000 });
     if (r.error) {
       falhas.push({
@@ -451,7 +461,12 @@ function descobrirTestes(webDir) {
     return analisarListagem(`${r.stdout ?? ''}\n${r.stderr ?? ''}`);
   };
   const vistos = new Map();
-  for (const t of [...rodar('normal', false), ...rodar('contrato-tempo', true)]) {
+  const selecoes = [
+    rodar('normal'),
+    rodar('contrato-tempo', { tempo: true }),
+    rodar('contrato-oauth', { oauth: true }),
+  ];
+  for (const t of [...selecoes[0], ...selecoes[1], ...selecoes[2]]) {
     vistos.set(`${t.arquivo}|${t.tituloCompleto}`, t);
   }
   return { testes: [...vistos.values()], falhas };
@@ -670,8 +685,8 @@ function main() {
       testesDescobertos = descoberta.testes;
       falhasColeta = descoberta.falhas.length ? descoberta.falhas : null;
       modo = falhasColeta
-        ? 'playwright --list FALHOU (normal + contrato de tempo) — ver COLETA_FALHOU'
-        : 'playwright --list (normal + contrato de tempo)';
+        ? 'playwright --list FALHOU (normal + contrato de tempo + contrato OAuth) — ver COLETA_FALHOU'
+        : 'playwright --list (normal + contrato de tempo + contrato OAuth)';
     }
   }
   const resultados = valorDe('--resultados') ? lerResultados(valorDe('--resultados')) : null;

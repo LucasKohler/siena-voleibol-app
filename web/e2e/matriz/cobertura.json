@@ -321,7 +321,10 @@
       "verificacao": "playwright",
       "cenariosSpec": ["Entrada por e-mail ou telefone", "Identificador desconhecido ou senha incorreta", "Critério de senha não atendido"],
       "testes": [
-        { "cenario": "Entrada por e-mail ou telefone", "arquivo": "e2e/smoke.spec.ts", "titulo": "login sintético chega ao painel admin pela mesma origem" }
+        { "cenario": "Entrada por e-mail ou telefone", "arquivo": "e2e/smoke.spec.ts", "titulo": "login sintético chega ao painel admin pela mesma origem" },
+        { "cenario": "Entrada por e-mail ou telefone", "arquivo": "e2e/identidade.spec.ts", "titulo": "A02 login local por e-mail e por telefone chega a Início" },
+        { "cenario": "Identificador desconhecido ou senha incorreta", "arquivo": "e2e/identidade.spec.ts", "titulo": "A02 credenciais inválidas: desconhecido e senha errada mostram a mesma mensagem genérica" },
+        { "cenario": "Critério de senha não atendido", "arquivo": "e2e/identidade.spec.ts", "titulo": "A03 política de senha: critérios apontados na tela e rejeitados pela API sem gravar" }
       ]
     },
     {
@@ -336,7 +339,14 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Limite compartilhado entre identificadores da conta", "Nova tentativa depois da pausa", "Tentativa durante a pausa", "Contador volta a zero", "Falhas concorrentes e janela de observação"],
-      "testes": []
+      "testes": [
+        { "cenario": "Limite compartilhado entre identificadores da conta", "arquivo": "e2e/identidade.spec.ts", "titulo": "limite: dez falhas compartilhadas entre telefone e e-mail pausam e a pausa se mantém" },
+        { "cenario": "Tentativa durante a pausa", "arquivo": "e2e/identidade.spec.ts", "titulo": "limite: dez falhas compartilhadas entre telefone e e-mail pausam e a pausa se mantém" },
+        { "cenario": "Falhas concorrentes e janela de observação", "arquivo": "e2e/identidade.spec.ts", "titulo": "limite: falhas concorrentes contam uma vez cada e a décima pausa" },
+        { "cenario": "Falhas concorrentes e janela de observação", "arquivo": "e2e/identidade.spec.ts", "titulo": "limite (relógio): falhas fora da janela de quinze minutos não contam para a pausa", "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)" },
+        { "cenario": "Nova tentativa depois da pausa", "arquivo": "e2e/identidade.spec.ts", "titulo": "limite (relógio): após a pausa a nova falha dobra para dois minutos", "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)" },
+        { "cenario": "Contador volta a zero", "arquivo": "e2e/identidade.spec.ts", "titulo": "limite (relógio): login válido após a pausa zera o contador", "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)" }
+      ]
     },
     {
       "id": "autenticacao-entrada-com-google",
@@ -350,7 +360,14 @@
       "lote": "3.2",
       "verificacao": "playwright",
       "cenariosSpec": ["Primeiro acesso com Google", "Conta Google já cadastrada", "Resposta inválida ou identidade em conflito"],
-      "testes": []
+      "testes": [
+        { "cenario": "Primeiro acesso com Google", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth primeiro acesso: Google novo pré-preenche A04 e conclui em A06 pendente", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" },
+        { "cenario": "Conta Google já cadastrada", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth conta vinculada ativa entra direto e a pendente volta a A06", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" },
+        { "cenario": "Resposta inválida ou identidade em conflito", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth inválido: estado adulterado volta ao login sem sessão", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" },
+        { "cenario": "Resposta inválida ou identidade em conflito", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth inválido: token reprovado pelo provedor volta ao login sem sessão", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" },
+        { "cenario": "Resposta inválida ou identidade em conflito", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth inválido: código inválido no retorno volta ao login sem sessão", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" },
+        { "cenario": "Resposta inválida ou identidade em conflito", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth conflito: e-mail de conta existente não vincula nem cria sessão", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" }
+      ]
     },
     {
       "id": "autenticacao-sessao-revogavel-e-protecao-de-origem",
@@ -364,7 +381,12 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Login e logout pela origem do app", "Origem inválida", "Sessão após mudança de categoria ou recusa"],
-      "testes": []
+      "testes": [
+        { "cenario": "Login e logout pela origem do app", "arquivo": "e2e/identidade.spec.ts", "titulo": "sessão: cookie HttpOnly Lax Path=/, logout pela origem encerra e origem inválida não altera" },
+        { "cenario": "Origem inválida", "arquivo": "e2e/identidade.spec.ts", "titulo": "sessão: cookie HttpOnly Lax Path=/, logout pela origem encerra e origem inválida não altera" },
+        { "cenario": "Sessão após mudança de categoria ou recusa", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 reclassificar mantém pendente, revoga a sessão anterior e não gera boas-vindas" },
+        { "cenario": "Sessão após mudança de categoria ou recusa", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 recusa bloqueia e liberação explícita devolve o acesso em nova sessão" }
+      ]
     },
     {
       "id": "autenticacao-acesso-administrativo-por-papel",
@@ -378,7 +400,10 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Acesso direto à administração", "Admin ativo autorizado"],
-      "testes": []
+      "testes": [
+        { "cenario": "Acesso direto à administração", "arquivo": "e2e/identidade.spec.ts", "titulo": "papéis em B01/B02: visitante, atleta, coach e admin inativo são negados; admin ativo acessa" },
+        { "cenario": "Admin ativo autorizado", "arquivo": "e2e/identidade.spec.ts", "titulo": "papéis em B01/B02: visitante, atleta, coach e admin inativo são negados; admin ativo acessa" }
+      ]
     },
     {
       "id": "autenticacao-recuperacao-de-senha-assistida-em-a20",
@@ -393,6 +418,9 @@
       "verificacao": "playwright",
       "cenariosSpec": ["Redefinição assistida bem-sucedida", "Emissão reservada ao admin", "Acesso vencido, usado ou substituído"],
       "testes": [
+        { "cenario": "Redefinição assistida bem-sucedida", "arquivo": "e2e/identidade.spec.ts", "titulo": "A20 recuperação assistida: emissão do admin redefine, revoga sessões e rejeita reuso e substituição" },
+        { "cenario": "Emissão reservada ao admin", "arquivo": "e2e/identidade.spec.ts", "titulo": "A20 emissão reservada: atleta e coach recebem 403 e as credenciais ficam intactas" },
+        { "cenario": "Acesso vencido, usado ou substituído", "arquivo": "e2e/identidade.spec.ts", "titulo": "A20 recuperação assistida: emissão do admin redefine, revoga sessões e rejeita reuso e substituição" },
         { "cenario": "Acesso vencido, usado ou substituído", "arquivo": "e2e/zz-contrato-tempo.spec.ts", "titulo": "recuperacao assistida: limite de 30 minutos exclusivo e recusa sem consumir", "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)" }
       ]
     }
@@ -884,7 +912,10 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Novo cadastro na fila", "Tentativa do coach em B02"],
-      "testes": []
+      "testes": [
+        { "cenario": "Novo cadastro na fila", "arquivo": "e2e/identidade.spec.ts", "titulo": "cadastro local completo A03 a A06 cria uma pendência visível em B02" },
+        { "cenario": "Tentativa do coach em B02", "arquivo": "e2e/identidade.spec.ts", "titulo": "papéis em B01/B02: visitante, atleta, coach e admin inativo são negados; admin ativo acessa" }
+      ]
     },
     {
       "id": "gestao-de-cadastros-aprovacao-e-reclassificacao-de-cadastro-pendente",
@@ -898,7 +929,11 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Aprovação com a categoria revisada", "Reclassificação antes da aprovação", "Decisão desatualizada ou duplicada"],
-      "testes": []
+      "testes": [
+        { "cenario": "Aprovação com a categoria revisada", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 aprovar com a categoria revisada ativa a conta e libera a sessão para Início" },
+        { "cenario": "Reclassificação antes da aprovação", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 reclassificar mantém pendente, revoga a sessão anterior e não gera boas-vindas" },
+        { "cenario": "Decisão desatualizada ou duplicada", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 decisão desatualizada ou duplicada pede atualização e preserva a decisão vencedora" }
+      ]
     },
     {
       "id": "gestao-de-cadastros-recusa-e-liberacao-de-conta",
@@ -912,7 +947,10 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Recusa mantém a conta bloqueada", "Liberação pelo admin"],
-      "testes": []
+      "testes": [
+        { "cenario": "Recusa mantém a conta bloqueada", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 recusa bloqueia e liberação explícita devolve o acesso em nova sessão" },
+        { "cenario": "Liberação pelo admin", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 recusa bloqueia e liberação explícita devolve o acesso em nova sessão" }
+      ]
     },
     {
       "id": "gestao-de-cadastros-seed-do-primeiro-administrador",
@@ -926,7 +964,10 @@
       "lote": "3.1",
       "verificacao": "playwright+integracao-go",
       "cenariosSpec": ["Primeira execução após migrar", "Reexecução ou conflito com conta existente"],
-      "testes": []
+      "testes": [
+        { "cenario": "Primeira execução após migrar", "arquivo": "e2e/smoke.spec.ts", "titulo": "login sintético chega ao painel admin pela mesma origem", "observacao": "A preparação do runner roda api seed admin sobre o banco migrado e o smoke prova o login do admin semeado até B01." },
+        { "cenario": "Reexecução ou conflito com conta existente", "arquivo": "e2e/smoke.spec.ts", "titulo": "login sintético chega ao painel admin pela mesma origem", "observacao": "Parcial no Playwright: reexecução e conflito da CLI são provados em api/cmd/api/seed_test.go (integração Go); aqui só o login do admin semeado." }
+      ]
     },
     {
       "id": "gestao-de-cadastros-filtro-da-fila-pendente-por-categoria",
@@ -941,6 +982,8 @@
       "verificacao": "playwright",
       "cenariosSpec": ["Abertura com filtro e consulta sem filtro", "Filtro inválido ou fila de recusados"],
       "testes": [
+        { "cenario": "Abertura com filtro e consulta sem filtro", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 filtro por categoria a partir do B01 recorta a fila e o filtro inválido recebe 422" },
+        { "cenario": "Filtro inválido ou fila de recusados", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 filtro por categoria a partir do B01 recorta a fila e o filtro inválido recebe 422" },
         { "cenario": "Abertura com filtro e consulta sem filtro", "arquivo": "e2e/fixtures/verificacao.spec.ts", "titulo": "painel B01 e fila B02 conferem as contagens da massa", "observacao": "Totais e consulta de recusados via API; a interação da fila é do lote 3.1/3.4." }
       ]
     },
@@ -1131,7 +1174,10 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Visitante na entrada", "Atleta já autenticado abre a entrada"],
-      "testes": []
+      "testes": [
+        { "cenario": "Visitante na entrada", "arquivo": "e2e/identidade.spec.ts", "titulo": "A01 visitante: escudo, clube e ações Entrar, Criar conta e Continuar com Google" },
+        { "cenario": "Atleta já autenticado abre a entrada", "arquivo": "e2e/identidade.spec.ts", "titulo": "A01 autenticado: pendente vai a A06 e ativo vai a Início" }
+      ]
     },
     {
       "id": "onboarding-atleta-cadastro-do-atleta-em-quatro-etapas",
@@ -1145,7 +1191,12 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Cadastro local completo", "Cadastro Google completo", "Etapa omitida ou categoria inválida", "Reenvio e identificador em uso"],
-      "testes": [],
+      "testes": [
+        { "cenario": "Cadastro local completo", "arquivo": "e2e/identidade.spec.ts", "titulo": "cadastro local completo A03 a A06 cria uma pendência visível em B02" },
+        { "cenario": "Cadastro Google completo", "arquivo": "e2e/identidade-oauth.spec.ts", "titulo": "oauth primeiro acesso: Google novo pré-preenche A04 e conclui em A06 pendente", "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)" },
+        { "cenario": "Etapa omitida ou categoria inválida", "arquivo": "e2e/identidade.spec.ts", "titulo": "cadastro: etapa omitida e categoria inválida são rejeitadas sem criar item na fila" },
+        { "cenario": "Reenvio e identificador em uso", "arquivo": "e2e/identidade.spec.ts", "titulo": "cadastro: reenvio da confirmação e identificador em uso preservam um único cadastro" }
+      ],
       "observacao": "Cenário de cadastro Google completo é do lote 3.2."
     },
     {
@@ -1160,7 +1211,12 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Acesso à área do atleta durante análise", "Corrigir a categoria enquanto pendente", "Edição concorrente com decisão do admin", "Sair de A06"],
-      "testes": []
+      "testes": [
+        { "cenario": "Acesso à área do atleta durante análise", "arquivo": "e2e/identidade.spec.ts", "titulo": "A06 pendente: rotas do atleta ativo redirecionam e a API nega com 403" },
+        { "cenario": "Corrigir a categoria enquanto pendente", "arquivo": "e2e/identidade.spec.ts", "titulo": "A06 corrigir categoria atualiza a mesma solicitação na fila" },
+        { "cenario": "Edição concorrente com decisão do admin", "arquivo": "e2e/identidade.spec.ts", "titulo": "A05 edição concorrente com a aprovação preserva a decisão do admin" },
+        { "cenario": "Sair de A06", "arquivo": "e2e/identidade.spec.ts", "titulo": "A06 sair encerra a sessão e o próximo login volta a A06" }
+      ]
     },
     {
       "id": "onboarding-atleta-destino-apos-a-aprovacao",
@@ -1174,7 +1230,12 @@
       "lote": "3.1",
       "verificacao": "playwright",
       "cenariosSpec": ["Aprovação vista pelo atleta", "Primeira ativação confirmada em B02", "Decisão sem ativação ou repetição"],
-      "testes": []
+      "testes": [
+        { "cenario": "Aprovação vista pelo atleta", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 aprovar com a categoria revisada ativa a conta e libera a sessão para Início" },
+        { "cenario": "Primeira ativação confirmada em B02", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 aprovar com a categoria revisada ativa a conta e libera a sessão para Início" },
+        { "cenario": "Decisão sem ativação ou repetição", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 reclassificar mantém pendente, revoga a sessão anterior e não gera boas-vindas" },
+        { "cenario": "Decisão sem ativação ou repetição", "arquivo": "e2e/identidade.spec.ts", "titulo": "B02 decisão desatualizada ou duplicada pede atualização e preserva a decisão vencedora" }
+      ]
     },
     {
       "id": "onboarding-atleta-opt-in-para-aviso-de-aprovacao-em-a06",

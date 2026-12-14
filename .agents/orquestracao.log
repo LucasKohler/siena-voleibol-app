@@ -347,3 +347,7 @@
 2026-12-14 | 1.5 | rejeitada | falhou | CLI inicialmente com erro de sintaxe. Após ajuste diagnóstico, import.meta falha no loader Playwright e a descoberta acusa 26 vínculos inexistentes. Validador geral 5/5; auto-teste real 4/5 e estático 5/5. Candidata em 2cb98d6. | 1 | pi ctx_5b6f708e8aa8 | Codex
 2026-12-14 | 1.5 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_414c90a39793 | Codex
 2026-12-14 | 2.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_52f77e86b0ce | Codex
+2026-12-14 | 2.2 | pendente | não rodou (erro 503 do provedor do Pi) | O primeiro despacho falhou antes de entregar; nova tentativa no mesmo filho. | 1 | pi ctx_55a051ecfccf | Codex
+2026-12-14 | 2.2 | rejeitada | falhou | Runner real 15/24 e 2/2 pilotos; falharam foco, Clube e seletor da coluna nos três projetos. | 2 | pi ctx_78dc96c3e45b | Codex
+2026-12-14 | 2.2 | rejeitada | falhou | Runner real 25/26. WebKit Windows pulou links da barra mesmo com Alt+Tab. Reproduzido em página mínima; tabindex explícito habilitou foco nativo. | 3 | pi ctx_b28581926344 | Codex
+2026-12-14 | 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 4 | pi ctx_40301c9e0ac5 | Codex

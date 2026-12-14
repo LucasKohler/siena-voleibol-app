@@ -42,9 +42,29 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
+    // Projeto original (Chromium móvel, Pixel 7): sem testMatch, segue
+    // descobrindo a suíte inteira como antes — o escopo e a seleção
+    // existentes (smoke, massa, pilotos visuais 2.1, matriz) não mudam.
     {
       name: 'chromium',
       use: { ...devices['Pixel 7'] },
+    },
+    // Tarefa 2.2: os projetos novos nascem restritos ao spec transversal
+    // de responsividade/navegação. Nenhum spec anterior passa a rodar
+    // neles (a seleção dos pilotos visuais continua só no Chromium móvel),
+    // e o spec novo é o único que ganha execuções em desktop e WebKit.
+    {
+      name: 'chromium-desktop',
+      testMatch: /responsividade-navegacao\.spec\.ts$/,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+    {
+      name: 'webkit-mobile',
+      testMatch: /responsividade-navegacao\.spec\.ts$/,
+      use: { ...devices['iPhone 13'] },
     },
   ],
 });

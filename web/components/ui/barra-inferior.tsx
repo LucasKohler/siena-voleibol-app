@@ -120,6 +120,7 @@ export function BarraInferior({
           <Link
             key={item.rota}
             href={item.rota}
+            tabIndex={0}
             aria-current={ativo ? 'page' : undefined}
             aria-label={comPendencia ? `${item.rotulo}, com pendência` : undefined}
             className={cx(

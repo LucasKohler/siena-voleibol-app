@@ -213,7 +213,30 @@
       "lote": "6.4",
       "verificacao": "playwright+integracao-go",
       "cenariosSpec": ["Atributos do documento", "Coluna mobile"],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Atributos do documento",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros"
+        },
+        {
+          "cenario": "Coluna mobile",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros"
+        },
+        {
+          "cenario": "Coluna mobile",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 reflow a 320px no atleta: Início e Cobranças sem rolagem horizontal",
+          "observacao": "Parcial: a 320 CSS px a coluna acompanha o viewport (sem rolagem horizontal) com barra utilizável; o teto de 390px centrado é provado no caso de layout raiz."
+        },
+        {
+          "cenario": "Coluna mobile",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 reflow a 320px no admin: Painel e Agenda sem rolagem horizontal",
+          "observacao": "Parcial: a 320 CSS px a coluna acompanha o viewport (sem rolagem horizontal) com barra utilizável; o teto de 390px centrado é provado no caso de layout raiz."
+        }
+      ]
     },
     {
       "id": "app-shell-pwa-manifest-do-pwa",
@@ -544,7 +567,14 @@
       "lote": "2.2",
       "verificacao": "playwright",
       "cenariosSpec": ["Token da raiz chega ao CSS gerado", "Classes de motion disponíveis", "Nenhuma cópia dos arquivos da raiz"],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Classes de motion disponíveis",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 motion reduzido: pressionar item da barra não desloca (contexto reduzido) e desloca no padrão",
+          "observacao": "Parcial: provado somente pela consequência comportamental — .siena-press no item da barra e, sob prefers-reduced-motion, o :active não desloca nem escala e a transição cai para 120ms; o vínculo não inclui o CSS gerado (presença textual de .siena-press, .siena-sheet-panel, .siena-toast e do bloco @media segue nos testes de build/unitários)."
+        }
+      ]
     },
     {
       "id": "design-system-web-tipografia-e-icones-servidos-pelo-proprio-app",
@@ -558,7 +588,18 @@
       "lote": "2.2",
       "verificacao": "playwright",
       "cenariosSpec": ["Fonte aplicada no corpo", "Sem fonte de terceiros"],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Fonte aplicada no corpo",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros"
+        },
+        {
+          "cenario": "Sem fonte de terceiros",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros"
+        }
+      ]
     },
     {
       "id": "design-system-web-botao",
@@ -628,7 +669,52 @@
       "lote": "2.2",
       "verificacao": "playwright",
       "cenariosSpec": ["Itens do atleta", "Itens do admin", "Item ativo", "Indicador de pendência", "Navegação disponível na Change 3", "Navegação disponível na Change 4"],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Itens do atleta",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 atleta: barra inferior abre os cinco destinos com item ativo e alvos de 44px"
+        },
+        {
+          "cenario": "Itens do admin",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 admin: barra inferior abre os cinco destinos com item ativo e alvos de 44px"
+        },
+        {
+          "cenario": "Item ativo",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 atleta: barra inferior abre os cinco destinos com item ativo e alvos de 44px"
+        },
+        {
+          "cenario": "Item ativo",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 admin: barra inferior abre os cinco destinos com item ativo e alvos de 44px"
+        },
+        {
+          "cenario": "Navegação disponível na Change 4",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 atleta: barra inferior abre os cinco destinos com item ativo e alvos de 44px",
+          "observacao": "Parcial: verifica somente a cláusula de navegação do cenário histórico (Início/Treino abrem pela barra, entre os cinco destinos com heading próprio, Agenda incluída); a cláusula do item futuro indisponível não é exercitada — o ramo não existe mais na casca vigente, com todos os módulos entregues."
+        },
+        {
+          "cenario": "Navegação disponível na Change 4",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 admin: barra inferior abre os cinco destinos com item ativo e alvos de 44px",
+          "observacao": "Parcial: verifica somente a cláusula de navegação do cenário histórico (Painel/Treinos abrem pela barra, entre os cinco destinos com heading próprio, Agenda incluída); a cláusula do item futuro indisponível não é exercitada — o ramo não existe mais na casca vigente, com todos os módulos entregues."
+        },
+        {
+          "cenario": "Navegação disponível na Change 4",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 teclado: foco visível na barra ativa a Agenda do atleta por Enter",
+          "observacao": "Parcial: verifica somente a ativação por teclado da Agenda (Tab no Chromium ou Option+Tab/Alt+Tab no WebKit até o link da barra, anel :focus-visible visível, Enter abre a Agenda); não verifica as cláusulas de navegação de Início/Treino do cenário histórico, cobertas nos casos de atleta e admin."
+        },
+        {
+          "cenario": "Navegação disponível na Change 4",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 barra visível na rolagem: último item do Clube fica fora da barra e abre a ficha",
+          "observacao": "Parcial: verifica somente a cláusula final do cenário histórico — último item rolável até o fim do documento, fora da caixa da barra sticky e clicado pela UI até a ficha do membro; as cláusulas de navegação da barra estão nos casos de atleta e admin."
+        }
+      ]
     },
     {
       "id": "design-system-web-catalogo-de-componentes-so-em-desenvolvimento",

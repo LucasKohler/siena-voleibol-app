@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 1.3 reaberta — corrigir o harness Playwright, provar a falha esperada sem controle e revalidar em conjunto com 1.4
+Próxima tarefa: 1.4 — concluir gate da API e do ciclo, depois seguir para 1.5
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -12,7 +12,10 @@ Próxima tarefa: 1.3 reaberta — corrigir o harness Playwright, provar a falha 
 - 1.3 aceita no segundo despacho Pi ctx_0e054e0a45f1. Tag contrato13 passou nos seis casos com PostgreSQL e SeaweedFS reais. Tag contrato13suporte falhou exclusivamente em NovoServicoComRelogio e httpapi.ComRelogio, como esperado. Playwright siena-e2e-6060-8f42fa3e executou oito casos e todos falharam somente por CONTRATO13-PRECONDICAO-AUSENTE, sem skip. Limpeza zero/zero e validador completo com cinco checagens e 726 testes web aprovados.
 - Briefing 1.4 pronto em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.4.md. A tarefa 1.4 deve passar as asserções congeladas e demonstrar o ciclo normal do binário padrão.
 - 1.4 candidato em stash 81a2de4 e no filho e2e-1-4-relogio-jobs. Go com as duas tags passou 8/8 com PostgreSQL e SeaweedFS. Validador completo verde. Modo padrão siena-e2e-42508-96829580 iniciou ciclo real e passou 10/10. Modo controlado siena-e2e-43484-311b3c68 passou 3/8. Ambos limparam 0/0.
-- Correções do harness, mantendo asserções de negócio, foram delegadas separadamente em 1.3. Para o próximo gate, combinar temporariamente o spec corrigido com o candidato 1.4. Conferir também o uso do relógio controlado na decisão de guarda da API, preservando relógio real para assinatura S3, e a semântica de tempo do ciclo em produção.
+- 1.3 reaceita em 1a95281. O Pi isolou a cobrança da guarda, alinhou o relógio da página e acertou a leitura de error.code. Correção menor do orquestrador preservou microssegundos do timestamp Go/PostgreSQL ao calcular 90 dias. Integrada temporariamente com o candidato 1.4, siena-e2e-42868-e6b04af2 passou 8/8, limpou 0/0 e o validador passou 5/5 (726 testes web).
+- Candidato anterior da 1.4 preservado em 3674550 e reintegrado no filho e2e-1-4-relogio-jobs sobre 1a95281. Briefing de revisão em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.4-revisao.md. Repetir contratos com a correção, verificar padrão e seguir à 1.5.
+- 1.3 pós-correção sem controle: siena-e2e-29332-724d4a35 confirmou 8/8 falhas explícitas da pré-condição, sem skip, e limpeza 0/0.
+- Briefing 1.5 preparado em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.5.md para despacho após o gate 1.4.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -29,4 +32,4 @@ Próxima tarefa: 1.3 reaberta — corrigir o harness Playwright, provar a falha 
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_624f6f24bb7c: correção 1.3 (Pi, filho e2e-1-3-harness, --setup skip, handoff msg_ae5f9f2d1e29).
+- ctx_d82802b37007: ajustes 1.4 (Pi, filho e2e-1-4-relogio-jobs originalmente criado com --setup skip, handoff msg_ea819f1ee7e1).

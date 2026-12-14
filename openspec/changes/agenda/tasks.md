@@ -7,7 +7,7 @@
 
 ## 2. Gestão e avisos
 
-- [ ] 2.1 [worker] Escrever testes da escrita e dos avisos. ALVOS testes novos em `api/internal/agenda/`, `api/internal/httpapi/` e `api/internal/notificacoes/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [Agenda](specs/agenda/spec.md) e [A21](specs/central-notificacoes/spec.md). Cobrir admin, origem, audiência, recorrência inclusiva e limite, idempotência concorrente, edição contra cancelamento, gravação sem mudança, escopo da Central, deduplicação, leitura e rollback da alteração se o aviso falhar. Registrar as falhas esperadas da funcionalidade ausente.
+- [x] 2.1 [worker] Escrever testes da escrita e dos avisos. ALVOS testes novos em `api/internal/agenda/`, `api/internal/httpapi/` e `api/internal/notificacoes/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [Agenda](specs/agenda/spec.md) e [A21](specs/central-notificacoes/spec.md). Cobrir admin, origem, audiência, recorrência inclusiva e limite, idempotência concorrente, edição contra cancelamento, gravação sem mudança, escopo da Central, deduplicação, leitura e rollback da alteração se o aviso falhar. Registrar as falhas esperadas da funcionalidade ausente.
 - [ ] 2.2 [worker] Implementar a gestão de ocorrências e os avisos transacionais. ALVOS arquivos de produção em `api/internal/agenda/`, rotas da Agenda em `api/internal/httpapi/` e a resolução de destino em `api/internal/notificacoes/caixa.go`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [persistência, rotas e avisos](design.md). Rodar os testes de 2.1 sem alterá-los.
 
 ## 3. Consultas de atleta

@@ -316,3 +316,4 @@
 2026-12-14 | agenda 1.1 [worker] Testes da migração | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_4a0bc87f6572 | codex
 2026-12-14 | agenda 1.2 [worker] Migração Goose | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_d5fda55c873a | codex
 2026-12-14 | agenda 3.1 [worker] Testes de calendário e aniversários | rejeitada | não rodou (gate completo aguarda correção do contrato e da fixture) | O teste exige hoje como objeto apesar do briefing numérico e a fixture de outra categoria adiciona um aniversário inesperado em março | 1 | pi ctx_5fcfeecbec3a | codex
+2026-12-14 | agenda 2.1 [worker] Testes de gestão e avisos | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_bcc3ad737c09 | codex

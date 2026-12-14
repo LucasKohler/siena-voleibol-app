@@ -1,16 +1,17 @@
 # Notas de orquestração: agenda
 Sessão 1 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
-Próxima tarefa: Receber e revisar 2.1. Fechar o lote. A próxima sessão deve retomar 3.1 no worktree existente e despachar 2.2 se 2.1 estiver aceita.
+Próxima tarefa: Abrir lote 2. Despachar 2.2 (API de gestão e avisos) e retomar 3.1 (ajuste dos testes de leitura), em paralelo se os ALVOS continuarem separados.
 
 ## Decisões (com o porquê)
-- Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 registradas com dependências reais pelo tasks.md.
+- Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 já registradas; consultar task-list --environment local --run run_5925b6c045d9 --ready --brief. Reutilizar os briefings agenda-<tarefa>.md em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/.
 - Proposta aprovada com "aplicar agenda" e registrada em 5df978f.
-- Congelar testes das regras sensíveis após verificar a falha esperada e implementar em sessão distinta.
-- O PostgreSQL da porta 5432 rejeitou as credenciais de teste. Usar o PostgreSQL 17 descartável siena-agenda-test-db em 127.0.0.1:57529 com usuário, senha de teste e banco documentados em AGENTS.md.
-- 1.1 aceita em cce5a35. Correção pontual da parametrização de início nulo em 58dfacd, preservando o SQLSTATE 23502.
+- O PostgreSQL da porta 5432 rejeitou as credenciais de teste. Usar o PostgreSQL 17 descartável siena-agenda-test-db em 127.0.0.1:57529 com usuário, senha de teste e banco documentados em AGENTS.md. Informar aos workers via handoff. Não ler .env.
+- Testes sensíveis verificados pelo vermelho esperado com PostgreSQL e pelo gate sem a URL. Congelar ao delegar implementação a sessão distinta. MCP rodar_validador usa o ambiente dele; rode também o comando no PowerShell com SIENA_TEST_DATABASE_URL quando precisar de cobertura real do banco.
+- 1.1 aceita em cce5a35. Correção pontual da parametrização em 58dfacd, preservando a asserção 23502.
 - 1.2 aceita em 9a71c55. Gate aprovado (5 checagens e 678 testes web) e go test ./... -count=1 aprovado com PostgreSQL.
-- Na 3.1, validar pelo roteador real e compilar sem referência a símbolos futuros. Com banco, o vermelho esperado é rota ausente. O briefing traz hoje e mes escalares numéricos. Cobrir 29/02 deterministicamente quando houver relógio de referência em 3.2 e no teste de destaque da A10 em 4.1.
-- Orca não aceita --retry-of após dispatch bem-sucedido revisado como rejeitado. Reabrir como ready e despachar no mesmo worktree.
+- 2.1 aceita neste lote. Após gofmt, gate completo passou com 5 checagens e 678 testes web; testes novos com PostgreSQL falharam só por rotas 404 e destination null de agenda_event conforme esperado.
+- Na 3.1, validar pelo roteador real e compilar sem símbolos futuros. O briefing traz hoje e mes escalares numéricos. Cobrir 29/02 deterministicamente quando houver relógio de referência em 3.2 e no teste de destaque A10 em 4.1.
+- Orca não aceita --retry-of após dispatch bem-sucedido rejeitado na revisão. Reabrir como ready e despachar no mesmo worktree.
 
 ## Preferências e correções do Lucas
 - Worker Pi e revisor agy com os argumentos de modelos_padrao.
@@ -18,11 +19,10 @@ Próxima tarefa: Receber e revisar 2.1. Fechar o lote. A próxima sessão deve r
 ## Tentativas rejeitadas (tarefa: motivo)
 - 1.1, tentativa 1, ctx_322825d417ef. O catálogo considerava toda migração posterior como sendo da Agenda.
 - 1.1, tentativa 2, ctx_d734dbfca9fe. O Goose ainda executava e revertia migrações posteriores.
-- 3.1, tentativa 1, ctx_5fcfeecbec3a. Hoje foi definido como objeto apesar do briefing escalar e a fixture da segunda categoria introduz aniversariante inesperado em março. Task task_5ae77b6320f1 está ready. Retomar em path:C:/Users/lucas/orca/workspaces/siena-app/agenda-3-1-testes-atleta e enviar o briefing C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/agenda-3-1-r2.md.
+- 3.1, tentativa 1, ctx_5fcfeecbec3a. Hoje foi definido como objeto e a fixture da segunda categoria causa falha em março. Task task_5ae77b6320f1 está ready. Reusar path:C:/Users/lucas/orca/workspaces/siena-app/agenda-3-1-testes-atleta e enviar o briefing C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/agenda-3-1-r2.md.
 
 ## Pendências e dúvidas abertas
-- 9 tarefas OpenSpec pendentes. Para 2.1 e 3.1, confirmar o gate sem URL e a falha esperada com PostgreSQL.
-- O lote alcançou oito resultados na revisão de 3.1. Aguardar somente o 2.1, já despachado, depois rodar o gate de fechamento e abrir nova sessão.
+- 8 tarefas OpenSpec pendentes. Tarefas prontas: 2.2 task_f0168a990d2a, 3.1 task_5ae77b6320f1. Para 2.2 em worktree novo enviar a URL PostgreSQL e não liberar mudanças nos testes de 2.1.
+- Se a nova sessão não herdar AGENTS global neste contexto, aplicar ~/eng-home/AGENTS.md, AGENTS.md do repo e skills tarefa, openspec-apply-change e orquestrar-deepseek.
 
 ## Workers em andamento (dispatch: tarefa)
-- 2.1 · task_2b032a44e879 · pi ctx_bcc3ad737c09 · agenda-2-1-testes-admin. ALVOS api/internal/httpapi/agenda_admin_test.go e api/internal/notificacoes/agenda_test.go.

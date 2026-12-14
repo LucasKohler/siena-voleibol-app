@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 2.1 — conferir captura reproduzível, revisão de referência e diff visual
+Próxima tarefa: 2.1 — concluir gate do Pi em andamento e passar o plantão após o retorno
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -18,6 +18,7 @@ Próxima tarefa: 2.1 — conferir captura reproduzível, revisão de referência
 - Briefing 1.5 em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.5.md. Na sessão 2, aceitaram-se 1.3 e 1.4. Houve sete devolutivas válidas tratadas dos workers até o aceite 1.5; a rejeição técnica de worker_done sem task-id foi reenviada.
 - 1.5 aceita em e76faa9. Coleta das duas seleções sem erro: 30 telas (Agenda incluída), 251 cenários, 26 vinculados (15 parciais), 225 SEM_TESTE, 15 cenários com homologação pendente. Auto-teste 7/7, runner siena-e2e-41240-55430abd 4/4, limpeza 0/0 e validador 5/5. Correção menor do orquestrador usou test.info() e normalizou arquivos do Playwright relativos a e2e/. Modo estrito deve continuar vermelho enquanto houver lacunas.
 - 2.1 é a última devolutiva que cabe neste lote pelo limite de oito. Briefing em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-2.1.md. A revisão das referências deve tentar projeto Stitch original da proposta; preservar alternativa reproduzível nos HTMLs locais e registrar bloqueio, se houver.
+- 2.1: confirmados A01 e A14. Pi entrega infraestrutura e comandos. Orquestrador captura duas vezes, revisa pares e testa diff negativo. CDN pinado Tailwind 3.4.17 com forms 0.5.10 e container-queries 0.1.1 respondeu HTTP 200 no ambiente do gate. Pergunta respondida em msg_b6fa265a6b82. Limite de devolutivas atingido com a pergunta; concluir gate do despacho aberto antes de iniciar sucessora.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.

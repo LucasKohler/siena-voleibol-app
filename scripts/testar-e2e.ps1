@@ -1,0 +1,535 @@
+# Runner E2E local do siena-app: provisiona uma stack descartável e isolada
+# (PostgreSQL 17 migrado e SeaweedFS privado em projeto Compose próprio, API
+# Go padrão e Next em produção), semeia a conta sintética do smoke com a
+# própria CLI da API e executa o Playwright contra essa stack real.
+#
+# Uso: powershell -NoProfile -File scripts/testar-e2e.ps1
+#      Argumentos extras são repassados ao `playwright test` (ex.: um spec).
+#      -SimularFalhaDePreparacao exercita o caminho de erro: falha depois de
+#      subir as dependências, para conferir diagnóstico e limpeza do finally.
+#
+# Isolamento: projeto Compose, portas de loopback, senhas e banco/bucket
+# novos a cada execução; o Compose recebe apenas um env-file temporário
+# sintético (--env-file), então nunca lê o .env do projeto. A configuração
+# sensível da execução fica só no diretório temporário desta run (logs em
+# <temp>\siena-e2e-*) e o env-file e o binário da API são apagados no finally.
+# O navegador usa a mesma origem do Next: API_URL é definido antes do build
+# (o rewrite de /api) e antes do `next start` (a sessão lida no servidor).
+#
+# Playwright fixado (package.json): o instalador roda com prazo limitado e a
+# árvore de processos é encerrada se ele estourar; a coleta de navegadores
+# antigos é desligada (PLAYWRIGHT_SKIP_BROWSER_GC=1) para preservar o cache
+# de outras suítes. Em headless instala-se só o Chromium headless shell.
+
+param(
+    [switch]$SimularFalhaDePreparacao,
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgumentosRestantes
+)
+
+$ErrorActionPreference = 'Stop'
+$raiz = Split-Path -Parent $PSScriptRoot
+$webDir = Join-Path $raiz 'web'
+$apiDir = Join-Path $raiz 'api'
+$arqCompose = Join-Path $raiz 'docker-compose.e2e.yml'
+
+function Escrever-Passo([string]$rotulo) {
+    Write-Host "==> [e2e] $rotulo" -ForegroundColor Cyan
+}
+
+function Mostrar-Log([string]$arquivo) {
+    if (Test-Path -PathType Leaf -Path $arquivo) {
+        Get-Content -Path $arquivo | ForEach-Object { Write-Host $_ }
+    }
+}
+
+function Invoke-PassoE2e([string]$rotulo, [string]$pasta, [string]$arquivoLog, [scriptblock]$comando) {
+    Escrever-Passo $rotulo
+    Push-Location $pasta
+    $codigo = $null
+    try {
+        Remove-Item -Path $arquivoLog -Force -ErrorAction SilentlyContinue
+        $preferenciaAnterior = $ErrorActionPreference
+        try {
+            # Windows PowerShell 5.1: numa pipeline com stderr redirecionado
+            # para dentro dela, a variável de sucesso da pipeline pode vir
+            # falsa mesmo com o programa nativo saindo com código 0 — o
+            # progresso normal em stderr vira NativeCommandError no console
+            # e essa variável deixa de ser confiável.
+            # Por isso ela não é consultada: toda a saída vai direto para o
+            # arquivo de log (*>) e o código nativo ($LASTEXITCODE, lido logo
+            # após o comando) é a única autoridade sobre o sucesso do passo.
+            # A existência do arquivo de log é conferida à parte, abaixo, com
+            # mensagem própria de falha de log. O log é então ecoado como
+            # texto comum, sem passar pela pipeline de erros do PS 5.1.
+            $ErrorActionPreference = 'Continue'
+            & $comando *> $arquivoLog
+            $codigo = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $preferenciaAnterior
+        }
+    } finally {
+        Pop-Location
+    }
+    $logExiste = Test-Path -PathType Leaf -Path $arquivoLog
+    if ($logExiste) {
+        Mostrar-Log $arquivoLog
+    }
+    if ($null -eq $codigo) {
+        throw "falhou: $rotulo sem código nativo (log: $arquivoLog)"
+    }
+    if ($codigo -ne 0) {
+        throw "falhou: $rotulo (código $codigo; log: $arquivoLog)"
+    }
+    if (-not $logExiste) {
+        throw "falha do arquivo de log do passo ${rotulo}: $arquivoLog não foi criado (código nativo $codigo)"
+    }
+}
+
+function Invoke-InstalacaoPlaywright([string]$rotulo, [string]$pasta, [string]$arquivoLog, [string]$arquivoErroLog, [string]$comando, [string[]]$argumentos, [int]$prazoSegundos = 600) {
+    Escrever-Passo "$rotulo (prazo de $prazoSegundos s)"
+    Remove-Item -Path $arquivoLog -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path $arquivoErroLog -Force -ErrorAction SilentlyContinue
+    $processo = $null
+    Push-Location $pasta
+    try {
+        $processo = Start-Process -FilePath $comando -ArgumentList $argumentos -WorkingDirectory $pasta -NoNewWindow -PassThru `
+            -RedirectStandardOutput $arquivoLog -RedirectStandardError $arquivoErroLog
+    } finally {
+        Pop-Location
+    }
+    if ($null -eq $processo) {
+        throw "falhou: $rotulo não iniciou (log: $arquivoLog; erro: $arquivoErroLog)"
+    }
+    # Mantém o handle aberto para consultar ExitCode também quando o cache torna o processo breve no PowerShell 5.1.
+    $null = $processo.Handle
+    $concluiu = $processo.WaitForExit($prazoSegundos * 1000)
+    if (-not $concluiu) {
+        Write-Host "ERRO: [e2e] $rotulo excedeu o prazo de $prazoSegundos s (PID $($processo.Id)); encerrando a árvore de processos" -ForegroundColor Red
+        try {
+            $preferenciaAnterior = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                if ($null -ne (Get-Command taskkill -ErrorAction SilentlyContinue)) {
+                    $null = & taskkill /PID $processo.Id /T /F 2>$null
+                } else {
+                    Stop-Process -Id $processo.Id -Force -ErrorAction SilentlyContinue
+                }
+            } finally {
+                $ErrorActionPreference = $preferenciaAnterior
+            }
+        } catch {
+            Write-Host "ERRO: [e2e] falha ao encerrar a árvore do instalador do Playwright: $($_.Exception.Message)" -ForegroundColor Red
+        }
+        $encerrou = $processo.WaitForExit(10000)
+        Mostrar-Cauda $arquivoLog 25
+        Mostrar-Cauda $arquivoErroLog 25
+        throw "falhou: $rotulo excedeu o prazo de $prazoSegundos s e foi encerrado (processo encerrado: $encerrou; logs: $arquivoLog, $arquivoErroLog)"
+    }
+    $codigo = $processo.ExitCode
+    $logExiste = Test-Path -PathType Leaf -Path $arquivoLog
+    $logErroExiste = Test-Path -PathType Leaf -Path $arquivoErroLog
+    if ($logExiste) {
+        Mostrar-Log $arquivoLog
+    }
+    if ($logErroExiste) {
+        Mostrar-Log $arquivoErroLog
+    }
+    if ($null -eq $codigo -or $codigo -ne 0) {
+        throw "falhou: $rotulo (código $codigo; logs: $arquivoLog, $arquivoErroLog)"
+    }
+    if (-not $logExiste -or -not $logErroExiste) {
+        throw "falha do arquivo de log do passo ${rotulo}: logs do instalador do Playwright não foram criados (log: $arquivoLog; erro: $arquivoErroLog)"
+    }
+}
+
+function Obter-PortaLivre([int[]]$reservadas) {
+    do {
+        $ouvinte = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        try {
+            $ouvinte.Start()
+            $porta = ([System.Net.IPEndPoint]$ouvinte.LocalEndpoint).Port
+        } finally {
+            $ouvinte.Stop()
+        }
+    } while ($reservadas -contains $porta)
+    return $porta
+}
+
+function Novo-SegredoSintetico {
+    return ([Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')).Substring(0, 32)
+}
+
+function Esperar-HttpOk([string]$rotulo, [string]$url, [int]$prazoSegundos, $processo) {
+    Escrever-Passo "aguardando prontidão: $rotulo"
+    $limite = (Get-Date).AddSeconds($prazoSegundos)
+    while ((Get-Date) -lt $limite) {
+        if ($null -ne $processo -and $processo.HasExited) {
+            throw "$rotulo caiu (código $($processo.ExitCode)) antes de ficar pronto"
+        }
+        try {
+            $resposta = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
+            if ($resposta.StatusCode -eq 200) {
+                Write-Host "==> [e2e] pronto: $rotulo" -ForegroundColor Green
+                return
+            }
+        } catch {
+            # 404/503 durante a subida e conexão recusada são esperados no laço.
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "$rotulo não ficou pronto em $prazoSegundos s ($url)"
+}
+
+function Parar-ProcessoDaExecucao($processo, [string]$rotulo) {
+    if ($null -eq $processo -or $processo.HasExited) {
+        return $true
+    }
+    Escrever-Passo "encerrando $rotulo"
+    Stop-Process -Id $processo.Id -Force -ErrorAction SilentlyContinue
+    if ($processo.WaitForExit(10000)) {
+        return $true
+    }
+    # O retorno de WaitForExit é conferido: se o processo não saiu, tenta de
+    # novo uma vez e só então declara a limpeza falhada (o chamador derruba
+    # o código de saída do runner, mesmo com a suíte verde).
+    Stop-Process -Id $processo.Id -Force -ErrorAction SilentlyContinue
+    if ($processo.WaitForExit(5000)) {
+        return $true
+    }
+    Write-Host "ERRO: [e2e] $rotulo (PID $($processo.Id)) não encerrou após Stop-Process" -ForegroundColor Red
+    return $false
+}
+
+function Mostrar-Cauda([string]$arquivo, [int]$linhas = 25) {
+    if ($arquivo -and (Test-Path $arquivo)) {
+        Write-Host "--- cauda de $arquivo" -ForegroundColor Yellow
+        Get-Content -Path $arquivo -Tail $linhas | ForEach-Object { Write-Host $_ }
+    }
+}
+
+# Ambiente herdado: o runner sobrescreve só o que a stack E2E usa e remove as
+# variáveis de push/Google para a API desta execução nascer somente da
+# configuração sintética explícita abaixo. Tudo volta no finally.
+$nomesAmbiente = @(
+    'DATABASE_URL', 'API_ADDR', 'API_URL', 'SIENA_WEB_ORIGIN',
+    'SIENA_ADMIN_IDENTIFIER', 'SIENA_ADMIN_PASSWORD',
+    'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY', 'S3_SECRET_KEY',
+    'SIENA_PUSH_VAPID_PUBLIC_KEY', 'SIENA_PUSH_VAPID_PRIVATE_KEY',
+    'SIENA_PUSH_VAPID_CONTACT', 'SIENA_PUSH_PROVIDERS',
+    'SIENA_GOOGLE_CLIENT_ID', 'SIENA_GOOGLE_CLIENT_SECRET',
+    'SIENA_E2E_BASE_URL', 'SIENA_E2E_ADMIN_IDENTIFIER', 'SIENA_E2E_ADMIN_PASSWORD',
+    'SIENA_E2E_OUTPUT_DIR', 'NEXT_TELEMETRY_DISABLED', 'PLAYWRIGHT_SKIP_BROWSER_GC',
+    'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
+    'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY'
+)
+$ambienteSalvo = @{}
+foreach ($nome in $nomesAmbiente) {
+    $ambienteSalvo[$nome] = [Environment]::GetEnvironmentVariable($nome)
+}
+
+$procApi = $null
+$procWeb = $null
+$dirExecucao = $null
+$projetoCompose = $null
+$arqEnvCompose = $null
+$composeArgs = @()
+$codigoSaida = 0
+$falhaLimpeza = $false
+
+try {
+    foreach ($nome in @(
+        'SIENA_PUSH_VAPID_PUBLIC_KEY', 'SIENA_PUSH_VAPID_PRIVATE_KEY',
+        'SIENA_PUSH_VAPID_CONTACT', 'SIENA_PUSH_PROVIDERS',
+        'SIENA_GOOGLE_CLIENT_ID', 'SIENA_GOOGLE_CLIENT_SECRET',
+        'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
+        'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY'
+    )) {
+        Remove-Item "Env:$nome" -ErrorAction SilentlyContinue
+    }
+    $env:NEXT_TELEMETRY_DISABLED = '1'
+
+    # Pré-checagem: ferramenta ausente vira diagnóstico claro, sem stack pela metade.
+    foreach ($ferramenta in @('docker', 'go', 'node', 'npm')) {
+        if ($null -eq (Get-Command $ferramenta -ErrorAction SilentlyContinue)) {
+            throw "ferramenta obrigatória não encontrada no PATH: $ferramenta"
+        }
+    }
+
+    # Identidade da execução: diretório temporário próprio (logs e saída do
+    # Playwright), projeto Compose único e quatro portas de loopback livres.
+    $sufixo = [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $projetoCompose = "siena-e2e-$PID-$sufixo"
+    $dirExecucao = Join-Path ([System.IO.Path]::GetTempPath()) "siena-e2e-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$PID-$sufixo"
+    New-Item -ItemType Directory -Path $dirExecucao -Force | Out-Null
+
+    $portasReservadas = @()
+    $portaPostgres = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaPostgres
+    $portaS3 = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaS3
+    $portaApi = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaApi
+    $portaWeb = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaWeb
+
+    $segredoPostgres = Novo-SegredoSintetico
+    $segredoS3 = Novo-SegredoSintetico
+    $identificadorAdmin = 'e2e-smoke@siena.invalid'
+    $senhaAdmin = 'E2eSmoke!2026-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $urlApi = "http://127.0.0.1:$portaApi"
+    $baseUrl = "http://127.0.0.1:$portaWeb"
+    $urlBanco = "postgres://siena_e2e:$([uri]::EscapeDataString($segredoPostgres))@127.0.0.1:$portaPostgres/siena_e2e?sslmode=disable"
+
+    Escrever-Passo "execução $projetoCompose (postgres $portaPostgres, s3 $portaS3, api $portaApi, web $portaWeb)"
+    Write-Host "==> [e2e] logs e saída do Playwright em $dirExecucao"
+
+    # Env-file temporário só com as interpolações do Compose E2E. Passado via
+    # --env-file em todos os comandos, ele substitui o .env do projeto.
+    $arqEnvCompose = Join-Path $dirExecucao 'compose.env'
+    $linhasEnvCompose = @(
+        "SIENA_E2E_POSTGRES_PORT=$portaPostgres",
+        "SIENA_E2E_POSTGRES_PASSWORD=$segredoPostgres",
+        "SIENA_E2E_S3_PORT=$portaS3",
+        "SIENA_E2E_S3_SECRET_KEY=$segredoS3"
+    )
+    [System.IO.File]::WriteAllLines($arqEnvCompose, [string[]]$linhasEnvCompose, (New-Object System.Text.UTF8Encoding($false)))
+    $composeArgs = @('compose', '--env-file', $arqEnvCompose, '-f', $arqCompose, '-p', $projetoCompose)
+
+    # 1. Dependências isoladas: banco vazio e bucket privado novos por execução.
+    Invoke-PassoE2e 'docker compose version' $raiz (Join-Path $dirExecucao 'docker-version.log') { & docker compose version }
+    Invoke-PassoE2e 'subindo PostgreSQL 17 e SeaweedFS' $raiz (Join-Path $dirExecucao 'compose-up.log') { & docker @composeArgs up -d --wait --wait-timeout 300 postgres s3 }
+    Invoke-PassoE2e 'criando o bucket privado dos comprovantes' $raiz (Join-Path $dirExecucao 's3-init.log') { & docker @composeArgs run --rm s3-init }
+    if ($SimularFalhaDePreparacao) {
+        throw 'falha de preparação simulada (-SimularFalhaDePreparacao): dependências já provisionadas, antes das migrações'
+    }
+
+    # 2. API Go: binário desta execução, migrações do banco vazio e somente
+    # então a conta sintética do smoke, pela CLI própria (`migrate up`,
+    # `seed admin`). As credenciais do seed vivem só no ambiente do passo.
+    $exeApi = Join-Path $dirExecucao 'siena-api-e2e.exe'
+    Invoke-PassoE2e 'compilando a API' $apiDir (Join-Path $dirExecucao 'api-build.log') { & go build -o $exeApi ./cmd/api }
+    $env:DATABASE_URL = $urlBanco
+    Invoke-PassoE2e 'aplicando as migrações (api migrate up)' $apiDir (Join-Path $dirExecucao 'migrate.log') { & $exeApi migrate up }
+    $arqStatusMigracao = Join-Path $dirExecucao 'migrate-status.log'
+    Invoke-PassoE2e 'conferindo o status das migrações' $apiDir $arqStatusMigracao { & $exeApi migrate status }
+    if ((Get-Content $arqStatusMigracao -Raw) -match 'pendente') {
+        throw 'api migrate status ainda reporta migrações pendentes depois do migrate up'
+    }
+    $env:SIENA_ADMIN_IDENTIFIER = $identificadorAdmin
+    $env:SIENA_ADMIN_PASSWORD = $senhaAdmin
+    try {
+        Invoke-PassoE2e 'semeando o admin sintético (api seed admin)' $apiDir (Join-Path $dirExecucao 'seed.log') { & $exeApi seed admin }
+    } finally {
+        Remove-Item Env:SIENA_ADMIN_IDENTIFIER -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    }
+
+    # 3. API padrão em segundo plano, só com a configuração sintética.
+    $env:API_ADDR = "127.0.0.1:$portaApi"
+    $env:SIENA_WEB_ORIGIN = $baseUrl
+    $env:S3_ENDPOINT = "http://127.0.0.1:$portaS3"
+    $env:S3_BUCKET = 'comprovantes'
+    $env:S3_ACCESS_KEY = 'siena_e2e'
+    $env:S3_SECRET_KEY = $segredoS3
+    Escrever-Passo 'subindo a API em segundo plano'
+    $procApi = Start-Process -FilePath $exeApi -WorkingDirectory $apiDir -NoNewWindow -PassThru `
+        -RedirectStandardOutput (Join-Path $dirExecucao 'api-saida.log') `
+        -RedirectStandardError (Join-Path $dirExecucao 'api-erro.log')
+    Esperar-HttpOk 'API /api/healthz' "$urlApi/api/healthz" 60 $procApi
+    Esperar-HttpOk 'API /api/readyz (migrações aplicadas)' "$urlApi/api/readyz" 60 $procApi
+
+    # 4. Web em produção: dependências e navegador do Playwright fixado,
+    # build com API_URL já apontando para a API desta execução (é ele que o
+    # rewrite de /api captura no manifest) e `next start` na porta dinâmica.
+    $playwrightCmd = Join-Path $webDir 'node_modules\.bin\playwright.cmd'
+    if (-not (Test-Path $playwrightCmd)) {
+        # `npm ci` consome o lockfile fixado sem reescrevê-lo: se o lock estiver
+        # dessincronizado do package.json, a instalação falha aqui em vez de o
+        # runner alterar o lock durante a execução.
+        Invoke-PassoE2e 'instalando as dependências do web (npm ci, lock fixado)' $webDir (Join-Path $dirExecucao 'npm-install.log') { & npm ci --no-audit --no-fund }
+    }
+    # Navegador fixado, limitado ao uso real: a suíte roda headless por padrão
+    # e aí basta o headless shell (--only-shell); --headed/--debug pede o
+    # Chromium completo. O GC de navegadores de outras suítes fica desligado
+    # só nesta execução (a variável volta no finally) e o instalador tem
+    # prazo: travado, ele é encerrado com a árvore de processos inteira.
+    $env:PLAYWRIGHT_SKIP_BROWSER_GC = '1'
+    $rodaHeadless = -not (@($ArgumentosRestantes) -contains '--headed' -or @($ArgumentosRestantes) -contains '--debug')
+    $comandoPlaywright = $playwrightCmd
+    $argumentosBasePlaywright = @()
+    $cliPlaywright = Join-Path $webDir 'node_modules\playwright\cli.js'
+    if (Test-Path $cliPlaywright) {
+        $comandoPlaywright = (Get-Command node).Source
+        $argumentosBasePlaywright = @("`"$cliPlaywright`"")
+    }
+    if ($rodaHeadless) {
+        Invoke-InstalacaoPlaywright 'instalando o Chromium headless shell do Playwright fixado' $webDir (Join-Path $dirExecucao 'playwright-install.log') (Join-Path $dirExecucao 'playwright-install-erro.log') $comandoPlaywright ($argumentosBasePlaywright + @('install', '--only-shell', 'chromium')) 600
+    } else {
+        Invoke-InstalacaoPlaywright 'instalando o Chromium completo do Playwright fixado' $webDir (Join-Path $dirExecucao 'playwright-install.log') (Join-Path $dirExecucao 'playwright-install-erro.log') $comandoPlaywright ($argumentosBasePlaywright + @('install', 'chromium')) 600
+    }
+    $env:API_URL = $urlApi
+    Invoke-PassoE2e 'build de produção do web (next build)' $webDir (Join-Path $dirExecucao 'web-build.log') { & npm run build }
+
+    $binNext = Join-Path $webDir 'node_modules\next\dist\bin\next'
+    $nodeExe = (Get-Command node).Source
+    Escrever-Passo 'subindo o web em produção (next start) em segundo plano'
+    $procWeb = Start-Process -FilePath $nodeExe -WorkingDirectory $webDir -NoNewWindow -PassThru `
+        -ArgumentList "`"$binNext`" start -p $portaWeb -H 127.0.0.1" `
+        -RedirectStandardOutput (Join-Path $dirExecucao 'web-saida.log') `
+        -RedirectStandardError (Join-Path $dirExecucao 'web-erro.log')
+    Esperar-HttpOk 'web /login em produção' "$baseUrl/login" 120 $procWeb
+    Esperar-HttpOk 'mesma origem: /api/healthz pelo Next' "$baseUrl/api/healthz" 60 $procWeb
+    Esperar-HttpOk 'mesma origem: /api/readyz pelo Next' "$baseUrl/api/readyz" 60 $procWeb
+
+    # 5. Suíte no navegador real contra esta stack, com saída em diretório
+    # próprio da execução (prints/traces de falha ficam no temp, fora do repo).
+    $saidaPlaywright = Join-Path $dirExecucao 'playwright-output'
+    $env:SIENA_E2E_BASE_URL = $baseUrl
+    $env:SIENA_E2E_ADMIN_IDENTIFIER = $identificadorAdmin
+    $env:SIENA_E2E_ADMIN_PASSWORD = $senhaAdmin
+    $env:SIENA_E2E_OUTPUT_DIR = $saidaPlaywright
+    $todosArgumentos = @(@('test') + @($ArgumentosRestantes) | Where-Object { $_ })
+    Invoke-PassoE2e 'executando o Playwright' $webDir (Join-Path $dirExecucao 'playwright.log') { & $playwrightCmd @todosArgumentos }
+} catch {
+    $codigoSaida = 1
+    Write-Host "ERRO: [e2e] $($_.Exception.Message)" -ForegroundColor Red
+    if ($dirExecucao) {
+        # Diagnóstico da preparação antes da limpeza: logs dos serviços e a
+        # cauda dos passos já executados (nenhum deles carrega segredo).
+        try {
+            Push-Location $raiz
+            try {
+                $arqDiagnostico = Join-Path $dirExecucao 'compose-diagnostico.log'
+                Remove-Item -Path $arqDiagnostico -Force -ErrorAction SilentlyContinue
+                $preferenciaAnterior = $ErrorActionPreference
+                $codigoDiagnostico = $null
+                try {
+                    # Mesma regra do Invoke-PassoE2e: sem stderr dentro da
+                    # pipeline e sem a variável de sucesso dela (falsa no
+                    # PS 5.1 mesmo com código 0);
+                    # o código nativo é a autoridade e o arquivo de log é
+                    # conferido à parte.
+                    $ErrorActionPreference = 'Continue'
+                    & docker @composeArgs logs --no-color --tail 120 postgres s3 s3-init *> $arqDiagnostico
+                    $codigoDiagnostico = $LASTEXITCODE
+                } finally {
+                    $ErrorActionPreference = $preferenciaAnterior
+                }
+                if ($null -eq $codigoDiagnostico -or $codigoDiagnostico -ne 0) {
+                    Write-Host "==> [e2e] logs do Compose indisponíveis (código nativo $codigoDiagnostico)" -ForegroundColor Yellow
+                } elseif (-not (Test-Path -PathType Leaf -Path $arqDiagnostico)) {
+                    Write-Host "==> [e2e] arquivo de log do diagnóstico do Compose não foi criado: $arqDiagnostico" -ForegroundColor Yellow
+                }
+            } finally {
+                Pop-Location
+            }
+        } catch {
+            Write-Host '==> [e2e] não foi possível coletar os logs do Compose' -ForegroundColor Yellow
+        }
+        Write-Host "==> [e2e] diagnóstico em $dirExecucao" -ForegroundColor Yellow
+        Mostrar-Cauda (Join-Path $dirExecucao 'compose-up.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'compose-diagnostico.log') 40
+        Mostrar-Cauda (Join-Path $dirExecucao 'api-build.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'migrate.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'seed.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'api-erro.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'web-build.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'web-erro.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'playwright-install.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'playwright-install-erro.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'playwright.log') 40
+    }
+} finally {
+    # Limpeza sempre: processos desta execução, projeto Compose inteiro
+    # (contêineres e volumes nomeados) e os arquivos sensíveis do temp.
+    if (-not (Parar-ProcessoDaExecucao $procWeb 'o web')) { $falhaLimpeza = $true }
+    if (-not (Parar-ProcessoDaExecucao $procApi 'a API')) { $falhaLimpeza = $true }
+    if ($projetoCompose -and $arqEnvCompose) {
+        try {
+            Escrever-Passo 'derrubando o projeto Compose (contêineres e volumes)'
+            Push-Location $raiz
+            $arqDown = Join-Path $dirExecucao 'compose-down.log'
+            Remove-Item -Path $arqDown -Force -ErrorAction SilentlyContinue
+            $codigoLimpeza = $null
+            try {
+                $preferenciaAnterior = $ErrorActionPreference
+                try {
+                    # `docker compose down` escreve o progresso em stderr
+                    # ("Container ... Stopping"). No PS 5.1, pôr esse stderr
+                    # numa pipeline fazia a variável de sucesso dela vir
+                    # falsa mesmo com código 0 e o progresso aparecer como
+                    # NativeCommandError. Então: saída direto para o arquivo
+                    # de log (*>), variável de sucesso ignorada, e o código nativo
+                    # ($LASTEXITCODE) é a única autoridade sobre o down. O log
+                    # é conferido à parte, abaixo.
+                    $ErrorActionPreference = 'Continue'
+                    & docker @composeArgs down -v --remove-orphans *> $arqDown
+                    $codigoLimpeza = $LASTEXITCODE
+                } finally {
+                    $ErrorActionPreference = $preferenciaAnterior
+                }
+            } finally {
+                Pop-Location
+            }
+            $logDownExiste = Test-Path -PathType Leaf -Path $arqDown
+            if ($logDownExiste) {
+                Mostrar-Log $arqDown
+            }
+            if ($null -eq $codigoLimpeza -or $codigoLimpeza -ne 0) {
+                $falhaLimpeza = $true
+                Write-Host "ERRO: [e2e] docker compose down falhou (código nativo $codigoLimpeza)" -ForegroundColor Red
+            } else {
+                if (-not $logDownExiste) {
+                    # Falha de log tratada à parte da falha do comando: ela é
+                    # avisada com mensagem própria, mas o veredito da limpeza
+                    # vem da conferência explícita de ausência logo abaixo,
+                    # não do arquivo de log.
+                    Write-Host "AVISO: [e2e] arquivo de log do docker compose down não foi criado: $arqDown" -ForegroundColor Yellow
+                }
+                # Conferência explícita pós-down: nenhum contêiner nem volume
+                # do projeto desta execução pode restar. stderr vai para
+                # $null (só o stdout interessa) e o código nativo de cada
+                # consulta é lido antes da chamada seguinte; a variável de
+                # sucesso da pipeline não é usada.
+                $preferenciaAnterior = $ErrorActionPreference
+                try {
+                    $ErrorActionPreference = 'Continue'
+                    $restantes = @(& docker @composeArgs ps -a -q 2>$null)
+                    $codigoConsultaConteineres = $LASTEXITCODE
+                    $volumesRestantes = @(& docker volume ls --filter "label=com.docker.compose.project=$projetoCompose" -q 2>$null)
+                    $codigoConsultaVolumes = $LASTEXITCODE
+                } finally {
+                    $ErrorActionPreference = $preferenciaAnterior
+                }
+                Write-Host "==> [e2e] limpeza: $($restantes.Count) contêiner(es) e $($volumesRestantes.Count) volume(s) restantes do projeto $projetoCompose"
+                if ($codigoConsultaConteineres -ne 0 -or $codigoConsultaVolumes -ne 0) {
+                    $falhaLimpeza = $true
+                    Write-Host "ERRO: [e2e] não foi possível confirmar a limpeza (códigos ps=$codigoConsultaConteineres volumes=$codigoConsultaVolumes)" -ForegroundColor Red
+                } elseif ($restantes.Count -gt 0 -or $volumesRestantes.Count -gt 0) {
+                    $falhaLimpeza = $true
+                }
+            }
+        } catch {
+            $falhaLimpeza = $true
+            Write-Host "ERRO: [e2e] falha ao derrubar o projeto Compose: $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+    if ($dirExecucao) {
+        Remove-Item (Join-Path $dirExecucao 'compose.env') -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $dirExecucao 'siena-api-e2e.exe') -ErrorAction SilentlyContinue
+    }
+    foreach ($nome in $nomesAmbiente) {
+        $valor = $ambienteSalvo[$nome]
+        if ($null -eq $valor) {
+            Remove-Item "Env:$nome" -ErrorAction SilentlyContinue
+        } else {
+            Set-Item "Env:$nome" $valor
+        }
+    }
+}
+
+if ($falhaLimpeza -and $codigoSaida -eq 0) {
+    $codigoSaida = 1
+}
+if ($codigoSaida -eq 0) {
+    Write-Host "OK: [e2e] stack descartável validada e removida. Logs em $dirExecucao" -ForegroundColor Green
+} else {
+    Write-Host "FALHOU: [e2e] a execução terminou com erro (código $codigoSaida). Logs em $dirExecucao" -ForegroundColor Red
+}
+exit $codigoSaida

@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 1.4 — integrar relógio e ciclo de jobs ao ambiente descartável e executar os contratos congelados
+Próxima tarefa: 1.4 — validar relógio e ciclo de jobs com contratos congelados e binário padrão
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -26,3 +26,4 @@ Próxima tarefa: 1.4 — integrar relógio e ciclo de jobs ao ambiente descartá
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 
 ## Workers em andamento (dispatch: tarefa)
+- ctx_29940a1afb5d: 1.4 (Pi, filho e2e-1-4-relogio-jobs da base d487f8f, --setup skip, handoff msg_c7b73c8a0469).

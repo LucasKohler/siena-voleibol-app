@@ -12,7 +12,7 @@
 
 ## 3. Consultas de atleta
 
-- [ ] 3.1 [worker] Escrever testes das projeções de calendário, próximos itens, detalhe e aniversários. ALVOS testes novos em `api/internal/agenda/` e `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [A09 e A10](specs/agenda/spec.md) e [Home](specs/inicio-atleta/spec.md). Cobrir três origens, isolamento na sessão e acesso direto, fronteiras do mês, desempate, máximo de três, falha de fonte, contrato anterior de etapas e payload de aniversários com somente os campos autorizados. Registrar as falhas esperadas da funcionalidade ausente.
+- [x] 3.1 [worker] Escrever testes das projeções de calendário, próximos itens, detalhe e aniversários. ALVOS testes novos em `api/internal/agenda/` e `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [A09 e A10](specs/agenda/spec.md) e [Home](specs/inicio-atleta/spec.md). Cobrir três origens, isolamento na sessão e acesso direto, fronteiras do mês, desempate, máximo de três, falha de fonte, contrato anterior de etapas e payload de aniversários com somente os campos autorizados. Registrar as falhas esperadas da funcionalidade ausente.
 - [ ] 3.2 [worker] Implementar o calendário, o detalhe de ocorrência, os próximos itens e os aniversários. ALVOS consultas de produção em `api/internal/agenda/`, projeções de leitura em `api/internal/ligas/` e `api/internal/treinos/` e rotas de Agenda em `api/internal/httpapi/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [rotas e projeções](design.md). Rodar os testes de 3.1 sem alterá-los e conferir as suítes existentes de ligas e treinos.
 
 ## 4. Web

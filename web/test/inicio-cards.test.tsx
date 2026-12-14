@@ -13,7 +13,9 @@ import {
 // pontos de integração dos cards"; design D2). Cada posição tem um componente
 // próprio em web/components/inicio/cards/ e recebe:
 //
-//   - `vazio` na Change 3, com o texto de ausência de dados e sem ação;
+//   - `vazio` na Change 3, com o texto de ausência de dados e sem ação —
+//     exceto a Agenda (tarefa 4.2), cujo vazio é sucesso sem atividades e
+//     oferece "Ver agenda" em /agenda, sem nova tentativa;
 //   - `disponivel` com o resumo tipado do módulo e o link do fluxo;
 //   - `indisponivel` para falha de consulta, com nova tentativa;
 //   - `carregando` na transição.
@@ -280,7 +282,13 @@ describe('Cards da Home', () => {
   it('Agenda: vazio, disponível com fixture e indisponível', async () => {
     const { rerender } = render(<CardDaAgenda estado={{ estado: 'vazio' }} />);
     expect(screen.getByText('Nenhum evento para mostrar.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Ver agenda' })).toBeNull();
+    // Tarefa 4.2: o vazio é sucesso sem atividades — sem nova tentativa,
+    // mas com acesso a A09.
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
 
     rerender(
       <CardDaAgenda estado={{ estado: 'disponivel', dados: AGENDA }} />,
@@ -309,6 +317,79 @@ describe('Cards da Home', () => {
       .setup()
       .click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(tentarNovamente).toHaveBeenCalledTimes(1);
+  });
+
+  it('Agenda: disponível sem itens também é vazio com link, sem nova tentativa', () => {
+    render(<CardDaAgenda estado={{ estado: 'disponivel', dados: { itens: [] } }} />);
+    expect(screen.getByText('Nenhum evento para mostrar.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Agenda: lista limitada aos três primeiros itens, com Ver agenda', () => {
+    render(
+      <CardDaAgenda
+        estado={{
+          estado: 'disponivel',
+          dados: {
+            itens: [
+              {
+                id: '11111111-1111-4111-8111-111111111111',
+                tipo: 'treino',
+                titulo: 'Treino um',
+                inicio: '2026-11-18T22:30:00Z',
+                local: 'Ginásio Siena',
+                destino: '/treino?treino=11111111-1111-4111-8111-111111111111',
+              },
+              {
+                id: '22222222-2222-4222-8222-222222222222',
+                tipo: 'evento',
+                titulo: 'Evento dois',
+                inicio: '2026-11-20T22:00:00Z',
+                local: 'Sede do clube',
+                destino: '/agenda?evento=22222222-2222-4222-8222-222222222222',
+              },
+              {
+                id: '33333333-3333-4333-8333-333333333333',
+                tipo: 'competicao',
+                titulo: 'Etapa três',
+                inicio: '2026-11-22T13:00:00Z',
+                local: 'Quadra da Liga',
+                destino: '/convocacoes?etapa=33333333-3333-4333-8333-333333333333',
+              },
+              {
+                id: '44444444-4444-4444-8444-444444444444',
+                tipo: 'treino',
+                titulo: 'Quarto item oculto',
+                inicio: '2026-11-25T22:30:00Z',
+                local: 'Ginásio Siena',
+                destino: '/treino?treino=44444444-4444-4444-8444-444444444444',
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('Treino um')).toBeInTheDocument();
+    expect(screen.getByText('Evento dois')).toBeInTheDocument();
+    expect(screen.getByText('Etapa três')).toBeInTheDocument();
+    expect(screen.queryByText('Quarto item oculto')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+      'href',
+      '/agenda',
+    );
+  });
+
+  it('Agenda: carregando sem conteúdo, sem link e sem nova tentativa', () => {
+    render(<CardDaAgenda estado={{ estado: 'carregando' }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando');
+    expect(screen.queryByText('Nenhum evento para mostrar.')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver agenda' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
   });
 
   it('aceita os quatro estados de carregamento sem inventar conteúdo', () => {

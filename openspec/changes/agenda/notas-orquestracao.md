@@ -1,6 +1,6 @@
 # Notas de orquestração: agenda
-Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
-Próxima tarefa: Despachar 4.2 (card Agenda na Home), concluir 5.1 e solicitar revisão cruzada 5.2.
+Sessão 3 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
+Próxima tarefa: Tratar a revisão cruzada 5.2 nas áreas API e web.
 
 ## Decisões (com o porquê)
 - Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 já registradas; consultar task-list --environment local --run run_5925b6c045d9 --ready --brief. Reutilizar os briefings agenda-<tarefa>.md em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/.
@@ -20,6 +20,10 @@ Próxima tarefa: Despachar 4.2 (card Agenda na Home), concluir 5.1 e solicitar r
 - 3.2 aceita em f6a9c2e. Validador completo com PostgreSQL obrigatório passou nas 5 checagens, com 692 testes web. Execução paralela sem URL teve uma falha intermitente de timing no teste web de deep link de Treinos, que passou na execução completa. Testes congelados intactos; cobertura determinística de 29/02 preservada em aniversarios_test.go.
 - 4.1 aceita no commit das telas A09 e A10. Gate no worktree principal passou nas 5 checagens e nos 708 testes web (67 arquivos). Aceito o ajuste adicional de layout-atleta.test.tsx, limitado à ativação de /agenda no shell do atleta.
 - Lote 2 fechado com cinco aceites. Revisão cruzada pode usar a branch local conforme eng-home/REVIEW.md.
+- 4.2 aceita em bea74d4. Gate no worktree principal passou, com 721 testes web.
+- 5.1 passou no validador com PostgreSQL em 57529 (go vet, suíte Go incluindo integração, lint, typecheck e 721 testes web), go build ./cmd/api e npm run build.
+- 5.1: Playwright/Chromium em 390 e 1440 px na build de produção, com base descartável agenda_browser e duas categorias sintéticas. Confirmados A09 com três origens, isolamento e detalhe 404 indevido, A10 com só nome/dia/mês, B08 e Home. Publicação sem aviso; edição e cancelamento refletidos na Home e com avisos A21 só para o destinatário elegível, ambos levando à Agenda.
+- Capturas A09, A10, B08, Home e A21 em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/7ce7cb645e43e10c2b5df9c68cd36762/agenda-evidencias/.
 
 ## Preferências e correções do Lucas
 - Worker Pi e revisor agy com os argumentos de modelos_padrao.
@@ -31,7 +35,6 @@ Próxima tarefa: Despachar 4.2 (card Agenda na Home), concluir 5.1 e solicitar r
 - 4.3, tentativa 1, ctx_46837f4e62ef. Dois testes de navegação (protecao-admin e cobrancas-atleta-navegacao) fora dos ALVOS originais. Novo briefing autoriza somente as expectativas administrativas necessárias para ativar /admin/agenda, preservando a parte de atleta.
 
 ## Pendências e dúvidas abertas
-- OpenSpec 8/11. 4.2 pronta (task_2f0ce33dac6b) com briefing agenda-4-2.md.
-- 5.1 pendente de validação com PostgreSQL, builds e evidência em navegador em duas larguras e duas categorias. 5.2 pendente de revisão cruzada agy.
+- OpenSpec 10/11 após validação integrada. 5.2 em revisão cruzada local, intervalo main...HEAD, implementação bea74d4.
 
 ## Workers em andamento (dispatch: tarefa)

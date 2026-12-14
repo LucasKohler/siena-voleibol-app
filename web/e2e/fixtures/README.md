@@ -132,3 +132,33 @@ financeiro/bytes/privacidade, notificações).
 - A massa não tenta login Google nem entrega push real: identidade externa
   aparece como ficha `google_sub` (fluxos em 3.2/6.3) e inscrições push
   aparecem como linhas ativas/desativadas (entrega real em 6.3).
+
+## Contrato de tempo e persistência (1.3, congelado para a 1.4)
+
+`../zz-contrato-tempo.spec.ts` fixa antes/no-limite/depois de recuperação
+assistida, treinos e lembretes 24h/5h, ligas, virada de mês da Agenda,
+vencimento e guarda de comprovantes, sempre com releitura do estado.
+Fronteiras: resposta de treino e de liga e acesso de recuperação são
+EXCLUSIVOS no limite; janelas de lembrete e de mês são semiabertas
+(início inclusivo, fim exclusivo); encerramento de liga e guarda são
+INCLUSIVOS no limite; vencimento só transiciona após o dia civil do clube.
+
+A suíte só registra com a seleção explícita (sem a flag, o runner padrão
+segue verde e o arquivo avisa no log):
+
+```
+SIENA_E2E_CONTRATO_TEMPO=1 SIENA_E2E_CONTROLE_URL=http://127.0.0.1:18080 npx playwright test e2e/zz-contrato-tempo.spec.ts
+```
+
+O canal de controle (loopback, fora da API pública) é o suporte da tarefa
+1.4: `PUT/GET /relogio` fixa e relê o relógio do servidor; `POST /ciclo`
+roda um ciclo dos jobs e devolve contagens por etapa
+(`etapas_encerradas`, `cobrancas_vencidas`, `comprovantes_removidos`,
+`lembretes{fases,avisos,entregas,enviados,falhas,indeterminados}`). Sem o
+canal, cada caso falha na pré-condição — nunca em skip. Os casos Go
+espelhados rodam com tags explícitas a partir de `api/`:
+`go test -tags contrato13 ./... -run TestContrato13 -count=1 -v` (baseline
+já sustentado pelas APIs atuais) e `-tags contrato13suporte` (suporte
+pendente da 1.4: relógio do serviço de treinos e opção de relógio do
+roteador). O arquivo `zz-` roda por último na seleção do diretório porque
+fixar o relógio global e rodar o ciclo afeta a massa compartilhada.

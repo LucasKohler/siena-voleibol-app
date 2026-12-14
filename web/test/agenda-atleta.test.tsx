@@ -57,6 +57,9 @@ type Cenario = {
   itensPorMes: Map<string, ItemBruto[]>;
   detalhes: Map<string, RespostaProgramada>;
   falharDetalheUmaVez: boolean;
+  segurarProximoDetalhe: boolean;
+  promessaDoDetalheSegurado: Promise<void> | null;
+  resolverDetalheSegurado: (() => void) | null;
   aniversarios: RespostaProgramada;
   falharAniversariosUmaVez: boolean;
   falharItensUmaVez: Map<string, RespostaProgramada>;
@@ -70,15 +73,17 @@ const NOMES_DOS_MESES = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ] as const;
 
-function partesCivisAgora(): { ano: number; mes: number } {
+function partesCivisAgora(): { ano: number; mes: number; dia: number } {
   const partes = new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: '2-digit',
+    day: '2-digit',
     timeZone: 'America/Sao_Paulo',
   }).formatToParts(new Date());
   const ano = Number(partes.find((p) => p.type === 'year')?.value);
   const mes = Number(partes.find((p) => p.type === 'month')?.value);
-  return { ano, mes };
+  const dia = Number(partes.find((p) => p.type === 'day')?.value);
+  return { ano, mes, dia };
 }
 
 function textoDoMes(ano: number, mes: number): string {
@@ -199,6 +204,9 @@ function criarCenario(): Cenario {
     ]),
     detalhes: new Map([[ID_EVENTO, detalheDoEvento()]]),
     falharDetalheUmaVez: false,
+    segurarProximoDetalhe: false,
+    promessaDoDetalheSegurado: null,
+    resolverDetalheSegurado: null,
     aniversarios: {
       status: 200,
       corpo: { mes: 2, hoje: 28, aniversariantes: [] },
@@ -231,6 +239,10 @@ function instalarFetch() {
 
       const detalhe = /^\/api\/atleta\/agenda\/eventos\/([^/]+)$/.exec(url.pathname);
       if (detalhe !== null) {
+        if (cenario.segurarProximoDetalhe) {
+          cenario.segurarProximoDetalhe = false;
+          await cenario.promessaDoDetalheSegurado;
+        }
         if (cenario.falharDetalheUmaVez) {
           cenario.falharDetalheUmaVez = false;
           const falha = erroResposta(500, 'internal');
@@ -261,6 +273,25 @@ function instalarFetch() {
 
 function chamadasDe(prefixo: string): string[] {
   return cenario.chamadas.filter((chamada) => chamada.startsWith(prefixo));
+}
+
+// Segura a próxima consulta do detalhe até liberarDetalheSegurado():
+// permite observar o estado transitório da folha (carregando) entre o
+// clique e a resposta, sem depender da velocidade do mock síncrono.
+function segurarProximoDetalhe() {
+  let resolver: () => void = () => undefined;
+  cenario.promessaDoDetalheSegurado = new Promise<void>((resolve) => {
+    resolver = resolve;
+  });
+  cenario.resolverDetalheSegurado = resolver;
+  cenario.segurarProximoDetalhe = true;
+}
+
+function liberarDetalheSegurado() {
+  cenario.resolverDetalheSegurado?.();
+  cenario.resolverDetalheSegurado = null;
+  cenario.promessaDoDetalheSegurado = null;
+  cenario.segurarProximoDetalhe = false;
 }
 
 beforeEach(() => {
@@ -419,6 +450,44 @@ describe('A09 · calendário mensal do atleta', () => {
     await screen.findByText('Treino da categoria');
   });
 
+  it('marca só a data corrente com aria-current="date", preservando a seleção', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    const { ano, mes, dia } = partesCivisAgora();
+    const rotuloHoje = rotuloDoDiaEsperado(ano, mes, dia);
+    const comDataCorrente = () =>
+      screen
+        .getAllByRole('button')
+        .filter((botao) => botao.getAttribute('aria-current') !== null);
+
+    const marcados = comDataCorrente();
+    expect(marcados).toHaveLength(1);
+    expect(marcados[0]).toHaveAttribute('aria-current', 'date');
+    expect(marcados[0]?.getAttribute('aria-label')?.startsWith(rotuloHoje)).toBe(
+      true,
+    );
+
+    const outroDia = dia === 1 ? 2 : 1;
+    expect(
+      screen.getByRole('button', {
+        name: rotuloDoDiaEsperado(ano, mes, outroDia),
+      }).getAttribute('aria-current'),
+    ).toBeNull();
+
+    // Selecionar a data corrente preserva o aria-pressed sem perder o
+    // aria-current="date".
+    await usuario.click(marcados[0]!);
+    expect(marcados[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(marcados[0]).toHaveAttribute('aria-current', 'date');
+
+    // Fora do mês corrente nenhuma data é marcada como corrente.
+    await usuario.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await screen.findByText('Nenhum item neste mês');
+    expect(comDataCorrente()).toHaveLength(0);
+  });
+
   it('abre o detalhe do evento pelo item, com tipo, data, local e descrição', async () => {
     const usuario = userEvent.setup();
     render(<PaginaAgenda />);
@@ -523,6 +592,54 @@ describe('A09 · calendário mensal do atleta', () => {
     ).toBeInTheDocument();
   });
 
+  it('reabre o mesmo evento após a falha mostrando o carregamento até a nova resposta', async () => {
+    const usuario = userEvent.setup();
+    cenario.falharDetalheUmaVez = true;
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    await usuario.click(screen.getByRole('link', { name: /Amistoso contra o rival/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Evento' });
+    await within(dialogo).findByText(/Não foi possível carregar o evento/);
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    // A reabertura consulta o evento de novo: enquanto a resposta não
+    // chega, a folha mostra o carregamento, nunca a falha anterior.
+    segurarProximoDetalhe();
+    try {
+      await usuario.click(
+        screen.getByRole('link', { name: /Amistoso contra o rival/ }),
+      );
+      const dialogoCarregando = await screen.findByRole('dialog', {
+        name: 'Evento',
+      });
+      expect(
+        within(dialogoCarregando).getByText('Carregando o evento…'),
+      ).toBeInTheDocument();
+      expect(
+        within(dialogoCarregando).queryByText(
+          /Não foi possível carregar o evento/,
+        ),
+      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(chamadasDe('/api/atleta/agenda/eventos/')).toHaveLength(2),
+      );
+    } finally {
+      liberarDetalheSegurado();
+    }
+
+    const dialogoAberto = await screen.findByRole('dialog', {
+      name: 'Amistoso contra o rival',
+    });
+    expect(
+      within(dialogoAberto).getByText('Chegar 30 min antes'),
+    ).toBeInTheDocument();
+  });
+
   it('volta ao login quando a sessão expira na abertura', async () => {
     cenario.falharItensUmaVez.set(
       MES_ATUAL.texto,
@@ -542,6 +659,29 @@ describe('A09 · calendário mensal do atleta', () => {
     render(<PaginaAgenda />);
 
     await screen.findByText('Acesso restrito à agenda');
+  });
+
+  it('transita para o acesso restrito quando o detalhe responde 403 após a lista', async () => {
+    const usuario = userEvent.setup();
+    cenario.detalhes.set(ID_EVENTO, erroResposta(403, 'forbidden'));
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    await usuario.click(screen.getByRole('link', { name: /Amistoso contra o rival/ }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Acesso restrito à agenda' }),
+    ).toBeInTheDocument();
+    // Sem retry transitório da folha: nem o diálogo, nem a falha de
+    // carregamento do evento, nem o botão de nova tentativa.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Não foi possível carregar o evento/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tentar novamente' }),
+    ).not.toBeInTheDocument();
+    expect(chamadasDe('/api/atleta/agenda/eventos/')).toHaveLength(1);
   });
 });
 

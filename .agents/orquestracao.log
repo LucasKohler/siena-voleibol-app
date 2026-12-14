@@ -326,3 +326,5 @@
 2026-12-14 | agenda 4.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_825728f0da68 | Codex
 2026-12-14 | agenda 4.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_340b9a558d5d | codex
 2026-12-14 | revisão API R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | agy ctx_cc428d422ceb | codex
+2026-12-14 | agenda correções web R1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_74303d627224 | codex
+2026-12-14 | revisão web R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | agy ctx_96a7c795609b | codex

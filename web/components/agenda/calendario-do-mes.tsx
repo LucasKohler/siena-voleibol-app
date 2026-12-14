@@ -89,6 +89,7 @@ export function CalendarioDoMes({
               key={dia.data}
               type="button"
               aria-label={nomeAcessivel}
+              aria-current={eHoje ? 'date' : undefined}
               aria-pressed={selecionado}
               onClick={() => aoSelecionarDia(dia.data)}
               className={cx(

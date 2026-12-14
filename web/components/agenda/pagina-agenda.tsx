@@ -99,6 +99,12 @@ export function PaginaAgenda() {
 
   function definirEventoSelecionado(id: string | null) {
     eventoSelecionadoRef.current = id;
+    if (id === null) {
+      // Fechar invalida a folha: reabrir o mesmo evento não reaproveita o
+      // estado anterior (nem a falha) — a nova seleção volta ao carregando
+      // derivado até a resposta nova chegar.
+      setFolha(null);
+    }
     setEventoSelecionado(id);
   }
 
@@ -228,6 +234,10 @@ export function PaginaAgenda() {
         if (erro instanceof ErroDaConsultaDaAgenda && erro.status === 401) {
           setTela('sessao');
           router.replace('/login');
+          return;
+        }
+        if (erro instanceof ErroDaConsultaDaAgenda && erro.status === 403) {
+          setTela('restrito');
           return;
         }
         if (erro instanceof ErroDaConsultaDaAgenda && erro.status === 404) {
@@ -365,7 +375,7 @@ export function PaginaAgenda() {
             <button
               type="button"
               onClick={irParaMesAtual}
-              className="siena-press font-label text-label-sm font-bold text-carmim-600"
+              className="siena-press inline-flex min-h-[44px] items-center justify-center font-label text-label-sm font-bold text-carmim-600"
             >
               Ir para o mês atual
             </button>

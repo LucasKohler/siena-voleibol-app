@@ -1,6 +1,6 @@
 # Notas de orquestração: agenda
 Sessão 3 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
-Próxima tarefa: Receber a revisão web e tratar a tarefa 5.2.
+Próxima tarefa: Aceitar as correções de A09, revalidar e abrir a segunda rodada web só sobre os commits novos.
 
 ## Decisões (com o porquê)
 - Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 já registradas; consultar task-list --environment local --run run_5925b6c045d9 --ready --brief. Reutilizar os briefings agenda-<tarefa>.md em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/.
@@ -26,6 +26,7 @@ Próxima tarefa: Receber a revisão web e tratar a tarefa 5.2.
 - Capturas A09, A10, B08, Home e A21 em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/7ce7cb645e43e10c2b5df9c68cd36762/agenda-evidencias/.
 - Revisão cruzada local rodada 1 sobre main...HEAD no commit 98314d6de003086bf2ec354b5d7bb3ab05c12758.
 - Revisão API R1 por agy ctx_cc428d422ceb: nenhum achado nos 11 arquivos de produção. Seis arquivos de teste ficaram fora da leitura detalhada do revisor. O validador com PostgreSQL executou a suíte Go.
+- Revisão web R1 por agy ctx_96a7c795609b: quatro achados baixos de A09 nos 20 arquivos de produção revisados; oito arquivos de teste não foram inspecionados. Correções delegadas ao Pi: estado antigo ao reabrir evento, 403 no detalhe, alvo de toque do mês atual e aria-current na data corrente.
 
 ## Preferências e correções do Lucas
 - Worker Pi e revisor agy com os argumentos de modelos_padrao.
@@ -37,7 +38,7 @@ Próxima tarefa: Receber a revisão web e tratar a tarefa 5.2.
 - 4.3, tentativa 1, ctx_46837f4e62ef. Dois testes de navegação (protecao-admin e cobrancas-atleta-navegacao) fora dos ALVOS originais. Novo briefing autoriza somente as expectativas administrativas necessárias para ativar /admin/agenda, preservando a parte de atleta.
 
 ## Pendências e dúvidas abertas
-- OpenSpec 10/11. 5.2 aguarda o relatório web. Implementação bea74d4, validação 98314d6.
+- OpenSpec 10/11. 5.2 aguarda as correções e a segunda rodada web. Registrar o resultado web R1 após confirmar quantos achados foram corrigidos; sem nova rodada API se a API não mudar.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_96a7c795609b: agy, revisão web, task_e4e32571f137.
+- ctx_74303d627224: Pi, correções web R1, task_661cb8f7c60d.

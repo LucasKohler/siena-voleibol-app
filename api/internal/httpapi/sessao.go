@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/agenda"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
@@ -105,6 +106,17 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDosTreinosDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarTreinoDoAdmin(sessoes, servicoDeTreinos)))))
 	mux.Handle("PATCH "+caminhoDosTreinosDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarTreino(sessoes, servicoDeTreinos))))))
 	mux.Handle("POST "+caminhoDoLembreteManual, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, enviarLembreteManual(sessoes, servicoDeTreinos))))))
+
+	// B08: a gestão de eventos do clube do admin ativo. A listagem e o
+	// detalhe são privados; a publicação, a edição e o cancelamento exigem
+	// a origem do app antes da sessão, como nas demais mutações. O serviço
+	// revalida a conta e a versão da sessão na visão ou na transação.
+	servicoDeAgenda := agenda.NovoServico(sessoes.Pool())
+	mux.Handle("GET "+caminhoDosEventosDoAdminAgenda, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarEventosDoAdminAgenda(sessoes, servicoDeAgenda)))))
+	mux.Handle("POST "+caminhoDosEventosDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
+	mux.Handle("GET "+caminhoDoEventoDoAdminAgenda, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarEventoDoAdminAgenda(sessoes, servicoDeAgenda)))))
+	mux.Handle("PATCH "+caminhoDoEventoDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
+	mux.Handle("POST "+caminhoDoCancelamentoDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, cancelarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
 
 	// B04/A15/A17: etapas e disponibilidade por categoria. O admin seleciona a
 	// categoria nas leituras e escritas; o atleta só enxerga a da própria ficha.

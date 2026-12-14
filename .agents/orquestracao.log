@@ -319,3 +319,4 @@
 2026-12-14 | agenda 2.1 [worker] Testes de gestão e avisos | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_bcc3ad737c09 | codex
 2026-12-14 | agenda 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_53cc08cd872f | Codex
 2026-12-14 | agenda 2.1 — ajustar leitura do envelope no teste de publicação | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | Codex
+2026-12-14 | agenda 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_eb71e600cce3 | Codex

@@ -7,12 +7,11 @@ import LayoutDoAtleta from '../app/(atleta)/layout';
 // 3.2): a barra do atleta entrega /cobrancas como link (item ativo no
 // subcaminho do detalhe A12) e a barra do admin entrega
 // /admin/financeiro como link (item ativo em B06 e em B07). Com a
-// Agenda administrativa (B08) ativa, restou só a Agenda do atleta como
-// posição futura no shell do atleta; no shell do admin, nenhum item
-// continua indisponível. A proteção do
-// grupo administrativo continua no layout de servidor, consultada
-// aqui com sessão sintética de admin ativo; as respostas são
-// sintéticas e a API não é chamada de verdade.
+// Agenda do atleta (A09) e a administrativa (B08) ativas, nenhum item
+// continua indisponível nos dois shells. A proteção do grupo
+// administrativo continua no layout de servidor, consultada aqui com
+// sessão sintética de admin ativo; as respostas são sintéticas e a API
+// não é chamada de verdade.
 
 const cenario = vi.hoisted(() => ({
   cookies: {} as Record<string, string>,
@@ -132,6 +131,7 @@ describe('Navegação financeira dos shells', () => {
     const links = Array.from(barra!.querySelectorAll('a'));
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/inicio',
+      '/agenda',
       '/treino',
       '/convocacoes',
       '/cobrancas',
@@ -142,10 +142,10 @@ describe('Navegação financeira dos shells', () => {
     expect(cobrancas?.textContent).toContain('Cobranças');
     expect(cobrancas?.getAttribute('aria-current')).toBe('page');
 
-    // Só a Agenda continua futura no shell do atleta.
+    // Com a Agenda do atleta ativa, nenhum item do shell do atleta
+    // continua indisponível.
     const indisponiveis = barra!.querySelectorAll('[aria-disabled="true"]');
-    expect(indisponiveis).toHaveLength(1);
-    expect(indisponiveis[0]?.textContent).toContain('Agenda');
+    expect(indisponiveis).toHaveLength(0);
   });
 
   it('o admin tem Financeiro como destino ativo em B06 e no subcaminho de B07', async () => {

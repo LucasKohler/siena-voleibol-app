@@ -11,7 +11,7 @@ export default function LayoutDoAtleta({ children }: { children: ReactNode }) {
       {children}
       <BarraInferior
         variante="atleta"
-        modulosDisponiveis={['/inicio', '/treino', '/convocacoes', '/cobrancas']}
+        modulosDisponiveis={['/inicio', '/agenda', '/treino', '/convocacoes', '/cobrancas']}
       />
     </div>
   );

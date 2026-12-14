@@ -1,0 +1,670 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import LayoutDoAtleta from '../app/(atleta)/layout';
+import { PaginaAgenda } from '../components/agenda/pagina-agenda';
+import { PaginaAniversarios } from '../components/agenda/pagina-aniversarios';
+
+// A09/A10 · Agenda do atleta (change agenda, tarefa 4.1): o mês corrente
+// abre a tela, a troca de mês consulta o novo mês civil, a grade e a lista
+// representam os mesmos itens, evento abre o detalhe autorizado (inclusive
+// no acesso direto, sincronizando o mês ao início da ocorrência), treino e
+// etapa saem pelos destinos da API, e aniversários mostram só nome, dia e
+// mês com o destaque de hoje pelos inteiros da API — 29 de fevereiro
+// presente em fevereiro sem destaque quando hoje não é dia 29. As
+// respostas são sintéticas nos contratos reais de
+// GET /api/atleta/agenda/itens, /eventos/{id} e /aniversarios; a sessão e
+// o recorte são sempre da API, nunca da tela.
+
+const navegacao = vi.hoisted(() => ({
+  search: '',
+  caminho: '/agenda',
+  substituidoPor: undefined as string | undefined,
+}));
+
+vi.mock('next/navigation', () => {
+  const roteador = {
+    push: vi.fn(),
+    replace: (destino: string) => {
+      navegacao.substituidoPor = destino;
+    },
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  };
+  return {
+    useRouter: () => roteador,
+    usePathname: () => navegacao.caminho,
+    useSearchParams: () => new URLSearchParams(navegacao.search),
+  };
+});
+
+type ItemBruto = {
+  origem: 'evento' | 'treino' | 'liga';
+  id: string;
+  tipo: string;
+  titulo: string;
+  inicio: string;
+  local: string;
+  destino: string;
+};
+
+type RespostaProgramada = { status: number; corpo: unknown };
+
+type Cenario = {
+  itensPorMes: Map<string, ItemBruto[]>;
+  detalhes: Map<string, RespostaProgramada>;
+  falharDetalheUmaVez: boolean;
+  aniversarios: RespostaProgramada;
+  falharAniversariosUmaVez: boolean;
+  falharItensUmaVez: Map<string, RespostaProgramada>;
+  chamadas: string[];
+};
+
+let cenario: Cenario;
+
+const NOMES_DOS_MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+] as const;
+
+function partesCivisAgora(): { ano: number; mes: number } {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).formatToParts(new Date());
+  const ano = Number(partes.find((p) => p.type === 'year')?.value);
+  const mes = Number(partes.find((p) => p.type === 'month')?.value);
+  return { ano, mes };
+}
+
+function textoDoMes(ano: number, mes: number): string {
+  return `${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}`;
+}
+
+function mesDeslocado(delta: number): { texto: string; ano: number; mes: number } {
+  const { ano, mes } = partesCivisAgora();
+  const data = new Date(Date.UTC(ano, mes - 1 + delta, 1));
+  const novoAno = data.getUTCFullYear();
+  const novoMes = data.getUTCMonth() + 1;
+  return { texto: textoDoMes(novoAno, novoMes), ano: novoAno, mes: novoMes };
+}
+
+const MES_ATUAL = mesDeslocado(0);
+const MES_SEGUINTE = mesDeslocado(1);
+
+function rotuloDoMesEsperado(mes: { ano: number; mes: number }): string {
+  const nome = NOMES_DOS_MESES[mes.mes - 1];
+  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${mes.ano}`;
+}
+
+function rotuloDoDiaEsperado(
+  ano: number,
+  mes: number,
+  dia: number,
+): string {
+  return `${dia} de ${NOMES_DOS_MESES[mes - 1]} de ${ano}`;
+}
+
+function instanteCivil(
+  ano: number,
+  mes: number,
+  dia: number,
+  hora: number,
+  minuto = 0,
+): string {
+  const texto = `${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}T${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}:00-03:00`;
+  return new Date(texto).toISOString();
+}
+
+const ID_TREINO = '11111111-1111-4111-8111-111111111111';
+const ID_EVENTO = '22222222-2222-4222-8222-222222222222';
+const ID_ETAPA = '33333333-3333-4333-8333-333333333333';
+const ID_EVENTO_DO_PROXIMO_MES = '44444444-4444-4444-8444-444444444444';
+const ID_EVENTO_DE_OUTRA_CATEGORIA = '55555555-5555-4555-8555-555555555555';
+
+function itemTreino(): ItemBruto {
+  return {
+    origem: 'treino',
+    id: ID_TREINO,
+    tipo: 'treino',
+    titulo: 'Treino da categoria',
+    inicio: instanteCivil(MES_ATUAL.ano, MES_ATUAL.mes, 5, 19, 30),
+    local: 'Ginásio Siena',
+    destino: `/treino?treino=${ID_TREINO}`,
+  };
+}
+
+function itemEvento(): ItemBruto {
+  return {
+    origem: 'evento',
+    id: ID_EVENTO,
+    tipo: 'friendly',
+    titulo: 'Amistoso contra o rival',
+    inicio: instanteCivil(MES_ATUAL.ano, MES_ATUAL.mes, 12, 19),
+    local: 'Ginásio Siena',
+    destino: `/agenda?evento=${ID_EVENTO}`,
+  };
+}
+
+function itemEtapa(): ItemBruto {
+  return {
+    origem: 'liga',
+    id: ID_ETAPA,
+    tipo: 'competicao',
+    titulo: 'Etapa classificatória',
+    inicio: instanteCivil(MES_ATUAL.ano, MES_ATUAL.mes, 20, 15),
+    local: 'Quadra da Liga',
+    destino: `/convocacoes?etapa=${ID_ETAPA}`,
+  };
+}
+
+function detalheDoEvento(daCategoria = true): RespostaProgramada {
+  const inicio = daCategoria
+    ? instanteCivil(MES_ATUAL.ano, MES_ATUAL.mes, 12, 19)
+    : instanteCivil(MES_SEGUINTE.ano, MES_SEGUINTE.mes, 10, 19);
+  return {
+    status: 200,
+    corpo: {
+      id: daCategoria ? ID_EVENTO : ID_EVENTO_DO_PROXIMO_MES,
+      tipo: 'friendly',
+      titulo: daCategoria
+        ? 'Amistoso contra o rival'
+        : 'Amistoso do mês seguinte',
+      inicio,
+      local: 'Ginásio Siena',
+      descricao: 'Chegar 30 min antes',
+    },
+  };
+}
+
+function resposta(corpo: unknown, status = 200): Response {
+  return new Response(JSON.stringify(corpo), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function erroResposta(status: number, codigo: string): RespostaProgramada {
+  return { status, corpo: { error: { code: codigo, message: 'falha sintética' } } };
+}
+
+function criarCenario(): Cenario {
+  return {
+    itensPorMes: new Map([
+      [MES_ATUAL.texto, [itemTreino(), itemEvento(), itemEtapa()]],
+    ]),
+    detalhes: new Map([[ID_EVENTO, detalheDoEvento()]]),
+    falharDetalheUmaVez: false,
+    aniversarios: {
+      status: 200,
+      corpo: { mes: 2, hoje: 28, aniversariantes: [] },
+    },
+    falharAniversariosUmaVez: false,
+    falharItensUmaVez: new Map(),
+    chamadas: [],
+  };
+}
+
+function instalarFetch() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (entrada: RequestInfo | URL) => {
+      const url = new URL(String(entrada), 'http://localhost:3000');
+      cenario.chamadas.push(url.pathname + url.search);
+
+      if (url.pathname === '/api/atleta/agenda/itens') {
+        const mes = url.searchParams.get('mes') ?? '';
+        const falha = cenario.falharItensUmaVez.get(mes);
+        if (falha !== undefined) {
+          cenario.falharItensUmaVez.delete(mes);
+          return resposta(falha.corpo, falha.status);
+        }
+        return resposta({
+          mes,
+          itens: cenario.itensPorMes.get(mes) ?? [],
+        });
+      }
+
+      const detalhe = /^\/api\/atleta\/agenda\/eventos\/([^/]+)$/.exec(url.pathname);
+      if (detalhe !== null) {
+        if (cenario.falharDetalheUmaVez) {
+          cenario.falharDetalheUmaVez = false;
+          const falha = erroResposta(500, 'internal');
+          return resposta(falha.corpo, falha.status);
+        }
+        const id = decodeURIComponent(detalhe[1] ?? '');
+        const programado = cenario.detalhes.get(id);
+        if (programado === undefined) {
+          const naoEncontrado = erroResposta(404, 'not_found');
+          return resposta(naoEncontrado.corpo, naoEncontrado.status);
+        }
+        return resposta(programado.corpo, programado.status);
+      }
+
+      if (url.pathname === '/api/atleta/agenda/aniversarios') {
+        if (cenario.falharAniversariosUmaVez) {
+          cenario.falharAniversariosUmaVez = false;
+          const falha = erroResposta(500, 'internal');
+          return resposta(falha.corpo, falha.status);
+        }
+        return resposta(cenario.aniversarios.corpo, cenario.aniversarios.status);
+      }
+
+      throw new Error(`chamada inesperada na agenda do atleta: ${url.pathname}`);
+    }),
+  );
+}
+
+function chamadasDe(prefixo: string): string[] {
+  return cenario.chamadas.filter((chamada) => chamada.startsWith(prefixo));
+}
+
+beforeEach(() => {
+  navegacao.search = '';
+  navegacao.caminho = '/agenda';
+  navegacao.substituidoPor = undefined;
+  window.history.replaceState(null, '', '/agenda');
+  cenario = criarCenario();
+  instalarFetch();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('A09 · calendário mensal do atleta', () => {
+  it('abre no mês corrente com as três origens em ordem, destinos e abas', async () => {
+    render(<PaginaAgenda />);
+
+    await screen.findByText('Amistoso contra o rival');
+    expect(
+      screen.getByRole('heading', { name: rotuloDoMesEsperado(MES_ATUAL) }),
+    ).toBeInTheDocument();
+    expect(chamadasDe('/api/atleta/agenda/itens')).toContain(
+      `/api/atleta/agenda/itens?mes=${MES_ATUAL.texto}`,
+    );
+
+    const lista = screen.getByRole('list', { name: 'Itens do mês' });
+    const links = within(lista).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      expect.stringContaining('Treino da categoria'),
+      expect.stringContaining('Amistoso contra o rival'),
+      expect.stringContaining('Etapa classificatória'),
+    ]);
+
+    // Destinos resolvidos pela API: treino e etapa abrem os módulos de
+    // origem; o evento aponta para a própria rota com o UUID.
+    expect(
+      screen.getByRole('link', { name: /Treino da categoria/ }),
+    ).toHaveAttribute('href', `/treino?treino=${ID_TREINO}`);
+    expect(
+      screen.getByRole('link', { name: /Amistoso contra o rival/ }),
+    ).toHaveAttribute('href', `/agenda?evento=${ID_EVENTO}`);
+    expect(
+      screen.getByRole('link', { name: /Etapa classificatória/ }),
+    ).toHaveAttribute('href', `/convocacoes?etapa=${ID_ETAPA}`);
+
+    // Rótulos por origem/tipo, na ordem devolvida pela API.
+    expect(within(lista).getByText(/Treino ·/)).toBeInTheDocument();
+    expect(within(lista).getByText(/Amistoso ·/)).toBeInTheDocument();
+    expect(within(lista).getByText(/Competição ·/)).toBeInTheDocument();
+
+    // A grade marca o mesmo dia do evento da lista.
+    expect(
+      screen.getByRole('button', {
+        name: `${rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 12)}, 1 item`,
+      }),
+    ).toBeInTheDocument();
+
+    // Abas: Calendário é a seção aberta, Aniversários leva a A10.
+    expect(screen.getByRole('link', { name: 'Calendário' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Aniversários' })).toHaveAttribute(
+      'href',
+      '/agenda/aniversarios',
+    );
+  });
+
+  it('troca de mês consulta o novo mês civil e o item da meia-noite só aparece nele', async () => {
+    const usuario = userEvent.setup();
+    const itemDaVirada: ItemBruto = {
+      origem: 'treino',
+      id: '66666666-6666-4666-8666-666666666666',
+      tipo: 'treino',
+      titulo: 'Treino da virada do mês',
+      inicio: instanteCivil(MES_SEGUINTE.ano, MES_SEGUINTE.mes, 1, 0),
+      local: 'Ginásio Siena',
+      destino: '/treino?treino=66666666-6666-4666-8666-666666666666',
+    };
+    cenario.itensPorMes.set(MES_SEGUINTE.texto, [itemDaVirada]);
+
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+    expect(screen.queryByText('Treino da virada do mês')).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Próximo mês' }));
+
+    await screen.findByText('Treino da virada do mês');
+    expect(
+      screen.getByRole('heading', { name: rotuloDoMesEsperado(MES_SEGUINTE) }),
+    ).toBeInTheDocument();
+    expect(chamadasDe('/api/atleta/agenda/itens')).toContain(
+      `/api/atleta/agenda/itens?mes=${MES_SEGUINTE.texto}`,
+    );
+    expect(screen.queryByText('Amistoso contra o rival')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Ir para o mês atual' }),
+    ).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await screen.findByText('Amistoso contra o rival');
+    expect(
+      screen.getByRole('heading', { name: rotuloDoMesEsperado(MES_ATUAL) }),
+    ).toBeInTheDocument();
+  });
+
+  it('mostra o estado vazio do mês, sem erro nem nova tentativa', async () => {
+    cenario.itensPorMes.set(MES_ATUAL.texto, []);
+    render(<PaginaAgenda />);
+
+    await screen.findByText('Nenhum item neste mês');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tentar novamente' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Itens do mês' })).not.toBeInTheDocument();
+  });
+
+  it('oferece nova tentativa na falha, sem mostrar o vazio, e recupera a lista', async () => {
+    const usuario = userEvent.setup();
+    cenario.falharItensUmaVez.set(MES_ATUAL.texto, erroResposta(500, 'internal'));
+    render(<PaginaAgenda />);
+
+    await screen.findByText('Não foi possível carregar a agenda');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum item neste mês')).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    await screen.findByText('Amistoso contra o rival');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('seleciona o dia na grade e filtra a lista para aquele dia civil', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    await usuario.click(
+      screen.getByRole('button', {
+        name: `${rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 12)}, 1 item`,
+      }),
+    );
+
+    expect(
+      screen.getByText(
+        `Itens de ${rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 12)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Treino da categoria')).not.toBeInTheDocument();
+    expect(screen.getByText('Amistoso contra o rival')).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver mês inteiro' }));
+    await screen.findByText('Treino da categoria');
+  });
+
+  it('abre o detalhe do evento pelo item, com tipo, data, local e descrição', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    await usuario.click(screen.getByRole('link', { name: /Amistoso contra o rival/ }));
+
+    const dialogo = await screen.findByRole('dialog', {
+      name: 'Amistoso contra o rival',
+    });
+    expect(within(dialogo).getByText('Amistoso')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ginásio Siena')).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText('Chegar 30 min antes'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText(
+        new RegExp(rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 12)),
+      ),
+    ).toBeInTheDocument();
+    expect(chamadasDe('/api/atleta/agenda/eventos/')).toContain(
+      `/api/atleta/agenda/eventos/${ID_EVENTO}`,
+    );
+    expect(
+      new URL(window.location.href).searchParams.get('evento'),
+    ).toBe(ID_EVENTO);
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('sincroniza o mês ao início da ocorrência no acesso direto ao evento', async () => {
+    const itemDoProximoMes: ItemBruto = {
+      origem: 'evento',
+      id: ID_EVENTO_DO_PROXIMO_MES,
+      tipo: 'friendly',
+      titulo: 'Amistoso do mês seguinte',
+      inicio: instanteCivil(MES_SEGUINTE.ano, MES_SEGUINTE.mes, 10, 19),
+      local: 'Ginásio Siena',
+      destino: `/agenda?evento=${ID_EVENTO_DO_PROXIMO_MES}`,
+    };
+    cenario.itensPorMes.set(MES_SEGUINTE.texto, [itemDoProximoMes]);
+    cenario.detalhes.set(ID_EVENTO_DO_PROXIMO_MES, detalheDoEvento(false));
+    navegacao.search = `evento=${ID_EVENTO_DO_PROXIMO_MES}`;
+
+    render(<PaginaAgenda />);
+
+    const dialogo = await screen.findByRole('dialog', {
+      name: 'Amistoso do mês seguinte',
+    });
+    expect(within(dialogo).getByText('Ginásio Siena')).toBeInTheDocument();
+
+    await screen.findByRole('heading', {
+      name: rotuloDoMesEsperado(MES_SEGUINTE),
+    });
+    expect(chamadasDe('/api/atleta/agenda/itens')).toContain(
+      `/api/atleta/agenda/itens?mes=${MES_SEGUINTE.texto}`,
+    );
+    const lista = await screen.findByRole('list', { name: 'Itens do mês' });
+    expect(
+      within(lista).getByText('Amistoso do mês seguinte'),
+    ).toBeInTheDocument();
+  });
+
+  it('não revela o evento fora do recorte no acesso direto', async () => {
+    navegacao.search = `evento=${ID_EVENTO_DE_OUTRA_CATEGORIA}`;
+    render(<PaginaAgenda />);
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Evento' });
+    await within(dialogo).findByText(
+      'Este evento não está disponível para você.',
+    );
+    // Sem revelar nada do evento alheio: nenhum local ou descrição na folha.
+    expect(within(dialogo).queryByText('Ginásio Siena')).not.toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText('Chegar 30 min antes'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('recupera a falha do detalhe pela nova tentativa na folha', async () => {
+    const usuario = userEvent.setup();
+    cenario.falharDetalheUmaVez = true;
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    await usuario.click(screen.getByRole('link', { name: /Amistoso contra o rival/ }));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Evento' });
+    await within(dialogo).findByText(/Não foi possível carregar o evento/);
+
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: 'Tentar novamente' }),
+    );
+
+    const dialogoAberto = await screen.findByRole('dialog', {
+      name: 'Amistoso contra o rival',
+    });
+    expect(
+      within(dialogoAberto).getByText('Chegar 30 min antes'),
+    ).toBeInTheDocument();
+  });
+
+  it('volta ao login quando a sessão expira na abertura', async () => {
+    cenario.falharItensUmaVez.set(
+      MES_ATUAL.texto,
+      erroResposta(401, 'unauthorized'),
+    );
+    render(<PaginaAgenda />);
+
+    await screen.findByText('Sua sessão expirou');
+    await waitFor(() => expect(navegacao.substituidoPor).toBe('/login'));
+  });
+
+  it('mostra o acesso restrito quando o papel não é de atleta ativo', async () => {
+    cenario.falharItensUmaVez.set(
+      MES_ATUAL.texto,
+      erroResposta(403, 'forbidden'),
+    );
+    render(<PaginaAgenda />);
+
+    await screen.findByText('Acesso restrito à agenda');
+  });
+});
+
+describe('A10 · aniversariantes do clube', () => {
+  it('lista nome, dia e mês na ordem da API, com o destaque de hoje só para quem faz hoje', async () => {
+    cenario.aniversarios = {
+      status: 200,
+      corpo: {
+        mes: 2,
+        hoje: 28,
+        aniversariantes: [
+          { nome: 'Carlos Lima', dia: 3, mes: 2 },
+          { nome: 'Ana Souza', dia: 28, mes: 2 },
+          // Campo a mais na resposta nunca é exibido: A10 só lê
+          // nome, dia e mês de cada aniversariante.
+          { nome: 'Beatriz Reis', dia: 29, mes: 2, ano: 1998 },
+        ],
+      },
+    };
+    render(<PaginaAniversarios />);
+
+    await screen.findByText('Aniversariantes de fevereiro');
+    expect(screen.getByRole('link', { name: 'Aniversários' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    const lista = screen.getByRole('list', { name: 'Aniversariantes do mês' });
+    const itens = within(lista).getAllByRole('listitem');
+    expect(itens.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Carlos Lima'),
+      expect.stringContaining('Ana Souza'),
+      expect.stringContaining('Beatriz Reis'),
+    ]);
+    expect(within(itens[0]!).getByText('3 de fevereiro')).toBeInTheDocument();
+    expect(within(itens[1]!).getByText(/28 de fevereiro/)).toBeInTheDocument();
+    expect(within(itens[2]!).getByText('29 de fevereiro')).toBeInTheDocument();
+
+    // 28/02 é hoje na referência da API: Ana tem o destaque. Beatriz,
+    // nascida em 29/02, continua na lista de fevereiro não bissexto, mas
+    // sem o destaque de hoje.
+    expect(within(itens[1]!).getByText('Hoje')).toBeInTheDocument();
+    expect(within(itens[2]!).queryByText('Hoje')).not.toBeInTheDocument();
+    expect(within(itens[0]!).queryByText('Hoje')).not.toBeInTheDocument();
+
+    // Nem ano nem idade: só os três campos autorizados chegam à tela.
+    expect(lista.textContent).not.toContain('1998');
+    expect(lista.textContent).not.toMatch(/\d+\s*anos/);
+  });
+
+  it('mostra o estado vazio próprio do mês sem aniversariantes', async () => {
+    cenario.aniversarios = {
+      status: 200,
+      corpo: { mes: 6, hoje: 15, aniversariantes: [] },
+    };
+    render(<PaginaAniversarios />);
+
+    await screen.findByText('Nenhum aniversariante neste mês');
+    expect(screen.getByText('Aniversariantes de junho')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('oferece nova tentativa quando a consulta falha e recupera a lista', async () => {
+    const usuario = userEvent.setup();
+    cenario.falharAniversariosUmaVez = true;
+    cenario.aniversarios = {
+      status: 200,
+      corpo: {
+        mes: 11,
+        hoje: 12,
+        aniversariantes: [{ nome: 'Ana Souza', dia: 12, mes: 11 }],
+      },
+    };
+    render(<PaginaAniversarios />);
+
+    await screen.findByText('Não foi possível carregar os aniversariantes');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Nenhum aniversariante neste mês'),
+    ).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    await screen.findByText('Ana Souza');
+    expect(screen.getByText('Hoje')).toBeInTheDocument();
+  });
+
+  it('volta ao login quando a sessão expira na consulta', async () => {
+    cenario.aniversarios = erroResposta(401, 'unauthorized');
+    render(<PaginaAniversarios />);
+
+    await screen.findByText('Sua sessão expirou');
+    await waitFor(() =>
+      expect(navegacao.substituidoPor).toBe('/login'),
+    );
+  });
+});
+
+describe('Navegação inferior na Agenda do atleta', () => {
+  it('mantém Agenda como link ativo também no subcaminho dos aniversários', () => {
+    navegacao.caminho = '/agenda/aniversarios';
+    const html = renderToStaticMarkup(
+      <LayoutDoAtleta>
+        <main>conteúdo da agenda</main>
+      </LayoutDoAtleta>,
+    );
+    const documento = new DOMParser().parseFromString(html, 'text/html');
+    const barra = documento.querySelector(
+      'nav[aria-label="Navegação principal"]',
+    );
+    if (barra === null) throw new Error('Barra inferior ausente');
+
+    const links = Array.from(barra.querySelectorAll('a'));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/inicio',
+      '/agenda',
+      '/treino',
+      '/convocacoes',
+      '/cobrancas',
+    ]);
+    const agenda = links.find((link) => link.getAttribute('href') === '/agenda');
+    expect(agenda?.textContent).toContain('Agenda');
+    expect(agenda?.getAttribute('aria-current')).toBe('page');
+    expect(barra.querySelectorAll('[aria-disabled="true"]')).toHaveLength(0);
+  });
+});

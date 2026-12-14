@@ -1,6 +1,6 @@
 # Notas de orquestração: agenda
-Sessão 1 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
-Próxima tarefa: Abrir lote 2. Despachar 2.2 (API de gestão e avisos) e retomar 3.1 (ajuste dos testes de leitura), em paralelo se os ALVOS continuarem separados.
+Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/change-7
+Próxima tarefa: Despachar 4.2 (card Agenda na Home), concluir 5.1 e solicitar revisão cruzada 5.2.
 
 ## Decisões (com o porquê)
 - Run do Orca run_5925b6c045d9. Tarefas 1.1–4.3 já registradas; consultar task-list --environment local --run run_5925b6c045d9 --ready --brief. Reutilizar os briefings agenda-<tarefa>.md em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/.
@@ -12,6 +12,14 @@ Próxima tarefa: Abrir lote 2. Despachar 2.2 (API de gestão e avisos) e retomar
 - 2.1 aceita neste lote. Após gofmt, gate completo passou com 5 checagens e 678 testes web; testes novos com PostgreSQL falharam só por rotas 404 e destination null de agenda_event conforme esperado.
 - Na 3.1, validar pelo roteador real e compilar sem símbolos futuros. O briefing traz hoje e mes escalares numéricos. Cobrir 29/02 deterministicamente quando houver relógio de referência em 3.2 e no teste de destaque A10 em 4.1.
 - Orca não aceita --retry-of após dispatch bem-sucedido rejeitado na revisão. Reabrir como ready e despachar no mesmo worktree.
+- 3.1 aceita em 2249b66. Validador sem URL passou nas 5 checagens (678 testes web). Com PostgreSQL na porta 57529 o teste direto do contrato legado passou e os testes das novas rotas falharam exclusivamente por 404, como esperado antes de 3.2. Congelar ambos os arquivos de teste aceitos.
+- 2.2 aceita em 83965cf. Validador completo sem URL passou nas 5 checagens (678 testes web). Com PostgreSQL, go test ./... -skip '^TestAgendaAtleta31' -count=1 passou. Exclusão temporária só das rotas de 3.2 ainda por implementar.
+- Em ef85876 o Codex corrigiu pontualmente 2.1: o teste do POST passou a conferir o objeto bruto dentro do envelope de publicação. Mesmas asserções e contrato; Pi de 2.2 não alterou testes.
+- 4.3 aceita em b10c2ae. Validador passou nas 5 checagens (66 arquivos e 692 testes web). Os únicos ajustes em testes preexistentes são ligados à ativação da navegação do admin.
+- Ao despachar 4.1, autorizar explicitamente web/test/cobrancas-atleta-navegacao.test.tsx somente para atualizar a expectativa de disponibilidade de /agenda no caso de atleta e comentário correspondente. Preservar as expectativas administrativas aceitas em 4.3.
+- 3.2 aceita em f6a9c2e. Validador completo com PostgreSQL obrigatório passou nas 5 checagens, com 692 testes web. Execução paralela sem URL teve uma falha intermitente de timing no teste web de deep link de Treinos, que passou na execução completa. Testes congelados intactos; cobertura determinística de 29/02 preservada em aniversarios_test.go.
+- 4.1 aceita no commit das telas A09 e A10. Gate no worktree principal passou nas 5 checagens e nos 708 testes web (67 arquivos). Aceito o ajuste adicional de layout-atleta.test.tsx, limitado à ativação de /agenda no shell do atleta.
+- Lote 2 fechado com cinco aceites. Revisão cruzada pode usar a branch local conforme eng-home/REVIEW.md.
 
 ## Preferências e correções do Lucas
 - Worker Pi e revisor agy com os argumentos de modelos_padrao.
@@ -19,10 +27,11 @@ Próxima tarefa: Abrir lote 2. Despachar 2.2 (API de gestão e avisos) e retomar
 ## Tentativas rejeitadas (tarefa: motivo)
 - 1.1, tentativa 1, ctx_322825d417ef. O catálogo considerava toda migração posterior como sendo da Agenda.
 - 1.1, tentativa 2, ctx_d734dbfca9fe. O Goose ainda executava e revertia migrações posteriores.
-- 3.1, tentativa 1, ctx_5fcfeecbec3a. Hoje foi definido como objeto e a fixture da segunda categoria causa falha em março. Task task_5ae77b6320f1 está ready. Reusar path:C:/Users/lucas/orca/workspaces/siena-app/agenda-3-1-testes-atleta e enviar o briefing C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/agenda-3-1-r2.md.
+- 3.1, tentativa 1, ctx_5fcfeecbec3a. Hoje foi definido como objeto e a fixture da segunda categoria falhava em março. Corrigido na tentativa 2.
+- 4.3, tentativa 1, ctx_46837f4e62ef. Dois testes de navegação (protecao-admin e cobrancas-atleta-navegacao) fora dos ALVOS originais. Novo briefing autoriza somente as expectativas administrativas necessárias para ativar /admin/agenda, preservando a parte de atleta.
 
 ## Pendências e dúvidas abertas
-- 8 tarefas OpenSpec pendentes. Tarefas prontas: 2.2 task_f0168a990d2a, 3.1 task_5ae77b6320f1. Para 2.2 em worktree novo enviar a URL PostgreSQL e não liberar mudanças nos testes de 2.1.
-- Se a nova sessão não herdar AGENTS global neste contexto, aplicar ~/eng-home/AGENTS.md, AGENTS.md do repo e skills tarefa, openspec-apply-change e orquestrar-deepseek.
+- OpenSpec 8/11. 4.2 pronta (task_2f0ce33dac6b) com briefing agenda-4-2.md.
+- 5.1 pendente de validação com PostgreSQL, builds e evidência em navegador em duas larguras e duas categorias. 5.2 pendente de revisão cruzada agy.
 
 ## Workers em andamento (dispatch: tarefa)

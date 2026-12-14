@@ -313,3 +313,4 @@
 2026-12-13 | revisão api R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_108462741cec | codex
 2026-12-14 | agenda 1.1 [worker] Testes da migração | rejeitada | não rodou (gate completo aguarda ajuste do diff) | A identificação e a reversão incluem migrações futuras alheias à Agenda | 1 | pi ctx_322825d417ef | codex
 2026-12-14 | agenda 1.1 [worker] Testes da migração | rejeitada | não rodou (gate completo aguarda isolamento do Goose) | A lista filtra apenas as asserções e o Goose ainda aplica e reverte versões futuras | 2 | pi ctx_d734dbfca9fe | codex
+2026-12-14 | agenda 1.1 [worker] Testes da migração | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_4a0bc87f6572 | codex

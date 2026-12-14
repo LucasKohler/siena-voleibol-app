@@ -2,7 +2,7 @@
 
 ## 1. Banco de dados
 
-- [ ] 1.1 [worker] Escrever testes de migração e restrições de integridade. ALVOS `api/internal/db/migracoes_agenda_test.go` e fixture própria em `api/internal/db/testdata/` se necessária. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [persistência e migração](design.md). Cobrir aplicação em base vazia e na base publicada, reexecução e reversão isolada, FK de categoria, audiência geral, tipos, revisão e unicidade da chave por admin. Registrar a falha esperada pela migração ausente.
+- [x] 1.1 [worker] Escrever testes de migração e restrições de integridade. ALVOS `api/internal/db/migracoes_agenda_test.go` e fixture própria em `api/internal/db/testdata/` se necessária. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [persistência e migração](design.md). Cobrir aplicação em base vazia e na base publicada, reexecução e reversão isolada, FK de categoria, audiência geral, tipos, revisão e unicidade da chave por admin. Registrar a falha esperada pela migração ausente.
 - [ ] 1.2 [worker] Implementar a migração Goose com timestamp e conferir aplicação e reversão. ALVOS uma nova migração em `api/internal/db/migrations/`. VALIDADOR `powershell -NoProfile -File scripts/validar.ps1` com PostgreSQL. REF [persistência e migração](design.md) e testes de 1.1. Rodar os testes de 1.1 sem alterá-los.
 
 ## 2. Gestão e avisos

@@ -919,9 +919,10 @@ func TestAgendaAdminCriacaoContratoEValidacao(t *testing.T) {
 		if criado.Revisao != 1 {
 			t.Errorf("revisão da criação = %d, quer 1", criado.Revisao)
 		}
-		campos := conferirChavesDoEventoAgendaAdmin(t, corpo)
-		_ = campos
-		conferirCanceladoAgendaAdmin(t, "criação", criado, corpo, false)
+		envelope := decodificarCorpo[struct {
+			Eventos []json.RawMessage `json:"eventos"`
+		}](t, corpo)
+		conferirCanceladoAgendaAdmin(t, "criação", criado, envelope.Eventos[0], false)
 
 		gravado := lerEventoAgendaAdminBanco(t, a.pool, criado.ID)
 		if gravado.PedidoID == "" {

@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 2 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 1.4 — validar relógio e ciclo de jobs com contratos congelados e binário padrão
+Próxima tarefa: 1.3 reaberta — corrigir o harness Playwright, provar a falha esperada sem controle e revalidar em conjunto com 1.4
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -11,6 +11,8 @@ Próxima tarefa: 1.4 — validar relógio e ciclo de jobs com contratos congelad
 - 1.2 aceita após correção de uma linha no registro Playwright, passando a função com fixtures desestruturadas diretamente (Pi ctx_eae60f5682c5). Modo direto com PIX: siena-e2e-25040-05c803e8, 10/10. Modo inverso sem PIX: siena-e2e-20940-188f06cf, 10/10. Projetos, portas e recursos independentes, limpeza zero/zero em ambos. Validador web com 726 testes e validador completo com 5 checagens aprovados.
 - 1.3 aceita no segundo despacho Pi ctx_0e054e0a45f1. Tag contrato13 passou nos seis casos com PostgreSQL e SeaweedFS reais. Tag contrato13suporte falhou exclusivamente em NovoServicoComRelogio e httpapi.ComRelogio, como esperado. Playwright siena-e2e-6060-8f42fa3e executou oito casos e todos falharam somente por CONTRATO13-PRECONDICAO-AUSENTE, sem skip. Limpeza zero/zero e validador completo com cinco checagens e 726 testes web aprovados.
 - Briefing 1.4 pronto em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.4.md. A tarefa 1.4 deve passar as asserções congeladas e demonstrar o ciclo normal do binário padrão.
+- 1.4 candidato em stash 81a2de4 e no filho e2e-1-4-relogio-jobs. Go com as duas tags passou 8/8 com PostgreSQL e SeaweedFS. Validador completo verde. Modo padrão siena-e2e-42508-96829580 iniciou ciclo real e passou 10/10. Modo controlado siena-e2e-43484-311b3c68 passou 3/8. Ambos limparam 0/0.
+- Correções do harness, mantendo asserções de negócio, foram delegadas separadamente em 1.3. Para o próximo gate, combinar temporariamente o spec corrigido com o candidato 1.4. Conferir também o uso do relógio controlado na decisão de guarda da API, preservando relógio real para assinatura S3, e a semântica de tempo do ciclo em produção.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -20,10 +22,11 @@ Próxima tarefa: 1.4 — validar relógio e ciclo de jobs com contratos congelad
 - 1.1 — três tentativas por stderr do Compose no PS 5.1, extração do Chromium 1187 e ExitCode vazio. Aceite após correção menor do handle e seletor exato. Duas rodadas reais e uma falha simulada confirmaram limpeza. Validador web com 678 testes.
 - 1.2 — primeira tentativa: falso positivo de marcadores em comentário abortou antes do psql, com limpeza. Lint reprovou papeis.ts. Segunda: 9/10, a etapa 501 fechou por prazo vencido, com limpeza zero/zero e 726 testes do validador web. Terceira: descoberta Playwright recusou wrapper sem desestruturação, corrigido em uma linha.
 - 1.3 — Pi ctx_8fb919869822 rejeitado: 5 contratos baseline Go passaram com PostgreSQL e SeaweedFS, treinos falhou por binding não usado e comparação text = uuid na consulta de avisos. Tag contrato13suporte falhou apenas nos símbolos esperados. Validador e runner E2E falharam no build por incompatibilidade com fixtures e tipos; execução siena-e2e-39404-0e07ef6e limpou zero/zero. Candidato em stash 26c4dab.
+- 1.4 — Pi ctx_29940a1afb5d: no modo controlado a página avançou 4 ms, código de erro foi lido do campo errado e o ciclo de lembretes removeu o comprovante da seed antes do cenário de guarda. Reaberta 1.3 e 1.4 devolvida a pending sem alterar as regras do contrato.
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_29940a1afb5d: 1.4 (Pi, filho e2e-1-4-relogio-jobs da base d487f8f, --setup skip, handoff msg_c7b73c8a0469).
+- ctx_624f6f24bb7c: correção 1.3 (Pi, filho e2e-1-3-harness, --setup skip, handoff msg_ae5f9f2d1e29).

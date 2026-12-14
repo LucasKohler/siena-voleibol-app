@@ -1,1 +1,7 @@
+# Validadores do siena-app: uma linha por comando, idêntica ao que o orquestrador pede.
+# Completo (fechamento do lote):
 powershell -NoProfile -File scripts/validar.ps1
+# Área api/ (Go: go vet e go test):
+powershell -NoProfile -File scripts/validar.ps1 -Parte api
+# Área web/ (Next.js: lint, tipos e vitest):
+powershell -NoProfile -File scripts/validar.ps1 -Parte web

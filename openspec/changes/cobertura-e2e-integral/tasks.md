@@ -12,7 +12,7 @@ Para cada jornada, entregar os casos da matriz junto com os testes e as referên
 
 ## 2. Fidelidade visual e navegação
 
-- [ ] 2.1 [worker] Criar a infraestrutura de captura do Stitch e do app e documentar a revisão de baselines com referência, revisão, viewport e estado. ALVOS `web/e2e` e documentação E2E. REF 30 HTMLs de `screens/`, projeto Stitch, `docs/DESIGN.md` e revisão UX. VALIDADOR capturar A01 e um estado com sobreposição em 390 × 844, reproduzir capturas e fazer o diff falhar com alteração deliberada de layout.
+- [x] 2.1 [worker] Criar a infraestrutura de captura do Stitch e do app e documentar a revisão de baselines com referência, revisão, viewport e estado. ALVOS `web/e2e` e documentação E2E. REF 30 HTMLs de `screens/`, projeto Stitch, `docs/DESIGN.md` e revisão UX. VALIDADOR capturar A01 e um estado com sobreposição em 390 × 844, reproduzir capturas e fazer o diff falhar com alteração deliberada de layout.
 - [ ] 2.2 [worker] Integrar casos responsivos e de navegação compartilhada. ALVOS `web/e2e`, projetos Playwright e matriz. REF design system, shell e jornada planejada. VALIDADOR comprovar reflow a 320 px, área de toque, foco, teclado, barra visível sem cobrir conteúdo, motion reduzido e abertura dos destinos esperados em Chromium móvel/desktop e WebKit móvel.
 
 ## 3. Identidade, início, Clube e administração

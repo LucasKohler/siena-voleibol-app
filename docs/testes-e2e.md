@@ -16,6 +16,9 @@ Playwright já existe — ou que ainda falta.
 | `web/e2e/matriz/verificar.mjs` | Verificador de lacunas (CLI Node, sem dependências além do Playwright já fixado). Compara inventário × matriz × specs × testes realmente descobertos. |
 | `web/e2e/matriz.spec.mts` | A mesma análise dentro do runner E2E real: erro estrutural reprova a suíte; lacuna planejada vira anotação do caso. É `.mts` (ESM de verdade) porque o verificador usa `import.meta` — num `.ts`, transpilado para CommonJS pelo Playwright, a coleta moria com `SyntaxError`; a correção dispensa mudar a configuração global. |
 | `web/e2e/fixtures/` | Massa sintética, contextos por papel e verificação da seed (tarefas 1.2–1.4) — os testes já existentes que a matriz vincula. |
+| `web/e2e/visual.spec.ts` | Pilotos visuais da tarefa 2.1 (A01 e A14): captura lado a lado Stitch/app em 390 × 844 e diff contra as baselines revisadas. Ver a seção própria abaixo. |
+| `web/e2e/visual/` | `casos.ts` (registro dos pilotos: referência, estado, viewport, máscaras planejadas), `capturar.ts` (captura do HTML com recursos estabilizados e do app), `comparar.ts` (diff de pixels e par lado a lado). |
+| `web/e2e/visual/baselines/` | PNGs revisados (`<caso>--stitch.png`, `<caso>--app.png`), máscaras medidas na geração (`<caso>--mascaras.json`) e `manifesto.json` (revisão humana por caso: referência, revisão da exportação, divergências e decisão). |
 
 ## Esquema da matriz
 
@@ -136,25 +139,137 @@ Lacunas planejadas (exit 1 só com `--estrito` — o gate do aceite final):
 ## Estado inicial honesto (1.5)
 
 30/30 telas no inventário e na matriz (B08 com 10 cenários referenciados;
-A09 com 16; A10 com 4); 100 entradas; 251 cenários de spec; **26 cenários já
-com teste vinculado (26 vínculos — totais por cenário distinto) e 225 lacunas
+A09 com 16; A10 com 4); 100 entradas; 251 cenários de spec; **28 cenários já
+com teste vinculado (28 vínculos — totais por cenário distinto) e 223 lacunas
 `SEM_TESTE` atribuídas a lote** — nenhuma cobertura é fingida. Os 26 vínculos
-são só o que já passou no runner real:
+originais são só o que já passou no runner real:
 o smoke 1.1 (1 login), a massa somente-leitura 1.2 (16 relações via API) e o
-contrato de tempo congelado 1.3/executado em 1.4 (9 fronteiras). Onde o
+contrato de tempo congelado 1.3/executado em 1.4 (9 fronteiras); os outros 2
+são os pilotos visuais da tarefa 2.1 (A01/A14), **parciais** porque cobrem
+dois dos estados exigidos pelo aceite visual da entrega. Onde o
 vínculo é parcial, a `observacao` do vínculo diz o que falta (tipicamente: a
-tela do lote, via UI) — são **15 cenários parciais** (`comTesteParcial`) dos
-26. E **15 cenários** de entradas `+homologacao` estão `HOMOLOGACAO_PENDENTE`
+tela do lote, via UI) — são **17 cenários parciais** (`comTesteParcial`) dos
+28. E **15 cenários** de entradas `+homologacao` estão `HOMOLOGACAO_PENDENTE`
 (14 no lote 6.3: web-push e opt-in de A06; 1 no 7.3: evidência de integrações
 externas), nenhum quitado por contrato local.
 
 Por lote (cenários / com teste / sem teste): 1.5: 1/0/1 · 2.2: 24/0/24 ·
 3.1: 40/3/37 · 3.2: 3/0/3 · 3.3: 31/2/29 · 3.4: 7/1/6 · 4.1: 17/5/12 ·
 4.2: 8/3/5 · 5.1: 24/6/18 · 6.1: 18/3/15 · 6.2: 15/1/14 · 6.3: 14/0/14 ·
-6.4: 38/1/37 · 7.2: 1/0/1 · 7.3: 1/0/1 · 7.4: 2/0/2 · 7.5: 7/1/6.
+6.4: 38/1/37 · 7.2: 1/0/1 · 7.3: 1/0/1 · 7.4: 2/0/2 · 7.5: 7/3/4 (os 2 a mais são os pilotos visuais parciais da 2.1 na entrada de fidelidade).
 As 8 entradas com `+homologacao` (web-push, opt-in de A06 e a evidência de
 integrações externas) só fecham com homologação real nas tarefas 7.3/7.5;
 contrato local aprovado não as quita.
+
+## Captura visual do Stitch e do app — pilotos da tarefa 2.1 (A01 e A14)
+
+A comparação com o Stitch (design, seção “Comparação com o Stitch”) parte
+dos HTMLs versionados de `screens/`, sem nunca editá-los. A captura abre o
+HTML de `file://` e estabiliza por interceptação de rede os três recursos
+externos que ele pede; o app é capturado contra a stack real do runner, no
+mesmo viewport. Referência e baseline do app são arquivos separados: a
+referência é a foto do HTML do Stitch; a baseline do app é a foto do app
+**depois** da revisão humana do par lado a lado, com as divergências
+registradas em `web/e2e/visual/baselines/manifesto.json`. Gerar a baseline
+(o modo GERAR abaixo) nunca a aprova — aprovação é o registro no manifesto.
+
+### Registro dos pilotos
+
+| Caso | Tela/estado | Referência (Stitch) | App |
+| --- | --- | --- | --- |
+| `a01-boas-vindas` | A01, visitante sem sessão | `screens/a01-boas-vindas/BoasVindas.html` | `/` (sem login) |
+| `a14-justificar-ausencia` | A14, folha aberta sobre A13 com motivo Estudos e detalhes da referência | `screens/a14-treino-ausencia/TreinoAusencia.html` | `/treino?treino=<treino 404 da massa>` como `mascCompTitular`, “Não vou” → Estudos → detalhes preenchidos |
+
+O projeto Stitch `13847326871401280708` foi consultado no gate, com os quadros
+A01 e A14 confirmados. A revisão do piloto usa os HTMLs versionados em
+`screens/`, já que o gate não identificou uma exportação online aprovada
+mais recente. Cada execução grava o seu
+`manifesto-execucao.json` com caminho da referência, SHA-256 do HTML, revisão
+Git do repo, viewport, estado, hashes dos PNGs e versão do navegador.
+
+### Estabilização (o que é fixado, e onde)
+
+| Recurso | Fixado como |
+| --- | --- |
+| Viewport | 390 × 844 CSS px, `deviceScaleFactor: 1` (contexto próprio; não herda o Pixel 7 do projeto Chromium) |
+| Tailwind do HTML | pedido a `cdn.tailwindcss.com` respondido com `https://cdn.tailwindcss.com/3.4.17?plugins=forms@0.5.10,container-queries@0.1.1` |
+| Plus Jakarta Sans | servida de `@fontsource/plus-jakarta-sans` do lockfile (pesos 500–800 pedidos pelo HTML), via interceptação de `fonts.googleapis.com`/`fonts.gstatic.com` |
+| Material Symbols | servida de `material-symbols` do lockfile, mesma interceptação |
+| Relógio/locale | navegador em `pt-BR`/`America/Sao_Paulo`, relógio fixo em `2025-01-06T12:00:00-03:00` nas duas capturas; `reducedMotion: reduce`, foto com `animations: 'disabled'` e `caret: 'hide'` |
+| Qualquer outro recurso externo | abortado e registrado; o caso reprova se a lista não estiver vazia ou se um recurso estabilizado falhar |
+
+### Gerar as baselines (uma vez; depois revisar)
+
+```powershell
+$env:SIENA_E2E_VISUAL_ATUALIZAR = '1'
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/visual.spec.ts
+Remove-Item Env:SIENA_E2E_VISUAL_ATUALIZAR
+```
+
+Arquivos gravados no repo por essa execução:
+`web/e2e/visual/baselines/a01-boas-vindas--stitch.png`,
+`a01-boas-vindas--app.png`, `a01-boas-vindas--mascaras.json` (e o mesmo trio
+`a14-justificar-ausencia--*`). Arquivos da execução, no diretório temporário
+que o runner imprime (`logs e saída do Playwright em <temp>\siena-e2e-*`):
+`playwright-output\visual\<caso>\lado-a-lado.png` (Stitch à esquerda, app à
+direita), `referencia-stitch.png`, `app.png` e `manifesto-execucao.json`.
+
+Revisão humana, obrigatória antes de valer como referência:
+
+1. Abrir o `lado-a-lado.png` de cada caso e comparar hierarquia, espaçamento,
+   cores, tipografia, textos e componentes com `docs/DESIGN.md` e
+   `docs/revisao-ux-app.md`.
+2. Conferir os hashes do `manifesto-execucao.json` com os PNGs gerados.
+3. Em `web/e2e/visual/baselines/manifesto.json`, preencher por caso:
+   `revisao.status` → `revisada`, revisor, data, `sha256Html`, `revisaoGit`,
+   `sha256ReferenciaPng`, `sha256AppPng` e a `decisao` sobre as divergências.
+   Calcular `sha256Mascaras` a partir do arquivo de máscaras gravado. Os
+   hashes do HTML e das máscaras usam quebras de linha LF. O modo comparar
+   confere o status e os hashes antes do diff.
+4. Versionar PNGs, máscaras e manifesto juntos.
+
+### Comparar (uso normal e repetição)
+
+```powershell
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/visual.spec.ts
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/visual.spec.ts --grep A01
+```
+
+Sem baseline revisada versionada, o caso reprova com a instrução de geração
+— nunca passa calado. Para comprovar estabilidade, execute duas vezes e
+confira os diffs de ambas as rodadas. Os hashes no `manifesto-execucao.json`
+identificam os arquivos capturados; as áreas mascaradas e pequenas diferenças
+de renderização podem alterar o hash. O diff conta um pixel se algum canal
+variar mais de 8 e admite até 0,1% dos pixels por lado.
+Toda execução anexa ao caso o par lado a lado, as duas capturas, o manifesto
+e, no modo comparar, `diff-referencia-vs-baseline.png` e
+`diff-app-vs-baseline.png` (pixels divergentes em vermelho).
+
+### Prova do diff vermelho (alteração deliberada)
+
+No gate, uma alteração de layout controlada e reversível tem de reprovar o
+caso com artefato de diff. Exemplo sobre a A01 (qualquer mudança equivalente
+na folha de A14 vale igual):
+
+```powershell
+# 1) em web/app/page.tsx (main da A01): px-space-5 -> px-space-8
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/visual.spec.ts --grep A01
+# esperado: caso vermelho; diff-app-vs-baseline.png no diretorio da execucao
+# 2) reverter a alteracao feita no passo 1 e repetir:
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/visual.spec.ts --grep A01
+# esperado: verde de novo
+```
+
+### Máscaras e divergências dos pilotos
+
+A14 mascara só o dinâmico residual, medido na geração e gravado em
+`a14-justificar-ausencia--mascaras.json`: o fundo de A13 visível acima da
+folha (faixa da semana, cartão e prazo, relativos à seed) e o subtítulo da
+folha com a data do treino 404. O conteúdo da folha fica fora das máscaras.
+Na A01, a referência de 884 px sofre recorte a 844 px, e as ações cabem no app.
+Na A14, o app mostra A13 sob o scrim e conta 40/140 caracteres. O manifesto
+registra também as diferenças de estilo e conteúdo a rever no aceite de
+fidelidade. A 2.2 amplia a validação para desktop, 320 px e WebKit.
 
 ## Demonstrações reproduzíveis das lacunas
 
@@ -201,8 +316,9 @@ node e2e/matriz/verificar.mjs   # deve apontar TELA_SEM_MATRIZ para A99
 
 ## Fronteiras desta tarefa
 
-Fora da 1.5, por desenho: comparações visuais com o Stitch (2.1/2.2 e lotes de
-tela), os casos em si, homologação de Google/Push (7.3/7.5), CI (7.2) e o
+Fora da 1.5, por desenho: comparações visuais das demais telas com o Stitch
+(2.2 e lotes de tela; os pilotos A01/A14 da 2.1 estão na seção acima), os
+casos em si, homologação de Google/Push (7.3/7.5), CI (7.2) e o
 índice/ZIP de evidências (7.4) — este documento e o `--json` do verificador são
 os insumos deles. A spec também registra o limite da varredura estática:
 skip condicional em tempo de execução só aparece via `--resultados`, e título

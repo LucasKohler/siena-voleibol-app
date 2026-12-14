@@ -1455,7 +1455,10 @@
       "lote": "7.5",
       "verificacao": "playwright",
       "cenariosSpec": ["Comparação de tela e estados", "Alteração no layout ou no destino"],
-      "testes": []
+      "testes": [
+        { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 2.1 A14: folha de ausência sobre A13 em 390x844 confere com as referências revisadas", "observacao": "Piloto 2.1 parcial: par Stitch/app de A14 (folha sobre A13) em 390x844 contra baseline revisada; o cenário pleno de A12 e os demais pares seguem nos lotes das telas." },
+        { "cenario": "Alteração no layout ou no destino", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 2.1 A01: par Stitch/app em 390x844 confere com as referências revisadas", "observacao": "Piloto 2.1 parcial: A01 compara app e referência com diff acionável; a prova do diff vermelho com alteração deliberada de layout é do gate da tarefa 2.1, registrada em docs/testes-e2e.md." }
+      ]
     },
     {
       "id": "verificacao-ponta-a-ponta-evidencia-de-integracoes-externas",

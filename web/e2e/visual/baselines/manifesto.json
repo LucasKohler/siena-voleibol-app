@@ -1,0 +1,92 @@
+{
+  "tarefa": "2.1",
+  "change": "cobertura-e2e-integral",
+  "viewport": {
+    "largura": 390,
+    "altura": 844,
+    "deviceScaleFactor": 1,
+    "locale": "pt-BR",
+    "timezoneId": "America/Sao_Paulo"
+  },
+  "projetoStitch": "13847326871401280708",
+  "notaSobreAReferencia": "O projeto Siena Voleibol no Stitch foi consultado no gate e os quadros A01 e A14 foram confirmados. Uma revisão ou exportação aprovada mais recente não foi identificada. As referências deste piloto são os HTMLs locais versionados em screens/, identificados pelos SHA-256 abaixo.",
+  "estabilizacao": {
+    "tailwind": "script interceptado e servido pinado em https://cdn.tailwindcss.com/3.4.17?plugins=forms@0.5.10,container-queries@0.1.1",
+    "fontes": "Plus Jakarta Sans (500/600/700/800) servida de @fontsource/plus-jakarta-sans do lockfile; Material Symbols Outlined servida de material-symbols do lockfile",
+    "relógio": "relogio do navegador fixo em 2025-01-06T12:00:00-03:00 nas duas capturas",
+    "htmlOriginais": "screens/ nunca é editado; a estabilização é só interceptação de rede no contexto de captura"
+  },
+  "casos": [
+    {
+      "id": "a01-boas-vindas",
+      "tela": "A01",
+      "estado": "visitante sem sessão na entrada pública",
+      "referencia": "screens/a01-boas-vindas/BoasVindas.html",
+      "rotaApp": "/",
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (revisão visual do piloto)",
+        "data": "2026-12-14",
+        "sha256Html": "80ff9193a8532fb7125709dcd23fcaef92dcb78f76a9c98d6ba49f062b0a22fd",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "sha256ReferenciaPng": "b86607a7593dc74c309a933ae6b18dc8f53118c88ad6209da74b054aa09d1281",
+        "sha256AppPng": "a998e81c38269888e3fb7bf484aa38d2eec728943461f1020ce6a9f17eecb7af",
+        "sha256Mascaras": "3fdb0e8a0d161f84584e62936eb9c12759986d53659fa706edae56a332ca8265",
+        "navegador": "160.0.8195.19",
+        "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
+      },
+      "mascaras": [],
+      "divergencias": [
+        {
+          "tipo": "viewport",
+          "descricao": "A referência usa altura mínima de 884 px e sofre recorte na viewport de 844 px. O app ocupa 844 px e exibe as ações completas, com herói e botões mais acima."
+        },
+        {
+          "tipo": "fidelidade-a-conferir",
+          "descricao": "Os botões do app têm cantos arredondados, o ícone Google é maior e o escudo tem nitidez diferente. Hierarquia, textos e ordem das ações foram conferidos lado a lado."
+        }
+      ]
+    },
+    {
+      "id": "a14-justificar-ausencia",
+      "tela": "A14",
+      "estado": "folha de ausência aberta sobre A13, motivo Estudos selecionado e detalhes da referência preenchidos",
+      "referencia": "screens/a14-treino-ausencia/TreinoAusencia.html",
+      "rotaApp": "/treino?treino=e2000000-0000-4000-8000-000000000404",
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (revisão visual do piloto)",
+        "data": "2026-12-14",
+        "sha256Html": "d85f2c7243652ae0b4a038ab40df0a05b8078dd043f0c80ffea4f087c1abd56b",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "sha256ReferenciaPng": "a17bb7828f86fdd6a46023571a3551b4ed0c3d254c857d668e4415c779e56976",
+        "sha256AppPng": "bf2c91134ef02ab2c3b1cfc67283bbf98081aebd4937b4bbdc19f38d2f57b943",
+        "sha256Mascaras": "b5a2658ee16d20ab95dab09ca34a2c2d4f77d65e36966bd98bcfea11d78ce389",
+        "navegador": "160.0.8195.19",
+        "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
+      },
+      "mascaras": [
+        "fundo de A13 visível acima da folha: faixa da semana, cartão do treino e texto de prazo, todos relativos à seed (executar em outro dia muda o conteúdo, não o layout)",
+        "subtítulo da folha (Treino de <dia da semana>, dd/mm · HHhMM do treino 404, relativo à seed)"
+      ],
+      "divergencias": [
+        {
+          "tipo": "estado",
+          "descricao": "O app mantém a A13 real sob o scrim. A referência tem fundo simplificado com o título Treino. O contador do app mostra os 40 caracteres preenchidos; o HTML apresenta 41/140."
+        },
+        {
+          "tipo": "regra-vigente",
+          "descricao": "A folha inclui o aviso de que a comissão vê a justificativa. A regra de treinos-e-presenca já restringe a justificativa de terceiros à visão administrativa de ausentes."
+        },
+        {
+          "tipo": "fidelidade-a-conferir",
+          "descricao": "A folha abre mais alta no app e tem diferenças de espaçamento, botões e contorno do motivo selecionado. Os seis motivos, o campo de detalhes e a ação principal foram conferidos."
+        },
+        {
+          "tipo": "mascarada",
+          "descricao": "A área do fundo e a data do subtítulo variam conforme a massa. Os retângulos medidos constam do arquivo de máscaras; os controles da folha continuam na comparação."
+        }
+      ]
+    }
+  ]
+}

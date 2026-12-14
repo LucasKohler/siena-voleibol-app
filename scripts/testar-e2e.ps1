@@ -1,12 +1,21 @@
 # Runner E2E local do siena-app: provisiona uma stack descartável e isolada
 # (PostgreSQL 17 migrado e SeaweedFS privado em projeto Compose próprio, API
 # Go padrão e Next em produção), semeia a conta sintética do smoke com a
-# própria CLI da API e executa o Playwright contra essa stack real.
+# própria CLI da API, aplica a massa sintética de web/e2e/fixtures
+# (seed.sql + objetos privados conferidos no S3) e executa o Playwright
+# contra essa stack real. -SemPix exercita a variante da massa sem PIX
+# configurado (club_settings com nulls, como uma instalação nova).
 #
 # Uso: powershell -NoProfile -File scripts/testar-e2e.ps1
 #      Argumentos extras são repassados ao `playwright test` (ex.: um spec).
 #      -SimularFalhaDePreparacao exercita o caminho de erro: falha depois de
 #      subir as dependências, para conferir diagnóstico e limpeza do finally.
+#      -OrdemInvertida registra os nove casos da massa (verificacao.spec.ts)
+#      em ordem invertida dentro da MESMA execução, via
+#      SIENA_E2E_ORDEM_INVERTIDA=1 no processo do Playwright: a stack é montada
+#      uma única vez e nenhum caso é reexecutado por reconstrução. Sem a
+#      chave, a ordem é a direta do arquivo; o smoke não muda. A variável
+#      herdada do ambiente também é respeitada (execução direta da spec).
 #
 # Isolamento: projeto Compose, portas de loopback, senhas e banco/bucket
 # novos a cada execução; o Compose recebe apenas um env-file temporário
@@ -22,6 +31,8 @@
 # de outras suítes. Em headless instala-se só o Chromium headless shell.
 
 param(
+    [switch]$SemPix,
+    [switch]$OrdemInvertida,
     [switch]$SimularFalhaDePreparacao,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgumentosRestantes
 )
@@ -220,7 +231,9 @@ $nomesAmbiente = @(
     'SIENA_E2E_BASE_URL', 'SIENA_E2E_ADMIN_IDENTIFIER', 'SIENA_E2E_ADMIN_PASSWORD',
     'SIENA_E2E_OUTPUT_DIR', 'NEXT_TELEMETRY_DISABLED', 'PLAYWRIGHT_SKIP_BROWSER_GC',
     'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
-    'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY'
+    'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
+    'SIENA_E2E_SEED_COM_PIX', 'SIENA_E2E_ORDEM_INVERTIDA', 'SIENA_E2E_S3_ENDPOINT', 'SIENA_E2E_S3_BUCKET',
+    'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY'
 )
 $ambienteSalvo = @{}
 foreach ($nome in $nomesAmbiente) {
@@ -320,6 +333,52 @@ try {
         Remove-Item Env:SIENA_ADMIN_PASSWORD -ErrorAction SilentlyContinue
     }
 
+    # 2b. Massa sintética da tarefa 1.2 (web/e2e/fixtures): hashes Argon2id
+    # gerados nesta execução pelo semeador de teste (o mesmo perfil do
+    # login; nenhum hash fica no repositório), marcadores do seed.sql
+    # substituídos literalmente, SQL aplicado pelo psql do próprio
+    # contêiner e objetos dos comprovantes conferidos no bucket privado
+    # (PUT/HEAD/GET anônimo) ANTES da suíte. Os intermediários com hashes
+    # vivem só no diretório temporário e são apagados no finally.
+    $fixturesDir = Join-Path $raiz 'web\e2e\fixtures'
+    $semeadorGo = Join-Path $fixturesDir 'semeador.go'
+    $arqHashes = Join-Path $dirExecucao 'hashes-semente.json'
+    Invoke-PassoE2e 'gerando os hashes da massa sintética (semeador hashes)' $apiDir (Join-Path $dirExecucao 'seed-hashes.log') { & go run $semeadorGo hashes (Join-Path $fixturesDir 'contas-sementes.json') | Set-Content -Path $arqHashes -Encoding UTF8 }
+    $sqlSemente = [System.IO.File]::ReadAllText((Join-Path $fixturesDir 'seed.sql'), [System.Text.Encoding]::UTF8)
+    $mapaHashes = Get-Content $arqHashes -Raw | ConvertFrom-Json
+    foreach ($propriedade in $mapaHashes.PSObject.Properties) {
+        $sqlSemente = $sqlSemente.Replace("__HASH_$($propriedade.Name)__", [string]$propriedade.Value)
+    }
+    $sqlSemente = $sqlSemente.Replace('__ADMIN_PRINCIPAL_EMAIL__', $identificadorAdmin)
+    $sqlSemente = $sqlSemente.Replace('__PIX_CONFIGURADO__', $(if ($SemPix) { 'nao' } else { 'sim' }))
+    # Só marcadores CONCRETOS contam como resíduo: cada chave de conta vira
+    # um token próprio (__HASH_<chave>__), além do admin e do PIX. O
+    # comentário do seed.sql cita o padrão genérico __HASH_<chave>__, que
+    # não é um marcador substituível e não pode reprovar a preparação.
+    $marcadoresConcretos = @('__ADMIN_PRINCIPAL_EMAIL__', '__PIX_CONFIGURADO__')
+    foreach ($propriedade in $mapaHashes.PSObject.Properties) {
+        $marcadoresConcretos += "__HASH_$($propriedade.Name)__"
+    }
+    foreach ($marcador in $marcadoresConcretos) {
+        if ($sqlSemente.Contains($marcador)) {
+            throw "seed.sql ficou com marcador não substituído depois dos hashes da execução: $marcador"
+        }
+    }
+    $arqSqlSemente = Join-Path $dirExecucao 'seed-resolvido.sql'
+    [System.IO.File]::WriteAllText($arqSqlSemente, $sqlSemente, (New-Object System.Text.UTF8Encoding($false)))
+    Invoke-PassoE2e 'copiando a massa para o PostgreSQL da execução' $raiz (Join-Path $dirExecucao 'seed-cp.log') { & docker @composeArgs cp $arqSqlSemente 'postgres:/tmp/siena-e2e-seed.sql' }
+    Invoke-PassoE2e 'semeando a massa sintética (psql seed.sql)' $raiz (Join-Path $dirExecucao 'seed-massa.log') { & docker @composeArgs exec -T postgres psql -U siena_e2e -d siena_e2e --no-password -v ON_ERROR_STOP=1 -f /tmp/siena-e2e-seed.sql }
+    $env:SIENA_E2E_S3_ENDPOINT = "http://127.0.0.1:$portaS3"
+    $env:SIENA_E2E_S3_BUCKET = 'comprovantes'
+    $env:SIENA_E2E_S3_ACCESS_KEY = 'siena_e2e'
+    $env:SIENA_E2E_S3_SECRET_KEY = $segredoS3
+    try {
+        Invoke-PassoE2e 'gravando e conferindo os objetos da massa no bucket privado (semeador objetos)' $apiDir (Join-Path $dirExecucao 'seed-objetos.log') { & go run $semeadorGo objetos (Join-Path $fixturesDir 'manifesto-objetos.json') }
+    } finally {
+        Remove-Item Env:SIENA_E2E_S3_ACCESS_KEY -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_E2E_S3_SECRET_KEY -ErrorAction SilentlyContinue
+    }
+
     # 3. API padrão em segundo plano, só com a configuração sintética.
     $env:API_ADDR = "127.0.0.1:$portaApi"
     $env:SIENA_WEB_ORIGIN = $baseUrl
@@ -384,8 +443,17 @@ try {
     $env:SIENA_E2E_ADMIN_IDENTIFIER = $identificadorAdmin
     $env:SIENA_E2E_ADMIN_PASSWORD = $senhaAdmin
     $env:SIENA_E2E_OUTPUT_DIR = $saidaPlaywright
+    # Massa 1.2: a verificacao le a variante do PIX e consulta o S3 sem
+    # credencial (endpoint/bucket desta execucao, ja definidos acima).
+    $env:SIENA_E2E_SEED_COM_PIX = $(if ($SemPix) { 'nao' } else { 'sim' })
+    # Ordem dos casos da massa: -OrdemInvertida (ou a variavel ja herdada)
+    # inverte o registro dos mesmos nove casos dentro desta execucao; o
+    # rotulo do passo e a linha que a verificacao imprime deixam a ordem
+    # conferivel no log. A stack nao e reconstruida por caso.
+    if ($OrdemInvertida) { $env:SIENA_E2E_ORDEM_INVERTIDA = '1' }
+    $rotuloOrdem = $(if ($env:SIENA_E2E_ORDEM_INVERTIDA -eq '1') { ' (ordem invertida da massa: SIENA_E2E_ORDEM_INVERTIDA=1)' } else { ' (ordem direta da massa)' })
     $todosArgumentos = @(@('test') + @($ArgumentosRestantes) | Where-Object { $_ })
-    Invoke-PassoE2e 'executando o Playwright' $webDir (Join-Path $dirExecucao 'playwright.log') { & $playwrightCmd @todosArgumentos }
+    Invoke-PassoE2e "executando o Playwright$rotuloOrdem" $webDir (Join-Path $dirExecucao 'playwright.log') { & $playwrightCmd @todosArgumentos }
 } catch {
     $codigoSaida = 1
     Write-Host "ERRO: [e2e] $($_.Exception.Message)" -ForegroundColor Red
@@ -428,6 +496,9 @@ try {
         Mostrar-Cauda (Join-Path $dirExecucao 'api-build.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'migrate.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'seed.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'seed-hashes.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'seed-massa.log')
+        Mostrar-Cauda (Join-Path $dirExecucao 'seed-objetos.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'api-erro.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'web-build.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'web-erro.log')
@@ -513,6 +584,8 @@ try {
     if ($dirExecucao) {
         Remove-Item (Join-Path $dirExecucao 'compose.env') -ErrorAction SilentlyContinue
         Remove-Item (Join-Path $dirExecucao 'siena-api-e2e.exe') -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $dirExecucao 'hashes-semente.json') -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $dirExecucao 'seed-resolvido.sql') -ErrorAction SilentlyContinue
     }
     foreach ($nome in $nomesAmbiente) {
         $valor = $ambienteSalvo[$nome]

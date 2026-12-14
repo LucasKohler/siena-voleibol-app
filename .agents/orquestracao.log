@@ -338,3 +338,4 @@
 2026-12-14 | revisão web R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_9eb83270096d | codex
 2026-12-14 | 1.2 | rejeitada | falhou | Seed confundiu comentário com marcador, lint rejeitou callbacks use, faltou provar ordem e caso sem elegíveis. | 1 | pi | codex
 2026-12-14 | 1.2 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | Runner real: 9 passaram, etapa aberta retornou closed_waiting_list. Limpeza confirmou zero recursos. | 2 | pi | codex
+2026-12-14 | 1.2 | assumida | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | correção pequena | 3 | - | codex

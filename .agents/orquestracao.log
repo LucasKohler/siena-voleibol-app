@@ -311,3 +311,5 @@
 2026-12-13 | financeiro-pix 3.3 [worker] R2 correção da trava da guarda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_e2a194cf9bed | codex
 2026-12-13 | financeiro-pix 3.3 R2 precisão do comentário sobre savepoints | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | codex
 2026-12-13 | revisão api R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | antigravity ctx_108462741cec | codex
+2026-12-14 | agenda 1.1 [worker] Testes da migração | rejeitada | não rodou (gate completo aguarda ajuste do diff) | A identificação e a reversão incluem migrações futuras alheias à Agenda | 1 | pi ctx_322825d417ef | codex
+2026-12-14 | agenda 1.1 [worker] Testes da migração | rejeitada | não rodou (gate completo aguarda isolamento do Goose) | A lista filtra apenas as asserções e o Goose ainda aplica e reverte versões futuras | 2 | pi ctx_d734dbfca9fe | codex

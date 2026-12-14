@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/agenda"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/cadastro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/clube"
@@ -105,6 +106,28 @@ func NovoRoteadorComSessao(
 	mux.Handle("GET "+caminhoDosTreinosDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarTreinoDoAdmin(sessoes, servicoDeTreinos)))))
 	mux.Handle("PATCH "+caminhoDosTreinosDoAdmin+"/{id}", privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarTreino(sessoes, servicoDeTreinos))))))
 	mux.Handle("POST "+caminhoDoLembreteManual, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, enviarLembreteManual(sessoes, servicoDeTreinos))))))
+
+	// B08: a gestão de eventos do clube do admin ativo. A listagem e o
+	// detalhe são privados; a publicação, a edição e o cancelamento exigem
+	// a origem do app antes da sessão, como nas demais mutações. O serviço
+	// revalida a conta e a versão da sessão na visão ou na transação.
+	servicoDeAgenda := agenda.NovoServico(sessoes.Pool())
+	mux.Handle("GET "+caminhoDosEventosDoAdminAgenda, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarEventosDoAdminAgenda(sessoes, servicoDeAgenda)))))
+	mux.Handle("POST "+caminhoDosEventosDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
+	mux.Handle("GET "+caminhoDoEventoDoAdminAgenda, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarEventoDoAdminAgenda(sessoes, servicoDeAgenda)))))
+	mux.Handle("PATCH "+caminhoDoEventoDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, editarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
+	mux.Handle("POST "+caminhoDoCancelamentoDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, cancelarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
+
+	// A09/A10 e o card Agenda da Home: o calendário mensal unificado, os
+	// próximos itens, o detalhe do evento e os aniversários são leituras
+	// privadas reservadas ao atleta ativo, recortadas pela categoria da
+	// ficha da sessão no serviço, sobre o mesmo instantâneo das três
+	// fontes. A projeção legada de etapas segue na rota de ligas abaixo,
+	// com a mesma sessão.
+	mux.Handle("GET "+caminhoDosItensDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarItensDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+	mux.Handle("GET "+caminhoDosProximosDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarProximosDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+	mux.Handle("GET "+caminhoDoEventoDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarEventoDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
+	mux.Handle("GET "+caminhoDosAniversariosDaAgendaDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarAniversariosDaAgendaDoAtleta(sessoes, servicoDeAgenda)))))
 
 	// B04/A15/A17: etapas e disponibilidade por categoria. O admin seleciona a
 	// categoria nas leituras e escritas; o atleta só enxerga a da própria ficha.

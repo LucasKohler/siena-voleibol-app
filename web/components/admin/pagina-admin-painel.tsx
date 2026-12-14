@@ -388,6 +388,27 @@ export function PaginaAdminPainel() {
               />
             </Link>
 
+            <Link
+              href={`/admin/agenda?category_id=${encodeURIComponent(selecionada.id)}`}
+              className="siena-press flex items-center gap-space-3 rounded-lg border border-outline bg-surface-container p-space-4"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-carmim-100 text-carmim-600">
+                <Icone nome="calendar_today" className="text-[20px]" />
+              </div>
+              <div className="flex flex-1 flex-col">
+                <span className="font-label text-[15px] font-bold leading-snug text-on-surface">
+                  Agenda de eventos
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Publicar e corrigir eventos desta categoria
+                </span>
+              </div>
+              <Icone
+                nome="chevron_right"
+                className="text-[20px] text-on-surface-variant"
+              />
+            </Link>
+
             <BotaoSair className="w-full rounded" />
           </>
         )}

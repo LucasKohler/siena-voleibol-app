@@ -554,40 +554,81 @@ func (s *Servico) AgendaDoAtleta(ctx context.Context, usuarioID string, versaoDa
 		return nil, ErrValidacao
 	}
 
-	etapas := make([]EtapaDaAgenda, 0)
+	var etapas []EtapaDaAgenda
 	err := s.numaVisaoLida(ctx, func(leitor leitorSQL) error {
 		categoria, err := categoriaDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
 		if err != nil {
 			return err
 		}
 
-		linhas, err := leitor.Query(ctx, `
+		etapas, err = consultarEtapasDaAgenda(ctx, leitor,
+			`AND starts_at >= $2 AND starts_at < $3`, []any{categoria, inicio, fim}, 0)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if etapas == nil {
+		etapas = make([]EtapaDaAgenda, 0)
+	}
+	return etapas, nil
+}
+
+// ProjetarEtapasDaAgenda projeta as etapas não canceladas da categoria já
+// autorizada, com início no intervalo semiaberto [inicio, fim), na visão
+// já aberta pelo chamador. A agenda unificada compõe esta projeção na
+// mesma transação em que valida a sessão, para que uma reclassificação
+// concorrente não misture categorias; a autorização é responsabilidade
+// do chamador e não é refeita aqui.
+func ProjetarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, inicio, fim time.Time) ([]EtapaDaAgenda, error) {
+	return consultarEtapasDaAgenda(ctx, leitor,
+		`AND starts_at >= $2 AND starts_at < $3`,
+		[]any{categoria, truncarEmMicrossegundos(inicio), truncarEmMicrossegundos(fim)}, 0)
+}
+
+// ProjetarProximasEtapasDaAgenda projeta, na visão já aberta pelo
+// chamador, as primeiras etapas não canceladas da categoria já autorizada
+// com início estritamente depois do instante informado, com o limite por
+// origem aplicado antes da combinação das fontes. A autorização é
+// responsabilidade do chamador.
+func ProjetarProximasEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, depois time.Time, limite int) ([]EtapaDaAgenda, error) {
+	return consultarEtapasDaAgenda(ctx, leitor,
+		`AND starts_at > $2`,
+		[]any{categoria, truncarEmMicrossegundos(depois)}, limite)
+}
+
+// consultarEtapasDaAgenda lê a projeção enxuta da agenda na condição e
+// nos argumentos recebidos, sempre com a categoria como primeiro
+// argumento. Limite positivo acrescenta LIMIT ao final da ordenação.
+func consultarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, condicao string, argumentos []any, limite int) ([]EtapaDaAgenda, error) {
+	consulta := `
 SELECT id::text, league_name, title, starts_at, location
 FROM league_stages
 WHERE category_id = $1
   AND status <> 'cancelled'
-  AND starts_at >= $2
-  AND starts_at < $3
-ORDER BY starts_at, id`, categoria, inicio, fim)
-		if err != nil {
-			return fmt.Errorf("consultar a agenda da categoria: %w", err)
-		}
-		defer linhas.Close()
+` + condicao + `
+ORDER BY starts_at, id`
+	if limite > 0 {
+		argumentos = append(argumentos, limite)
+		consulta += fmt.Sprintf(" LIMIT $%d", len(argumentos))
+	}
 
-		for linhas.Next() {
-			var etapa EtapaDaAgenda
-			if err := linhas.Scan(&etapa.ID, &etapa.Liga, &etapa.Titulo, &etapa.Inicio, &etapa.Local); err != nil {
-				return fmt.Errorf("ler a etapa da agenda: %w", err)
-			}
-			etapas = append(etapas, etapa)
-		}
-		if err := linhas.Err(); err != nil {
-			return fmt.Errorf("ler a agenda da categoria: %w", err)
-		}
-		return nil
-	})
+	linhas, err := leitor.Query(ctx, consulta, argumentos...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("consultar a agenda da categoria: %w", err)
+	}
+	defer linhas.Close()
+
+	etapas := make([]EtapaDaAgenda, 0)
+	for linhas.Next() {
+		var etapa EtapaDaAgenda
+		if err := linhas.Scan(&etapa.ID, &etapa.Liga, &etapa.Titulo, &etapa.Inicio, &etapa.Local); err != nil {
+			return nil, fmt.Errorf("ler a etapa da agenda: %w", err)
+		}
+		etapas = append(etapas, etapa)
+	}
+	if err := linhas.Err(); err != nil {
+		return nil, fmt.Errorf("ler a agenda da categoria: %w", err)
 	}
 	return etapas, nil
 }

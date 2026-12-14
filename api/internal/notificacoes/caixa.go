@@ -505,7 +505,9 @@ func decodificarCursor(valor string) (cursorDaCaixa, error) {
 // lembretes automáticos de treino levam à sessão referenciada quando o recurso
 // é um UUID; a aprovação leva à Home; os avisos de liga levam à etapa em
 // Convocações quando o recurso é um UUID. Uma nova cobrança leva a /cobrancas.
-// Tipos sem rota, recurso ausente ou fora do formato
+// Um aviso de evento do clube leva sempre à Agenda, com ou sem recurso válido,
+// inclusive depois do cancelamento, quando a ocorrência não está mais
+// disponível. Tipos sem rota, recurso ausente ou fora do formato
 // ficam legíveis com destination null, sem link quebrado. O recurso é interno
 // e não sai na carga de A21.
 func destinoDoAviso(tipo string, recurso sql.NullString) *string {
@@ -525,6 +527,9 @@ func destinoDoAviso(tipo string, recurso sql.NullString) *string {
 		return &destino
 	case "charge_created":
 		destino := "/cobrancas"
+		return &destino
+	case "agenda_event":
+		destino := "/agenda"
 		return &destino
 	case "training_reminder_24h", "training_reminder_5h":
 		if !recurso.Valid {

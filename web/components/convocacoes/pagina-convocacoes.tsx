@@ -623,7 +623,10 @@ export function PaginaConvocacoes() {
   // carregada: um timeout agendado para a fronteira, em vez de esperar o
   // próximo tick de um intervalo. Ao disparar, `agora` avança e o efeito
   // reagenda apenas se o novo prazo carregado ainda estiver por vir
-  // (inclusive no teto de um timeout para prazos muito distantes).
+  // (inclusive no teto de um timeout para prazos muito distantes). Se o
+  // timer disparar antes da fronteira, `agora` ainda está anterior ao
+  // prazo e o efeito reagenda pelo relógio atual (restante zero nesse
+  // caso); só encerra quando o próprio `agora` já atinge o prazo.
   useEffect(() => {
     if (detalhe === null) {
       return;
@@ -632,10 +635,10 @@ export function PaginaConvocacoes() {
     if (!Number.isFinite(prazo)) {
       return;
     }
-    const restante = prazo - Date.now();
-    if (restante <= 0) {
+    if (agora.getTime() >= prazo) {
       return;
     }
+    const restante = Math.max(0, prazo - Date.now());
     const limiteDoTimeout = 2_147_483_647;
     const temporizador = window.setTimeout(() => {
       setAgora(new Date());

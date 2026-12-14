@@ -345,3 +345,4 @@
 2026-12-14 | 1.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 3 | pi ctx_624f6f24bb7c | Codex
 2026-12-14 | 1.4 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_d82802b37007 | Codex
 2026-12-14 | 1.5 | rejeitada | falhou | CLI inicialmente com erro de sintaxe. Após ajuste diagnóstico, import.meta falha no loader Playwright e a descoberta acusa 26 vínculos inexistentes. Validador geral 5/5; auto-teste real 4/5 e estático 5/5. Candidata em 2cb98d6. | 1 | pi ctx_5b6f708e8aa8 | Codex
+2026-12-14 | 1.5 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_414c90a39793 | Codex

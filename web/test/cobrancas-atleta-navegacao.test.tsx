@@ -6,8 +6,10 @@ import LayoutDoAtleta from '../app/(atleta)/layout';
 // Destinos financeiros nos dois shells (change financeiro-pix, tarefa
 // 3.2): a barra do atleta entrega /cobrancas como link (item ativo no
 // subcaminho do detalhe A12) e a barra do admin entrega
-// /admin/financeiro como link (item ativo em B06 e em B07), restando
-// só a Agenda como posição futura nos dois shells. A proteção do
+// /admin/financeiro como link (item ativo em B06 e em B07). Com a
+// Agenda administrativa (B08) ativa, restou só a Agenda do atleta como
+// posição futura no shell do atleta; no shell do admin, nenhum item
+// continua indisponível. A proteção do
 // grupo administrativo continua no layout de servidor, consultada
 // aqui com sessão sintética de admin ativo; as respostas são
 // sintéticas e a API não é chamada de verdade.
@@ -156,15 +158,16 @@ describe('Navegação financeira dos shells', () => {
     const links = Array.from(barra!.querySelectorAll('a'));
     const hrefs = links.map((link) => link.getAttribute('href'));
     expect(hrefs).toContain('/admin/financeiro');
+    expect(hrefs).toContain('/admin/agenda');
     const financeiro = links.find(
       (link) => link.getAttribute('href') === '/admin/financeiro',
     );
     expect(financeiro?.textContent).toContain('Financeiro');
     expect(financeiro?.getAttribute('aria-current')).toBe('page');
 
-    // Só a Agenda continua futura no shell do admin.
+    // Com a Agenda administrativa (B08) ativa, nenhum item do shell do
+    // admin continua indisponível.
     const indisponiveis = barra!.querySelectorAll('[aria-disabled="true"]');
-    expect(indisponiveis).toHaveLength(1);
-    expect(indisponiveis[0]?.textContent).toContain('Agenda');
+    expect(indisponiveis).toHaveLength(0);
   });
 });

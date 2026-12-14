@@ -320,3 +320,5 @@
 2026-12-14 | agenda 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_53cc08cd872f | Codex
 2026-12-14 | agenda 2.1 — ajustar leitura do envelope no teste de publicação | assumida | ok (powershell -NoProfile -File scripts/validar.ps1) | correção pequena | 1 | - | Codex
 2026-12-14 | agenda 2.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_eb71e600cce3 | Codex
+2026-12-14 | agenda 4.3 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1) | dois testes existentes fora dos ALVOS originais; autorizar somente as expectativas de navegação administrativa em novo briefing | 1 | pi ctx_46837f4e62ef | Codex
+2026-12-14 | agenda 4.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | pi ctx_8b7bc64e1de7 | Codex

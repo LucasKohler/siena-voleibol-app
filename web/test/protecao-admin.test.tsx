@@ -197,8 +197,9 @@ describe('Proteção do grupo administrativo', () => {
     expect(html).toContain('href="/admin/treinos"');
     expect(html).toContain('href="/admin/convocacoes"');
     expect(html).toContain('href="/admin/financeiro"');
-    expect(html).not.toContain('href="/admin/agenda"');
-    expect(html?.match(/aria-disabled="true"/g) ?? []).toHaveLength(1);
+    expect(html).toContain('href="/admin/agenda"');
+    // Com a Agenda (B08) ativa, os cinco módulos da barra estão disponíveis.
+    expect(html?.match(/aria-disabled="true"/g) ?? []).toHaveLength(0);
 
     expect(chamadas).toHaveLength(1);
     const chamada = chamadas[0];

@@ -670,20 +670,21 @@ SELECT type FROM club_events WHERE id = $1::uuid`, turno).Scan(&tipoPreservado);
 			}
 		}
 		for _, caso := range []struct {
-			nome string
-			sql  string
+			nome    string
+			sql     string
+			segundo any
 		}{
 			{"título nulo", `
 INSERT INTO club_events (creation_request_id, category_id, type, title, starts_at, location)
-VALUES ($1::uuid, 'fem_base', 'game', NULL, $2, 'Ginásio Siena')`},
+VALUES ($1::uuid, 'fem_base', 'game', NULL, $2, 'Ginásio Siena')`, inicio},
 			{"local nulo", `
 INSERT INTO club_events (creation_request_id, category_id, type, title, starts_at, location)
-VALUES ($1::uuid, 'fem_base', 'game', 'Evento', $2, NULL)`},
+VALUES ($1::uuid, 'fem_base', 'game', 'Evento', $2, NULL)`, inicio},
 			{"início nulo", `
 INSERT INTO club_events (creation_request_id, category_id, type, title, starts_at, location)
-VALUES ($1::uuid, 'fem_base', 'game', 'Evento', NULL, 'Ginásio Siena')`},
+VALUES ($1::uuid, 'fem_base', 'game', 'Evento', $2, 'Ginásio Siena')`, nil},
 		} {
-			if _, err := pool.Exec(t.Context(), caso.sql, pedido, inicio); err == nil {
+			if _, err := pool.Exec(t.Context(), caso.sql, pedido, caso.segundo); err == nil {
 				t.Errorf("banco aceitou evento com %s", caso.nome)
 			} else {
 				exigirCodigoPg(t, err, "23502")

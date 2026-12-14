@@ -336,3 +336,4 @@
 2026-12-14 | revisão web R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | agy ctx_9eb294eeea9c | codex
 2026-12-14 | ci-prazo-convocacoes | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_236260c8181d | codex
 2026-12-14 | revisão web R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_9eb83270096d | codex
+2026-12-14 | 1.2 | rejeitada | falhou | Seed confundiu comentário com marcador, lint rejeitou callbacks use, faltou provar ordem e caso sem elegíveis. | 1 | pi | codex

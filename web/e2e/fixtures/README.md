@@ -144,10 +144,11 @@ EXCLUSIVOS no limite; janelas de lembrete e de mês são semiabertas
 INCLUSIVOS no limite; vencimento só transiciona após o dia civil do clube.
 
 A suíte só registra com a seleção explícita (sem a flag, o runner padrão
-segue verde e o arquivo avisa no log):
+segue verde e o arquivo avisa no log). Desde a 1.4, o modo controlado do
+runner compila o binário dedicado, sobe o canal e liga a seleção:
 
-```
-SIENA_E2E_CONTRATO_TEMPO=1 SIENA_E2E_CONTROLE_URL=http://127.0.0.1:18080 npx playwright test e2e/zz-contrato-tempo.spec.ts
+```powershell
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado e2e/zz-contrato-tempo.spec.ts
 ```
 
 O canal de controle (loopback, fora da API pública) é o suporte da tarefa
@@ -158,7 +159,42 @@ roda um ciclo dos jobs e devolve contagens por etapa
 canal, cada caso falha na pré-condição — nunca em skip. Os casos Go
 espelhados rodam com tags explícitas a partir de `api/`:
 `go test -tags contrato13 ./... -run TestContrato13 -count=1 -v` (baseline
-já sustentado pelas APIs atuais) e `-tags contrato13suporte` (suporte
-pendente da 1.4: relógio do serviço de treinos e opção de relógio do
-roteador). O arquivo `zz-` roda por último na seleção do diretório porque
+já sustentado pelas APIs atuais) e
+`go test -tags contrato13suporte ./... -run TestContrato13Suporte -count=1 -v`
+(relógio do serviço de treinos e opção `ComRelogio` do roteador, entregues
+pela 1.4). O arquivo `zz-` roda por último na seleção do diretório porque
 fixar o relógio global e rodar o ciclo afeta a massa compartilhada.
+
+Composição da 1.4: o binário dedicado (`-tags e2econtrole`, só no modo
+controlado) alimenta sessões de autenticação, roteador (treinos, ligas,
+agenda e financeiro via `httpapi.ComRelogio`) e executores do ciclo com
+uma única fonte de tempo mutável; o ciclo manual usa o instantâneo
+fixado para os executores existentes, e a passagem periódica é desligada
+nesse modo para não disputar as contagens. O listener de controle é
+separado das rotas públicas, só escuta em loopback e morre com o processo
+da execução ao fim da run. O relógio começa na parede e só congela no
+primeiro `PUT /relogio` explícito — o binário dedicado sem endereço de
+controle (sem listener) segue permanentemente na parede, sem congelar
+no instante da subida. O binário padrão não tem a tag nem o listener:
+com `SIENA_E2E_CONTROLE_ADDR` presente ele se recusa a subir, e o runner
+comprova no modo padrão a passagem inicial do ciclo periódico no log da
+API; no caminho padrão cada etapa do ciclo (liga, vencimentos, guarda)
+consulta o relógio vivo na sua vez, e só a passagem disparada sob
+controle usa um único instantâneo para todas as etapas. A decisão de
+leitura da guarda (`envioForaDaGuarda`, nas consultas do atleta e do
+admin) usa o relógio do serviço financeiro, o mesmo limite inclusivo de
+90 dias da passagem da guarda — API e job elegem o envio fora da guarda
+no mesmo instante. Preservados o relógio real do upload/banco
+(`submitted_at`) e a validade real da URL assinada/confirmação no
+armazenamento. O caso E2E da guarda tem cobrança e envio próprios e
+restaura o relógio real antes de prepará-los, então a primeira leitura
+desse envio não depende do instante herdado do caso anterior.
+
+Idade de sessão e saltos do relógio (observação ao contrato): os casos
+movem a data para frente e para trás entre fronteiras. As sessões SCS
+expiram pela expiração real de 24h gravada no login dentro da execução
+— o relógio falso não envelhece nem rejuvenece cookie algum —, enquanto
+limite de tentativas e recuperação assistida seguem o relógio controlado
+(de onde a fronteira de 30 minutos sai). Por isso cada caso fixa o
+instante no início e relê o estado depois de cada mutação, em vez de
+depender da idade da sessão aberta pelas fixtures.

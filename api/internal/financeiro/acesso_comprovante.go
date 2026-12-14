@@ -140,7 +140,7 @@ WHERE id = $1::uuid`, envioID).Scan(&chargeID, &senderID, &chave, &submetidoEm, 
 	if chargeID != cobrancaID || senderID != atletaID {
 		return "", ErrComprovanteNaoEncontrado
 	}
-	if envioForaDaGuarda(submetidoEm, revisaoCompleta, time.Now().UTC()) {
+	if envioForaDaGuarda(submetidoEm, revisaoCompleta, s.agora().UTC()) {
 		return "", ErrComprovanteNaoEncontrado
 	}
 	return chave, nil
@@ -199,7 +199,7 @@ WHERE id = $1::uuid`, envioID).Scan(&chargeID, &chave, &submetidoEm, &revisaoCom
 	if chargeID != cobrancaID {
 		return "", ErrComprovanteNaoEncontrado
 	}
-	if envioForaDaGuarda(submetidoEm, revisaoCompleta, time.Now().UTC()) {
+	if envioForaDaGuarda(submetidoEm, revisaoCompleta, s.agora().UTC()) {
 		return "", ErrComprovanteNaoEncontrado
 	}
 	return chave, nil
@@ -214,6 +214,17 @@ WHERE id = $1::uuid`, envioID).Scan(&chargeID, &chave, &submetidoEm, &revisaoCom
 // relógio do pedido. Envio pendente, qualquer que seja a idade, nunca
 // está fora: a guarda se estende até a decisão administrativa, e a
 // autorização vigente segue valendo para ele.
+//
+// A leitura usa o relógio do serviço financeiro — o mesmo que a
+// composição injeta no roteador —, de modo que o limite de 90 dias
+// governa API e passagem da guarda com a mesma referência: esta
+// decisão e ProcessarGuardaDeComprovantes elegem o envio fora da
+// guarda no mesmo instante. O caso E2E da guarda restaura o relógio
+// real antes de preparar a própria cobrança/envio, então o seu
+// submitted_at (do relógio real do banco no upload) e esta leitura
+// partem da mesma base. Preservados fora desta decisão: a validade
+// real da URL assinada e a confirmação do objeto, que seguem no
+// relógio real do armazenamento/transporte.
 func envioForaDaGuarda(submetidoEm time.Time, revisaoCompleta bool, agora time.Time) bool {
 	if !revisaoCompleta {
 		return false

@@ -597,7 +597,7 @@ FOR UPDATE`, treinoID).Scan(&categoriaDoTreino, &inicio)
 	}
 
 	// O relógio é conferido depois do lock, imediatamente antes da decisão.
-	if !time.Now().Before(inicio.Add(-prazoDaResposta)) {
+	if !s.agora().Before(inicio.Add(-prazoDaResposta)) {
 		return 0, ErrPrazoEncerrado
 	}
 

@@ -94,7 +94,7 @@ func NovoRoteadorComSessao(
 	// A13/A14 e Home: o próximo treino, a faixa civil da semana e o detalhe do
 	// atleta saem da categoria da própria ficha. As leituras são privadas e
 	// reservadas ao atleta ativo.
-	servicoDeTreinos := treinos.NovoServico(sessoes.Pool())
+	servicoDeTreinos := treinos.NovoServicoComRelogio(sessoes.Pool(), opcoesDoRoteador.relogio)
 	mux.Handle("GET "+caminhoDoProximoTreino, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarProximoTreino(sessoes, servicoDeTreinos)))))
 	mux.Handle("GET "+caminhoDosTreinosDoAtleta, privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, listarTreinosDoAtleta(sessoes, servicoDeTreinos)))))
 	mux.Handle("GET "+caminhoDosTreinosDoAtleta+"/{id}", privada(sessoes.Carregar(ExigirAtletaAtivo(sessoes, consultarTreinoDoAtleta(sessoes, servicoDeTreinos)))))
@@ -111,7 +111,7 @@ func NovoRoteadorComSessao(
 	// detalhe são privados; a publicação, a edição e o cancelamento exigem
 	// a origem do app antes da sessão, como nas demais mutações. O serviço
 	// revalida a conta e a versão da sessão na visão ou na transação.
-	servicoDeAgenda := agenda.NovoServico(sessoes.Pool())
+	servicoDeAgenda := agenda.NovoServicoComRelogio(sessoes.Pool(), opcoesDoRoteador.relogio)
 	mux.Handle("GET "+caminhoDosEventosDoAdminAgenda, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarEventosDoAdminAgenda(sessoes, servicoDeAgenda)))))
 	mux.Handle("POST "+caminhoDosEventosDoAdminAgenda, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarEventoDoAdminAgenda(sessoes, servicoDeAgenda))))))
 	mux.Handle("GET "+caminhoDoEventoDoAdminAgenda, privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarEventoDoAdminAgenda(sessoes, servicoDeAgenda)))))
@@ -132,7 +132,7 @@ func NovoRoteadorComSessao(
 	// B04/A15/A17: etapas e disponibilidade por categoria. O admin seleciona a
 	// categoria nas leituras e escritas; o atleta só enxerga a da própria ficha.
 	// As mutações exigem a origem do app antes da sessão, como nos treinos.
-	servicoDeLigas := ligas.NovoServico(sessoes.Pool())
+	servicoDeLigas := ligas.NovoServicoComRelogio(sessoes.Pool(), opcoesDoRoteador.relogio)
 	mux.Handle("GET "+caminhoDasEtapasDoAdmin, privada(sessoes.Carregar(ExigirAdmin(sessoes, listarEtapasDoAdmin(sessoes, servicoDeLigas)))))
 	mux.Handle("POST "+caminhoDasEtapasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarEtapa(sessoes, servicoDeLigas))))))
 	mux.Handle("GET "+caminhoDasEtapasDoAdmin+"/{id}", privada(sessoes.Carregar(ExigirAdmin(sessoes, consultarEtapaDoAdmin(sessoes, servicoDeLigas)))))
@@ -165,7 +165,7 @@ func NovoRoteadorComSessao(
 	} else {
 		armazenamento, _ = financeiro.NovoArmazenamentoDoAmbiente(os.Getenv)
 	}
-	servicoFinanceiro := financeiro.NovoServicoComArmazenamento(sessoes.Pool(), servicoDePush, armazenamento)
+	servicoFinanceiro := financeiro.NovoServicoComRelogio(sessoes.Pool(), servicoDePush, armazenamento, opcoesDoRoteador.relogio)
 	mux.Handle("POST "+caminhoDasCobrancasDoAdmin, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAdmin(sessoes, criarCobranca(sessoes, servicoFinanceiro))))))
 
 	// B07/A11/A12: as consultas financeiras de leitura. São GETs privados sem

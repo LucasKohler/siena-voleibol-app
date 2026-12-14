@@ -46,14 +46,36 @@ var (
 	ErrPrazoEncerrado = errors.New("prazo da resposta encerrado")
 )
 
-// Servico atende as rotas de treino sobre o pool da API.
+// Servico atende as rotas de treino sobre o pool da API. O relógio governa a
+// fronteira da resposta (início−3h), as projeções de detalhe e o próximo
+// treino; sem injeção vale o relógio de parede do processo.
 type Servico struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	relogio func() time.Time
 }
 
 // NovoServico monta o serviço de treinos sobre o pool da API.
 func NovoServico(pool *pgxpool.Pool) *Servico {
-	return &Servico{pool: pool}
+	return NovoServicoComRelogio(pool, time.Now)
+}
+
+// NovoServicoComRelogio monta o serviço com o relógio informado; nil vale
+// time.Now. É o mesmo ponto de injeção de ligas e agenda: a composição E2E
+// alimenta todos com uma única fonte controlável, sem tocar nas regras.
+func NovoServicoComRelogio(pool *pgxpool.Pool, relogio func() time.Time) *Servico {
+	if relogio == nil {
+		relogio = time.Now
+	}
+	return &Servico{pool: pool, relogio: relogio}
+}
+
+// agora lê o relógio do serviço; um Servico montado por fora dos
+// construtores (testes dos pacotes vizinhos) segue em relógio de parede.
+func (s *Servico) agora() time.Time {
+	if s.relogio == nil {
+		return time.Now()
+	}
+	return s.relogio()
 }
 
 // Sessao é o DTO compartilhado por listas, detalhe e resposta da criação. A

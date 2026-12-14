@@ -10,6 +10,17 @@
 #      Argumentos extras são repassados ao `playwright test` (ex.: um spec).
 #      -SimularFalhaDePreparacao exercita o caminho de erro: falha depois de
 #      subir as dependências, para conferir diagnóstico e limpeza do finally.
+#      -RelogioControlado (tarefa 1.4) compila o binário dedicado
+#      (-tags e2econtrole), reserva uma porta de loopback para o canal de
+#      controle (PUT/GET /relogio, POST /ciclo, fora das rotas públicas) e
+#      liga SIENA_E2E_CONTRATO_TEMPO=1 + SIENA_E2E_CONTROLE_URL para o
+#      Playwright: é o modo dos oito casos congelados de
+#      zz-contrato-tempo.spec.ts (1.3). Sem a flag, o runner compila e sobe
+#      o binário padrão, confere a passagem inicial do ciclo periódico no
+#      log da API e a suíte zz nem é registrada. O listener de controle
+#      vive dentro do processo da API desta execução e morre com ele no
+#      finally. Uso típico:
+#        powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado e2e/zz-contrato-tempo.spec.ts
 #      -OrdemInvertida registra os nove casos da massa (verificacao.spec.ts)
 #      em ordem invertida dentro da MESMA execução, via
 #      SIENA_E2E_ORDEM_INVERTIDA=1 no processo do Playwright: a stack é montada
@@ -32,6 +43,7 @@
 
 param(
     [switch]$SemPix,
+    [switch]$RelogioControlado,
     [switch]$OrdemInvertida,
     [switch]$SimularFalhaDePreparacao,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgumentosRestantes
@@ -233,7 +245,8 @@ $nomesAmbiente = @(
     'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
     'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
     'SIENA_E2E_SEED_COM_PIX', 'SIENA_E2E_ORDEM_INVERTIDA', 'SIENA_E2E_S3_ENDPOINT', 'SIENA_E2E_S3_BUCKET',
-    'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY'
+    'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY',
+    'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO'
 )
 $ambienteSalvo = @{}
 foreach ($nome in $nomesAmbiente) {
@@ -255,7 +268,8 @@ try {
         'SIENA_PUSH_VAPID_CONTACT', 'SIENA_PUSH_PROVIDERS',
         'SIENA_GOOGLE_CLIENT_ID', 'SIENA_GOOGLE_CLIENT_SECRET',
         'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
-        'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY'
+        'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
+        'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO'
     )) {
         Remove-Item "Env:$nome" -ErrorAction SilentlyContinue
     }
@@ -280,6 +294,12 @@ try {
     $portaS3 = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaS3
     $portaApi = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaApi
     $portaWeb = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaWeb
+    # Modo controlado (1.4): quinta porta de loopback só para o canal de
+    # controle do binário dedicado; o binário padrão não a reserva nem a usa.
+    $portaControle = $null
+    if ($RelogioControlado) {
+        $portaControle = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaControle
+    }
 
     $segredoPostgres = Novo-SegredoSintetico
     $segredoS3 = Novo-SegredoSintetico
@@ -289,7 +309,10 @@ try {
     $baseUrl = "http://127.0.0.1:$portaWeb"
     $urlBanco = "postgres://siena_e2e:$([uri]::EscapeDataString($segredoPostgres))@127.0.0.1:$portaPostgres/siena_e2e?sslmode=disable"
 
-    Escrever-Passo "execução $projetoCompose (postgres $portaPostgres, s3 $portaS3, api $portaApi, web $portaWeb)"
+    $rotuloPortas = "execução $projetoCompose (postgres $portaPostgres, s3 $portaS3, api $portaApi, web $portaWeb"
+    if ($RelogioControlado) { $rotuloPortas += ", controle $portaControle" }
+    $rotuloPortas += ')'
+    Escrever-Passo $rotuloPortas
     Write-Host "==> [e2e] logs e saída do Playwright em $dirExecucao"
 
     # Env-file temporário só com as interpolações do Compose E2E. Passado via
@@ -316,7 +339,13 @@ try {
     # então a conta sintética do smoke, pela CLI própria (`migrate up`,
     # `seed admin`). As credenciais do seed vivem só no ambiente do passo.
     $exeApi = Join-Path $dirExecucao 'siena-api-e2e.exe'
-    Invoke-PassoE2e 'compilando a API' $apiDir (Join-Path $dirExecucao 'api-build.log') { & go build -o $exeApi ./cmd/api }
+    # Modo controlado compila o binário dedicado com o canal de controle;
+    # o padrão é o binário de sempre, sem a tag e sem listener nenhum.
+    $argumentosBuildApi = @('build')
+    if ($RelogioControlado) { $argumentosBuildApi += @('-tags', 'e2econtrole') }
+    $argumentosBuildApi += @('-o', $exeApi, './cmd/api')
+    $rotuloBuildApi = $(if ($RelogioControlado) { 'compilando a API dedicada de controle E2E (-tags e2econtrole)' } else { 'compilando a API' })
+    Invoke-PassoE2e $rotuloBuildApi $apiDir (Join-Path $dirExecucao 'api-build.log') { & go @argumentosBuildApi }
     $env:DATABASE_URL = $urlBanco
     Invoke-PassoE2e 'aplicando as migrações (api migrate up)' $apiDir (Join-Path $dirExecucao 'migrate.log') { & $exeApi migrate up }
     $arqStatusMigracao = Join-Path $dirExecucao 'migrate-status.log'
@@ -386,12 +415,25 @@ try {
     $env:S3_BUCKET = 'comprovantes'
     $env:S3_ACCESS_KEY = 'siena_e2e'
     $env:S3_SECRET_KEY = $segredoS3
+    # Canal de controle (1.4) só no modo controlado: endereço de loopback
+    # para o listener dedicado do processo da API e URL para o Playwright.
+    # Fora dele, nenhuma das três variáveis existe nesta execução.
+    if ($RelogioControlado) {
+        $env:SIENA_E2E_CONTROLE_ADDR = "127.0.0.1:$portaControle"
+        $env:SIENA_E2E_CONTROLE_URL = "http://127.0.0.1:$portaControle"
+        $env:SIENA_E2E_CONTRATO_TEMPO = '1'
+    }
     Escrever-Passo 'subindo a API em segundo plano'
     $procApi = Start-Process -FilePath $exeApi -WorkingDirectory $apiDir -NoNewWindow -PassThru `
         -RedirectStandardOutput (Join-Path $dirExecucao 'api-saida.log') `
         -RedirectStandardError (Join-Path $dirExecucao 'api-erro.log')
     Esperar-HttpOk 'API /api/healthz' "$urlApi/api/healthz" 60 $procApi
     Esperar-HttpOk 'API /api/readyz (migrações aplicadas)' "$urlApi/api/readyz" 60 $procApi
+    if ($RelogioControlado) {
+        # Prontidão do canal separado: prova de que o listener de controle
+        # do binário dedicado responde antes de qualquer caso rodar.
+        Esperar-HttpOk 'controle E2E /relogio (listener dedicado, loopback)' "$env:SIENA_E2E_CONTROLE_URL/relogio" 60 $procApi
+    }
 
     # 4. Web em produção: dependências e navegador do Playwright fixado,
     # build com API_URL já apontando para a API desta execução (é ele que o
@@ -435,6 +477,30 @@ try {
     Esperar-HttpOk 'web /login em produção' "$baseUrl/login" 120 $procWeb
     Esperar-HttpOk 'mesma origem: /api/healthz pelo Next' "$baseUrl/api/healthz" 60 $procWeb
     Esperar-HttpOk 'mesma origem: /api/readyz pelo Next' "$baseUrl/api/readyz" 60 $procWeb
+    if (-not $RelogioControlado) {
+        # Evidência do ciclo normal do binário padrão (1.4): a passagem
+        # inicial do job periódico escreve "ciclo de lembretes" no log
+        # JSON da API. Sem ela, o arranque não prova o ciclo — o runner
+        # falha aqui, com a cauda do log no diagnóstico do catch.
+        Escrever-Passo 'conferindo a passagem inicial do ciclo periódico no log da API'
+        $arqSaidaApi = Join-Path $dirExecucao 'api-saida.log'
+        $limiteCiclo = (Get-Date).AddSeconds(60)
+        $cicloVisto = $false
+        while ((Get-Date) -lt $limiteCiclo) {
+            if ($procApi.HasExited) {
+                throw "a API caiu (código $($procApi.ExitCode)) antes do ciclo periódico inicial"
+            }
+            if ((Test-Path -PathType Leaf -Path $arqSaidaApi) -and ((Get-Content $arqSaidaApi -Raw) -match '"msg":"ciclo de lembretes"')) {
+                $cicloVisto = $true
+                break
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $cicloVisto) {
+            throw 'a passagem inicial do ciclo periódico do binário padrão não apareceu no log da API em 60 s (api-saida.log)'
+        }
+        Write-Host '==> [e2e] pronto: ciclo periódico inicial do binário padrão registrado no log da API' -ForegroundColor Green
+    }
 
     # 5. Suíte no navegador real contra esta stack, com saída em diretório
     # próprio da execução (prints/traces de falha ficam no temp, fora do repo).
@@ -451,7 +517,14 @@ try {
     # rotulo do passo e a linha que a verificacao imprime deixam a ordem
     # conferivel no log. A stack nao e reconstruida por caso.
     if ($OrdemInvertida) { $env:SIENA_E2E_ORDEM_INVERTIDA = '1' }
+    if ($RelogioControlado) {
+        # Os casos zz-contrato-tempo só registram com estas duas ligadas;
+        # já foram definidas para o processo da API e valem para este.
+        $env:SIENA_E2E_CONTROLE_URL = "http://127.0.0.1:$portaControle"
+        $env:SIENA_E2E_CONTRATO_TEMPO = '1'
+    }
     $rotuloOrdem = $(if ($env:SIENA_E2E_ORDEM_INVERTIDA -eq '1') { ' (ordem invertida da massa: SIENA_E2E_ORDEM_INVERTIDA=1)' } else { ' (ordem direta da massa)' })
+    if ($RelogioControlado) { $rotuloOrdem += ' (relógio controlado: SIENA_E2E_CONTRATO_TEMPO=1)' }
     $todosArgumentos = @(@('test') + @($ArgumentosRestantes) | Where-Object { $_ })
     Invoke-PassoE2e "executando o Playwright$rotuloOrdem" $webDir (Join-Path $dirExecucao 'playwright.log') { & $playwrightCmd @todosArgumentos }
 } catch {

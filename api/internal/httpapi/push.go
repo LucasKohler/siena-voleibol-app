@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
@@ -217,6 +218,10 @@ type opcoesDoRoteador struct {
 	// ComConfiguracaoS3; nil significa "ler do ambiente na montagem",
 	// como o serviço de push.
 	configuracaoS3 *financeiro.ConfiguracaoS3
+	// relogio é a fonte única de tempo dos serviços montados pelo roteador
+	// que aceitam relógio (treinos, ligas, agenda e financeiro), fixada via
+	// ComRelogio; nil vale o relógio de parede de cada serviço.
+	relogio func() time.Time
 }
 
 // ComTransporteDePush substitui somente o push.Transporte do serviço de push
@@ -228,6 +233,18 @@ type opcoesDoRoteador struct {
 func ComTransporteDePush(transporte push.Transporte) OpcaoDoRoteador {
 	return func(opcoes *opcoesDoRoteador) {
 		opcoes.transporteDePush = transporte
+	}
+}
+
+// ComRelogio alimenta treinos, ligas, agenda e financeiro com a mesma
+// fonte de tempo na montagem do roteador. Serve à composição E2E
+// descartável (binário dedicado): o relógio das sessões de autenticação
+// continua o seu próprio, montado pelo chamador com o mesmo relógio.
+// ComRelogio(nil) — ou a opção ausente — preserva o comportamento atual:
+// cada serviço nasce com time.Now.
+func ComRelogio(relogio func() time.Time) OpcaoDoRoteador {
+	return func(opcoes *opcoesDoRoteador) {
+		opcoes.relogio = relogio
 	}
 }
 

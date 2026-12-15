@@ -359,3 +359,4 @@
 2026-12-15 | cobertura-e2e-integral/3.3 | rejeitada | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | Runner real 22/23: cadastro descartável de A22 concorrente recebeu 409 e expirou antes de /cadastro/dados | 2 | pi ctx_7f4a3986a453 | Codex
 2026-12-15 | cobertura-e2e-integral/3.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 3 | pi ctx_9b5429eadecf | Codex
 2026-12-15 | cobertura-e2e-integral/3.4 | pendente | não rodou (pausa solicitada pelo Lucas) | pausa solicitada pelo Lucas | 1 | pi ctx_244dd2b7aceb | Codex
+2026-12-15 | 4.2 | rejeitada | não rodou (Pi encerrou por erro 429 do provedor) | Erro 429 de sobrecarga do provedor antes de entregar; worktree verificado limpo | 1 | pi ctx_a84b0be05b95 | codex

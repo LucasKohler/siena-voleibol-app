@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 5 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: conferir retorno da 3.4, estabilização de A18 (3.5) e gates pendentes. 10/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: conferir retornos de 3.4, 3.5 e 4.2. Uma vaga sem tarefa pronta. A correção de A18 libera os gates pendentes de 4.1, 5.1, 6.1 e 6.4. 10/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90.
@@ -52,9 +52,9 @@ Próxima tarefa: Run run_9e004abdc2f8: conferir retorno da 3.4, estabilização 
 - 5.1 aguarda o gate após 3.5. Candidata em dbf04a3 (stash apply com worktree limpo) e no filho e2e-5-1-financeiro, com terminal liberado. Orca: tarefa 5.1 bloqueada e 5.2 devolvida para pending. Revalidar antes de aceitar e liberar 5.2. Runner siena-e2e-35076-3831fe58 102/103, única falha A18 (12593/329160 pixels), limpeza 0/0. Matriz OK; Go 4/4 em PostgreSQL/SeaweedFS reais, incluindo reclassificação e guarda em análise. Evidências da 5.1 em %TEMP% nos diretórios siena-e2e-20261215-125918-48708-0ac4b41d e siena-e2e-20261215-130512-42864-f76da9d8. A 7.2 valida também o visual integrado no CI.
 - 6.1 bloqueada no Orca até 3.5. Candidata preservada em e2e-6-1-agenda, diff OK (16 arquivos). Worker: Agenda 21/21, integrado 104/105 (somente A18), matriz 18/18 cenários e 24 vínculos, limpeza 0/0. Evidências em %TEMP% nos diretórios siena-e2e-20261215-132309-44468-ae57801a e siena-e2e-20261215-132427-49784-5ad2fb18. Preservar desvios registrados de A09/A10/B08 para 7.5.
 - 6.4 bloqueada no Orca até 3.5. Candidata em stash 05e375e e em e2e-6-4-pwa. PWA 8/8 no worker; gate no principal siena-e2e-49136-9643e71b 91/92, só A18 falhou (10399/329160 pixels), matriz OK e limpeza 0/0. Evidência do worker em %TEMP%/siena-e2e-20261215-132345-25284-27b908e6.
+- 4.1 bloqueada até 3.5. Candidata em e2e-4-1-treinos e diff OK (12 arquivos); worker E2E 9/9 normal, 12/12 com relógio, visuais 2/2, matriz 0 erros/0 órfãos, integrado 94/95 (só A18), web 726 testes. Evidências em %TEMP%/siena-e2e-20261215-133737-52404-c62c3a9f e %TEMP%/siena-e2e-20261215-134118-29692-ab424bcb. Verificar vínculo de 4.1 A07 em Retorno após responder em A13 (3.3.json) e de 4.1 B03/A21 no fragmento 6.2, sem sobrestimar a cobertura.
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_6f536ecfdea0: 3.4, correção de vínculos visuais no mesmo filho e2e-3-4-cadastros (task_c296f58f2702, seguimento da task_24dfaa5adf17)
-- ctx_e1ebddc35543: 4.1, e2e-4-1-treinos
 - ctx_336e15d8d710: 4.2, e2e-4-2-ligas (retry de ctx_a84b0be05b95)
 - ctx_26e5dce273be: 3.5, e2e-3-5-visual-a18

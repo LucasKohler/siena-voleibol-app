@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 5 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: concluir gates pendentes de 3.4, 4.1, 6.1 e 6.4 e receber 4.2. Lote sucessor começa em 5.2. 14/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: receber e conferir 4.2 para fechar o lote, sem nova delegação neste lote. Na sessão sucessora, 5.2 pronta e 3.4 precisa de isolamento. 15/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90.
@@ -27,6 +27,7 @@ Próxima tarefa: Run run_9e004abdc2f8: concluir gates pendentes de 3.4, 4.1, 6.1
 - 3.5 aceita no segundo despacho Pi ctx_ef0b1dcee7d6. Corrige a categoria de cinco atletas descartáveis na massa de 3.3 e no caso concorrente A05. A18 mantém a resposta da API e a baseline. Worker: A18 1/1, A05+A18 2/2, seleção 23/23, integrado 84/84. Gate no principal siena-e2e-43524-88ce51cd 84/84, limpeza 0/0. 4.1 aceita (Pi ctx_e1ebddc35543): principal siena-e2e-12152-24afa342 114/114, matriz OK, limpeza 0/0. Worker: 9/9 normal, 12/12 com relógio, visual 2/2 e web 726. Evidências em %TEMP%/siena-e2e-20261215-133737-52404-c62c3a9f e %TEMP%/siena-e2e-20261215-134118-29692-ab424bcb.
 - 5.1 aceita (Pi ctx_6a98762daa69). Worker 19/19 individual; principal siena-e2e-47692-505bf024 103/103, matriz OK, limpeza 0/0, Go 4/4 com PostgreSQL e SeaweedFS incluindo guarda e reclassificação. Evidências do worker em %TEMP%/siena-e2e-20261215-125918-48708-0ac4b41d e %TEMP%/siena-e2e-20261215-130512-42864-f76da9d8. 5.2 recebe os testes congelados.
 - 6.1 aceita (Pi ctx_9fd1418aeec4): principal siena-e2e-52380-bd59f88a 135/135, matriz OK e limpeza 0/0. Worker 21/21, 18/18 cenários e 24 vínculos. Evidências em %TEMP%/siena-e2e-20261215-132309-44468-ae57801a e %TEMP%/siena-e2e-20261215-132427-49784-5ad2fb18. Preservar desvios A09/A10/B08 para 7.5.
+- 6.4 aceita (Pi ctx_21a09c654679): principal siena-e2e-50792-974c7e53 143/143, matriz OK e limpeza 0/0. Worker 8/8 e 38/38 cenários vinculados, 26 parciais. Evidência em %TEMP%/siena-e2e-20261215-132345-25284-27b908e6. Validador de fechamento com 5/5 (726 testes web).
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -52,7 +53,6 @@ Próxima tarefa: Run run_9e004abdc2f8: concluir gates pendentes de 3.4, 4.1, 6.1
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
 - visual A01: falhou 1 vez em 13 rodadas (1 em 9 no código dividido, 0 em 4 no antigo): a referência do Stitch saiu com o botão Google deslocado. Causa não confirmada; a captura da referência não mudou na divisão. Se repetir, investigar a estabilização da primeira captura.
-- 6.4 bloqueada no Orca até 3.5. Candidata em stash 05e375e e em e2e-6-4-pwa. PWA 8/8 no worker; gate no principal siena-e2e-49136-9643e71b 91/92, só A18 falhou (10399/329160 pixels), matriz OK e limpeza 0/0. Evidência do worker em %TEMP%/siena-e2e-20261215-132345-25284-27b908e6.
 - 4.1: na revisão transversal, vínculo do caso A07 em 3.3 é apenas parcial (observa retorno já confirmado na seed, sem mutação na mesma jornada). Conferir vínculo B03/A21 em 6.2.
 - 5.2 pronta no Orca (task_21cb41d5b631), reservada para o lote sucessor pelo limite de resultados tratados nesta sessão. Lançar em filho novo com setup normal e Pi.
 

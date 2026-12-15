@@ -17,7 +17,26 @@
         "Endereço de escuta padrão",
         "Segredo não vaza no erro"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Variável obrigatória ausente",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: a recusa sem DATABASE_URL é provada em api/internal/config/config_test.go (TestLoad/Variável obrigatória ausente) no go test do validador; o caso Playwright observa a API em produção já configurada pela mesma origem."
+        },
+        {
+          "cenario": "Endereço de escuta padrão",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: o padrão :8080 é provado em api/internal/config/config_test.go (TestLoad/Endereço de escuta padrão); o Playwright fala com a API pela mesma origem já escutando na porta dinâmica da execução."
+        },
+        {
+          "cenario": "Segredo não vaza no erro",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: api/internal/config/config_test.go (TestLoad/Segredo não vaza no erro e TestConfigNaoExpoeSenha) prova que a senha não aparece em erro, String, formatos nem log JSON; o caso Playwright não lê variáveis nem logs da execução."
+        }
+      ]
     },
     {
       "id": "api-plataforma-liveness",
@@ -33,7 +52,14 @@
       "cenariosSpec": [
         "Processo vivo com banco fora do ar"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Processo vivo com banco fora do ar",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: observa GET /api/healthz 200 com {\"status\":\"ok\"} e Content-Type JSON na API de produção; o ramo com banco fora do ar é provado em api/internal/httpapi/saude_test.go (TestLivenessProcessoVivoComBancoForaDoAr)."
+        }
+      ]
     },
     {
       "id": "api-plataforma-readiness",
@@ -51,7 +77,25 @@
         "Banco indisponível",
         "Migrações pendentes"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Banco disponível e migrado",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado"
+        },
+        {
+          "cenario": "Banco indisponível",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: o 503 com error.code not_ready, o prazo de 2 s e o cancelamento são provados em api/internal/httpapi/saude_test.go (TestReadiness/Banco indisponível, TestProntidaoUsaTimeoutDeDoisSegundos e TestProntidaoResponde503QuandoProntoEsperaOPrazo); o Playwright observa o ramo pronto em produção."
+        },
+        {
+          "cenario": "Migrações pendentes",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: o 503 com migração pendente é provado em api/internal/httpapi/saude_test.go (TestReadiness/Migrações pendentes) e api/internal/db (Pronto antes/depois de migrar); o Playwright observa readyz 200 depois do migrate up do runner."
+        }
+      ]
     },
     {
       "id": "api-plataforma-formato-de-erro-padronizado",
@@ -69,7 +113,26 @@
         "Método não permitido",
         "Pânico em handler"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Rota inexistente",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Observa GET /api/nao-existe pela origem do Next em produção: 404, Content-Type JSON, error.code not_found e mensagem não vazia; api/internal/httpapi/roteador_test.go (TestFormatoDeErroPadronizado) cobre o mesmo contrato."
+        },
+        {
+          "cenario": "Método não permitido",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Observa POST /api/healthz pela origem do Next em produção: 405, Content-Type JSON e error.code method_not_allowed; api/internal/httpapi/roteador_test.go (TestFormatoDeErroPadronizado/TestMetodoNaoPermitidoInformaMetodosAceitos) cobre o mesmo contrato."
+        },
+        {
+          "cenario": "Pânico em handler",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: o pânico sem vazamento de detalhe e o processo continuando a atender são provados em api/internal/httpapi/middleware_test.go (TestPanicoEmHandler e TestPanicoDepoisDeEscreverNaoAnexaJSON); o Playwright observa o formato JSON de erro nas rotas reais."
+        }
+      ]
     },
     {
       "id": "api-plataforma-identificador-de-requisicao-e-log-estruturado",
@@ -86,7 +149,20 @@
         "Requisição sem identificador",
         "Requisição com identificador"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Requisição sem identificador",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Observa X-Request-Id não vazio na resposta de GET /api/healthz sem o cabeçalho; api/internal/httpapi/middleware_test.go (TestRequisicaoSemIdentificador e TestRequisicaoComIdentificador) prova também a linha de log JSON estruturada."
+        },
+        {
+          "cenario": "Requisição com identificador",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: observa o eco de X-Request-Id: abc-123 na resposta em produção; a linha de log JSON com método, caminho, status, duração e request_id é provada em api/internal/httpapi/middleware_test.go (TestRequisicaoComIdentificador)."
+        }
+      ]
     },
     {
       "id": "api-plataforma-desligamento-gracioso",
@@ -102,7 +178,14 @@
       "cenariosSpec": [
         "Requisição em andamento durante o desligamento"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Requisição em andamento durante o desligamento",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: a requisição de 1 s concluída durante o desligamento e o encerramento com código 0 são provados em api/internal/servidor/servidor_test.go (TestRequisicaoEmAndamentoDuranteDesligamento e TestDesligamentoForaDoPrazoCancelaRequisicoes); o caso Playwright não desliga a API do runner."
+        }
+      ]
     },
     {
       "id": "app-shell-pwa-layout-raiz-mobile-first-em-pt-br",
@@ -160,7 +243,23 @@
         "Ícones servidos no tamanho declarado",
         "Ícone para iOS"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Conteúdo do manifest",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 manifest e ícones: campos do PWA, PNG 192/512 reais e apple-touch-icon 180"
+        },
+        {
+          "cenario": "Ícones servidos no tamanho declarado",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 manifest e ícones: campos do PWA, PNG 192/512 reais e apple-touch-icon 180"
+        },
+        {
+          "cenario": "Ícone para iOS",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 manifest e ícones: campos do PWA, PNG 192/512 reais e apple-touch-icon 180"
+        }
+      ]
     },
     {
       "id": "app-shell-pwa-service-worker-registrado-em-producao",
@@ -178,7 +277,24 @@
         "Sem registro em desenvolvimento",
         "Navegador sem suporte"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Registro em produção",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 service worker: registro único em produção com /sw.js no escopo /"
+        },
+        {
+          "cenario": "Sem registro em desenvolvimento",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 service worker: registro único em produção com /sw.js no escopo /",
+          "observacao": "Parcial no Playwright (o runner E2E só sobe o Next de produção): a ausência de registro em desenvolvimento é provada pelo teste unitário web/components/pwa/__tests__/registrar-sw.test.tsx no npm test do validador."
+        },
+        {
+          "cenario": "Navegador sem suporte",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 service worker: navegador sem suporte carrega o app sem registrar nem lançar erro"
+        }
+      ]
     },
     {
       "id": "app-shell-pwa-pagina-offline",
@@ -195,7 +311,18 @@
         "Navegação sem rede",
         "Navegação com rede"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Navegação sem rede",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 offline e reconexão: rede usa o servidor, sem rede mostra a página offline e Tentar de novo volta ao app"
+        },
+        {
+          "cenario": "Navegação com rede",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 offline e reconexão: rede usa o servidor, sem rede mostra a página offline e Tentar de novo volta ao app"
+        }
+      ]
     },
     {
       "id": "app-shell-pwa-api-e-paginas-fora-do-cache",
@@ -212,7 +339,19 @@
         "Requisição à API",
         "Nova versão limpa caches antigos"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Requisição à API",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 API e dados privados: service worker não grava /api nem HTML privado e falha offline sem cache",
+          "observacao": "Além de GET /api/healthz, o caso confere a sessão autenticada e /api/atleta/meu-perfil: nenhum caminho /api/*, HTML privado ou dado da sessão entra nos caches; offline a API não é servida do cache."
+        },
+        {
+          "cenario": "Nova versão limpa caches antigos",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 nova versão do service worker remove caches antigos e mantém o cache atual"
+        }
+      ]
     },
     {
       "id": "app-shell-pwa-api-pela-mesma-origem",
@@ -228,7 +367,13 @@
       "cenariosSpec": [
         "Health pela origem do app"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Health pela origem do app",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado"
+        }
+      ]
     },
     {
       "id": "banco-de-dados-migracoes-versionadas-e-embutidas",
@@ -247,7 +392,32 @@
         "Banco mantém o catálogo anteriormente aplicado",
         "Migrações independentes chegam em ordem diferente da criação"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Banco vazio recebe todas as migrações",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: o runner aplica api migrate up no banco vazio e o caso observa readyz 200 e o catálogo das quatro categorias; a ordem de versões aplicadas e a versão final são provadas em api/internal/db/db_test.go (TestBancoDeDados/Banco vazio recebe todas as migrações)."
+        },
+        {
+          "cenario": "Toda migração é reversível",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: provado em api/internal/db/db_test.go (TestBancoDeDados/Toda migração é reversível) no go test com SIENA_TEST_DATABASE_URL (pula sem banco); o caso Playwright observa apenas o banco já migrado do runner."
+        },
+        {
+          "cenario": "Banco mantém o catálogo anteriormente aplicado",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: provado em api/internal/db/db_test.go (TestBancoDeDados/Banco com a 0001 recebe as migrações por timestamp); o Playwright observa o catálogo das quatro categorias servido após as migrações."
+        },
+        {
+          "cenario": "Migrações independentes chegam em ordem diferente da criação",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: provado em api/internal/db/migracoes_overlay_test.go (TestMigracoesForaDeOrdem e TestCenarioMigracoesFixture) e nos testes de lacuna por change com SIENA_TEST_DATABASE_URL; o Playwright observa readyz 200 no banco já em dia."
+        }
+      ]
     },
     {
       "id": "banco-de-dados-migracao-idempotente",
@@ -263,7 +433,14 @@
       "cenariosSpec": [
         "Segunda execução do up"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Segunda execução do up",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: a segunda execução do up sem efeito nem erro e sem novas linhas em goose_db_version é provada em api/internal/db/db_test.go (TestBancoDeDados/Segunda execução do up) com SIENA_TEST_DATABASE_URL; o runner aplica up uma vez e confere migrate status sem pendências."
+        }
+      ]
     },
     {
       "id": "banco-de-dados-comando-de-migracao-da-api",
@@ -280,7 +457,20 @@
         "Status lista as migrações",
         "Servidor não migra ao subir"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Status lista as migrações",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: o runner executa api migrate status e reprova se houver pendente, e o caso observa readyz 200; a listagem aplicada/pendente é provada em api/internal/db/db_test.go (TestBancoDeDados/Status lista as migrações) com SIENA_TEST_DATABASE_URL."
+        },
+        {
+          "cenario": "Servidor não migra ao subir",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: provado em api/internal/db/db_test.go (TestBancoDeDados/Servidor não migra ao subir) e api/internal/db/pronto_test.go (TestProntoNaoCriaTabelaDeVersoes); o caso Playwright observa a API já subida sobre o banco que o runner migrou antes."
+        }
+      ]
     },
     {
       "id": "banco-de-dados-catalogo-das-4-categorias",
@@ -304,6 +494,24 @@
           "arquivo": "e2e/fixtures/verificacao.spec.ts",
           "titulo": "quatro categorias, papeis e estados conferem com a seed",
           "observacao": "Massa 1.2 somente-leitura via API; o lote 6.4 complementa com migrações idempotentes e catálogo."
+        },
+        {
+          "cenario": "Categorias presentes após migrar",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "GET /api/cadastro/categorias pela mesma origem em produção devolve as quatro categorias oficiais na ordem do catálogo migrado (mais a fixture sem elegíveis da massa); api/internal/db/db_test.go (TestBancoDeDados/Categorias presentes após migrar) prova a tabela diretamente."
+        },
+        {
+          "cenario": "Identificador de categoria é único",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: a rejeição de masc_comp duplicado é provada em api/internal/db/db_test.go (TestBancoDeDados/Identificador de categoria é único) com SIENA_TEST_DATABASE_URL; o Playwright observa o catálogo migrado servido pela API."
+        },
+        {
+          "cenario": "Naipe e nível restritos",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: as restrições de gender/level são provadas em api/internal/db/db_test.go (TestBancoDeDados/Naipe e nível restritos) com SIENA_TEST_DATABASE_URL; o Playwright observa o catálogo migrado servido pela API."
         }
       ]
     },
@@ -321,7 +529,14 @@
       "cenariosSpec": [
         "Sessão da conexão em UTC"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Sessão da conexão em UTC",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 mesma origem e contrato da API em produção: healthz, readyz, erros, request-id e catálogo migrado",
+          "observacao": "Parcial no Playwright: SHOW timezone = UTC na conexão é provado em api/internal/db/db_test.go (TestBancoDeDados/Sessão da conexão em UTC) com SIENA_TEST_DATABASE_URL; o Playwright observa a API em produção sobre essa conexão."
+        }
+      ]
     },
     {
       "id": "design-system-web-catalogo-de-componentes-so-em-desenvolvimento",
@@ -337,7 +552,13 @@
       "cenariosSpec": [
         "Catálogo em produção"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Catálogo em produção",
+          "arquivo": "e2e/plataforma-pwa.spec.ts",
+          "titulo": "6.4 catálogo de componentes responde 404 no build de produção"
+        }
+      ]
     }
   ]
 }

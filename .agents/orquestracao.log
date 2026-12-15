@@ -372,3 +372,4 @@
 2026-12-15 | 3.4 | rejeitada | falhou | E2E integrado 116/121. As aprovações persistentes de Cadastros alteraram contagens da massa, do Financeiro e de Treinos e o diretório do Clube. Matriz OK, limpeza 0/0. | 2 | pi ctx_6f536ecfdea0 | codex
 2026-12-15 | 4.1 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_e1ebddc35543 | codex
 2026-12-15 | 6.1 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_9fd1418aeec4 | codex
+2026-12-15 | 6.4 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_21a09c654679 | codex

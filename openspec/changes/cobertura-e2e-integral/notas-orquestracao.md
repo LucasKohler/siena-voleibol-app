@@ -1,11 +1,11 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.4 — Painel e fila de cadastros, pausada a pedido do Lucas, Run run_9e004abdc2f8 (10/28 aceitas)
+Próxima tarefa: onda 1 em paralelo (3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 workers), quando o Lucas mandar retomar. Run run_9e004abdc2f8 (10/28 aceitas)
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
 - A base integrada aplicou 20261214120000_agenda.sql e repetiu o smoke real com limpeza. A cobertura própria da Agenda está em 6.1.
-- Pular setup dos filhos E2E porque copia .env. Usar dependências do lockfile e configuração sintética.
+- Replanejado em 15/12 a pedido do Lucas (design.md, Paralelismo): matriz em `matriz/cobertura/<lote>.json`, revisão visual por caso, par visual novo em `visual-<modulo>.spec.ts`. As tarefas do Run ainda têm briefing e deps antigos: gere briefing novo com os ALVOS do tasks.md e recrie ou atualize as tarefas pendentes antes de lançar. NÃO pular mais o setup dos filhos: sem ele não há node_modules; o `.env` copiado ninguém lê e as travas barram.
 - Se o despacho succeeded falhar no gate, reabrir a tarefa e despachar no worktree existente com briefing por handoff. --retry-of exige despacho falho.
 - Em 1.1, Playwright 1.66.0 no Node 26/Windows com cache compartilhado preservado. O cache 1255/ffmpeg foi restaurado.
 - 1.2 aceita após correção de uma linha no registro Playwright, passando a função com fixtures desestruturadas diretamente (Pi ctx_eae60f5682c5). Modo direto com PIX: siena-e2e-25040-05c803e8, 10/10. Modo inverso sem PIX: siena-e2e-20940-188f06cf, 10/10. Projetos, portas e recursos independentes, limpeza zero/zero em ambos. Validador web com 726 testes e validador completo com 5 checagens aprovados.
@@ -18,7 +18,7 @@ Próxima tarefa: 3.4 — Painel e fila de cadastros, pausada a pedido do Lucas, 
 - 2.1: geração siena-e2e-30244-20d997b7 2/2. Comparações siena-e2e-40092-0441c518 e siena-e2e-43804-4197b264 2/2 cada e zero pixels acima do limiar fora das máscaras. A14 variou até 2 níveis por canal (limiar 8). Prova negativa siena-e2e-41344-78d8615a reprovou A01 com 2.715/329.160 pixels e PNG de diff, A14 passou. Alteração revertida. Limpeza 0/0 em todas. Validador 5/5 (726 testes web). Matriz 30 telas, 251 cenários, 28 vinculados (17 parciais), 223 SEM_TESTE, 15 homologações pendentes; 0 erros na coleta.
 - 44 evidências visuais sanitizadas de 2.1 (pares, PNGs, diffs e manifestos): C:/Users/lucas/AppData/Roaming/orca/chat-scratch/70fe64810e6fbf9ab1b3179e546973dd/run_9e004abdc2f8/evidencias-2.1. Reaproveitar na entrega de 7.4 como evidência do piloto, preservando o resultado explícito da alteração deliberada.
 - Sessão sucessora retomou d4468bd com 6/28 aceitas e caixa de entrada vazia. A 2.2 valida Chromium móvel e desktop e WebKit móvel; preservar a seleção dos pilotos e confirmar a integração de CI em 7.2.
-- Pi não pode instalar dependências nem rodar o E2E pela whitelist. Orquestrador roda gates na base; WebKit 2405 já instalado pelo Playwright local com cache preservado.
+- O worker agora RODA o E2E do próprio módulo antes do worker_done (linha nova no validadores.txt, ~70 s por execução). O runner deixa duas execuções por vez na máquina e a terceira espera. WebKit 2405 já instalado pelo Playwright local com cache preservado.
 - 2.2: corrigir a acessibilidade já especificada da barra com tabIndex=0 nos links disponíveis. Prova mínima em WebKit Windows confirmou que Tab pula links implícitos e alcança links com tabindex explícito. Encaminhar esta linha para a revisão cruzada.
 - 2.2 aceita (Pi ctx_40301c9e0ac5): runner siena-e2e-28500-8bb6a001 passou 8/8 em Chromium móvel, 8/8 em desktop e 8/8 em WebKit móvel; pilotos A01/A14 2/2. Contratos controlados siena-e2e-38144-c3c2ed65 8/8. Ambos limparam 0/0. Web 3/3 com 726 testes. Matriz 30 telas/251 cenários, 37 vinculados (20 parciais), 214 sem teste, 15 homologações pendentes e 0 erros.
 - Evidências da 2.2: 18 PNGs e resultados sanitizados de 26 casos em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/c20531a6542d8ecaa084f16d59f526cb/run_9e004abdc2f8/evidencias-2.2. Usar no índice/ZIP da 7.4.
@@ -55,6 +55,7 @@ Próxima tarefa: 3.4 — Painel e fila de cadastros, pausada a pedido do Lucas, 
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
 - 7.2 deve executar e2e/visual.spec.ts em ambiente isolado com seed limpa e conferir o gate na plataforma do CI. O elenco de A18 muda após aprovações descartáveis dos testes funcionais na mesma base.
+- visual A01: falhou 1 vez em 9 rodadas (referência do Stitch, botão Google deslocado), sem relação com a divisão. Se repetir, investigar a estabilização da primeira captura.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_244dd2b7aceb parado a pedido do Lucas. Filho e2e-3-4-painel-cadastros preservado e sem alterações; briefing msg_abb861865835. Retomar somente quando o Lucas pedir.
+- Nenhum. Pi ctx_244dd2b7aceb (3.4) foi parado a pedido do Lucas, sem alterações: o filho e2e-3-4-painel-cadastros nasceu sem dependências e da base antiga; apague e lance a 3.4 num filho novo. Retomar somente quando o Lucas pedir.

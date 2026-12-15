@@ -1,0 +1,30 @@
+{
+  "id": "b06-admin-financeiro",
+  "tela": "B06",
+  "estado": "fila de revisão de masc_comp com comprovante em análise e PIX do clube",
+  "referencia": "screens/b06-admin-financeiro/AdminFinanceiro.html",
+  "rotaApp": "/admin/financeiro",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 5.3)",
+    "data": "2026-12-15",
+    "sha256Html": "b7306a9cba29dbd422f0d3cbcef4496cde3e64dd15a6ceed36a92f94a6b3fca1",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "42cccf833c6ac0212566f9fa7b9776d407cf754718de8b749038edbdc05b1e0c",
+    "sha256AppPng": "707e2f53f3e412140f29196cf8367480edc46633c261d3e0f1deba4dec7d8197",
+    "sha256Mascaras": "b3321776b9ca775098f964d53bdff46bbab13dd5816a52b29409ab9fe73b79ac",
+    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "atualização do PIX relativa ao instante da seed",
+    "datas de vencimento e envio dos comprovantes relativas à seed",
+    "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

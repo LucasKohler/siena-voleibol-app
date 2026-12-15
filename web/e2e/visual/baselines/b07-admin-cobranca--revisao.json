@@ -1,0 +1,29 @@
+{
+  "id": "b07-admin-cobranca",
+  "tela": "B07",
+  "estado": "nova cobrança para toda a categoria masc_comp com valor e vencimento preenchidos",
+  "referencia": "screens/b07-admin-cobranca/AdminCobranca.html",
+  "rotaApp": "/admin/financeiro/nova-cobranca",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 5.3)",
+    "data": "2026-12-15",
+    "sha256Html": "a61e247060bc5d46726190e5ee9cf90d8d7191a1a51dec49033cf03c11eae661",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "53f90762eb424f21d29bf39c19e37ebef282f5d8877d8cefbb47f4559ee5f9a3",
+    "sha256AppPng": "dd0b07bdb8a8b2f7b53e730628e8844ee363ba07e089ac944eed77301100088d",
+    "sha256Mascaras": "2ea42c7f3cfa5ac2c31437e4f5f537ffa71e65e8939e2ec372351eb74c586eba",
+    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)",
+    "contagem de atletas ativos da categoria selecionada (dados mutáveis por contas descartáveis)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

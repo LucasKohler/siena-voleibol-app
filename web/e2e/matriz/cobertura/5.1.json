@@ -34,6 +34,18 @@
           "cenario": "Publicar para atletas selecionados",
           "arquivo": "e2e/financeiro.spec.ts",
           "titulo": "Publicar para atletas selecionados"
+        },
+        {
+          "cenario": "Publicar para a categoria",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 B07: nova cobrança em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de B07; fluxo de publicação e validação no caso de integração."
+        },
+        {
+          "cenario": "Publicar para a categoria",
+          "arquivo": "e2e/financeiro-reflexos.spec.ts",
+          "titulo": "5.3 Reflexos da central A21: aviso de nova cobrança abre A11 e leitura persiste",
+          "observacao": "Parcial: aviso charge_created, destino /cobrancas e leitura persistente; publicação e cenários de contrato no caso de integração."
         }
       ]
     },
@@ -90,6 +102,30 @@
           "arquivo": "e2e/fixtures/verificacao.spec.ts",
           "titulo": "financeiro: PIX, estados, bytes no S3 e privacidade conferem",
           "observacao": "Só na variante -SemPix do runner; com PIX o mesmo caso afirma o código sintético."
+        },
+        {
+          "cenario": "Consultar cobranças próprias",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 A11: lista de cobranças em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A11 em 390x844; estados e fluxo cobertos nos casos de integração."
+        },
+        {
+          "cenario": "Copiar código fixo",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 A12: pagamento com PIX e cópia em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A12 com QR, cópia e toast; fluxo coberto no caso de integração."
+        },
+        {
+          "cenario": "PIX ainda não configurado",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 A12: pagamento sem PIX configurado em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A12 com código PIX nulo; fluxo coberto no caso de integração."
+        },
+        {
+          "cenario": "Consultar cobranças próprias",
+          "arquivo": "e2e/financeiro-reflexos.spec.ts",
+          "titulo": "5.3 Reflexos da Home: resumo de cobranças acompanha publicação, envio e decisão",
+          "observacao": "Parcial: reflexo do resumo de cobranças na Home; consulta A11/A12 coberta no caso de integração."
         }
       ]
     },
@@ -227,6 +263,18 @@
           "cenario": "Revisão de comprovante substituído",
           "arquivo": "e2e/financeiro.spec.ts",
           "titulo": "Revisão de comprovante substituído"
+        },
+        {
+          "cenario": "Confirmar pagamento",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 B06: revisão de comprovantes em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de B06 em 390x844; revisão e concorrência no caso de integração."
+        },
+        {
+          "cenario": "Confirmar pagamento",
+          "arquivo": "e2e/financeiro-reflexos.spec.ts",
+          "titulo": "5.3 Reflexos do Painel B01: badge soma comprovantes em análise e volta ao decidir",
+          "observacao": "Parcial: reflexo da contagem de comprovantes no badge de B01; fluxo de revisão no caso de integração."
         }
       ],
       "observacao": "Cenário de comprovante substituído é revisto no lote 5.3."

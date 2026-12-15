@@ -1,0 +1,28 @@
+{
+  "id": "a12-cobrancas-pix-sem-codigo",
+  "tela": "A12",
+  "estado": "cobrança em aberto com código PIX nulo devolvido pela API (sem QR nem cópia)",
+  "referencia": "screens/a12-cobrancas-pix/CobrancasPix.html",
+  "rotaApp": "/cobrancas/e2000000-0000-4000-8000-000000000201",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 5.3)",
+    "data": "2026-12-15",
+    "sha256Html": "11d66b77449749eaea2d8b4b8879d3727dffbeccfea36d1e769a2e968f0e2147",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "30c9234b33e8d35f3018750b2c800f18cf3498d194b9d3d8b46ab2908180df1a",
+    "sha256AppPng": "ca80f6b752b82e1f2902b090ffdd43e45f01c01857a87a42fe5bc51edc61009c",
+    "sha256Mascaras": "bf8b248a668519ca7ad2a48f569d56d8af030e9d4d54aa44a754c142def3ad8f",
+    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "linha de vencimento relativa ao instante da seed"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

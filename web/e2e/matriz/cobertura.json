@@ -771,7 +771,9 @@
       "verificacao": "playwright",
       "cenariosSpec": ["Busca, posição e comissão", "Elenco e comissão vazios"],
       "testes": [
-        { "cenario": "Busca, posição e comissão", "arquivo": "e2e/fixtures/verificacao.spec.ts", "titulo": "clube recorta o elenco por categoria e projeta contato", "observacao": "Recorte e projeção via API; busca e filtro na tela A18 são do lote 3.3." }
+        { "cenario": "Busca, posição e comissão", "arquivo": "e2e/fixtures/verificacao.spec.ts", "titulo": "clube recorta o elenco por categoria e projeta contato", "observacao": "Recorte e projeção via API; busca e filtro na tela A18 são do lote 3.3." },
+        { "cenario": "Busca, posição e comissão", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A18 diretório: busca por nome, filtro por posição secundária e comissão separada" },
+        { "cenario": "Elenco e comissão vazios", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A18 diretório: busca por nome, filtro por posição secundária e comissão separada", "observacao": "Parcial: o estado vazio da busca é exercitado na tela; a comissão vazia não é exercitável na massa 1.2, em que as quatro categorias oficiais têm comissão cadastrada." }
       ]
     },
     {
@@ -787,7 +789,9 @@
       "verificacao": "playwright",
       "cenariosSpec": ["Consulta a membro da categoria", "Membro fora do recorte"],
       "testes": [
-        { "cenario": "Consulta a membro da categoria", "arquivo": "e2e/fixtures/verificacao.spec.ts", "titulo": "clube recorta o elenco por categoria e projeta contato", "observacao": "Ficha via API; abertura e contato em A19 são do lote 3.3." }
+        { "cenario": "Consulta a membro da categoria", "arquivo": "e2e/fixtures/verificacao.spec.ts", "titulo": "clube recorta o elenco por categoria e projeta contato", "observacao": "Ficha via API; abertura e contato em A19 são do lote 3.3." },
+        { "cenario": "Consulta a membro da categoria", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A19 ficha: campos limitados por tipo e 404 uniforme fora do recorte" },
+        { "cenario": "Membro fora do recorte", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A19 ficha: campos limitados por tipo e 404 uniforme fora do recorte" }
       ]
     },
     {
@@ -802,7 +806,10 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Contato disponível", "Contato ausente ou membro inacessível"],
-      "testes": []
+      "testes": [
+        { "cenario": "Contato disponível", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A19 WhatsApp: destino observado sem envio com contato e botão ausente sem contato" },
+        { "cenario": "Contato ausente ou membro inacessível", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A19 WhatsApp: destino observado sem envio com contato e botão ausente sem contato" }
+      ]
     },
     {
       "id": "financeiro-pix-publicacao-de-cobrancas",
@@ -999,7 +1006,11 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Home nas quatro categorias", "Tentativa de trocar a categoria no cliente", "Acesso sem aprovação"],
-      "testes": []
+      "testes": [
+        { "cenario": "Home nas quatro categorias", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home nas quatro categorias: resumo próprio, categoria da sessão e variante visual" },
+        { "cenario": "Tentativa de trocar a categoria no cliente", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home: trocar a categoria no cliente não muda o recorte da sessão" },
+        { "cenario": "Acesso sem aprovação", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home e Clube sem aprovação: pendente vai a A06, visitante ao login e API nega" }
+      ]
     },
     {
       "id": "inicio-atleta-estados-e-pontos-de-integracao-dos-cards",
@@ -1013,7 +1024,11 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Nenhum módulo disponível na Change 3", "Um único módulo fornece dados", "Falha na renovação dos dados"],
-      "testes": []
+      "testes": [
+        { "cenario": "Nenhum módulo disponível na Change 3", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards vazios: treino e etapa sem dados mostram o estado próprio por categoria", "observacao": "Parcial: cenário histórico da Change 3; com os módulos entregues prova-se o vazio próprio por card onde a massa não tem dado (treino e etapa de masc_base), sem trecho com os quatro cards vazios ao mesmo tempo." },
+        { "cenario": "Um único módulo fornece dados", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards vazios: treino e etapa sem dados mostram o estado próprio por categoria", "observacao": "Parcial: em fem_base o card de treino preenchido convive com o vazio próprio da etapa e o Tudo em dia das cobranças; nenhum card recebe dado de outro módulo e nenhum estado vazio é simulado." },
+        { "cenario": "Falha na renovação dos dados", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home falha por card: indisponibilidade com nova tentativa não vira vazio" }
+      ]
     },
     {
       "id": "inicio-atleta-atalhos-da-home",
@@ -1027,7 +1042,9 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Navegação pelo cabeçalho e pelo resumo"],
-      "testes": []
+      "testes": [
+        { "cenario": "Navegação pelo cabeçalho e pelo resumo", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 atalhos da Home: escudo, sino e resumo abrem Clube, Notificações e Meu Perfil" }
+      ]
     },
     {
       "id": "inicio-atleta-proximo-treino-na-home",
@@ -1041,7 +1058,11 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Dois treinos empatados e treinos fora do recorte", "Retorno após responder em A13", "Nenhum treino ou falha no módulo"],
-      "testes": []
+      "testes": [
+        { "cenario": "Dois treinos empatados e treinos fora do recorte", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards do recorte: cobranças, próximo treino, etapa aberta e agenda conferem com a API", "observacao": "Parcial: prova o primeiro futuro elegível do recorte (treino passado e de outra categoria fora) com destino ao treino exibido; o empate de horários com desempate por ID e o retorno após responder em A13 são dos lotes de Treinos (4.1/4.3)." },
+        { "cenario": "Nenhum treino ou falha no módulo", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards vazios: treino e etapa sem dados mostram o estado próprio por categoria" },
+        { "cenario": "Nenhum treino ou falha no módulo", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home falha por card: indisponibilidade com nova tentativa não vira vazio" }
+      ]
     },
     {
       "id": "inicio-atleta-etapa-aberta-na-home",
@@ -1055,7 +1076,9 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Duas etapas e uma categoria alheia"],
-      "testes": []
+      "testes": [
+        { "cenario": "Duas etapas e uma categoria alheia", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards do recorte: cobranças, próximo treino, etapa aberta e agenda conferem com a API", "observacao": "Parcial: prova a única etapa aberta da categoria com dados autorizados e a ausência dela nas demais categorias da massa; o empate de duas etapas com desempate por ID é do lote de Ligas (4.2)." }
+      ]
     },
     {
       "id": "inicio-atleta-pendencias-financeiras-na-home",
@@ -1069,7 +1092,10 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Pendências no recorte da sessão", "Última pendência resolvida", "Falha no resumo financeiro"],
-      "testes": []
+      "testes": [
+        { "cenario": "Pendências no recorte da sessão", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards do recorte: cobranças, próximo treino, etapa aberta e agenda conferem com a API" },
+        { "cenario": "Falha no resumo financeiro", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home falha no resumo: indisponibilidade inicial com nova tentativa, sem dados simulados", "observacao": "Parcial: a falha de transporte do resumo inicial mostra indisponibilidade com nova tentativa sem estado de sucesso; o bloco financeiro malformado dentro de um resumo válido é coberto pelos testes da Home, e a resolução da última pendência é do lote Financeiro (5.1/5.3)." }
+      ]
     },
     {
       "id": "inicio-atleta-proximas-atividades-no-card-agenda",
@@ -1083,7 +1109,10 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Recorte, limite e ordem na Home", "Publicação, edição e cancelamento aparecem na próxima consulta", "Indisponibilidade da Agenda"],
-      "testes": []
+      "testes": [
+        { "cenario": "Recorte, limite e ordem na Home", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home cards do recorte: cobranças, próximo treino, etapa aberta e agenda conferem com a API", "observacao": "Parcial: o card mostra no máximo três itens do recorte na ordem devolvida pela consulta própria, com destinos conferidos; a filtragem interna da consulta e os reflexos de publicação, edição e cancelamento são do lote de Agenda (6.1)." },
+        { "cenario": "Indisponibilidade da Agenda", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 Home falha por card: indisponibilidade com nova tentativa não vira vazio" }
+      ]
     },
     {
       "id": "ligas-e-convocacao-gerenciamento-da-etapa-por-categoria",
@@ -1307,7 +1336,12 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Edição válida", "Tentativa de editar outra conta ou campos protegidos", "Validação e edição concorrente"],
-      "testes": []
+      "testes": [
+        { "cenario": "Edição válida", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 edição válida: persiste em nova sessão e projeta na Home e na ficha do Clube" },
+        { "cenario": "Tentativa de editar outra conta ou campos protegidos", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 validação e proteção: dados inválidos, outra conta e campos protegidos não gravam" },
+        { "cenario": "Validação e edição concorrente", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 validação e proteção: dados inválidos, outra conta e campos protegidos não gravam", "observacao": "Parcial: validações de campo sem gravação; a edição concorrente com recarga e novo salvamento está no caso seguinte." },
+        { "cenario": "Validação e edição concorrente", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 edição concorrente: revisão vencida pede recarga e preserva o último salvamento válido" }
+      ]
     },
     {
       "id": "perfil-atleta-preferencias-de-push-persistidas",
@@ -1321,7 +1355,10 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Preferências iniciais e verificação em outra sessão", "Ativação ou desativação na instalação atual", "Desativar lembretes para a conta", "Preferência de liga e cobranças"],
-      "testes": [],
+      "testes": [
+        { "cenario": "Preferências iniciais e verificação em outra sessão", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 preferências: lembretes de treino e liga persistem em outra sessão sem inscrever o dispositivo" },
+        { "cenario": "Preferência de liga e cobranças", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 preferências: lembretes de treino e liga persistem em outra sessão sem inscrever o dispositivo" }
+      ],
       "observacao": "Cenário de ativação/desativação na instalação atual é do lote 6.3 (contrato local + homologação)."
     },
     {
@@ -1336,7 +1373,9 @@
       "lote": "3.3",
       "verificacao": "playwright",
       "cenariosSpec": ["Saída pela página de perfil"],
-      "testes": []
+      "testes": [
+        { "cenario": "Saída pela página de perfil", "arquivo": "e2e/home-clube-perfil.spec.ts", "titulo": "3.3 A22 saída: Sair da conta volta a A01 e o cookie anterior é revogado" }
+      ]
     }
     ,
     {
@@ -1604,6 +1643,11 @@
       "cenariosSpec": ["Comparação de tela e estados", "Alteração no layout ou no destino"],
       "testes": [
         { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 2.1 A14: folha de ausência sobre A13 em 390x844 confere com as referências revisadas", "observacao": "Piloto 2.1 parcial: par Stitch/app de A14 (folha sobre A13) em 390x844 contra baseline revisada; o cenário pleno de A12 e os demais pares seguem nos lotes das telas." },
+        { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 3.3 A07: Home de competição em 390x844 confere com as referências revisadas", "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)." },
+        { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 3.3 A08: Home da base em 390x844 confere com as referências revisadas", "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)." },
+        { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 3.3 A18: diretório do Clube em 390x844 confere com as referências revisadas", "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)." },
+        { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 3.3 A19: ficha do membro em 390x844 confere com as referências revisadas", "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)." },
+        { "cenario": "Comparação de tela e estados", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 3.3 A22: Meu Perfil em 390x844 confere com as referências revisadas", "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)." },
         { "cenario": "Alteração no layout ou no destino", "arquivo": "e2e/visual.spec.ts", "titulo": "visual 2.1 A01: par Stitch/app em 390x844 confere com as referências revisadas", "observacao": "Piloto 2.1 parcial: A01 compara app e referência com diff acionável; a prova do diff vermelho com alteração deliberada de layout é do gate da tarefa 2.1, registrada em docs/testes-e2e.md." }
       ]
     },

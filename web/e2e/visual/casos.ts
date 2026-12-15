@@ -1,11 +1,12 @@
 // Pilotos visuais da tarefa 2.1 (change cobertura-e2e-integral): registro dos
 // casos de captura lado a lado entre a exportação do Stitch e o app.
 //
-// Só dois pilotos existem de propósito — A01 (entrada pública) e A14 (folha
-// de ausência sobre A13). Os outros 28 pares nascem nos lotes das telas, com
-// as suas próprias baselines revisadas; este arquivo é o lugar onde cada
-// par registra referência, estado e viewport antes de qualquer PNG ser
-// gerado. A revisão humana de cada par fica em baselines/manifesto.json.
+// Os pilotos nascem de propósito: A01 (entrada pública) e A14 (folha de
+// ausência sobre A13) na 2.1, e A07/A08, A18/A19 e A22 na 3.3. Os demais
+// pares nascem nos lotes das telas, com as suas próprias baselines
+// revisadas; este arquivo é o lugar onde cada par registra referência,
+// estado e viewport antes de qualquer PNG ser gerado. A revisão humana de
+// cada par fica em baselines/manifesto.json.
 //
 // Viewport fixo em 390 × 844 CSS px com deviceScaleFactor 1 (o projeto
 // Chromium da suíte usa o device Pixel 7; a captura visual NÃO herda esse
@@ -15,7 +16,7 @@
 
 import { join } from 'node:path';
 
-import { TREINO_DISTRIBUICAO } from '../fixtures/dados';
+import { CONTAS, TREINO_DISTRIBUICAO } from '../fixtures/dados';
 
 export const LARGURA_VISUAL = 390;
 export const ALTURA_VISUAL = 844;
@@ -93,7 +94,76 @@ export const CASO_A14: CasoVisual = {
   limiteApp: 0.001,
 };
 
-export const CASOS_VISUAIS: CasoVisual[] = [CASO_A01, CASO_A14];
+export const CASO_A07: CasoVisual = {
+  id: 'a07-inicio-competicao',
+  tela: 'A07',
+  estado:
+    'home de competição de atleta de masc_comp com resumo, cobrança em aberto, próximo treino, etapa aberta e agenda preenchidos',
+  exportacao: 'screens/a07-inicio-competicao/InicioCompeticao.html',
+  rotaApp: '/inicio',
+  mascarasPlanejadas: [
+    'data e horário do próximo treino (relativos ao instante da seed)',
+    'data e horário da etapa aberta e o prazo de resposta (relativos ao instante da seed)',
+    'lista de itens próximos da agenda (títulos e datas relativos ao instante da seed)',
+  ],
+  limiteReferencia: 0.001,
+  limiteApp: 0.001,
+};
+
+export const CASO_A08: CasoVisual = {
+  id: 'a08-inicio-base',
+  tela: 'A08',
+  estado:
+    'home da base de atleta de fem_base com resumo, cobranças em dia, próximo treino preenchido e etapa aberta vazia',
+  exportacao: 'screens/a08-inicio-base/InicioBase.html',
+  rotaApp: '/inicio',
+  mascarasPlanejadas: [
+    'data e horário do próximo treino (relativos ao instante da seed)',
+    'itens próximos da agenda (títulos e datas relativos ao instante da seed, sem mascarar o título do card nem o link Ver agenda)',
+  ],
+  limiteReferencia: 0.001,
+  limiteApp: 0.001,
+};
+
+export const CASO_A18: CasoVisual = {
+  id: 'a18-o-clube-membros',
+  tela: 'A18',
+  estado:
+    'diretório de masc_comp sem busca nem filtro, com comissão separada e elenco da categoria',
+  exportacao: 'screens/a18-o-clube-membros/OClubeMembros.html',
+  rotaApp: '/clube',
+  mascarasPlanejadas: [],
+  limiteReferencia: 0.001,
+  limiteApp: 0.001,
+};
+
+export const CASO_A19: CasoVisual = {
+  id: 'a19-o-clube-perfil',
+  tela: 'A19',
+  estado:
+    'ficha de atleta da própria categoria com posições, camisa, aniversário em dia/mês e contato de WhatsApp',
+  exportacao: 'screens/a19-o-clube-perfil/OClubePerfil.html',
+  // Caio Menezes Rocha (mascCompTelefone): atleta de masc_comp com camisa e
+  // contato cadastrados; o clique parte da sessão do titular da categoria.
+  rotaApp: `/clube/membros/atleta/${CONTAS.mascCompTelefone.id}`,
+  mascarasPlanejadas: [],
+  limiteReferencia: 0.001,
+  limiteApp: 0.001,
+};
+
+export const CASO_A22: CasoVisual = {
+  id: 'a22-meu-perfil',
+  tela: 'A22',
+  estado:
+    'perfil próprio carregado com dados, posições, camisa vazia e preferências de push do titular',
+  exportacao: 'screens/a22-meu-perfil/MeuPerfil.html',
+  rotaApp: '/meu-perfil',
+  mascarasPlanejadas: [],
+  limiteReferencia: 0.001,
+  limiteApp: 0.001,
+};
+
+export const CASOS_VISUAIS: CasoVisual[] = [CASO_A01, CASO_A14, CASO_A07, CASO_A08, CASO_A18, CASO_A19, CASO_A22];
 
 /** web/e2e/visual (este arquivo é transpilado para CommonJS pelo Playwright). */
 export const DIR_VISUAL = __dirname;

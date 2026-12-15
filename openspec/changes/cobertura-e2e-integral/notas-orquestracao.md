@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.3 — Home, Clube e perfil, terceira tentativa na Run run_9e004abdc2f8 (9/28 aceitas)
+Próxima tarefa: 3.4 — Painel e fila de cadastros, Run run_9e004abdc2f8 (10/28 aceitas)
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -23,13 +23,14 @@ Próxima tarefa: 3.3 — Home, Clube e perfil, terceira tentativa na Run run_9e0
 - 2.2 aceita (Pi ctx_40301c9e0ac5): runner siena-e2e-28500-8bb6a001 passou 8/8 em Chromium móvel, 8/8 em desktop e 8/8 em WebKit móvel; pilotos A01/A14 2/2. Contratos controlados siena-e2e-38144-c3c2ed65 8/8. Ambos limparam 0/0. Web 3/3 com 726 testes. Matriz 30 telas/251 cenários, 37 vinculados (20 parciais), 214 sem teste, 15 homologações pendentes e 0 erros.
 - Evidências da 2.2: 18 PNGs e resultados sanitizados de 26 casos em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/c20531a6542d8ecaa084f16d59f526cb/run_9e004abdc2f8/evidencias-2.2. Usar no índice/ZIP da 7.4.
 - Commit da 2.2: ce4aa90. Filho de 2.2 removido após aceite. Próximo lote de identidade usa testes congelados da fronteira OAuth para 3.2.
-- 3.1: três casos de limite com relógio passaram na candidata inicial em siena-e2e-43540-15f2599a, limpeza 0/0. Repetir na candidata de aceite.
 - 3.1 aceita após correções do Pi ctx_b4d29d305a70. Rodada final siena-e2e-25236-0e5804f6 passou 23/23 e relógio siena-e2e-44524-5b7e4a36 passou 3/3. Limpeza 0/0 nas duas. Matriz real com 30 telas, 251 cenários, 77 vinculados (22 parciais), 174 sem teste, 15 homologações pendentes, 0 erros e auto-teste 7/7.
 - 3.1: seleção normal 23 casos, relógio 26 incluindo os 3 adicionais, OAuth 29 incluindo os 6 exclusivos. Os 6 contratos OAuth falharam exclusivamente pela pré-condição esperada sem provedor, sem skips. Casos congelados em identidade-oauth.spec.ts para a 3.2, com a fronteira sintética descrita no cabeçalho.
 - Resultado sanitizado da 3.1 (23+3 casos e limpeza): C:/Users/lucas/AppData/Roaming/orca/chat-scratch/c20531a6542d8ecaa084f16d59f526cb/run_9e004abdc2f8/evidencias-3.1. Validador completo de fechamento 5/5, 726 testes web. Sessão 4 começa na 3.2. Run preservada.
 - 3.2 aceita (Pi ctx_babdcfdda6c6). Contrato OAuth sintético passou 6/6 em duas execuções (siena-e2e-38668-2f878dd8 e siena-e2e-45764-86d7c93c). Seis casos congelados intactos (blob df0b6f6). Correções menores do orquestrador mantiveram o binário padrão consultando só a configuração normal e forçaram um worker no modo OAuth mesmo com opção explícita maior. Provedor em loopback com chave efêmera e validação Go normal.
 - 3.2: smoke padrão 1/1 (siena-e2e-17548-03af3c44), sem provedor 6/6 falham só pela pré-condição (siena-e2e-30072-6ddae277), todos com limpeza 0/0. Porta do provedor fechada no gate. Validador API 2/2, matriz 30 telas/251 cenários/77 vinculados/174 sem teste/15 homologações pendentes/0 erros e auto-teste 7/7.
 - Evidências sanitizadas de 3.2: C:/Users/lucas/AppData/Roaming/orca/chat-scratch/0479e9b57b795f1abdc02a1edb2d6104/run_9e004abdc2f8/evidencias-3.2. Reusar no índice/ZIP. O resultado local não altera o aceite do Google real.
+- 3.3 aceita (Pi ctx_9b5429eadecf): siena-e2e-44492-b2fb4dc6 16/16 funcional; siena-e2e-33364-78986b78 5/5 geração visual; siena-e2e-22232-fe00ed7e 7/7 comparação incluindo pilotos preservados. Limpeza 0/0 nos três. Web 3/3 e 726 testes. Matriz 30 telas, 251 cenários, 101 vinculados (30 parciais), 150 sem teste, 15 homologações, 0 erros/órfãos, auto-teste 7/7.
+- 3.3: 55 evidências sanitizadas em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/0479e9b57b795f1abdc02a1edb2d6104/run_9e004abdc2f8/evidencias-3.3 para 7.4. Manifesto registra desvios de fidelidade para 7.5.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -53,8 +54,6 @@ Próxima tarefa: 3.3 — Home, Clube e perfil, terceira tentativa na Run run_9e0
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
-- 2.1 foi conferida no ambiente Windows existente. Conferir as comparações na plataforma do CI em 7.2.
-- 3.3 — capturas candidatas dos cinco casos visual 3.3 em execução limpa siena-e2e-33364-78986b78 (5/5, limpeza 0/0); revisar, registrar manifesto e comparar todos os visuais em execução isolada, com a massa estável da seed. Os pilotos A01/A14 foram preservados.
+- 7.2 deve executar e2e/visual.spec.ts em ambiente isolado com seed limpa e conferir o gate na plataforma do CI. O elenco de A18 muda após aprovações descartáveis dos testes funcionais na mesma base.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_9b5429eadecf: terceira tentativa no mesmo filho da 3.3, briefing msg_d68b2aa6a424. Corrigir apenas os identificadores da preparação de A22 e repetir o gate no pai.

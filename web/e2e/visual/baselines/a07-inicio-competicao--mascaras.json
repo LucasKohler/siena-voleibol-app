@@ -1,0 +1,34 @@
+{
+  "caso": "a07-inicio-competicao",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "data e horário do próximo treino (relativos ao instante da seed)",
+      "x": 33,
+      "y": 427,
+      "width": 324,
+      "height": 36
+    },
+    {
+      "rotulo": "data e horário da etapa aberta (relativos ao instante da seed)",
+      "x": 33,
+      "y": 647,
+      "width": 324,
+      "height": 26
+    },
+    {
+      "rotulo": "prazo de resposta da etapa aberta (relativo ao instante da seed)",
+      "x": 33,
+      "y": 673,
+      "width": 324,
+      "height": 26
+    },
+    {
+      "rotulo": "item da agenda (título e data relativos ao instante da seed)",
+      "x": 33,
+      "y": 825,
+      "width": 324,
+      "height": 19
+    }
+  ]
+}

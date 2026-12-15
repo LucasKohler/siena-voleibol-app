@@ -30,7 +30,12 @@ import {
 } from './visual/capturar';
 import {
   CASO_A01,
+  CASO_A07,
+  CASO_A08,
   CASO_A14,
+  CASO_A18,
+  CASO_A19,
+  CASO_A22,
   DIR_BASELINES,
   INSTANTE_VISUAL_FIXO,
   URL_TAILWIND_FIXADA,
@@ -84,6 +89,19 @@ async function executarPiloto(caso: CasoVisual, browser: Browser, info: TestInfo
   ).toEqual([]);
 
   const app = await capturarApp(browser, caso);
+  for (const mascara of app.mascaras) {
+    expect(
+      mascara.width > 0 && mascara.height > 0,
+      `${caso.id}: máscara "${mascara.rotulo}" sem retângulo visível (${mascara.width}x${mascara.height})`,
+    ).toBe(true);
+    expect(
+      mascara.x >= 0 &&
+        mascara.y >= 0 &&
+        mascara.x + mascara.width <= LARGURA_VISUAL &&
+        mascara.y + mascara.height <= ALTURA_VISUAL,
+      `${caso.id}: máscara "${mascara.rotulo}" fora da viewport ${LARGURA_VISUAL}x${ALTURA_VISUAL}`,
+    ).toBe(true);
+  }
 
   const par = await montarLadoALado(referencia.png, app.png);
   const caminhos = {
@@ -238,4 +256,34 @@ test('visual 2.1 A14: folha de ausência sobre A13 em 390x844 confere com as ref
   browser,
 }, info) => {
   await executarPiloto(CASO_A14, browser, info);
+});
+
+test('visual 3.3 A07: Home de competição em 390x844 confere com as referências revisadas', async ({
+  browser,
+}, info) => {
+  await executarPiloto(CASO_A07, browser, info);
+});
+
+test('visual 3.3 A08: Home da base em 390x844 confere com as referências revisadas', async ({
+  browser,
+}, info) => {
+  await executarPiloto(CASO_A08, browser, info);
+});
+
+test('visual 3.3 A18: diretório do Clube em 390x844 confere com as referências revisadas', async ({
+  browser,
+}, info) => {
+  await executarPiloto(CASO_A18, browser, info);
+});
+
+test('visual 3.3 A19: ficha do membro em 390x844 confere com as referências revisadas', async ({
+  browser,
+}, info) => {
+  await executarPiloto(CASO_A19, browser, info);
+});
+
+test('visual 3.3 A22: Meu Perfil em 390x844 confere com as referências revisadas', async ({
+  browser,
+}, info) => {
+  await executarPiloto(CASO_A22, browser, info);
 });

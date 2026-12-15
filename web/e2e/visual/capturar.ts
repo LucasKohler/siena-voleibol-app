@@ -23,6 +23,7 @@ import {
   expect,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
   type Route,
 } from '@playwright/test';
@@ -315,11 +316,16 @@ export async function capturarReferencia(
     const caminhoHtml = join(RAIZ_REPO, caso.exportacao);
     await pagina.goto(pathToFileURL(caminhoHtml).href, { waitUntil: 'load' });
     // O Tailwind do CDN (servido pinado) só gera as classes após rodar: a
-    // coluna de 390 px é a prova visível de que ele terminou.
+    // coluna de 390 px é a prova visível de que ele terminou. Em A22 a
+    // moldura max-w-[390px] é o div de nível superior e o main interno não
+    // tem max-width; a checagem aceita o contêiner real da coluna sem abrir
+    // mão de o CSS aplicado valer 390px (A01 e A14 continuam cobertos).
     await pagina.waitForFunction(
       () => {
-        const coluna = document.querySelector('main, body > div');
-        return coluna !== null && getComputedStyle(coluna).maxWidth === '390px';
+        const colunas = [...document.querySelectorAll('main, body > div')];
+        return colunas.some(
+          (coluna) => getComputedStyle(coluna).maxWidth === '390px',
+        );
       },
       undefined,
       { timeout: 20_000 },
@@ -338,14 +344,79 @@ export async function capturarReferencia(
 
 const DETALHES_REFERENCIA_A14 = 'Prova final da faculdade, saio às 20h30.';
 
-async function abrirA14(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
-  const titular = resolverConta('mascCompTitular');
+/** Login real pela A02 de uma conta sintética da massa, no contexto visual. */
+async function entrarComConta(pagina: Page, chave: string): Promise<void> {
+  const conta = resolverConta(chave);
   await pagina.goto('/login');
   await expect(pagina.getByRole('heading', { name: 'Entrar no Siena' })).toBeVisible();
-  await pagina.getByLabel('E-mail ou telefone').fill(titular.identificador);
-  await pagina.getByLabel('Senha', { exact: true }).fill(titular.senha);
+  await pagina.getByLabel('E-mail ou telefone').fill(conta.identificador);
+  await pagina.getByLabel('Senha', { exact: true }).fill(conta.senha);
   await pagina.getByRole('button', { name: 'Entrar', exact: true }).click();
   await pagina.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 20_000 });
+}
+
+function caixaIntersectaViewport(caixa: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): boolean {
+  return (
+    caixa.width > 0 &&
+    caixa.height > 0 &&
+    caixa.x < LARGURA_VISUAL &&
+    caixa.y < ALTURA_VISUAL &&
+    caixa.x + caixa.width > 0 &&
+    caixa.y + caixa.height > 0
+  );
+}
+
+function mascaraDaCaixa(
+  caixa: { x: number; y: number; width: number; height: number },
+  rotulo: string,
+): MascaraRetangulo | null {
+  if (!caixaIntersectaViewport(caixa)) {
+    return null;
+  }
+  const retangulo = retanguloDaViewport(caixa, rotulo, 4);
+  return retangulo.width > 0 && retangulo.height > 0 ? retangulo : null;
+}
+
+/** Máscara medida de um alvo visível; alvo ausente (ex.: card vazio) não mascara nada. */
+async function medirSeVisivel(alvo: Locator, rotulo: string): Promise<MascaraRetangulo[]> {
+  if ((await alvo.count()) === 0) {
+    return [];
+  }
+  const caixa = await alvo.first().boundingBox().catch(() => null);
+  if (caixa === null) {
+    return [];
+  }
+  const mascara = mascaraDaCaixa(caixa, rotulo);
+  return mascara === null ? [] : [mascara];
+}
+
+/** Máscaras medidas de todos os alvos visíveis (ex.: cada item da agenda). */
+async function medirTodosSeVisiveis(
+  alvo: Locator,
+  rotulo: string,
+): Promise<MascaraRetangulo[]> {
+  const total = await alvo.count();
+  const mascaras: MascaraRetangulo[] = [];
+  for (let indice = 0; indice < total; indice += 1) {
+    const caixa = await alvo.nth(indice).boundingBox().catch(() => null);
+    if (caixa === null) {
+      continue;
+    }
+    const mascara = mascaraDaCaixa(caixa, rotulo);
+    if (mascara !== null) {
+      mascaras.push(mascara);
+    }
+  }
+  return mascaras;
+}
+
+async function abrirA14(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
+  await entrarComConta(pagina, 'mascCompTitular');
 
   await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
   await pagina.goto(caso.rotaApp);
@@ -392,6 +463,118 @@ async function abrirA14(pagina: Page, caso: CasoVisual): Promise<MascaraRetangul
   ];
 }
 
+async function esperarHomeEstavel(pagina: Page): Promise<void> {
+  await pagina.waitForFunction(
+    () => {
+      const resumo = document.querySelector('section[data-variante]');
+      const cards = [...document.querySelectorAll('[data-card]')];
+      return (
+        resumo !== null &&
+        cards.length === 4 &&
+        cards.every((c) => !(c.textContent ?? '').includes('Carregando'))
+      );
+    },
+    undefined,
+    { timeout: 20_000 },
+  );
+}
+
+/**
+ * A07/A08 (3.3): Home da categoria do titular, com os quatro cards fora do
+ * carregamento. As datas relativas ao instante da seed (próximo treino,
+ * etapa aberta e itens da agenda) são medidas como máscaras no instante da
+ * foto; o restante — resumo, variante, cobranças e estados vazios — fica
+ * fora das máscaras, como em A14.
+ */
+async function abrirInicio(
+  pagina: Page,
+  caso: CasoVisual,
+  chaveDaConta: string,
+): Promise<MascaraRetangulo[]> {
+  await entrarComConta(pagina, chaveDaConta);
+  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+  await pagina.goto(caso.rotaApp);
+  await esperarHomeEstavel(pagina);
+  await esperarEstavel(pagina);
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await pagina.clock.runFor(300);
+
+  const mascaras: MascaraRetangulo[] = [];
+  mascaras.push(
+    ...(await medirSeVisivel(
+      pagina
+        .locator('[data-card="proximo-treino"] span')
+        .filter({ hasText: /\d{2}\/\d{2} · \d{2}h\d{2}/ })
+        .first(),
+      'data e horário do próximo treino (relativos ao instante da seed)',
+    )),
+  );
+  mascaras.push(
+    ...(await medirSeVisivel(
+      pagina
+        .locator('[data-card="etapa-aberta"] span')
+        .filter({ hasText: /\d{2}\/\d{2} · \d{2}h\d{2}/ })
+        .first(),
+      'data e horário da etapa aberta (relativos ao instante da seed)',
+    )),
+    ...(await medirSeVisivel(
+      pagina.locator('[data-card="etapa-aberta"] span').filter({ hasText: /Responda até/ }).first(),
+      'prazo de resposta da etapa aberta (relativo ao instante da seed)',
+    )),
+  );
+  // A agenda varia com o dia da execução: máscara cada item visível, sem
+  // cobrir o título do card nem a ação do link Ver agenda.
+  mascaras.push(
+    ...(await medirTodosSeVisiveis(
+      pagina.locator('[data-card="agenda"] ul > li'),
+      'item da agenda (título e data relativos ao instante da seed)',
+    )),
+  );
+  return mascaras;
+}
+
+/** A18 (3.3): diretório da categoria do titular, sem busca nem filtro aplicados. */
+async function abrirClube(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
+  await entrarComConta(pagina, 'mascCompTitular');
+  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+  await pagina.goto(caso.rotaApp);
+  await expect(pagina.getByText('Comissão técnica')).toBeVisible();
+  await expect(pagina.getByRole('link', { name: /Caio Menezes Rocha/ })).toBeVisible();
+  await esperarEstavel(pagina);
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await pagina.clock.runFor(300);
+  return [];
+}
+
+/** A19 (3.3): ficha aberta pela rota direta, com contato de WhatsApp disponível. */
+async function abrirFicha(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
+  await entrarComConta(pagina, 'mascCompTitular');
+  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+  await pagina.goto(caso.rotaApp);
+  await expect(pagina.getByRole('heading', { name: 'Caio Menezes Rocha' })).toBeVisible();
+  await expect(pagina.getByRole('link', { name: 'Mandar mensagem no WhatsApp' })).toBeVisible();
+  await esperarEstavel(pagina);
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await pagina.clock.runFor(300);
+  return [];
+}
+
+/**
+ * A22 (3.3): perfil do segundo atleta de masc_comp, cuja ficha da massa tem
+ * nascimento, posições e preferências fixos (sem camisa nem contato), para
+ * a foto não depender do dia da execução.
+ */
+async function abrirMeuPerfil(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
+  await entrarComConta(pagina, 'mascCompSegundo');
+  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+  await pagina.goto(caso.rotaApp);
+  await expect(pagina.locator('#perfil-nome')).toHaveValue('Rafael Souza Lima');
+  await esperarEstavel(pagina);
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await pagina.clock.runFor(300);
+  return [];
+}
+
 export async function capturarApp(browser: Browser, caso: CasoVisual): Promise<Captura> {
   const contexto = await browser.newContext(opcoesDeContextoVisual(baseUrlDaExecucao()));
   try {
@@ -407,6 +590,16 @@ export async function capturarApp(browser: Browser, caso: CasoVisual): Promise<C
       await esperarEstavel(pagina);
     } else if (caso.id === 'a14-justificar-ausencia') {
       mascaras = await abrirA14(pagina, caso);
+    } else if (caso.id === 'a07-inicio-competicao') {
+      mascaras = await abrirInicio(pagina, caso, 'mascCompTitular');
+    } else if (caso.id === 'a08-inicio-base') {
+      mascaras = await abrirInicio(pagina, caso, 'femBaseTitular');
+    } else if (caso.id === 'a18-o-clube-membros') {
+      mascaras = await abrirClube(pagina, caso);
+    } else if (caso.id === 'a19-o-clube-perfil') {
+      mascaras = await abrirFicha(pagina, caso);
+    } else if (caso.id === 'a22-meu-perfil') {
+      mascaras = await abrirMeuPerfil(pagina, caso);
     } else {
       throw new Error(`roteiro de captura do app não escrito para o caso ${caso.id}`);
     }

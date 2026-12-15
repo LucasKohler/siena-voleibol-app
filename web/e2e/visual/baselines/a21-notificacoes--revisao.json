@@ -1,0 +1,34 @@
+{
+  "id": "a21-notificacoes",
+  "tela": "A21",
+  "estado": "central do atleta com avisos reais não lidos e lidos e ação de marcar lidas",
+  "referencia": "screens/a21-notificacoes/Notificacoes.html",
+  "rotaApp": "/notificacoes",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (worker do lote 6.2)",
+    "data": "2026-12-15",
+    "sha256Html": "760fbc3a08f84472012f833454138980b18fd2f3bebb9f2ec11d9f6d6f957887",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "ba921b9f9a2d904ca6c31e6613be78a2c4bf9e97a9d257849de18a1f341f4e7b",
+    "sha256AppPng": "445eec10c02f40baff8f40618355b0cfe67d3e4c31fce513efa60a230d5fed28",
+    "sha256Mascaras": "e455c0565e2ec95842520d5570c4f3c9f1a32eeacfa477664a69d0be74ea5cfb",
+    "decisao": "Registrar como baseline de regressão do lote 6.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "dados-reais",
+      "descricao": "A captura usa a API real de uma conta descartável do lote 6.2 e dois avisos preparados apenas no PostgreSQL descartável (um não lido de cobrança e um lido de lembrete), sem respostas sintéticas; o texto e os tipos diferem dos dados ilustrativos do protótipo Stitch e ficam registrados para o aceite visual de produto."
+    },
+    {
+      "tipo": "estado",
+      "descricao": "A captura inclui a barra inferior do atleta e o rodapé \"1 aviso não lido.\", ausentes no protótipo Stitch; o estado de leitura e a ação \"Marcar lidas\" estão preservados."
+    },
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O relógio visual fixo de 6/1/2025 combinado com os avisos reais criados no instante da execução mantém os rótulos relativos em \"Agora\" e o grupo \"Hoje\"; o agrupamento Hoje/Esta semana/Anteriores é exercitado com dados preparados no PostgreSQL descartável na suíte funcional 6.2."
+    }
+  ]
+}

@@ -18,7 +18,25 @@
         "Cadastro e autorização",
         "Ajuste e cancelamento"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Cadastro e autorização",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B04 cadastro e autorização: admin lança etapa, atleta não administra e categoria recorta"
+        },
+        {
+          "cenario": "Cadastro e autorização",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 B04: gestão de etapas do admin em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de B04; fluxo de cadastro e autorização no caso de integração."
+        },
+        {
+          "cenario": "Ajuste e cancelamento",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa",
+          "observacao": "Ajuste de logística, preservação da resposta, cancelamento com histórico e remoção de projeções."
+        }
+      ]
     },
     {
       "id": "ligas-e-convocacao-prazo-e-disponibilidade",
@@ -44,6 +62,23 @@
           "arquivo": "e2e/zz-contrato-tempo.spec.ts",
           "titulo": "liga: resposta exclusiva no prazo e encerramento inclusivo no ciclo",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        },
+        {
+          "cenario": "Revisão antes do prazo",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 A15 A17: resposta, alteração e fechamento da disponibilidade com previsão"
+        },
+        {
+          "cenario": "Revisão antes do prazo",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A15: disponibilidade da etapa em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A15; resposta e alteração no caso de integração."
+        },
+        {
+          "cenario": "Revisão antes do prazo",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A17: resposta registrada e lista em breve em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A17; fechamento do prazo no caso de integração."
         }
       ]
     },
@@ -64,8 +99,25 @@
         "Duas publicações concorrentes",
         "Seleção inválida"
       ],
-      "testes": [],
-      "observacao": "Cenários de publicações concorrentes e seleção inválida são congelados no lote 4.3."
+      "testes": [
+        {
+          "cenario": "Duas publicações concorrentes",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B05 atomicidade: seleção inválida não grava e publicação concorrente tem um vencedor"
+        },
+        {
+          "cenario": "Seleção inválida",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B05 atomicidade: seleção inválida não grava e publicação concorrente tem um vencedor"
+        },
+        {
+          "cenario": "Duas publicações concorrentes",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 B05: montagem de convocação do admin em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de B05; atomicidade coberta no caso de integração."
+        }
+      ],
+      "observacao": "Publicações concorrentes e seleção inválida cobertas no caso de integração de ligas.spec.ts; captura visual de B05 é parcial."
     },
     {
       "id": "ligas-e-convocacao-consulta-da-lista-publicada",
@@ -89,6 +141,18 @@
           "arquivo": "e2e/fixtures/verificacao.spec.ts",
           "titulo": "ligas: quatro estados, vagas e convocacao publicada conferem",
           "observacao": "Lista publicada via API; a tela A16 é do lote 4.2."
+        },
+        {
+          "cenario": "Visualização de A16",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa",
+          "observacao": "Convocado, não convocado e outra categoria com resultados distintos; Central só para convocado."
+        },
+        {
+          "cenario": "Visualização de A16",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A16: lista publicada de convocados em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A16; personalização e recorte por categoria no caso de integração."
         }
       ]
     },

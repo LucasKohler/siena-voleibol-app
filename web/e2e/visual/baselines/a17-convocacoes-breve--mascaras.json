@@ -1,0 +1,34 @@
+{
+  "caso": "a17-convocacoes-breve",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "seletor de etapas",
+      "x": 16,
+      "y": 752,
+      "width": 358,
+      "height": 92
+    },
+    {
+      "rotulo": "cartão da etapa selecionada",
+      "x": 16,
+      "y": 76,
+      "width": 358,
+      "height": 236
+    },
+    {
+      "rotulo": "previsão de publicação",
+      "x": 41,
+      "y": 524,
+      "width": 308,
+      "height": 75
+    },
+    {
+      "rotulo": "prazo para alterar resposta",
+      "x": 69,
+      "y": 664,
+      "width": 208,
+      "height": 27
+    }
+  ]
+}

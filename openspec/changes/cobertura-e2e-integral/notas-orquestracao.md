@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
-Sessão 4 | Codex | 2026-12-14 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), pausada a pedido do Lucas, Run run_9e004abdc2f8
+Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
+Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), Run run_9e004abdc2f8 retomada por Lucas com 9/28 aceitas
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -52,6 +52,6 @@ Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), pausada a ped
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
 - 2.1 foi conferida no ambiente Windows existente. Conferir as comparações na plataforma do CI em 7.2.
-- Pausa solicitada pelo Lucas para fechar o Orca. Pi ctx_9255a633effc da 3.3 parado pelo Orca; filho C:/Users/lucas/orca/workspaces/siena-app/e2e-3-3-home-clube-perfil preservado e limpo ao conferir. Retomar apenas quando Lucas pedir, na mesma Run run_9e004abdc2f8, começando pela 3.3 com o briefing já enviado (msg_1da71811a60e) e setup skip ao criar filhos. Base de implementação b1a8110, 9/28 aceitas. O Orca deixou a tarefa blocked após a parada. Quando autorizado a retomar, reabrir para ready e despachar Pi no filho preservado.
 
 ## Workers em andamento (dispatch: tarefa)
+- Pi ctx_2393026e4c39: 3.3 retomada no filho e2e-3-3-home-clube-perfil, com briefing msg_222c112c8cbe. Aguardar worker_done e aplicar o gate antes de aceitar.

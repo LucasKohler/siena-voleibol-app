@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.3 — Home, Clube e perfil, retry na Run run_9e004abdc2f8 (9/28 aceitas)
+Próxima tarefa: 3.3 — Home, Clube e perfil, terceira tentativa na Run run_9e004abdc2f8 (9/28 aceitas)
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -47,12 +47,14 @@ Próxima tarefa: 3.3 — Home, Clube e perfil, retry na Run run_9e004abdc2f8 (9/
 - 3.1 — Pi ctx_a8274ec5f161: runner normal siena-e2e-45936-dd9f75ef, 16/23 e limpeza 0/0. Sete falhas por alertas genéricos, espera de rota de cadastro e contêiner de recuperação. Web 3/3 com 726 testes; matriz 77 vínculos por cenário, 174 sem teste e 0 erros. Pré-condição OAuth isolada 6/6, sem skips ou outros motivos de falha.
 - 3.1 — gate intermediário do Pi ctx_b4d29d305a70: coleta falhou por opção trace em describe e runner siena-e2e-31980-703e8a22 passou 22/23, limpeza 0/0. Correções pequenas do orquestrador: declarar trace no escopo de arquivo e remover o dígito da senha sintética do cenário que exige ausência de número.
 - 3.3 — Pi ctx_2393026e4c39: runner siena-e2e-19792-fc01c9e6 18/21, limpeza 0/0. Dois testes A22 presumiam contato nulo após cadastro. A22 visual esperava CSS no main, mas o max-width pertence ao div externo. Máscara do link em A08 fora da viewport. Pequena correção local de waitForEvent no contexto Web passou validador 3/3 (726) e entrou no briefing de retry. Matriz 30 telas/251 cenários/101 vinculados/150 sem teste/15 homologações/0 erros. Stash 48b6ab7.
+- 3.3 — Pi ctx_7f4a3986a453: gate siena-e2e-16136-62692736 22/23, limpeza 0/0. A22 concorrente expirou em /cadastro/dados após HTTP 409 da API de acesso por colisão de identificador sintético. Web 3/3 (726 testes) e matriz 0 erros.
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
 - 2.1 foi conferida no ambiente Windows existente. Conferir as comparações na plataforma do CI em 7.2.
+- 3.3 — capturas candidatas dos cinco casos visual 3.3 em execução limpa siena-e2e-33364-78986b78 (5/5, limpeza 0/0); revisar, registrar manifesto e comparar todos os visuais em execução isolada, com a massa estável da seed. Os pilotos A01/A14 foram preservados.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_7f4a3986a453: retry no mesmo worktree filho da 3.3, briefing msg_05ddd5423dc3. Aguardar worker_done para repetir validador, E2E e capturas.
+- Pi ctx_9b5429eadecf: terceira tentativa no mesmo filho da 3.3, briefing msg_d68b2aa6a424. Corrigir apenas os identificadores da preparação de A22 e repetir o gate no pai.

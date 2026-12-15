@@ -384,3 +384,4 @@
 2026-12-15 | 6.3 | rejeitada | falhou | O diff fabricava respostas de configuração e inscrição nas rotas Siena. Gate principal: 12/12 local, 8/8 relógio, 172/174 padrão com build compartilhado e duas falhas de login. Repetição isolada e correção da fronteira em curso. | 1 | pi ctx_95f766c1ca9b | codex
 2026-12-15 | 6.3 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 2 | pi ctx_a9d2016d6d36 | codex
 2026-12-15 | cobertura-e2e-integral 5.3 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 2 | pi ctx_f6f2ca302637 | Codex
+2026-12-15 | cobertura-e2e-integral 7.3 | aceita | ok (node web/e2e/matriz/verificar.mjs) | - | 1 | pi ctx_20a4d25f91b2 | Codex

@@ -55,7 +55,7 @@ Próxima tarefa: onda 1 em paralelo (3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 worke
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
 - 7.2 deve executar e2e/visual.spec.ts em ambiente isolado com seed limpa e conferir o gate na plataforma do CI. O elenco de A18 muda após aprovações descartáveis dos testes funcionais na mesma base.
-- visual A01: falhou 1 vez em 9 rodadas (referência do Stitch, botão Google deslocado), sem relação com a divisão. Se repetir, investigar a estabilização da primeira captura.
+- visual A01: falhou 1 vez em 13 rodadas (1 em 9 no código dividido, 0 em 4 no antigo): a referência do Stitch saiu com o botão Google deslocado. Causa não confirmada; a captura da referência não mudou na divisão. Se repetir, investigar a estabilização da primeira captura.
 
 ## Workers em andamento (dispatch: tarefa)
 - Nenhum. Pi ctx_244dd2b7aceb (3.4) foi parado a pedido do Lucas, sem alterações: o filho e2e-3-4-painel-cadastros nasceu sem dependências e da base antiga; apague e lance a 3.4 num filho novo. Retomar somente quando o Lucas pedir.

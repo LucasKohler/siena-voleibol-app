@@ -1,0 +1,29 @@
+{
+    "permissions":  {
+                        "defaultMode":  "dont-ask",
+                        "disableBypass":  "disable",
+                        "allow":  [
+                                      "Edit",
+                                      "Shell(powershell -NoProfile -File scripts/validar.ps1:*)",
+                                      "Shell(powershell -NoProfile -File scripts/validar.ps1 -Parte api:*)",
+                                      "Shell(powershell -NoProfile -File scripts/validar.ps1 -Parte web:*)",
+                                      "Shell(orca orchestration:*)",
+                                      "Shell(git diff:*)",
+                                      "Shell(git status:*)"
+                                  ],
+                        "deny":  [
+                                     "Read(.env)",
+                                     "Read(.env.*)",
+                                     "Read(*.env)",
+                                     "Edit(.env)",
+                                     "Edit(.env.*)",
+                                     "Edit(*.env)",
+                                     "Shell(git commit:*)",
+                                     "Shell(git push:*)",
+                                     "WebFetch",
+                                     "WebSearch",
+                                     "mcp__*"
+                                 ]
+                    },
+    "tasteLearning":  false
+}

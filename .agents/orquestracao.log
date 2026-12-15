@@ -369,3 +369,4 @@
 2026-12-15 | 3.4 | pendente | não rodou (E2E integrado aguarda correção de A18) | Matriz validada após vincular as oito capturas; candidata preservada para gate após 3.5. | 2 | pi ctx_6f536ecfdea0 | codex
 2026-12-15 | 3.5 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 2 | pi ctx_ef0b1dcee7d6 | codex
 2026-12-15 | 5.1 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_6a98762daa69 | codex
+2026-12-15 | 3.4 | rejeitada | falhou | E2E integrado 116/121. As aprovações persistentes de Cadastros alteraram contagens da massa, do Financeiro e de Treinos e o diretório do Clube. Matriz OK, limpeza 0/0. | 2 | pi ctx_6f536ecfdea0 | codex

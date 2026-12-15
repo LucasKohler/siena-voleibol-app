@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 5 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: conferir 3.5 e 4.2. Após corrigir A18, retomar os gates de 3.4, 4.1, 5.1, 6.1 e 6.4. 10/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: retomar gates de 5.1, 3.4, 4.1, 6.1 e 6.4. Aguardar 4.2 e liberar os sucessores assim que os gates passarem. 11/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90.
@@ -25,6 +25,7 @@ Próxima tarefa: Run run_9e004abdc2f8: conferir 3.5 e 4.2. Após corrigir A18, r
 - 3.2 aceita (Pi ctx_babdcfdda6c6). Contrato OAuth sintético passou 6/6 em duas execuções (siena-e2e-38668-2f878dd8 e siena-e2e-45764-86d7c93c). Seis casos congelados intactos (blob df0b6f6). Correções menores do orquestrador mantiveram o binário padrão consultando só a configuração normal e forçaram um worker no modo OAuth mesmo com opção explícita maior. Provedor em loopback com chave efêmera e validação Go normal. 3.2: smoke padrão 1/1 (siena-e2e-17548-03af3c44), sem provedor 6/6 falham só pela pré-condição (siena-e2e-30072-6ddae277), todos com limpeza 0/0. Porta do provedor fechada no gate. Validador API 2/2, matriz 30 telas/251 cenários/77 vinculados/174 sem teste/15 homologações pendentes/0 erros e auto-teste 7/7.
 - Evidências sanitizadas de 3.2: C:/Users/lucas/AppData/Roaming/orca/chat-scratch/0479e9b57b795f1abdc02a1edb2d6104/run_9e004abdc2f8/evidencias-3.2. Reusar no índice/ZIP. O resultado local não altera o aceite do Google real.
 - 3.3 aceita (Pi ctx_9b5429eadecf): siena-e2e-44492-b2fb4dc6 16/16 funcional; siena-e2e-33364-78986b78 5/5 geração visual; siena-e2e-22232-fe00ed7e 7/7 comparação incluindo pilotos preservados. Limpeza 0/0 nos três. Web 3/3 e 726 testes. Matriz 30 telas, 251 cenários, 101 vinculados (30 parciais), 150 sem teste, 15 homologações, 0 erros/órfãos, auto-teste 7/7. 3.3: 55 evidências sanitizadas em C:/Users/lucas/AppData/Roaming/orca/chat-scratch/0479e9b57b795f1abdc02a1edb2d6104/run_9e004abdc2f8/evidencias-3.3 para 7.4. Manifesto registra desvios de fidelidade para 7.5.
+- 3.5 aceita no segundo despacho Pi ctx_ef0b1dcee7d6. Corrige a categoria de cinco atletas descartáveis na massa de 3.3 e no caso concorrente A05. A18 mantém a resposta da API e a baseline. Worker: A18 1/1, A05+A18 2/2, seleção 23/23, integrado 84/84. Gate no principal siena-e2e-43524-88ce51cd 84/84, limpeza 0/0.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -56,4 +57,3 @@ Próxima tarefa: Run run_9e004abdc2f8: conferir 3.5 e 4.2. Após corrigir A18, r
 
 ## Workers em andamento (dispatch: tarefa)
 - ctx_336e15d8d710: 4.2, e2e-4-2-ligas (retry de ctx_a84b0be05b95)
-- ctx_ef0b1dcee7d6: 3.5, e2e-3-5-visual-a18 (follow-up task_93688d3b4751; original bloqueada task_7118a831125c)

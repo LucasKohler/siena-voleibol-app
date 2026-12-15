@@ -710,7 +710,7 @@ test.describe('identidade 3.1', () => {
     paginaAdmin,
   }) => {
     const identidade = novaIdentidade('concorrente');
-    const usuarioID = await cadastrarDescartavelNaUi(page, identidade, 'masc_comp');
+    const usuarioID = await cadastrarDescartavelNaUi(page, identidade, 'fem_comp');
 
     await page.getByRole('link', { name: 'Errei minha categoria · editar' }).click();
     await page.waitForURL('**/cadastro/categoria?editar=1');
@@ -727,6 +727,7 @@ test.describe('identidade 3.1', () => {
       { revision: cadastro?.revision },
     );
     expect(aprovacao.status).toBe(200);
+    expect(aprovacao.corpo).toMatchObject({ status: 'active', category_id: 'fem_comp' });
 
     const respostaSalvar = page.waitForResponse(
       (r) => r.url().includes('/api/cadastro/categoria') && r.request().method() === 'PUT',

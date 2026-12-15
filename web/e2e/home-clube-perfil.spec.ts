@@ -6,7 +6,9 @@
 // redirect externo nem enviar mensagem, e edição do próprio perfil somente
 // em contas descartáveis aprovadas pelo fluxo real (fixtures/identidade.ts):
 // nenhum caso muta a conta da massa, para a verificação 1.2 e os pilotos
-// visuais continuarem válidos em qualquer ordem da suíte. Os cenários de
+// visuais continuarem válidos em qualquer ordem da suíte. As contas
+// descartáveis da 3.3 ficam em fem_comp para não alterar o elenco de
+// masc_comp fotografado por A18 em qualquer ordem. Os cenários de
 // empate de treino/etapa, retorno após A13, última cobrança resolvida e
 // publicação de agenda dependem dos lotes de Treinos, Ligas, Financeiro e
 // Agenda e ficam parciais na matriz (ver web/e2e/matriz/cobertura/).
@@ -160,6 +162,8 @@ async function conferirAgendaContraApi(pagina: Page): Promise<ItemProximoApi[]> 
 // (+5551988880777) e pelos telefones aleatórios de novaIdentidade (14
 // dígitos sob +55519). Cada rótulo tem um número distinto e determinístico
 // nesta execução, então os cadastros não disputam o mesmo identificador.
+const CATEGORIA_DESCARTAVEIS_33 = 'fem_comp';
+
 const TELEFONES_DESCARTAVEIS_33: Record<string, string> = {
   'edicao-valida': '+5551960000001',
   validacao: '+5551960000002',
@@ -711,7 +715,12 @@ test.describe('home, clube e perfil 3.3', () => {
     browser,
     abrirPaginaDe,
   }) => {
-    const { identidade, usuarioID } = await criarAtletaAprovado(page, paginaAdmin, 'edicao-valida', 'masc_comp');
+    const { identidade, usuarioID } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'edicao-valida',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
     const antes = await lerMeuPerfil(page);
     expect(antes.athlete).toMatchObject({
       name: identidade.nome,
@@ -761,12 +770,12 @@ test.describe('home, clube e perfil 3.3', () => {
       const resumo = novaSessao.pagina.locator('section[data-variante]');
       await expect(resumo).toContainText(novoNome);
       await expect(resumo).toContainText('Central · Oposto · #21');
-      await expect(resumo).toContainText('Competição · Masculino');
+      await expect(resumo).toContainText('Competição · Feminino');
     } finally {
       await novaSessao.contexto.close();
     }
 
-    const outra = await abrirPaginaDe('mascCompTitular');
+    const outra = await abrirPaginaDe('femCompTitular');
     await outra.pagina.goto(`/clube/membros/atleta/${usuarioID}`);
     await expect(outra.pagina.getByRole('heading', { name: novoNome })).toBeVisible();
     await expect(outra.pagina.locator('main')).toContainText('Central · Oposto');
@@ -785,7 +794,12 @@ test.describe('home, clube e perfil 3.3', () => {
     paginaAdmin,
     abrirPaginaDe,
   }) => {
-    const { usuarioID } = await criarAtletaAprovado(page, paginaAdmin, 'validacao', 'masc_comp');
+    const { usuarioID } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'validacao',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
     const original = await lerMeuPerfil(page);
 
     await page.locator('#perfil-camisa').fill('123');
@@ -811,8 +825,8 @@ test.describe('home, clube e perfil 3.3', () => {
       '/api/atleta/meu-perfil',
       corpoDeEdicao(original, {
         user_id: CONTAS.mascCompTitular.id,
-        category_id: 'fem_comp',
-        category: 'fem_comp',
+        category_id: 'masc_comp',
+        category: 'masc_comp',
         role: 'admin',
         status: 'active',
         email: 'outra-conta@siena.invalid',
@@ -853,7 +867,12 @@ test.describe('home, clube e perfil 3.3', () => {
     paginaAdmin,
     browser,
   }) => {
-    const { identidade } = await criarAtletaAprovado(page, paginaAdmin, 'concorrente', 'masc_comp');
+    const { identidade } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'concorrente',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
 
     const sessaoA = await abrirSessaoComCredenciais(browser, identidade.email, identidade.senha);
     const sessaoB = await abrirSessaoComCredenciais(browser, identidade.email, identidade.senha);
@@ -898,7 +917,12 @@ test.describe('home, clube e perfil 3.3', () => {
     paginaAdmin,
     browser,
   }) => {
-    const { identidade } = await criarAtletaAprovado(page, paginaAdmin, 'preferencias', 'masc_comp');
+    const { identidade } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'preferencias',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
     const permissaoDe = async (pagina: Page) =>
       pagina.evaluate(() => ('Notification' in window ? Notification.permission : 'unsupported'));
 

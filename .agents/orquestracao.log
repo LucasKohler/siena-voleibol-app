@@ -367,3 +367,4 @@
 2026-12-15 | 4.1 | pendente | falhou | Testes de Treinos e matriz passaram na execução do worker; somente A18 falhou no E2E integrado. Aguarda 3.5 para gate no principal. | 1 | pi ctx_e1ebddc35543 | codex
 2026-12-15 | 3.5 | rejeitada | não rodou (diff rejeitado no gate) | Interceptava e reescrevia a resposta do diretório A18. Devolvido para isolar dados sintéticos na origem. | 1 | pi ctx_26e5dce273be | codex
 2026-12-15 | 3.4 | pendente | não rodou (E2E integrado aguarda correção de A18) | Matriz validada após vincular as oito capturas; candidata preservada para gate após 3.5. | 2 | pi ctx_6f536ecfdea0 | codex
+2026-12-15 | 3.5 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 2 | pi ctx_ef0b1dcee7d6 | codex

@@ -21,7 +21,33 @@
         "Reenvio de publicação e dados inválidos",
         "Proteção da gestão"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Publicação para uma categoria",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Publicação para uma categoria"
+        },
+        {
+          "cenario": "Publicação para todas as categorias",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Publicação para todas as categorias"
+        },
+        {
+          "cenario": "Reenvio de publicação e dados inválidos",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Reenvio de publicação e dados inválidos"
+        },
+        {
+          "cenario": "Proteção da gestão",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Proteção da gestão"
+        },
+        {
+          "cenario": "Publicação para todas as categorias",
+          "arquivo": "e2e/visual-agenda.spec.ts",
+          "titulo": "visual 6.1 B08: novo evento da agenda em 390x844 confere com as referências revisadas"
+        }
+      ]
     },
     {
       "id": "agenda-recorrencia-semanal-de-eventos",
@@ -40,7 +66,18 @@
         "Repetição com virada de mês",
         "Limite e falha na publicação"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Repetição com virada de mês",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Repetição com virada de mês"
+        },
+        {
+          "cenario": "Limite e falha na publicação",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Limite e falha na publicação"
+        }
+      ]
     },
     {
       "id": "agenda-edicao-e-cancelamento-por-ocorrencia",
@@ -61,7 +98,23 @@
         "Cancelamento confirmado",
         "Disputa entre admins"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Correção de uma ocorrência futura",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Correção de uma ocorrência futura"
+        },
+        {
+          "cenario": "Cancelamento confirmado",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Cancelamento confirmado"
+        },
+        {
+          "cenario": "Disputa entre admins",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Disputa entre admins"
+        }
+      ]
     },
     {
       "id": "agenda-calendario-mensal-da-categoria-aprovada",
@@ -95,6 +148,31 @@
           "titulo": "agenda: virada de mes civil semiaberta em America/Sao_Paulo",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)",
           "observacao": "Fronteira civil via API; destinos na tela A09 são do lote 6.1."
+        },
+        {
+          "cenario": "Consulta ao calendário com três origens",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Consulta ao calendário com três origens"
+        },
+        {
+          "cenario": "Limite civil do mês e destinos",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Limite civil do mês e destinos"
+        },
+        {
+          "cenario": "Acesso direto fora do recorte",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Acesso direto fora do recorte"
+        },
+        {
+          "cenario": "Vazio e falha de consulta",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Vazio e falha de consulta"
+        },
+        {
+          "cenario": "Consulta ao calendário com três origens",
+          "arquivo": "e2e/visual-agenda.spec.ts",
+          "titulo": "visual 6.1 A09: agenda de competições em 390x844 confere com as referências revisadas"
         }
       ]
     },
@@ -124,6 +202,31 @@
           "arquivo": "e2e/fixtures/verificacao.spec.ts",
           "titulo": "agenda: mes integrado, serie, cancelado, virada e aniversarios conferem",
           "observacao": "Lista via API; a tela A10 é do lote 6.1."
+        },
+        {
+          "cenario": "Aniversários entre categorias",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Aniversários entre categorias"
+        },
+        {
+          "cenario": "Atualização do cadastro",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Atualização do cadastro"
+        },
+        {
+          "cenario": "Dia 29 de fevereiro",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Dia 29 de fevereiro"
+        },
+        {
+          "cenario": "Acesso sem aprovação e mês sem aniversários",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Acesso sem aprovação e mês sem aniversários"
+        },
+        {
+          "cenario": "Aniversários entre categorias",
+          "arquivo": "e2e/visual-agenda.spec.ts",
+          "titulo": "visual 6.1 A10: aniversariantes do mês em 390x844 confere com as referências revisadas"
         }
       ]
     },
@@ -145,7 +248,13 @@
       "cenariosSpec": [
         "Acesso à gestão e abertura de novo evento"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Acesso à gestão e abertura de novo evento",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Acesso à gestão e abertura de novo evento"
+        }
+      ]
     }
   ]
 }

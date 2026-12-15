@@ -27,6 +27,12 @@
 #      uma única vez e nenhum caso é reexecutado por reconstrução. Sem a
 #      chave, a ordem é a direta do arquivo; o smoke não muda. A variável
 #      herdada do ambiente também é respeitada (execução direta da spec).
+#      -ProvedorPushLocal (tarefa 6.3) compila o binário dedicado com o
+#      receptor de push sintético em loopback (origem fixa
+#      https://push.e2e.invalid na allowlist da execução), gera par VAPID
+#      efêmero por execução e liga o relógio controlado para o ciclo de
+#      lembretes: é o modo dos casos de push.spec.ts (6.3). O receptor
+#      vive no processo da API, só em loopback, e morre com ele.
 #      -ProvedorOAuthLocal (tarefa 3.2) sobe o provedor OAuth local de
 #      teste (scripts/e2e/provedor-oauth.mjs, chave efêmera por execução,
 #      só loopback) e compila o binário dedicado (-tags e2econtrole) com
@@ -60,6 +66,7 @@
 param(
     [switch]$SemPix,
     [switch]$RelogioControlado,
+    [switch]$ProvedorPushLocal,
     [switch]$ProvedorOAuthLocal,
     [switch]$OrdemInvertida,
     [switch]$SimularFalhaDePreparacao,
@@ -263,6 +270,22 @@ function Parar-ProcessoDaExecucao($processo, [string]$rotulo) {
     return $false
 }
 
+function Novo-ParVapidEfemero {
+    $codigo = @'
+const c = require('node:crypto');
+const { publicKey, privateKey } = c.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const pub = publicKey.export({ format: 'jwk' });
+const priv = privateKey.export({ format: 'jwk' });
+const bytes = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, 'base64url'), Buffer.from(pub.y, 'base64url')]);
+process.stdout.write(JSON.stringify({ publicKey: bytes.toString('base64url'), privateKey: priv.d }));
+'@
+    $saida = & node -e $codigo
+    if ($LASTEXITCODE -ne 0 -or -not $saida) {
+        throw "não foi possível gerar o par VAPID efêmero da execução (código $LASTEXITCODE)"
+    }
+    return ($saida | ConvertFrom-Json)
+}
+
 function Mostrar-Cauda([string]$arquivo, [int]$linhas = 25) {
     if ($arquivo -and (Test-Path $arquivo)) {
         Write-Host "--- cauda de $arquivo" -ForegroundColor Yellow
@@ -287,6 +310,7 @@ $nomesAmbiente = @(
     'SIENA_E2E_SEED_COM_PIX', 'SIENA_E2E_ORDEM_INVERTIDA', 'SIENA_E2E_S3_ENDPOINT', 'SIENA_E2E_S3_BUCKET',
     'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY',
     'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO',
+    'SIENA_E2E_CONTRATO_PUSH', 'SIENA_E2E_PUSH_RECEBEDOR_ADDR', 'SIENA_E2E_PUSH_RECEBEDOR_URL',
     'SIENA_E2E_OAUTH_BASE_URL', 'SIENA_E2E_OAUTH_CONTROLE_URL',
     'SIENA_E2E_OAUTH_CLIENT_ID', 'SIENA_E2E_OAUTH_CLIENT_SECRET', 'SIENA_E2E_CONTRATO_OAUTH'
 )
@@ -295,6 +319,7 @@ foreach ($nome in $nomesAmbiente) {
     $ambienteSalvo[$nome] = [Environment]::GetEnvironmentVariable($nome)
 }
 
+$modoControlado = $RelogioControlado -or $ProvedorPushLocal
 $procApi = $null
 $procWeb = $null
 $procProvedor = $null
@@ -315,6 +340,7 @@ try {
         'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
         'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
         'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO',
+        'SIENA_E2E_CONTRATO_PUSH', 'SIENA_E2E_PUSH_RECEBEDOR_ADDR', 'SIENA_E2E_PUSH_RECEBEDOR_URL',
         'SIENA_E2E_OAUTH_BASE_URL', 'SIENA_E2E_OAUTH_CONTROLE_URL',
         'SIENA_E2E_OAUTH_CLIENT_ID', 'SIENA_E2E_OAUTH_CLIENT_SECRET'
     )) {
@@ -348,8 +374,12 @@ try {
     # Modo controlado (1.4): quinta porta de loopback só para o canal de
     # controle do binário dedicado; o binário padrão não a reserva nem a usa.
     $portaControle = $null
-    if ($RelogioControlado) {
+    $portaPush = $null
+    if ($modoControlado) {
         $portaControle = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaControle
+    }
+    if ($ProvedorPushLocal) {
+        $portaPush = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaPush
     }
     # Provedor OAuth local (3.2): porta de loopback só com a flag; sem
     # ela o provedor nem é montado e nenhuma variável dele existe.
@@ -371,6 +401,12 @@ try {
     $urlProvedorOAuth = $null
     $clienteOAuthId = $null
     $clienteOAuthSegredo = $null
+    $urlReceptorPush = $null
+    $parVapid = $null
+    if ($ProvedorPushLocal) {
+        $urlReceptorPush = "http://127.0.0.1:$portaPush"
+        $parVapid = Novo-ParVapidEfemero
+    }
     if ($ProvedorOAuthLocal) {
         $urlProvedorOAuth = "http://127.0.0.1:$portaProvedor"
         $clienteOAuthId = 'siena-e2e-oauth-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.invalid'
@@ -378,7 +414,8 @@ try {
     }
 
     $rotuloPortas = "execução $projetoCompose (postgres $portaPostgres, s3 $portaS3, api $portaApi, web $portaWeb"
-    if ($RelogioControlado) { $rotuloPortas += ", controle $portaControle" }
+    if ($modoControlado) { $rotuloPortas += ", controle $portaControle" }
+    if ($ProvedorPushLocal) { $rotuloPortas += ", receptor push $portaPush" }
     if ($ProvedorOAuthLocal) { $rotuloPortas += ", provedor oauth $portaProvedor" }
     $rotuloPortas += ')'
     Escrever-Passo $rotuloPortas
@@ -411,13 +448,17 @@ try {
     # Modo controlado compila o binário dedicado com o canal de controle;
     # o padrão é o binário de sempre, sem a tag e sem listener nenhum.
     $argumentosBuildApi = @('build')
-    $binarioDedicado = $RelogioControlado -or $ProvedorOAuthLocal
+    $binarioDedicado = $modoControlado -or $ProvedorOAuthLocal
     if ($binarioDedicado) { $argumentosBuildApi += @('-tags', 'e2econtrole') }
     $argumentosBuildApi += @('-o', $exeApi, './cmd/api')
     $rotuloBuildApi = 'compilando a API'
-    if ($RelogioControlado -and $ProvedorOAuthLocal) { $rotuloBuildApi = 'compilando a API dedicada E2E (relógio controlado + provedor OAuth local, -tags e2econtrole)' }
-    elseif ($RelogioControlado) { $rotuloBuildApi = 'compilando a API dedicada de controle E2E (-tags e2econtrole)' }
-    elseif ($ProvedorOAuthLocal) { $rotuloBuildApi = 'compilando a API dedicada ao provedor OAuth local E2E (-tags e2econtrole)' }
+    if ($binarioDedicado) {
+        $partesBuild = @()
+        if ($modoControlado) { $partesBuild += 'relógio controlado' }
+        if ($ProvedorPushLocal) { $partesBuild += 'receptor push' }
+        if ($ProvedorOAuthLocal) { $partesBuild += 'provedor OAuth local' }
+        $rotuloBuildApi = "compilando a API dedicada E2E ($($partesBuild -join ' + '), -tags e2econtrole)"
+    }
     Invoke-PassoE2e $rotuloBuildApi $apiDir (Join-Path $dirExecucao 'api-build.log') { & go @argumentosBuildApi }
     $env:DATABASE_URL = $urlBanco
     Invoke-PassoE2e 'aplicando as migrações (api migrate up)' $apiDir (Join-Path $dirExecucao 'migrate.log') { & $exeApi migrate up }
@@ -523,10 +564,21 @@ try {
     # Canal de controle (1.4) só no modo controlado: endereço de loopback
     # para o listener dedicado do processo da API e URL para o Playwright.
     # Fora dele, nenhuma das três variáveis existe nesta execução.
-    if ($RelogioControlado) {
+    if ($modoControlado) {
         $env:SIENA_E2E_CONTROLE_ADDR = "127.0.0.1:$portaControle"
         $env:SIENA_E2E_CONTROLE_URL = "http://127.0.0.1:$portaControle"
         $env:SIENA_E2E_CONTRATO_TEMPO = '1'
+    }
+    # Receptor de push sintético (6.3) só com -ProvedorPushLocal: porta de
+    # loopback, par VAPID efêmero e allowlist da origem fixa. -RelogioControlado
+    # sozinho não liga receptor nem configuração VAPID.
+    if ($ProvedorPushLocal) {
+        $env:SIENA_E2E_PUSH_RECEBEDOR_ADDR = "127.0.0.1:$portaPush"
+        $env:SIENA_E2E_PUSH_RECEBEDOR_URL = $urlReceptorPush
+        $env:SIENA_PUSH_VAPID_PUBLIC_KEY = $parVapid.publicKey
+        $env:SIENA_PUSH_VAPID_PRIVATE_KEY = $parVapid.privateKey
+        $env:SIENA_PUSH_VAPID_CONTACT = 'mailto:siena-e2e@siena.invalid'
+        $env:SIENA_PUSH_PROVIDERS = 'push.e2e.invalid'
     }
     # Provedor OAuth local (3.2): só o binário dedicado lê estas
     # variáveis (oauth_e2e.go) e aponta a sessão Go para o provedor
@@ -542,12 +594,26 @@ try {
     $procApi = Start-Process -FilePath $exeApi -WorkingDirectory $apiDir -NoNewWindow -PassThru `
         -RedirectStandardOutput (Join-Path $dirExecucao 'api-saida.log') `
         -RedirectStandardError (Join-Path $dirExecucao 'api-erro.log')
+    if ($ProvedorPushLocal) {
+        # O processo da API já nasceu com a cópia do par VAPID efêmero;
+        # tira as variáveis do ambiente do runner antes de instalar/rodar o
+        # Playwright e antes do build/start do Next.
+        Remove-Item Env:SIENA_PUSH_VAPID_PUBLIC_KEY -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_PUSH_VAPID_PRIVATE_KEY -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_PUSH_VAPID_CONTACT -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_PUSH_PROVIDERS -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_E2E_PUSH_RECEBEDOR_ADDR -ErrorAction SilentlyContinue
+        $parVapid = $null
+    }
     Esperar-HttpOk 'API /api/healthz' "$urlApi/api/healthz" 60 $procApi
     Esperar-HttpOk 'API /api/readyz (migrações aplicadas)' "$urlApi/api/readyz" 60 $procApi
-    if ($RelogioControlado) {
+    if ($modoControlado) {
         # Prontidão do canal separado: prova de que o listener de controle
         # do binário dedicado responde antes de qualquer caso rodar.
         Esperar-HttpOk 'controle E2E /relogio (listener dedicado, loopback)' "$env:SIENA_E2E_CONTROLE_URL/relogio" 60 $procApi
+    }
+    if ($ProvedorPushLocal) {
+        Esperar-HttpOk 'receptor de push sintético E2E (loopback)' "$urlReceptorPush/_e2e/push/entregas" 60 $procApi
     }
 
     # 4. Web em produção: dependências e navegador do Playwright fixado,
@@ -592,7 +658,7 @@ try {
     Esperar-HttpOk 'web /login em produção' "$baseUrl/login" 120 $procWeb
     Esperar-HttpOk 'mesma origem: /api/healthz pelo Next' "$baseUrl/api/healthz" 60 $procWeb
     Esperar-HttpOk 'mesma origem: /api/readyz pelo Next' "$baseUrl/api/readyz" 60 $procWeb
-    if (-not $RelogioControlado) {
+    if (-not $modoControlado) {
         # Evidência do ciclo normal do binário padrão (1.4): a passagem
         # inicial do job periódico escreve "ciclo de lembretes" no log
         # JSON da API. Sem ela, o arranque não prova o ciclo — o runner
@@ -632,14 +698,25 @@ try {
     # rotulo do passo e a linha que a verificacao imprime deixam a ordem
     # conferivel no log. A stack nao e reconstruida por caso.
     if ($OrdemInvertida) { $env:SIENA_E2E_ORDEM_INVERTIDA = '1' }
-    if ($RelogioControlado) {
+    if ($modoControlado) {
         # Os casos zz-contrato-tempo só registram com estas duas ligadas;
         # já foram definidas para o processo da API e valem para este.
         $env:SIENA_E2E_CONTROLE_URL = "http://127.0.0.1:$portaControle"
         $env:SIENA_E2E_CONTRATO_TEMPO = '1'
     }
+    if ($ProvedorPushLocal) {
+        # A seleção própria dos specs de push (SIENA_E2E_CONTRATO_PUSH=1)
+        # só é ligada com a flag do receptor local; -RelogioControlado
+        # sozinho não registra os casos de receptor de push.spec.ts. O par
+        # VAPID efêmero saiu do ambiente logo após o início da API; a suíte
+        # lê a chave pública em /api/push/config e observa o envio pelo
+        # receptor de loopback.
+        $env:SIENA_E2E_CONTRATO_PUSH = '1'
+        $env:SIENA_E2E_PUSH_RECEBEDOR_URL = $urlReceptorPush
+    }
     $rotuloOrdem = $(if ($env:SIENA_E2E_ORDEM_INVERTIDA -eq '1') { ' (ordem invertida da massa: SIENA_E2E_ORDEM_INVERTIDA=1)' } else { ' (ordem direta da massa)' })
-    if ($RelogioControlado) { $rotuloOrdem += ' (relógio controlado: SIENA_E2E_CONTRATO_TEMPO=1)' }
+    if ($modoControlado) { $rotuloOrdem += ' (relógio controlado: SIENA_E2E_CONTRATO_TEMPO=1)' }
+    if ($ProvedorPushLocal) { $rotuloOrdem += ' (receptor de push local: SIENA_E2E_CONTRATO_PUSH=1)' }
     # Provedor OAuth local (3.2): a API já nasceu com base e cliente; o
     # Playwright recebe base/controle e a seleção congelada. O segredo
     # do cliente sai do ambiente do runner antes da suíte — a suíte

@@ -139,7 +139,11 @@ func servir() error {
 	// e outra aproximadamente a cada minuto, ambas interrompidas pelo mesmo
 	// contexto de desligamento. O canal de push é montado fora do roteador para
 	// compartilhar a configuração VAPID e o pool com o dreno da fila.
-	servicoDePush := httpapi.NovoServicoDePush(sessoes)
+	servicoDePush, opcoesDePush, encerrarPush, errPush := montarPushDaComposicao(sessoes, os.Getenv, log)
+	if errPush != nil {
+		return errPush
+	}
+	defer encerrarPush()
 	// A guarda de comprovantes usa o mesmo contrato S3_* do bootstrap já
 	// validado pelo config.Load. Sem ele completo o armazenamento é nil e a
 	// guarda degrada em no-op, sem derrubar o ciclo nem as demais rotas.
@@ -178,7 +182,12 @@ func servir() error {
 	// roteador: sem ele completo, só o envio de comprovante degrada (500) e
 	// as demais rotas seguem intactas. ComRelogio recebe o mesmo relógio das
 	// sessões; no binário padrão é o relógio de parede, como antes.
-	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, httpapi.ComConfiguracaoS3(cfg.S3), httpapi.ComRelogio(relogioE2E.Agora)), log)
+	opcoesDoRoteador := []httpapi.OpcaoDoRoteador{
+		httpapi.ComConfiguracaoS3(cfg.S3),
+		httpapi.ComRelogio(relogioE2E.Agora),
+	}
+	opcoesDoRoteador = append(opcoesDoRoteador, opcoesDePush...)
+	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, opcoesDoRoteador...), log)
 
 	// O desligamento para o job antes de fechar o pool. Uma passagem em
 	// andamento termina ou é cancelada junto do contexto do processo.

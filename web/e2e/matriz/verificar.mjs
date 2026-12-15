@@ -401,7 +401,7 @@ export function montarEntrada({ raiz, matriz, testesDescobertos = null, resultad
 
 // ---------------------------------------------------------------------------
 // Descoberta real: `playwright test --list` (texto): seleção normal +
-// contrato de tempo + contrato OAuth (flag exclusiva da coleta)
+// contrato de tempo + contrato OAuth + contrato push (flags exclusivas da coleta)
 // ---------------------------------------------------------------------------
 
 export function analisarListagem(texto) {
@@ -435,15 +435,18 @@ function descobrirTestes(webDir) {
       .slice(-8)
       .join(' | ')
       .slice(0, 600) || '(sem saída)';
-  const rodar = (selecao, { tempo = false, oauth = false } = {}) => {
-    // Flags explícitas nas três seleções: nenhuma herda estado do ambiente.
-    // O OAuth só aparece na coleta exclusiva dele — o contrato de tempo não
-    // revela os casos OAuth, que registram apenas com a flag própria.
+  const rodar = (selecao, { tempo = false, oauth = false, push = false } = {}) => {
+    // Flags explícitas nas quatro seleções: nenhuma herda estado do ambiente,
+    // inclusive um SIENA_E2E_CONTRATO_PUSH=1 vindo do processo pai.
+    // A seleção normal revela somente o caso de configuração ausente real de
+    // push.spec.ts (API sem VAPID); os casos de receptor só aparecem na
+    // coleta exclusiva de push. OAuth só aparece na coleta exclusiva dele.
     const env = {
       ...process.env,
       SIENA_E2E_BASE_URL: base,
       SIENA_E2E_CONTRATO_TEMPO: tempo ? '1' : '0',
       SIENA_E2E_CONTRATO_OAUTH: oauth ? '1' : '0',
+      SIENA_E2E_CONTRATO_PUSH: push ? '1' : '0',
     };
     const r = spawnSync(process.execPath, [cli, 'test', '--list'], { cwd: webDir, env, encoding: 'utf8', timeout: 180_000 });
     if (r.error) {
@@ -465,8 +468,9 @@ function descobrirTestes(webDir) {
     rodar('normal'),
     rodar('contrato-tempo', { tempo: true }),
     rodar('contrato-oauth', { oauth: true }),
+    rodar('contrato-push', { push: true }),
   ];
-  for (const t of [...selecoes[0], ...selecoes[1], ...selecoes[2]]) {
+  for (const t of selecoes.flat()) {
     vistos.set(`${t.arquivo}|${t.tituloCompleto}`, t);
   }
   return { testes: [...vistos.values()], falhas };
@@ -685,8 +689,8 @@ function main() {
       testesDescobertos = descoberta.testes;
       falhasColeta = descoberta.falhas.length ? descoberta.falhas : null;
       modo = falhasColeta
-        ? 'playwright --list FALHOU (normal + contrato de tempo + contrato OAuth) — ver COLETA_FALHOU'
-        : 'playwright --list (normal + contrato de tempo + contrato OAuth)';
+        ? 'playwright --list FALHOU (normal + contrato de tempo + contrato OAuth + contrato push) — ver COLETA_FALHOU'
+        : 'playwright --list (normal + contrato de tempo + contrato OAuth + contrato push)';
     }
   }
   const resultados = valorDe('--resultados') ? lerResultados(valorDe('--resultados')) : null;

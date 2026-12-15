@@ -380,3 +380,4 @@
 2026-12-15 | 4.3 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_3f2169ce4483 | codex
 2026-12-15 | 5.3 | rejeitada | não rodou (diff rejeitado no gate) | B06/B07 reescrevem as contagens reais do painel e A12 sem PIX substitui a resposta por JSON sintético. Requer massa real e nova comparação integrada. | 1 | pi ctx_90fdb20e19f6 | codex
 2026-12-15 | 6.2 | rejeitada | não rodou (diff rejeitado no gate) | Testes e captura A21 simulam respostas GET/PATCH da API de notificações e não removem contas aprovadas. Requer dados reais e isolamento no E2E integrado. | 1 | pi ctx_d9bede3eda12 | codex
+2026-12-15 | 6.3 | pendente | não rodou (gate no principal transferido por limite do lote) | Candidata em e2e-6-3-push e ALVOS conferidos. Worker: push 12/12, padrão 152/152, relógio 8/8 sem receptor, matriz 14/14 e limpeza 0/0. Gate e aceite na próxima sessão. | 1 | pi ctx_95f766c1ca9b | Codex

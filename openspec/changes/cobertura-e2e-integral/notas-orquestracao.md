@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 6 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: aguardar 6.3 para fechar o lote. Próxima sessão lança 4.4 e os retries 5.3/6.2 já prontos. 19/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: retomar com run-use e conferir_ondas. Lançar 4.4 e correções 5.3/6.2 em paralelo, e tratar gate da 6.3. 19/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90. A base integrada aplicou 20261214120000_agenda.sql e repetiu o smoke real com limpeza. A cobertura própria da Agenda está em 6.1. O worker agora RODA o E2E do próprio módulo antes do worker_done (linha nova no validadores.txt, ~70 s por execução). O runner deixa duas execuções por vez na máquina e a terceira espera. WebKit 2405 já instalado pelo Playwright local com cache preservado.
@@ -24,6 +24,7 @@ Próxima tarefa: Run run_9e004abdc2f8: aguardar 6.3 para fechar o lote. Próxima
 - 5.2 aceita (Pi ctx_b4d4c5857e6c): principal siena-e2e-17268-21690d9a 152/152 e limpeza 0/0. Worker: 19/19 normal e SemPix, guarda 1/1, geral 5/5 com 726 testes web, 152/152 final. Testes 5.1 congelados intactos. Evidências em %TEMP%/siena-e2e-20261215-150918-47780-885b6017, %TEMP%/siena-e2e-20261215-150404-29336-706bb622 e %TEMP%/siena-e2e-20261215-150449-53152-8251fdec.
 - 3.4 aceita (Pi ctx_f120f360e021): gate principal siena-e2e-8224-be94b781 170/170, matriz OK e limpeza 0/0. Filtro por porta exata e labels do Compose descartável, seleção por e-mail sintético e UUID quando confirmado, 13 contagens antes do COMMIT. Worker focado 18/18 e integrado 170/170. Evidência principal em %TEMP%/siena-e2e-20261215-152813-8224-be94b781.
 - 4.3 aceita (Pi ctx_3f2169ce4483): E2E principal siena-e2e-44532-a65d00be 174/174 e limpeza 0/0. Worker: modo normal 4/4, relógio 6/6, 156/156 no filho, completo 5/5 e 726 web. PostgreSQL descartável obrigatório: Ligas 4/4 e Treinos 5/8; três falhas intencionais na asserção de trava admin ficam congeladas para 4.4, zero skips e nenhuma falha de preparo. Logs %TEMP%/siena-e2e-20261215-152228-38740-53916a4c, %TEMP%/siena-e2e-20261215-152749-9136-4288ea64, %TEMP%/siena-e2e-20261215-153612-44532-a65d00be.
+- Fechamento da sessão 6: validar.ps1 no worktree principal passou nas cinco checagens, incluindo 726 testes web. A candidata 6.3 segue no filho até o gate.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -53,6 +54,7 @@ Próxima tarefa: Run run_9e004abdc2f8: aguardar 6.3 para fechar o lote. Próxima
 - 4.1: na revisão transversal, vínculo do caso A07 em 3.3 é apenas parcial (observa retorno já confirmado na seed, sem mutação na mesma jornada). Conferir vínculo B03/A21 em 6.2.
 - 5.2 deve preservar testes congelados. Vínculos possíveis de 4.2: card etapa-aberta e Agenda em 3.3, quatro avisos por etapa em 6.2 e recorte/guarda admin em 3.4. Preservar revisão de produto de A15–A17/B04/B05 para 7.5.
 - 4.4 executável em task_dbb5fab20992 após 4.3, aguarda saldo do lote. ALVOS incluem 4.1.json e 4.2.json para vincular seis títulos 4.3, nenhum teste congelado editável. Aceite exige PostgreSQL obrigatório 12/12 e completar também original task_36daf3e711a6 para 7.1. conferir_ondas OK após ajuste.
+- 6.3 transferida por teto de resultados. conferir_diff OK nos oito ALVOS. Gate principal: ler diff, integrar sem commit, validar E2E padrão + -ProvedorPushLocal e2e/push.spec.ts + -RelogioControlado e2e/zz-contrato-tempo.spec.ts e matriz; depois aceitar e liberar as dependências. Worker: 12/12 push, 152/152 padrão, 8/8 relógio sem receptor, 14/14 na matriz sem erros/órfãos, geral 5/5, limpeza 0/0. Evidências em %TEMP%/siena-e2e-20261215-183937-45368-a6e0d78e, %TEMP%/siena-e2e-20261215-184118-41508-979c0286 e %TEMP%/siena-e2e-20261215-184617-28500-baffab97. Homologação real continua em 7.5.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_95f766c1ca9b: 6.3, filho e2e-6-3-push. ALVOS incluem composição VAPID na tag E2E e descoberta contrato-push na matriz. Receptor exclusivo de -ProvedorPushLocal; verificar isolamento do relógio e sanitização de logs/traces.
+- Nenhum. 6.3 ctx_95f766c1ca9b succeeded/settled. Candidata em e2e-6-3-push com alterações locais. Preserve até o gate. task_e672216cf458 bloqueada até o aceite para 7.2/7.3.

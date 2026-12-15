@@ -361,3 +361,5 @@
 2026-12-15 | cobertura-e2e-integral/3.4 | pendente | não rodou (pausa solicitada pelo Lucas) | pausa solicitada pelo Lucas | 1 | pi ctx_244dd2b7aceb | Codex
 2026-12-15 | 4.2 | rejeitada | não rodou (Pi encerrou por erro 429 do provedor) | Erro 429 de sobrecarga do provedor antes de entregar; worktree verificado limpo | 1 | pi ctx_a84b0be05b95 | codex
 2026-12-15 | 5.1 | pendente | falhou | A18 preexistente reprova o E2E integrado; Financeiro passou. Aguarda 3.5 para repetir o gate. | 1 | pi ctx_6a98762daa69 | codex
+2026-12-15 | 6.1 | pendente | falhou | Agenda 21/21; a comparação A18 preexistente falha no E2E integrado. Aguarda 3.5 para gate no principal. | 1 | pi ctx_9fd1418aeec4 | codex
+2026-12-15 | 6.4 | pendente | falhou | PWA 8/8 e matriz OK; E2E integrado falha somente na comparação A18 preexistente. Aguarda 3.5. | 1 | pi ctx_21a09c654679 | codex

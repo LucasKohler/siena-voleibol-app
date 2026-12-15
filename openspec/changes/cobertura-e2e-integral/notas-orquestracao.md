@@ -1,11 +1,11 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 5 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: ao abrir vaga, despachar 6.4 (task_97087e9ba272) com setup normal; retentar 4.2 com --retry-of ctx_a84b0be05b95 no worktree existente e até 4 workers. 10/28 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: próxima vaga para 3.5 (task_7118a831125c), depois retry da 4.2 no filho existente (task_bc1017958f74, --retry-of ctx_a84b0be05b95). Quatro vagas ocupadas. 10/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90.
 - A base integrada aplicou 20261214120000_agenda.sql e repetiu o smoke real com limpeza. A cobertura própria da Agenda está em 6.1.
-- conferir_ondas em 15/12: OK (18 tarefas em 8 ondas, sem disputa). Orca não edita spec/deps: 16 entradas antigas canceladas no histórico, 16 recriadas pelo tasks.md (3.4–7.4); 7.5/7.6 são de verificação. Fila pronta conferida sem duplicatas. Filho antigo de 3.4 limpo e sem commits exclusivos, removido. Quatro despachos em paralelo na branch do change, com setup normal e wait-for-setup. Fragmento de matriz por lote e revisão visual por caso.
+- conferir_ondas em 15/12: OK (18 tarefas em 8 ondas, sem disputa). Orca não edita spec/deps: 16 entradas antigas canceladas no histórico, 16 recriadas pelo tasks.md (3.4–7.4); 7.5/7.6 são de verificação. Fila pronta conferida sem duplicatas. Filho antigo de 3.4 limpo e sem commits exclusivos, removido. Quatro despachos em paralelo na branch do change, com setup normal e wait-for-setup. Fragmento de matriz por lote e revisão visual por caso. Depois de incluir 3.5, conferir_ondas deu OK (19 pendentes em 8 ondas).
 - Se o despacho succeeded falhar no gate, reabrir a tarefa e despachar no worktree existente com briefing por handoff. --retry-of exige despacho falho.
 - Em 1.1, Playwright 1.66.0 no Node 26/Windows com cache compartilhado preservado. O cache 1255/ffmpeg foi restaurado.
 - 1.2 aceita após correção de uma linha no registro Playwright, passando a função com fixtures desestruturadas diretamente (Pi ctx_eae60f5682c5). Modo direto com PIX: siena-e2e-25040-05c803e8, 10/10. Modo inverso sem PIX: siena-e2e-20940-188f06cf, 10/10. Projetos, portas e recursos independentes, limpeza zero/zero em ambos. Validador web com 726 testes e validador completo com 5 checagens aprovados.
@@ -50,11 +50,11 @@ Próxima tarefa: Run run_9e004abdc2f8: ao abrir vaga, despachar 6.4 (task_97087e
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
 - 1.1 verificada no PowerShell 5.1. A 7.2 valida a plataforma do CI.
 - 2.1 registrou as divergências A01/A14 no manifesto. Levar os pontos de fidelidade à revisão das telas em 3.4/4.1 e a decisão de produto dos desvios em aberto ao aceite 7.5. A14 tem máscara apenas na região dinâmica já documentada; usar os diffs e as imagens do gate como evidência.
-- 7.2 deve executar e2e/visual.spec.ts em ambiente isolado com seed limpa e conferir o gate na plataforma do CI. O elenco de A18 muda após aprovações descartáveis dos testes funcionais na mesma base.
 - visual A01: falhou 1 vez em 13 rodadas (1 em 9 no código dividido, 0 em 4 no antigo): a referência do Stitch saiu com o botão Google deslocado. Causa não confirmada; a captura da referência não mudou na divisão. Se repetir, investigar a estabilização da primeira captura.
+- 5.1 aguarda o gate após 3.5. Candidata em dbf04a3 (stash apply com worktree limpo) e no filho e2e-5-1-financeiro, com terminal liberado. Orca: tarefa 5.1 bloqueada e 5.2 devolvida para pending. Revalidar antes de aceitar e liberar 5.2. Runner siena-e2e-35076-3831fe58 102/103, única falha A18 (12593/329160 pixels), limpeza 0/0. Matriz OK; Go 4/4 em PostgreSQL/SeaweedFS reais, incluindo reclassificação e guarda em análise. Evidências da 5.1 em %TEMP% nos diretórios siena-e2e-20261215-125918-48708-0ac4b41d e siena-e2e-20261215-130512-42864-f76da9d8. A 7.2 valida também o visual integrado no CI.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_bbf28e2e3867: 3.4 (task_24dfaa5adf17), e2e-3-4-cadastros
-- ctx_e1ebddc35543: 4.1 (task_9c9c93e09a04), e2e-4-1-treinos
-- ctx_9fd1418aeec4: 6.1 (task_75e3155d3230), e2e-6-1-agenda
-- ctx_6a98762daa69: 5.1 (task_bb3782a9b77e), e2e-5-1-financeiro
+- ctx_bbf28e2e3867: 3.4, e2e-3-4-cadastros
+- ctx_e1ebddc35543: 4.1, e2e-4-1-treinos
+- ctx_9fd1418aeec4: 6.1, e2e-6-1-agenda
+- ctx_21a09c654679: 6.4, e2e-6-4-pwa

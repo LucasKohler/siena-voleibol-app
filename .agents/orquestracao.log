@@ -360,3 +360,4 @@
 2026-12-15 | cobertura-e2e-integral/3.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 3 | pi ctx_9b5429eadecf | Codex
 2026-12-15 | cobertura-e2e-integral/3.4 | pendente | não rodou (pausa solicitada pelo Lucas) | pausa solicitada pelo Lucas | 1 | pi ctx_244dd2b7aceb | Codex
 2026-12-15 | 4.2 | rejeitada | não rodou (Pi encerrou por erro 429 do provedor) | Erro 429 de sobrecarga do provedor antes de entregar; worktree verificado limpo | 1 | pi ctx_a84b0be05b95 | codex
+2026-12-15 | 5.1 | pendente | falhou | A18 preexistente reprova o E2E integrado; Financeiro passou. Aguarda 3.5 para repetir o gate. | 1 | pi ctx_6a98762daa69 | codex

@@ -55,4 +55,4 @@ Próxima tarefa: Run run_9e004abdc2f8: aguardar 6.3 para fechar o lote. Próxima
 - 4.4 executável em task_dbb5fab20992 após 4.3, aguarda saldo do lote. ALVOS incluem 4.1.json e 4.2.json para vincular seis títulos 4.3, nenhum teste congelado editável. Aceite exige PostgreSQL obrigatório 12/12 e completar também original task_36daf3e711a6 para 7.1. conferir_ondas OK após ajuste.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_95f766c1ca9b: 6.3, filho e2e-6-3-push. ALVOS incluem composição do receptor VAPID só sob tag E2E (rota e ciclo), com guardas normais preservados.
+- Pi ctx_95f766c1ca9b: 6.3, filho e2e-6-3-push. ALVOS incluem composição VAPID na tag E2E e descoberta contrato-push na matriz. Receptor exclusivo de -ProvedorPushLocal; verificar isolamento do relógio e sanitização de logs/traces.

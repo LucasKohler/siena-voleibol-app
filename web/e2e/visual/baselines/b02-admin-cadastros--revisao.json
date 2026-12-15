@@ -1,0 +1,41 @@
+{
+  "id": "b02-admin-cadastros",
+  "tela": "B02",
+  "estado": "fila de cadastros pendentes no recorte de Masculino Competição",
+  "referencia": "screens/b02-admin-cadastros/AdminCadastros.html",
+  "rotaApp": "/admin/cadastros?category_id=masc_comp",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (revisão visual do lote 3.4)",
+    "data": "2026-12-15",
+    "sha256Html": "ecc21f8085d045c7e9ef1503bea62e044a8875ad1d1e6b5c7077ac038be4e9c0",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "sha256ReferenciaPng": "03721222ccea4ca197a9b1b4972ef9a759e31398c46f8295e39ce0f9ffcfe7ac",
+    "sha256AppPng": "908e7f542121c60998b0e878d55300bde6855dbc2bd51502e9ab02089983e448",
+    "sha256Mascaras": "daae41d181f6c6c225429207b4d1b3f589f11e399cc43ae7dc3496be5a2c3afd",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par como baseline de regressão do lote 3.4 com as contagens e a fila mutável mascaradas. Levar as diferenças de composição e estilo à conferência de fidelidade da tela."
+  },
+  "mascaras": [
+    "contagem de atletas e badge de pendências de cada botão do seletor fixo de categoria, inclusive a categoria sem elegíveis (dados mutáveis por contas descartáveis)",
+    "título com a contagem de aguardando aprovação e toda a região da fila de cartões de contas descartáveis até a borda inferior"
+  ],
+  "divergencias": [
+    {
+      "tipo": "estado",
+      "descricao": "O app lista também Categoria E2E Sem Elegíveis no seletor e exibe 1 aguardando aprovação na fila de Masculino Competição da massa, enquanto a referência mostra quatro categorias e 3 cartões; título e fila estão mascarados."
+    },
+    {
+      "tipo": "regra-vigente",
+      "descricao": "Antes da fila o app traz o cartão Buscar conta (recuperação de acesso de A20), a legenda A categoria selecionada também vale para o Painel., as abas Pendentes e Contas recusadas e o subtítulo Fila de Masculino Competição; a referência parte direto do título para os cartões."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "O app usa cartões, abas e campos arredondados, com o seletor de cinco categorias mais alto e a fila deslocada para baixo; a referência tem cartões retangulares e três cartões visíveis. Cabeçalho, seletor e controles de recorte foram conferidos."
+    },
+    {
+      "tipo": "mascarada",
+      "descricao": "Contagens e badges do seletor e o título com a contagem mais a fila de cartões variam com as contas descartáveis de outros lotes; os retângulos medidos constam em b02-admin-cadastros--mascaras.json."
+    }
+  ]
+}

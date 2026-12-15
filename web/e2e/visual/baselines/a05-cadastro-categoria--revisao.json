@@ -1,0 +1,30 @@
+{
+  "id": "a05-cadastro-categoria",
+  "tela": "A05",
+  "estado": "etapa 3 de 4 com Competição Masculino selecionada",
+  "referencia": "screens/a05-cadastro-categoria/CadastroCategoria.html",
+  "rotaApp": "/cadastro/categoria",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (revisão visual do lote 3.4)",
+    "data": "2026-12-15",
+    "sha256Html": "c4c5927136a740bbded1d8d565cb0ff1a0e590d67f93e0e83c4ba2f0ea23df40",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "sha256ReferenciaPng": "ca009dde17538042ec211741f30f25d2a5bdcc08a6c14e0646cb2d4fc8974d05",
+    "sha256AppPng": "6edfe12d13e212902b1cf5b500c4242ab5033596ba5a9495f1888e78215d4fd2",
+    "sha256Mascaras": "1c1d4c492ba6b57f48e7c5ef6f03b4f7464b58b445b4f8a555a25d96e534a1dd",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par como baseline de regressão do lote 3.4. Levar as diferenças de posição e estilo à conferência de fidelidade da tela."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "A referência mostra a posição principal neste passo como chips Levantador, Ponteiro, Oposto, Central e Líbero; o app já coleta posições em A04 e exibe aqui o texto Categoria selecionada: Masculino Competição."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "Cartões e campos do app usam cantos arredondados e o CTA Enviar para aprovação fica no fluxo, visível dentro de 390x844; a referência usa cartões mais quadrados e o CTA preso à borda inferior, cortado. Nível, naipe e ordem das ações foram conferidos."
+    }
+  ]
+}

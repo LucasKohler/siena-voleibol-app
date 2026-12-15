@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 6 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: lançar 6.3 na próxima vaga e tratar os resultados. 17/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: tratar 4.3, 5.3, 6.2 e 6.3 e preencher vagas. 18/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90. A base integrada aplicou 20261214120000_agenda.sql e repetiu o smoke real com limpeza. A cobertura própria da Agenda está em 6.1. O worker agora RODA o E2E do próprio módulo antes do worker_done (linha nova no validadores.txt, ~70 s por execução). O runner deixa duas execuções por vez na máquina e a terceira espera. WebKit 2405 já instalado pelo Playwright local com cache preservado.
@@ -23,6 +23,7 @@ Próxima tarefa: Run run_9e004abdc2f8: lançar 6.3 na próxima vaga e tratar os 
 - 6.4 aceita (Pi ctx_21a09c654679): principal siena-e2e-50792-974c7e53 143/143, matriz OK e limpeza 0/0. Worker 8/8 e 38/38 cenários vinculados, 26 parciais. Evidência em %TEMP%/siena-e2e-20261215-132345-25284-27b908e6. Validador de fechamento com 5/5 (726 testes web).
 - 4.2 aceita no commit e3bc11d (Pi ctx_336e15d8d710, 2 tentativas), candidata e34b4e0. Gate principal siena-e2e-3204-d19962a7 152/152, matriz OK, limpeza 0/0, completo 5/5 com 726 testes web. Filho conferido com os blobs aceitos e removido. 4.3 e 6.2 liberadas no Orca.
 - 5.2 aceita (Pi ctx_b4d4c5857e6c): principal siena-e2e-17268-21690d9a 152/152 e limpeza 0/0. Worker: 19/19 normal e SemPix, guarda 1/1, geral 5/5 com 726 testes web, 152/152 final. Testes 5.1 congelados intactos. Evidências em %TEMP%/siena-e2e-20261215-150918-47780-885b6017, %TEMP%/siena-e2e-20261215-150404-29336-706bb622 e %TEMP%/siena-e2e-20261215-150449-53152-8251fdec.
+- 3.4 aceita (Pi ctx_f120f360e021): gate principal siena-e2e-8224-be94b781 170/170, matriz OK e limpeza 0/0. Filtro por porta exata e labels do Compose descartável, seleção por e-mail sintético e UUID quando confirmado, 13 contagens antes do COMMIT. Worker focado 18/18 e integrado 170/170. Evidência principal em %TEMP%/siena-e2e-20261215-152813-8224-be94b781.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -49,11 +50,10 @@ Próxima tarefa: Run run_9e004abdc2f8: lançar 6.3 na próxima vaga e tratar os 
 - visual A01: falhou 1 vez em 13 rodadas (1 em 9 no código dividido, 0 em 4 no antigo): a referência do Stitch saiu com o botão Google deslocado. Causa não confirmada; a captura da referência não mudou na divisão. Se repetir, investigar a estabilização da primeira captura.
 - 4.1: na revisão transversal, vínculo do caso A07 em 3.3 é apenas parcial (observa retorno já confirmado na seed, sem mutação na mesma jornada). Conferir vínculo B03/A21 em 6.2.
 - 5.2 deve preservar testes congelados. Vínculos possíveis de 4.2: card etapa-aberta e Agenda em 3.3, quatro avisos por etapa em 6.2 e recorte/guarda admin em 3.4. Preservar revisão de produto de A15–A17/B04/B05 para 7.5.
-- 6.3 está pronta (task_e672216cf458), aguarda vaga pelo limite de quatro workers. conferir_ondas OK após 5.2, nenhuma disputa.
-- 4.3 diagnóstico solicitado pelo Pi: PostgreSQL 17.4 descartável com banco obrigatório, go test ./internal/treinos ./internal/ligas -run Integridade43 -count=1 -v no filho. 8/12 passaram, 0 skips. Três asserções de trava da escrita admin em Treinos falham conforme contrato reservado à 4.4. Uma falha adicional em Ligas sugere mistura da revisão da resposta com a da etapa. Devolvido no Orca (msg_a5a30e2c7dc2) para corrigir a preparação e preservar as asserções. PostgreSQL removido.
+- 4.3 diagnóstico solicitado pelo Pi: PostgreSQL 17.4 descartável com banco obrigatório, go test ./internal/treinos ./internal/ligas -run Integridade43 -count=1 -v no filho. 8/12 passaram, 0 skips. Três asserções de trava da escrita admin em Treinos falham conforme contrato reservado à 4.4. Uma falha adicional em Ligas sugere mistura da revisão da resposta com a da etapa. Devolvido no Orca (msg_a5a30e2c7dc2) para corrigir a preparação e preservar as asserções. PostgreSQL removido. Após editar validamente a etapa e exercitar conflito com revisão anterior positiva, Ligas passou 4/4 com banco obrigatório e zero skips (msg_61d01f991a7c).
 
 ## Workers em andamento (dispatch: tarefa)
 - Pi ctx_3f2169ce4483: 4.3 no filho e2e-4-3-integridade.
 - Pi ctx_d9bede3eda12: 6.2 no filho e2e-6-2-notificacoes.
-- Pi ctx_f120f360e021: 3.4, restringir o alvo do teardown no filho e2e-3-4-cadastros.
 - Pi ctx_90fdb20e19f6: 5.3, filho e2e-5-3-fin-visuais com setup normal.
+- Pi ctx_95f766c1ca9b: 6.3, filho e2e-6-3-push com setup normal.

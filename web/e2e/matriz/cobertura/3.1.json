@@ -40,6 +40,12 @@
           "cenario": "Critério de senha não atendido",
           "arquivo": "e2e/identidade.spec.ts",
           "titulo": "A03 política de senha: critérios apontados na tela e rejeitados pela API sem gravar"
+        },
+        {
+          "cenario": "Entrada por e-mail ou telefone",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 A02: login em 390x844 confere com as referências revisadas",
+          "observacao": "Tela de entrada. A autenticação é verificada pelos testes funcionais do cenário."
         }
       ]
     },
@@ -215,6 +221,12 @@
           "arquivo": "e2e/zz-contrato-tempo.spec.ts",
           "titulo": "recuperacao assistida: limite de 30 minutos exclusivo e recusa sem consumir",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        },
+        {
+          "cenario": "Redefinição assistida bem-sucedida",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 A20: recuperar senha em 390x844 confere com as referências revisadas",
+          "observacao": "Estado inicial da redefinição assistida. O teste funcional do cenário comprova a conclusão."
         }
       ]
     },
@@ -458,6 +470,30 @@
           "cenario": "Reenvio e identificador em uso",
           "arquivo": "e2e/identidade.spec.ts",
           "titulo": "cadastro: reenvio da confirmação e identificador em uso preservam um único cadastro"
+        },
+        {
+          "cenario": "Cadastro local completo",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 A03: cadastro de acesso em 390x844 confere com as referências revisadas",
+          "observacao": "Evidência visual da etapa. A jornada completa é verificada pelo teste funcional do cenário."
+        },
+        {
+          "cenario": "Cadastro local completo",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 A04: cadastro de dados em 390x844 confere com as referências revisadas",
+          "observacao": "Evidência visual da etapa. A jornada completa é verificada pelo teste funcional do cenário."
+        },
+        {
+          "cenario": "Cadastro local completo",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 A05: cadastro de categoria em 390x844 confere com as referências revisadas",
+          "observacao": "Evidência visual da etapa. A jornada completa é verificada pelo teste funcional do cenário."
+        },
+        {
+          "cenario": "Cadastro local completo",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 A06: cadastro em análise em 390x844 confere com as referências revisadas",
+          "observacao": "Evidência visual da etapa. A jornada completa é verificada pelo teste funcional do cenário."
         }
       ],
       "observacao": "Cenário de cadastro Google completo é do lote 3.2."

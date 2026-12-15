@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 5 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: tratar os próximos resultados e corrigir A18 em 3.5 antes dos gates bloqueados. Retry 4.2 iniciado no mesmo filho, com Pi/DeepSeek. 10/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: conferir retorno da 3.4, estabilização de A18 (3.5) e gates pendentes. 10/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90.
@@ -37,12 +37,12 @@ Próxima tarefa: Run run_9e004abdc2f8: tratar os próximos resultados e corrigir
 - 1.4 — Pi ctx_29940a1afb5d: no modo controlado a página avançou 4 ms, código de erro foi lido do campo errado e o ciclo de lembretes removeu o comprovante da seed antes do cenário de guarda. Reaberta 1.3 e 1.4 devolvida a pending sem alterar as regras do contrato.
 - 1.5 — Pi ctx_5b6f708e8aa8 rejeitado. Erro de sintaxe em verificar.mjs; após ajuste diagnóstico de uma linha, coleta oficial falhou nos dois modos com import.meta fora de módulo em matriz.spec.ts, mascarado em 26 erros de vínculo. Validador geral 5/5, auto-teste real 4/5, estático 5/5, 30 telas/251 cenários e estrito vermelho conforme lacunas iniciais. Candidata em 2cb98d6. Revisão em C:/Users/lucas/AppData/Local/Temp/eng-fluxo-briefings/cobertura-e2e-integral-1.5-revisao.md.
 - 2.2 — Pi ctx_55a051ecfccf falhou por 503 do opencode-go antes de entregar. Validador não rodou; retry no mesmo filho.
-- 2.2 — Pi ctx_78dc96c3e45b: web 3/3 e 726 testes, matriz 30 telas/251 cenários/37 vinculados (20 parciais), sem erros. Runner siena-e2e-9600-cd0e5d4c: 5/8 por projeto, pilotos 2/2, limpeza 0/0. Foco capturou link da Home em Chromium e não alcançou links em WebKit; Clube extraiu iniciais em Chromium e leu antes de carregar em WebKit; coluna leu div de largura zero. Candidata guardada em stash por ALVOS.
-- 2.2 — Pi ctx_b28581926344: runner siena-e2e-44908-047ca4fa, 25/26 (pilotos 2/2), única falha em Alt+Tab no WebKit móvel. Layout, Clube e teclado Chromium passaram. Limpeza 0/0, validador web 3/3 e matriz 0 erros. Candidata em stash por ALVOS.
+- 2.2 — Pi ctx_78dc96c3e45b: web 3/3 e 726 testes, matriz 30 telas/251 cenários/37 vinculados (20 parciais), sem erros. Runner siena-e2e-9600-cd0e5d4c: 5/8 por projeto, pilotos 2/2, limpeza 0/0. Foco capturou link da Home em Chromium e não alcançou links em WebKit; Clube extraiu iniciais em Chromium e leu antes de carregar em WebKit; coluna leu div de largura zero. Candidata guardada em stash por ALVOS. 2.2 — Pi ctx_b28581926344: runner siena-e2e-44908-047ca4fa, 25/26 (pilotos 2/2), única falha em Alt+Tab no WebKit móvel. Layout, Clube e teclado Chromium passaram. Limpeza 0/0, validador web 3/3 e matriz 0 erros. Candidata em stash por ALVOS.
 - 3.1 — Pi ctx_a8274ec5f161: runner normal siena-e2e-45936-dd9f75ef, 16/23 e limpeza 0/0. Sete falhas por alertas genéricos, espera de rota de cadastro e contêiner de recuperação. Web 3/3 com 726 testes; matriz 77 vínculos por cenário, 174 sem teste e 0 erros. Pré-condição OAuth isolada 6/6, sem skips ou outros motivos de falha.
 - 3.1 — gate intermediário do Pi ctx_b4d29d305a70: coleta falhou por opção trace em describe e runner siena-e2e-31980-703e8a22 passou 22/23, limpeza 0/0. Correções pequenas do orquestrador: declarar trace no escopo de arquivo e remover o dígito da senha sintética do cenário que exige ausência de número.
 - 3.3 — Pi ctx_2393026e4c39: runner siena-e2e-19792-fc01c9e6 18/21, limpeza 0/0. Dois testes A22 presumiam contato nulo após cadastro. A22 visual esperava CSS no main, mas o max-width pertence ao div externo. Máscara do link em A08 fora da viewport. Pequena correção local de waitForEvent no contexto Web passou validador 3/3 (726) e entrou no briefing de retry. Matriz 30 telas/251 cenários/101 vinculados/150 sem teste/15 homologações/0 erros. Stash 48b6ab7. 3.3 — Pi ctx_7f4a3986a453: gate siena-e2e-16136-62692736 22/23, limpeza 0/0. A22 concorrente expirou em /cadastro/dados após HTTP 409 da API de acesso por colisão de identificador sintético. Web 3/3 (726 testes) e matriz 0 erros.
 - 4.2 — Pi ctx_a84b0be05b95 encerrou com 429 de sobrecarga. Filho limpo preservado para retry; vaga da 6.1 preenchida conforme ordem da onda 1.
+- 3.4 — Pi ctx_bbf28e2e3867: diff restrito aos 36 arquivos; reportou 18/18 E2E direcionado, limpeza, 7/7 cenários e oito testes visuais órfãos. Reenviei ao mesmo worker para resolver no fragmento local; 3.4 original bloqueada no Orca (task_24dfaa5adf17). Evidências em %TEMP%/siena-e2e-20261215-133624-34596-45bcadaf e %TEMP%/siena-e2e-20261215-131934-45820-85ed3c81.
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
@@ -54,7 +54,7 @@ Próxima tarefa: Run run_9e004abdc2f8: tratar os próximos resultados e corrigir
 - 6.4 bloqueada no Orca até 3.5. Candidata em stash 05e375e e em e2e-6-4-pwa. PWA 8/8 no worker; gate no principal siena-e2e-49136-9643e71b 91/92, só A18 falhou (10399/329160 pixels), matriz OK e limpeza 0/0. Evidência do worker em %TEMP%/siena-e2e-20261215-132345-25284-27b908e6.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_bbf28e2e3867: 3.4, e2e-3-4-cadastros
+- ctx_6f536ecfdea0: 3.4, correção de vínculos visuais no mesmo filho e2e-3-4-cadastros (task_c296f58f2702, seguimento da task_24dfaa5adf17)
 - ctx_e1ebddc35543: 4.1, e2e-4-1-treinos
 - ctx_336e15d8d710: 4.2, e2e-4-2-ligas (retry de ctx_a84b0be05b95)
 - ctx_26e5dce273be: 3.5, e2e-3-5-visual-a18

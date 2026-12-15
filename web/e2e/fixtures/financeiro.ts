@@ -4,7 +4,9 @@
 // caso altera seed.sql: as cobranças novas nascem pelo B07 e os comprovantes
 // pelos arquivos versionados em fixtures/arquivos.ts. O PIX global, quando um
 // caso o edita, é restaurado no finally para a verificação da massa continuar
-// válida em qualquer ordem.
+// válida em qualquer ordem. A tarefa 5.2 acrescenta a leitura anônima do
+// objeto no bucket privado e o acesso ao canal de relógio/ciclo do modo
+// controlado, sem mudar os helpers congelados da 5.1.
 
 import { expect, type Page } from '@playwright/test';
 
@@ -88,6 +90,22 @@ export type CancelamentoDaApi = {
 };
 
 export type AcessoDaApi = { url: string; expira_em: string };
+
+export type RelogioDaApi = { agora: string };
+
+export type CicloDaApi = {
+  etapas_encerradas: number;
+  cobrancas_vencidas: number;
+  comprovantes_removidos: number;
+  lembretes: {
+    fases: number;
+    avisos: number;
+    entregas: number;
+    enviados: number;
+    falhas: number;
+    indeterminados: number;
+  };
+};
 
 export async function pedirJson<T>(
   pagina: Page,
@@ -288,6 +306,90 @@ export async function baixarBytesDaUrl(pagina: Page, url: string): Promise<Buffe
   const resposta = await pagina.context().request.get(url);
   expect(resposta.status(), 'GET da URL assinada do comprovante').toBe(200);
   return Buffer.from(await resposta.body());
+}
+
+/** Endpoint e bucket S3 privados da execução corrente (definidos pelo runner). */
+export function endpointDoS3DaExecucao(): { endpoint: string; bucket: string } {
+  const endpoint = process.env.SIENA_E2E_S3_ENDPOINT ?? process.env.S3_ENDPOINT;
+  if (!endpoint) {
+    throw new Error(
+      'Endpoint S3 da execução ausente: rode pelo scripts/testar-e2e.ps1 (SIENA_E2E_S3_ENDPOINT).',
+    );
+  }
+  const bucket = process.env.SIENA_E2E_S3_BUCKET ?? process.env.S3_BUCKET ?? 'comprovantes';
+  return { endpoint: endpoint.replace(/\/$/, ''), bucket };
+}
+
+/** URL do objeto sem credencial alguma — deve ser negada pelo bucket privado. */
+export function urlAnonimaDoObjetoNoBucket(chave: string): string {
+  const { endpoint, bucket } = endpointDoS3DaExecucao();
+  const caminho = chave
+    .split('/')
+    .filter((segmento) => segmento.length > 0)
+    .map((segmento) => encodeURIComponent(segmento))
+    .join('/');
+  return `${endpoint}/${encodeURIComponent(bucket)}/${caminho}`;
+}
+
+export async function statusAnonimoDoObjetoNoBucket(chave: string): Promise<number> {
+  const resposta = await fetch(urlAnonimaDoObjetoNoBucket(chave));
+  await resposta.arrayBuffer().catch(() => undefined);
+  return resposta.status;
+}
+
+/** Prova que o objeto existe no bucket, mas sem assinatura responde 403. */
+export async function exigirObjetoPrivadoNoBucket(chave: string): Promise<void> {
+  const status = await statusAnonimoDoObjetoNoBucket(chave);
+  expect(status, `GET anônimo de ${chave} no bucket privado`).toBe(403);
+}
+
+function urlDoControleDaExecucao(): string {
+  const base = process.env.SIENA_E2E_CONTROLE_URL;
+  if (!base) {
+    throw new Error(
+      'Canal de controle ausente: rode com -RelogioControlado (SIENA_E2E_CONTROLE_URL).',
+    );
+  }
+  return base.replace(/\/$/, '');
+}
+
+async function chamarControle<T>(
+  metodo: 'GET' | 'PUT' | 'POST',
+  caminho: string,
+  corpo?: unknown,
+): Promise<T> {
+  const resposta = await fetch(`${urlDoControleDaExecucao()}${caminho}`, {
+    method: metodo,
+    headers: { 'content-type': 'application/json' },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const lido: unknown = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    throw new Error(`Controle ${metodo} ${caminho} respondeu ${resposta.status}: ${JSON.stringify(lido)}`);
+  }
+  return lido as T;
+}
+
+export async function lerRelogioControlado(): Promise<RelogioDaApi> {
+  return chamarControle<RelogioDaApi>('GET', '/relogio');
+}
+
+export async function fixarRelogioControlado(agora: string): Promise<RelogioDaApi> {
+  await chamarControle<RelogioDaApi>('PUT', '/relogio', { agora });
+  const relido = await lerRelogioControlado();
+  if (Date.parse(relido.agora) !== Date.parse(agora)) {
+    throw new Error(`Relógio relido ${relido.agora} difere do fixado ${agora}`);
+  }
+  return relido;
+}
+
+export async function restaurarRelogioControlado(): Promise<void> {
+  await chamarControle<RelogioDaApi>('PUT', '/relogio', { agora: new Date().toISOString() });
+}
+
+export async function executarCicloControlado(): Promise<CicloDaApi> {
+  return chamarControle<CicloDaApi>('POST', '/ciclo', {});
 }
 
 export function contaPorAtletaId(atletaId: string): ContaSeed {

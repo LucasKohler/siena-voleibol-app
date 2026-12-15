@@ -19,7 +19,23 @@
         "Restringir seleção e gravação parcial",
         "Publicar para atletas selecionados"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Publicar para a categoria",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Publicar para a categoria"
+        },
+        {
+          "cenario": "Restringir seleção e gravação parcial",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Restringir seleção e gravação parcial"
+        },
+        {
+          "cenario": "Publicar para atletas selecionados",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Publicar para atletas selecionados"
+        }
+      ]
     },
     {
       "id": "financeiro-pix-consulta-da-cobranca-e-pagamento-pix",
@@ -43,6 +59,26 @@
         "PIX ainda não configurado"
       ],
       "testes": [
+        {
+          "cenario": "Copiar código fixo",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Copiar código fixo"
+        },
+        {
+          "cenario": "Editar PIX do clube",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Editar PIX do clube"
+        },
+        {
+          "cenario": "Bloquear edição do PIX por outros papéis",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Bloquear edição do PIX por outros papéis"
+        },
+        {
+          "cenario": "Consultar cobranças próprias",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Consultar cobranças próprias"
+        },
         {
           "cenario": "Consultar cobranças próprias",
           "arquivo": "e2e/fixtures/verificacao.spec.ts",
@@ -76,7 +112,23 @@
         "Rejeitar envio inválido ou interrompido",
         "Concorrência entre envios"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Enviar arquivo válido",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Enviar arquivo válido"
+        },
+        {
+          "cenario": "Rejeitar envio inválido ou interrompido",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Rejeitar envio inválido ou interrompido"
+        },
+        {
+          "cenario": "Concorrência entre envios",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Concorrência entre envios"
+        }
+      ]
     },
     {
       "id": "financeiro-pix-acesso-e-guarda-de-comprovantes",
@@ -102,6 +154,16 @@
       "testes": [
         {
           "cenario": "Acesso autorizado ao envio",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Acesso autorizado ao envio"
+        },
+        {
+          "cenario": "Acesso fora do escopo",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Acesso fora do escopo"
+        },
+        {
+          "cenario": "Acesso autorizado ao envio",
           "arquivo": "e2e/fixtures/verificacao.spec.ts",
           "titulo": "financeiro: PIX, estados, bytes no S3 e privacidade conferem"
         },
@@ -116,6 +178,12 @@
           "arquivo": "e2e/zz-contrato-tempo.spec.ts",
           "titulo": "guarda: comprovante revisado sai do bucket exatamente aos 90 dias",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        },
+        {
+          "cenario": "Preservar arquivo que ainda aguarda revisão",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "financeiro: PIX, estados, bytes no S3 e privacidade conferem",
+          "observacao": "Cobertura de leitura do envio em análise; preservação aos 90 dias é concluída no lote 5.2."
         }
       ],
       "observacao": "Cenários de vencimento e guarda são executados pelo contrato de tempo (1.3/1.4); falha/guarda completos no lote 5.2."
@@ -139,7 +207,28 @@
         "Ações conflitantes",
         "Revisão de comprovante substituído"
       ],
-      "testes": [],
+      "testes": [
+        {
+          "cenario": "Confirmar pagamento",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Confirmar pagamento"
+        },
+        {
+          "cenario": "Recusar e reenviar",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Recusar e reenviar"
+        },
+        {
+          "cenario": "Ações conflitantes",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Ações conflitantes"
+        },
+        {
+          "cenario": "Revisão de comprovante substituído",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Revisão de comprovante substituído"
+        }
+      ],
       "observacao": "Cenário de comprovante substituído é revisto no lote 5.3."
     },
     {
@@ -170,8 +259,24 @@
           "arquivo": "e2e/zz-contrato-tempo.spec.ts",
           "titulo": "vencimento: so transiciona apos o dia civil do vencimento no clube",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        },
+        {
+          "cenario": "Cancelar uma cobrança",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Cancelar uma cobrança"
+        },
+        {
+          "cenario": "Corrigir valor ou vencimento",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Corrigir valor ou vencimento"
+        },
+        {
+          "cenario": "Bloquear transição incompatível",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Bloquear transição incompatível"
         }
-      ]
+      ],
+      "observacao": "Reclassificação após recusa permanece coberta por vencimento_test.go (contrato de 2.11) e será executada com a guarda completa no lote 5.2."
     }
   ]
 }

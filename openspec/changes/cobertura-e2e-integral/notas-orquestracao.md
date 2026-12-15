@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), Run run_9e004abdc2f8 retomada por Lucas com 9/28 aceitas
+Próxima tarefa: 3.3 — Home, Clube e perfil, retry na Run run_9e004abdc2f8 (9/28 aceitas)
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -46,6 +46,7 @@ Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), Run run_9e004
 - 2.2 — Pi ctx_b28581926344: runner siena-e2e-44908-047ca4fa, 25/26 (pilotos 2/2), única falha em Alt+Tab no WebKit móvel. Layout, Clube e teclado Chromium passaram. Limpeza 0/0, validador web 3/3 e matriz 0 erros. Candidata em stash por ALVOS.
 - 3.1 — Pi ctx_a8274ec5f161: runner normal siena-e2e-45936-dd9f75ef, 16/23 e limpeza 0/0. Sete falhas por alertas genéricos, espera de rota de cadastro e contêiner de recuperação. Web 3/3 com 726 testes; matriz 77 vínculos por cenário, 174 sem teste e 0 erros. Pré-condição OAuth isolada 6/6, sem skips ou outros motivos de falha.
 - 3.1 — gate intermediário do Pi ctx_b4d29d305a70: coleta falhou por opção trace em describe e runner siena-e2e-31980-703e8a22 passou 22/23, limpeza 0/0. Correções pequenas do orquestrador: declarar trace no escopo de arquivo e remover o dígito da senha sintética do cenário que exige ausência de número.
+- 3.3 — Pi ctx_2393026e4c39: runner siena-e2e-19792-fc01c9e6 18/21, limpeza 0/0. Dois testes A22 presumiam contato nulo após cadastro. A22 visual esperava CSS no main, mas o max-width pertence ao div externo. Máscara do link em A08 fora da viewport. Pequena correção local de waitForEvent no contexto Web passou validador 3/3 (726) e entrou no briefing de retry. Matriz 30 telas/251 cenários/101 vinculados/150 sem teste/15 homologações/0 erros. Stash 48b6ab7.
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
@@ -54,4 +55,4 @@ Próxima tarefa: 3.3 — Home, Clube e perfil (task_74b594572615), Run run_9e004
 - 2.1 foi conferida no ambiente Windows existente. Conferir as comparações na plataforma do CI em 7.2.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_2393026e4c39: 3.3 retomada no filho e2e-3-3-home-clube-perfil, com briefing msg_222c112c8cbe. Aguardar worker_done e aplicar o gate antes de aceitar.
+- Pi ctx_7f4a3986a453: retry no mesmo worktree filho da 3.3, briefing msg_05ddd5423dc3. Aguardar worker_done para repetir validador, E2E e capturas.

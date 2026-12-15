@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 5 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: receber e conferir 4.2 para fechar o lote, sem nova delegação neste lote. Na sessão sucessora, 5.2 pronta e 3.4 precisa de isolamento. 15/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: efetivar aceite da 4.2 já validada e preencher vagas com 4.3, 5.2 e 6.2. Corrigir isolamento da 3.4 em paralelo se ALVOS permitirem. 15/29 aceitas.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90.
@@ -55,6 +55,6 @@ Próxima tarefa: Run run_9e004abdc2f8: receber e conferir 4.2 para fechar o lote
 - visual A01: falhou 1 vez em 13 rodadas (1 em 9 no código dividido, 0 em 4 no antigo): a referência do Stitch saiu com o botão Google deslocado. Causa não confirmada; a captura da referência não mudou na divisão. Se repetir, investigar a estabilização da primeira captura.
 - 4.1: na revisão transversal, vínculo do caso A07 em 3.3 é apenas parcial (observa retorno já confirmado na seed, sem mutação na mesma jornada). Conferir vínculo B03/A21 em 6.2.
 - 5.2 pronta no Orca (task_21cb41d5b631), reservada para o lote sucessor pelo limite de resultados tratados nesta sessão. Lançar em filho novo com setup normal e Pi.
+- 4.2 validada no retry Pi ctx_336e15d8d710, tarefa original task_bc1017958f74 bloqueada até o aceite no lote seguinte pelo teto de cinco aceites desta sessão. Candidata em stash e34b4e0 sobre a7b5aea e no filho e2e-4-2-ligas. Gate no principal siena-e2e-3204-d19962a7 152/152, limpeza 0/0, matriz OK, validador geral 5/5 e 726 web. MCP conferir_diff OK (24 ALVOS); worker dirigido 10/10, matriz 8/8. Aplicar stash sobre a mesma base, marcar 4.2, logar aceita com duas tentativas e comando exato do runner, commitar, fechar tarefa no Orca, liberar despacho e apagar filho conferido. 4.3/6.2 retornadas a pending antes do gate, e o aceite as libera. Vínculos possíveis da 4.2: card etapa-aberta e Agenda na 3.3, quatro avisos por etapa em 6.2 e recorte/guarda admin em 3.4. Preservar revisão de produto de A15–A17/B04/B05 para 7.5.
 
 ## Workers em andamento (dispatch: tarefa)
-- ctx_336e15d8d710: 4.2, e2e-4-2-ligas (retry de ctx_a84b0be05b95)

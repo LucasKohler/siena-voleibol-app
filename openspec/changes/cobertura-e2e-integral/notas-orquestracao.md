@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: onda 1 em paralelo (3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 workers), quando o Lucas mandar retomar. Run run_9e004abdc2f8 (10/28 aceitas)
+Próxima tarefa: onda 1 em paralelo (3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 workers). Retomada autorizada pelo Lucas em 15/12/2026. Run run_9e004abdc2f8 (10/28 aceitas)
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -58,4 +58,4 @@ Próxima tarefa: onda 1 em paralelo (3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 worke
 - visual A01: falhou 1 vez em 13 rodadas (1 em 9 no código dividido, 0 em 4 no antigo): a referência do Stitch saiu com o botão Google deslocado. Causa não confirmada; a captura da referência não mudou na divisão. Se repetir, investigar a estabilização da primeira captura.
 
 ## Workers em andamento (dispatch: tarefa)
-- Nenhum. Pi ctx_244dd2b7aceb (3.4) foi parado a pedido do Lucas, sem alterações: o filho e2e-3-4-painel-cadastros nasceu sem dependências e da base antiga; apague e lance a 3.4 num filho novo. Retomar somente quando o Lucas pedir.
+- Nenhum. Pi ctx_244dd2b7aceb (3.4) foi parado a pedido do Lucas, sem alterações: o filho e2e-3-4-painel-cadastros nasceu sem dependências e da base antiga; apague e lance a 3.4 num filho novo. O Lucas mandou retomar em 15/12/2026.

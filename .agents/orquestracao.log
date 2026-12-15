@@ -378,3 +378,4 @@
 2026-12-15 | 5.2 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_b4d4c5857e6c | codex
 2026-12-15 | 3.4 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 4 | pi ctx_f120f360e021 | codex
 2026-12-15 | 4.3 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_3f2169ce4483 | codex
+2026-12-15 | 5.3 | rejeitada | não rodou (diff rejeitado no gate) | B06/B07 reescrevem as contagens reais do painel e A12 sem PIX substitui a resposta por JSON sintético. Requer massa real e nova comparação integrada. | 1 | pi ctx_90fdb20e19f6 | codex

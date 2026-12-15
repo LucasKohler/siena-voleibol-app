@@ -553,8 +553,9 @@ WHERE id = $1::uuid
 // AgendarLembreteManual consome a vaga manual do treino e agenda somente push
 // para os pendentes da categoria com opt-in e inscrição ativa. A vaga é a fase
 // manual em training_reminder_phases: pedidos concorrentes só confirmam um.
-// Não publica aviso novo em A21. Devolve a quantidade de atletas contemplados,
-// não de aparelhos.
+// A sessão é travada antes da revalidação da conta do admin, que fica em FOR
+// SHARE contra revogação concorrente até o commit. Não publica aviso novo em
+// A21. Devolve a quantidade de atletas contemplados, não de aparelhos.
 func (s *Servico) AgendarLembreteManual(ctx context.Context, usuarioID string, versaoDaSessao int, treinoID, categoria string) (int, error) {
 	if !idDeTreinoValido(treinoID) {
 		return 0, ErrNaoEncontrado
@@ -570,13 +571,10 @@ func (s *Servico) AgendarLembreteManual(ctx context.Context, usuarioID string, v
 	}
 	defer func() { _ = transacao.Rollback(ctx) }()
 
-	if err := validarAdmin(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
-		return 0, err
-	}
-
 	// O lock da sessão serializa com a edição administrativa do horário e com
 	// outro disparo manual do mesmo treino. A categoria e o início vigentes são
-	// relidos depois do bloqueio.
+	// relidos depois do bloqueio; a conta do admin é revalidada em seguida, com
+	// FOR SHARE, e permanece travada até o commit.
 	var (
 		categoriaDoTreino string
 		inicio            time.Time
@@ -591,6 +589,9 @@ FOR UPDATE`, treinoID).Scan(&categoriaDoTreino, &inicio)
 	}
 	if err != nil {
 		return 0, fmt.Errorf("travar a sessão do lembrete manual: %w", err)
+	}
+	if err := validarAdminComBloqueio(ctx, transacao, usuarioID, versaoDaSessao); err != nil {
+		return 0, err
 	}
 	if categoriaDoTreino != categoria {
 		return 0, ErrNaoEncontrado

@@ -58,6 +58,11 @@
           "cenario": "Limite inválido, repetição ou falha",
           "arquivo": "e2e/treinos.spec.ts",
           "titulo": "4.1 B03: recorrência semanal inclusiva, idempotência e isolamento das ocorrências"
+        },
+        {
+          "cenario": "Limite inválido, repetição ou falha",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 B03: série de treino mantém atomicidade, idempotência e contagem após conflito e falha de transporte"
         }
       ]
     },
@@ -98,9 +103,14 @@
           "arquivo": "e2e/treinos.spec.ts",
           "titulo": "4.1 A07: Home mostra a resposta do próximo treino e abre a sessão exibida",
           "observacao": "Reflexo na Home (A07) da resposta confirmada em A13; o cenário Próximo treino na Home é do lote 3.3."
+        },
+        {
+          "cenario": "Alteração concorrente e erro de gravação",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 A13/A14: disputa de resposta, prazo e autorização preservam uma linha e as contagens"
         }
       ],
-      "observacao": "Cenário de alteração concorrente é congelado no lote 4.3."
+      "observacao": "Cenário de alteração concorrente coberto pelo teste congelado da 4.3 em e2e/integridade.spec.ts."
     },
     {
       "id": "treinos-e-presenca-prazo-e-titularidade-da-resposta",
@@ -259,9 +269,15 @@
           "arquivo": "e2e/treinos.spec.ts",
           "titulo": "4.1 B03/A21: lembretes automáticos 24h/5h geram aviso único e abrem o treino",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        },
+        {
+          "cenario": "Execução repetida, concorrência ou retomada",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 B03/A21: ciclos automáticos concorrentes mantêm fase, aviso e entrega únicos",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
         }
       ],
-      "observacao": "Cenário de execução repetida/concorrência é congelado no lote 4.3; o contrato 1.3 já cobre as janelas."
+      "observacao": "Cenário de execução repetida/concorrência coberto pelo teste congelado da 4.3 em e2e/integridade.spec.ts; o contrato 1.3 já cobre as janelas."
     },
     {
       "id": "treinos-e-presenca-disparo-manual-em-b03",
@@ -288,13 +304,19 @@
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
         },
         {
+          "cenario": "Dois pedidos de disparo manual",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 B03/A21: lembrete manual concorrente tem um vencedor e o dreno processa a fila uma vez",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        },
+        {
           "cenario": "Sem destinatários ou fora do prazo",
           "arquivo": "e2e/treinos.spec.ts",
           "titulo": "4.1 B03: lembrete manual sem destinatários e fora do prazo não dispara",
           "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
         }
       ],
-      "observacao": "Cenário de dois pedidos em paralelo é congelado no lote 4.3."
+      "observacao": "Cenário de dois pedidos em paralelo coberto pelo teste congelado da 4.3 em e2e/integridade.spec.ts."
     }
   ]
 }

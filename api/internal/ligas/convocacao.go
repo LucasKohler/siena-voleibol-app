@@ -77,14 +77,14 @@ type EtapaDaAgenda struct {
 	Local  string    `json:"local"`
 }
 
-// grupoDaPosicao normaliza uma posição do catálogo — variantes masculina e
-// feminina — para o grupo estável. O segundo retorno é falso para posição
-// vazia ou não reconhecida.
+// grupoDaPosicao normaliza uma posição do catálogo — variantes masculina,
+// feminina e "Ponta" para outside_hitter — para o grupo estável. O segundo
+// retorno é falso para posição vazia ou não reconhecida.
 func grupoDaPosicao(posicao string) (string, bool) {
 	switch strings.ToLower(strings.TrimSpace(posicao)) {
 	case "levantador", "levantadora":
 		return "setter", true
-	case "ponteiro", "ponteira":
+	case "ponta", "ponteiro", "ponteira":
 		return "outside_hitter", true
 	case "central":
 		return "middle_blocker", true

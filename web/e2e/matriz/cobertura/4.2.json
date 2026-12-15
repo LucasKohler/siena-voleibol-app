@@ -70,6 +70,16 @@
         },
         {
           "cenario": "Revisão antes do prazo",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 A15/B05: disputa de disponibilidade, fechamento e autorização preservam revisão e efeitos"
+        },
+        {
+          "cenario": "Fronteira do prazo e categoria",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 A15/B05: disputa de disponibilidade, fechamento e autorização preservam revisão e efeitos"
+        },
+        {
+          "cenario": "Revisão antes do prazo",
           "arquivo": "e2e/visual-ligas.spec.ts",
           "titulo": "visual 4.2 A15: disponibilidade da etapa em 390x844 confere com as referências revisadas",
           "observacao": "Parcial: captura visual de A15; resposta e alteração no caso de integração."
@@ -106,6 +116,11 @@
           "titulo": "4.2 B05 atomicidade: seleção inválida não grava e publicação concorrente tem um vencedor"
         },
         {
+          "cenario": "Duas publicações concorrentes",
+          "arquivo": "e2e/integridade.spec.ts",
+          "titulo": "4.3 B05: publicação concorrente com seleções distintas grava só a lista vencedora e avisa uma vez"
+        },
+        {
           "cenario": "Seleção inválida",
           "arquivo": "e2e/ligas.spec.ts",
           "titulo": "4.2 B05 atomicidade: seleção inválida não grava e publicação concorrente tem um vencedor"
@@ -117,7 +132,7 @@
           "observacao": "Parcial: captura visual de B05; atomicidade coberta no caso de integração."
         }
       ],
-      "observacao": "Publicações concorrentes e seleção inválida cobertas no caso de integração de ligas.spec.ts; captura visual de B05 é parcial."
+      "observacao": "Publicações concorrentes e seleção inválida cobertas por ligas.spec.ts e pelo teste congelado da 4.3 em e2e/integridade.spec.ts; captura visual de B05 é parcial."
     },
     {
       "id": "ligas-e-convocacao-consulta-da-lista-publicada",

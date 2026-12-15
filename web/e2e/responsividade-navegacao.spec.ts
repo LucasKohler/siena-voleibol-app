@@ -32,7 +32,7 @@
 // de foco por teclado e do fim da rolagem no Clube (sanitizadas por
 // construção: só dados sintéticos da massa); traces/screenshots de
 // falha ficam no diretório da execução do runner. Os vínculos da matriz
-// (e2e/matriz/cobertura.json) apontam só para os cenários que estes
+// (e2e/matriz/cobertura/) apontam só para os cenários que estes
 // casos demonstram de fato — o ponto de pendência da barra e os ramos
 // históricos de módulos indisponíveis não são exercitados aqui.
 

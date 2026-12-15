@@ -1,0 +1,122 @@
+{
+  "lote": "4.2",
+  "cenarios": [
+    {
+      "id": "ligas-e-convocacao-gerenciamento-da-etapa-por-categoria",
+      "titulo": "Gerenciamento da etapa por categoria",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Gerenciamento da etapa por categoria",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "B04"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Cadastro e autorização",
+        "Ajuste e cancelamento"
+      ],
+      "testes": []
+    },
+    {
+      "id": "ligas-e-convocacao-prazo-e-disponibilidade",
+      "titulo": "Prazo e disponibilidade",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Prazo e disponibilidade",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "A15",
+        "A17"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Revisão antes do prazo",
+        "Fronteira do prazo e categoria"
+      ],
+      "testes": [
+        {
+          "cenario": "Fronteira do prazo e categoria",
+          "arquivo": "e2e/zz-contrato-tempo.spec.ts",
+          "titulo": "liga: resposta exclusiva no prazo e encerramento inclusivo no ciclo",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        }
+      ]
+    },
+    {
+      "id": "ligas-e-convocacao-montagem-e-publicacao-atomica",
+      "titulo": "Montagem e publicação atômica",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Montagem e publicação atômica",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "B05"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Duas publicações concorrentes",
+        "Seleção inválida"
+      ],
+      "testes": [],
+      "observacao": "Cenários de publicações concorrentes e seleção inválida são congelados no lote 4.3."
+    },
+    {
+      "id": "ligas-e-convocacao-consulta-da-lista-publicada",
+      "titulo": "Consulta da lista publicada",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Consulta da lista publicada",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "A16"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Visualização de A16"
+      ],
+      "testes": [
+        {
+          "cenario": "Visualização de A16",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "ligas: quatro estados, vagas e convocacao publicada conferem",
+          "observacao": "Lista publicada via API; a tela A16 é do lote 4.2."
+        }
+      ]
+    },
+    {
+      "id": "ligas-e-convocacao-contrato-de-leitura-para-agenda",
+      "titulo": "Contrato de leitura para agenda",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Contrato de leitura para agenda",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "A09",
+        "A16"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Leitura por categoria e data"
+      ],
+      "testes": [
+        {
+          "cenario": "Leitura por categoria e data",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "ligas: quatro estados, vagas e convocacao publicada conferem",
+          "observacao": "Quatro estados conferidos via API; as telas são dos lotes 4.2/6.1."
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // Verificador de lacunas da matriz de cobertura E2E (tarefa 1.5).
 //
 // Compara, a cada lote: (1) o inventário de telas de screens/ (A01-A22,
-// B01-B08), (2) web/e2e/matriz/cobertura.json e (3) os cenários vigentes do
+// B01-B08), (2) web/e2e/matriz/cobertura/ e (3) os cenários vigentes do
 // OpenSpec e os testes Playwright REAIS — descobertos com
 // `playwright test --list` (seleção normal, contrato de tempo e contrato
 // OAuth com flag exclusiva só desta coleta), não por varredura de títulos
@@ -51,7 +51,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { inventarioTelas, lerCenariosSpec } from './gerar.mjs';
+import { inventarioTelas, lerCenariosSpec, lerMatriz } from './gerar.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url)); // web/e2e/matriz
 const raizPadrao = join(aqui, '..', '..', '..');
@@ -660,7 +660,7 @@ function main() {
     return i >= 0 ? args[i + 1] : undefined;
   };
   const raiz = valorDe('--raiz') ? join(valorDe('--raiz')) : raizPadrao;
-  const caminhoMatriz = valorDe('--matriz') ? join(valorDe('--matriz')) : join(raiz, 'web', 'e2e', 'matriz', 'cobertura.json');
+  const caminhoMatriz = valorDe('--matriz') ? join(valorDe('--matriz')) : join(raiz, 'web', 'e2e', 'matriz', 'cobertura');
   const webDir = join(raiz, 'web');
 
   if (args.includes('--ajuda')) {
@@ -668,7 +668,7 @@ function main() {
     return 0;
   }
 
-  const matriz = JSON.parse(readFileSync(caminhoMatriz, 'utf8'));
+  const matriz = lerMatriz(caminhoMatriz);
   let testesDescobertos = null;
   let falhasColeta = null;
   let modo = 'estática (sem descoberta)';

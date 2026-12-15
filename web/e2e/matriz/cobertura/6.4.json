@@ -1,0 +1,343 @@
+{
+  "lote": "6.4",
+  "cenarios": [
+    {
+      "id": "api-plataforma-configuracao-por-variaveis-de-ambiente",
+      "titulo": "Configuração por variáveis de ambiente",
+      "moduloSpec": "api-plataforma",
+      "requisito": "Configuração por variáveis de ambiente",
+      "spec": "openspec/specs/api-plataforma/spec.md",
+      "telas": [],
+      "papel": "n/a (transversal, sem tela própria)",
+      "categoria": "n/a",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Variável obrigatória ausente",
+        "Endereço de escuta padrão",
+        "Segredo não vaza no erro"
+      ],
+      "testes": []
+    },
+    {
+      "id": "api-plataforma-liveness",
+      "titulo": "Liveness",
+      "moduloSpec": "api-plataforma",
+      "requisito": "Liveness",
+      "spec": "openspec/specs/api-plataforma/spec.md",
+      "telas": [],
+      "papel": "n/a (transversal, sem tela própria)",
+      "categoria": "n/a",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Processo vivo com banco fora do ar"
+      ],
+      "testes": []
+    },
+    {
+      "id": "api-plataforma-readiness",
+      "titulo": "Readiness",
+      "moduloSpec": "api-plataforma",
+      "requisito": "Readiness",
+      "spec": "openspec/specs/api-plataforma/spec.md",
+      "telas": [],
+      "papel": "n/a (transversal, sem tela própria)",
+      "categoria": "n/a",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Banco disponível e migrado",
+        "Banco indisponível",
+        "Migrações pendentes"
+      ],
+      "testes": []
+    },
+    {
+      "id": "api-plataforma-formato-de-erro-padronizado",
+      "titulo": "Formato de erro padronizado",
+      "moduloSpec": "api-plataforma",
+      "requisito": "Formato de erro padronizado",
+      "spec": "openspec/specs/api-plataforma/spec.md",
+      "telas": [],
+      "papel": "n/a (transversal, sem tela própria)",
+      "categoria": "n/a",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Rota inexistente",
+        "Método não permitido",
+        "Pânico em handler"
+      ],
+      "testes": []
+    },
+    {
+      "id": "api-plataforma-identificador-de-requisicao-e-log-estruturado",
+      "titulo": "Identificador de requisição e log estruturado",
+      "moduloSpec": "api-plataforma",
+      "requisito": "Identificador de requisição e log estruturado",
+      "spec": "openspec/specs/api-plataforma/spec.md",
+      "telas": [],
+      "papel": "n/a (transversal, sem tela própria)",
+      "categoria": "n/a",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Requisição sem identificador",
+        "Requisição com identificador"
+      ],
+      "testes": []
+    },
+    {
+      "id": "api-plataforma-desligamento-gracioso",
+      "titulo": "Desligamento gracioso",
+      "moduloSpec": "api-plataforma",
+      "requisito": "Desligamento gracioso",
+      "spec": "openspec/specs/api-plataforma/spec.md",
+      "telas": [],
+      "papel": "n/a (transversal, sem tela própria)",
+      "categoria": "n/a",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Requisição em andamento durante o desligamento"
+      ],
+      "testes": []
+    },
+    {
+      "id": "app-shell-pwa-layout-raiz-mobile-first-em-pt-br",
+      "titulo": "Layout raiz mobile-first em pt-BR",
+      "moduloSpec": "app-shell-pwa",
+      "requisito": "Layout raiz mobile-first em pt-BR",
+      "spec": "openspec/specs/app-shell-pwa/spec.md",
+      "telas": [],
+      "papel": "atleta/admin em qualquer tela",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright+integracao-go",
+      "cenariosSpec": [
+        "Atributos do documento",
+        "Coluna mobile"
+      ],
+      "testes": [
+        {
+          "cenario": "Atributos do documento",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros"
+        },
+        {
+          "cenario": "Coluna mobile",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros"
+        },
+        {
+          "cenario": "Coluna mobile",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 reflow a 320px no atleta: Início e Cobranças sem rolagem horizontal",
+          "observacao": "Parcial: a 320 CSS px a coluna acompanha o viewport (sem rolagem horizontal) com barra utilizável; o teto de 390px centrado é provado no caso de layout raiz."
+        },
+        {
+          "cenario": "Coluna mobile",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 reflow a 320px no admin: Painel e Agenda sem rolagem horizontal",
+          "observacao": "Parcial: a 320 CSS px a coluna acompanha o viewport (sem rolagem horizontal) com barra utilizável; o teto de 390px centrado é provado no caso de layout raiz."
+        }
+      ]
+    },
+    {
+      "id": "app-shell-pwa-manifest-do-pwa",
+      "titulo": "Manifest do PWA",
+      "moduloSpec": "app-shell-pwa",
+      "requisito": "Manifest do PWA",
+      "spec": "openspec/specs/app-shell-pwa/spec.md",
+      "telas": [],
+      "papel": "atleta/admin em qualquer tela",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright+integracao-go",
+      "cenariosSpec": [
+        "Conteúdo do manifest",
+        "Ícones servidos no tamanho declarado",
+        "Ícone para iOS"
+      ],
+      "testes": []
+    },
+    {
+      "id": "app-shell-pwa-service-worker-registrado-em-producao",
+      "titulo": "Service worker registrado em produção",
+      "moduloSpec": "app-shell-pwa",
+      "requisito": "Service worker registrado em produção",
+      "spec": "openspec/specs/app-shell-pwa/spec.md",
+      "telas": [],
+      "papel": "atleta/admin em qualquer tela",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright+integracao-go",
+      "cenariosSpec": [
+        "Registro em produção",
+        "Sem registro em desenvolvimento",
+        "Navegador sem suporte"
+      ],
+      "testes": []
+    },
+    {
+      "id": "app-shell-pwa-pagina-offline",
+      "titulo": "Página offline",
+      "moduloSpec": "app-shell-pwa",
+      "requisito": "Página offline",
+      "spec": "openspec/specs/app-shell-pwa/spec.md",
+      "telas": [],
+      "papel": "atleta/admin em qualquer tela",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright+integracao-go",
+      "cenariosSpec": [
+        "Navegação sem rede",
+        "Navegação com rede"
+      ],
+      "testes": []
+    },
+    {
+      "id": "app-shell-pwa-api-e-paginas-fora-do-cache",
+      "titulo": "API e páginas fora do cache",
+      "moduloSpec": "app-shell-pwa",
+      "requisito": "API e páginas fora do cache",
+      "spec": "openspec/specs/app-shell-pwa/spec.md",
+      "telas": [],
+      "papel": "atleta/admin em qualquer tela",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright+integracao-go",
+      "cenariosSpec": [
+        "Requisição à API",
+        "Nova versão limpa caches antigos"
+      ],
+      "testes": []
+    },
+    {
+      "id": "app-shell-pwa-api-pela-mesma-origem",
+      "titulo": "API pela mesma origem",
+      "moduloSpec": "app-shell-pwa",
+      "requisito": "API pela mesma origem",
+      "spec": "openspec/specs/app-shell-pwa/spec.md",
+      "telas": [],
+      "papel": "atleta/admin em qualquer tela",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright+integracao-go",
+      "cenariosSpec": [
+        "Health pela origem do app"
+      ],
+      "testes": []
+    },
+    {
+      "id": "banco-de-dados-migracoes-versionadas-e-embutidas",
+      "titulo": "Migrações versionadas e embutidas",
+      "moduloSpec": "banco-de-dados",
+      "requisito": "Migrações versionadas e embutidas",
+      "spec": "openspec/specs/banco-de-dados/spec.md",
+      "telas": [],
+      "papel": "n/a (infraestrutura; runner sobe banco migrado)",
+      "categoria": "quatro categorias do catálogo",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Banco vazio recebe todas as migrações",
+        "Toda migração é reversível",
+        "Banco mantém o catálogo anteriormente aplicado",
+        "Migrações independentes chegam em ordem diferente da criação"
+      ],
+      "testes": []
+    },
+    {
+      "id": "banco-de-dados-migracao-idempotente",
+      "titulo": "Migração idempotente",
+      "moduloSpec": "banco-de-dados",
+      "requisito": "Migração idempotente",
+      "spec": "openspec/specs/banco-de-dados/spec.md",
+      "telas": [],
+      "papel": "n/a (infraestrutura; runner sobe banco migrado)",
+      "categoria": "quatro categorias do catálogo",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Segunda execução do up"
+      ],
+      "testes": []
+    },
+    {
+      "id": "banco-de-dados-comando-de-migracao-da-api",
+      "titulo": "Comando de migração da API",
+      "moduloSpec": "banco-de-dados",
+      "requisito": "Comando de migração da API",
+      "spec": "openspec/specs/banco-de-dados/spec.md",
+      "telas": [],
+      "papel": "n/a (infraestrutura; runner sobe banco migrado)",
+      "categoria": "quatro categorias do catálogo",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Status lista as migrações",
+        "Servidor não migra ao subir"
+      ],
+      "testes": []
+    },
+    {
+      "id": "banco-de-dados-catalogo-das-4-categorias",
+      "titulo": "Catálogo das 4 categorias",
+      "moduloSpec": "banco-de-dados",
+      "requisito": "Catálogo das 4 categorias",
+      "spec": "openspec/specs/banco-de-dados/spec.md",
+      "telas": [],
+      "papel": "n/a (infraestrutura; runner sobe banco migrado)",
+      "categoria": "quatro categorias do catálogo",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Categorias presentes após migrar",
+        "Identificador de categoria é único",
+        "Naipe e nível restritos"
+      ],
+      "testes": [
+        {
+          "cenario": "Categorias presentes após migrar",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "quatro categorias, papeis e estados conferem com a seed",
+          "observacao": "Massa 1.2 somente-leitura via API; o lote 6.4 complementa com migrações idempotentes e catálogo."
+        }
+      ]
+    },
+    {
+      "id": "banco-de-dados-datas-e-horas-em-utc",
+      "titulo": "Datas e horas em UTC",
+      "moduloSpec": "banco-de-dados",
+      "requisito": "Datas e horas em UTC",
+      "spec": "openspec/specs/banco-de-dados/spec.md",
+      "telas": [],
+      "papel": "n/a (infraestrutura; runner sobe banco migrado)",
+      "categoria": "quatro categorias do catálogo",
+      "lote": "6.4",
+      "verificacao": "integracao-go",
+      "cenariosSpec": [
+        "Sessão da conexão em UTC"
+      ],
+      "testes": []
+    },
+    {
+      "id": "design-system-web-catalogo-de-componentes-so-em-desenvolvimento",
+      "titulo": "Catálogo de componentes só em desenvolvimento",
+      "moduloSpec": "design-system-web",
+      "requisito": "Catálogo de componentes só em desenvolvimento",
+      "spec": "openspec/specs/design-system-web/spec.md",
+      "telas": [],
+      "papel": "atleta/admin nas jornadas",
+      "categoria": "todas",
+      "lote": "6.4",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Catálogo em produção"
+      ],
+      "testes": []
+    }
+  ]
+}

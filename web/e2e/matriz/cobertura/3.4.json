@@ -1,0 +1,54 @@
+{
+  "lote": "3.4",
+  "cenarios": [
+    {
+      "id": "painel-administrativo-painel-e-seletor-fixo-de-categoria",
+      "titulo": "Painel e seletor fixo de categoria",
+      "moduloSpec": "painel-administrativo",
+      "requisito": "Painel e seletor fixo de categoria",
+      "spec": "openspec/specs/painel-administrativo/spec.md",
+      "telas": [
+        "B01",
+        "B02"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada (quatro)",
+      "lote": "3.4",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Entrada e acesso entre papéis",
+        "Seleção em outra aba",
+        "Preferência inexistente ou inválida"
+      ],
+      "testes": []
+    },
+    {
+      "id": "painel-administrativo-badges-e-fila-por-categoria",
+      "titulo": "Badges e fila por categoria",
+      "moduloSpec": "painel-administrativo",
+      "requisito": "Badges e fila por categoria",
+      "spec": "openspec/specs/painel-administrativo/spec.md",
+      "telas": [
+        "B01",
+        "B02"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada (quatro)",
+      "lote": "3.4",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Cadastros contados nos recortes corretos",
+        "Reclassificação e decisão atualizam os totais",
+        "Contrato para o financeiro",
+        "Revisão atualiza a contagem"
+      ],
+      "testes": [
+        {
+          "cenario": "Cadastros contados nos recortes corretos",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "painel B01 e fila B02 conferem as contagens da massa"
+        }
+      ]
+    }
+  ]
+}

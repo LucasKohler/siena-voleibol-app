@@ -1,0 +1,22 @@
+{
+  "lote": "7.4",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-entrega-documentada-de-evidencias-ao-solicitante",
+      "titulo": "Entrega documentada de evidências ao solicitante",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Entrega documentada de evidências ao solicitante",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.4",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Entrega com prova do fluxo aprovado",
+        "Encerramento com cenário sem comprovação"
+      ],
+      "testes": []
+    }
+  ]
+}

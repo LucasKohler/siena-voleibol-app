@@ -1,0 +1,143 @@
+{
+  "lote": "6.3",
+  "cenarios": [
+    {
+      "id": "onboarding-atleta-opt-in-para-aviso-de-aprovacao-em-a06",
+      "titulo": "Opt-in para aviso de aprovação em A06",
+      "moduloSpec": "onboarding-atleta",
+      "requisito": "Opt-in para aviso de aprovação em A06",
+      "spec": "openspec/specs/onboarding-atleta/spec.md",
+      "telas": [
+        "A06",
+        "A21"
+      ],
+      "papel": "visitante/atleta pendente",
+      "categoria": "escolhida no cadastro (quatro)",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Ativação enquanto o cadastro está em análise"
+      ],
+      "testes": []
+    },
+    {
+      "id": "web-push-consentimento-e-inscricao-por-instalacao",
+      "titulo": "Consentimento e inscrição por instalação",
+      "moduloSpec": "web-push",
+      "requisito": "Consentimento e inscrição por instalação",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A06",
+        "A22"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Dois dispositivos e novo opt-in no primeiro",
+        "Conta compartilhada ou perda da inscrição",
+        "Mutações sem autorização"
+      ],
+      "testes": []
+    },
+    {
+      "id": "web-push-ativacao-em-navegador-compativel",
+      "titulo": "Ativação em navegador compatível",
+      "moduloSpec": "web-push",
+      "requisito": "Ativação em navegador compatível",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A06",
+        "A22"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "PWA iOS instalado ou aberto na aba",
+        "Permissão negada, configuração ausente ou falha de inscrição"
+      ],
+      "testes": []
+    },
+    {
+      "id": "web-push-entrega-vapid-e-inscricoes-invalidas",
+      "titulo": "Entrega VAPID e inscrições inválidas",
+      "moduloSpec": "web-push",
+      "requisito": "Entrega VAPID e inscrições inválidas",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [],
+      "papel": "API/push (sem tela própria)",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Inscrição removida e outros destinos válidos",
+        "Resultado de envio desconhecido"
+      ],
+      "testes": []
+    },
+    {
+      "id": "web-push-recepcao-e-clique-no-service-worker",
+      "titulo": "Recepção e clique no service worker",
+      "moduloSpec": "web-push",
+      "requisito": "Recepção e clique no service worker",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Clique em lembrete e boas-vindas",
+        "Payload inválido ou destino externo"
+      ],
+      "testes": []
+    },
+    {
+      "id": "web-push-push-de-etapas-e-convocacoes",
+      "titulo": "Push de etapas e convocações",
+      "moduloSpec": "web-push",
+      "requisito": "Push de etapas e convocações",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A15",
+        "A16",
+        "A21"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Convocação e mudança de preferência",
+        "Clique em push de liga"
+      ],
+      "testes": []
+    },
+    {
+      "id": "web-push-web-push-de-nova-cobranca",
+      "titulo": "Web Push de nova cobrança",
+      "moduloSpec": "web-push",
+      "requisito": "Web Push de nova cobrança",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "B07",
+        "A11",
+        "A21"
+      ],
+      "papel": "admin → atleta titular",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Entregar ao titular com opt-in",
+        "Sem permissão ou sem entrega"
+      ],
+      "testes": []
+    }
+  ]
+}

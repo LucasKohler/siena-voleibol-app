@@ -1,0 +1,21 @@
+{
+  "lote": "7.2",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-resultado-reproduzivel-e-auditavel",
+      "titulo": "Resultado reproduzível e auditável",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Resultado reproduzível e auditável",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Falha com diagnóstico"
+      ],
+      "testes": []
+    }
+  ]
+}

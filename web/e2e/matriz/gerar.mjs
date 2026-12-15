@@ -1,7 +1,7 @@
 // Gerador da matriz inicial de cobertura E2E (tarefa 1.5, change
 // cobertura-e2e-integral). A partir das specs vigentes
 // (openspec/specs/<modulo>/spec.md, incluindo Agenda) e da spec da propria
-// change (verificacao-ponta-a-ponta), monta web/e2e/matriz/cobertura.json:
+// change (verificacao-ponta-a-ponta), monta web/e2e/matriz/cobertura/:
 // uma entrada por Requirement vigente, com a lista dos seus cenarios
 // (#### Scenario), tela(s) A01-B08, exportacao de screens/, lote responsavel,
 // forma de verificacao e, quando o cenario ja tem caso, o vinculo
@@ -18,13 +18,13 @@
 // Tela nova em screens/ nasce com rota e estados vazios, o que o verificador
 // reporta como erro estrutural ate SCREEN_META ser completada a mao.
 
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const aqui = dirname(fileURLToPath(import.meta.url)); // web/e2e/matriz
 const raizRepo = join(aqui, '..', '..', '..');
-const caminhoMatriz = join(aqui, 'cobertura.json');
+const caminhoMatriz = join(aqui, 'cobertura'); // telas.json + um <lote>.json por tarefa dona
 const caminhoEPrincipal = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 const paraTextoRelativo = (caminhoAbsoluto) =>
@@ -428,15 +428,44 @@ function especificacoes(raiz) {
   return lista;
 }
 
+/**
+ * Lê a matriz: a pasta (telas.json + um <lote>.json por tarefa dona, para os
+ * lotes andarem em paralelo) ou um JSON único com telas e cenarios (cópias).
+ */
+export function lerMatriz(caminho) {
+  if (!statSync(caminho).isDirectory()) return JSON.parse(readFileSync(caminho, 'utf8'));
+  const ler = (nome) => JSON.parse(readFileSync(join(caminho, nome), 'utf8'));
+  const lotes = readdirSync(caminho).filter((nome) => nome.endsWith('.json') && nome !== 'telas.json').sort();
+  const cenarios = lotes.flatMap((nome) => {
+    const { cenarios: entradas } = ler(nome);
+    const fora = entradas.find((entrada) => `${entrada.lote}.json` !== nome);
+    if (fora) throw new Error(`matriz: ${fora.id} é do lote ${fora.lote}, mas está em ${nome}`);
+    return entradas;
+  });
+  return { ...ler('telas.json'), cenarios };
+}
+
+function gravarMatriz(pasta, { cenarios, ...cabecalho }) {
+  const gravar = (nome, dados) => writeFileSync(join(pasta, nome), `${JSON.stringify(dados, null, 2)}\n`, 'utf8');
+  mkdirSync(pasta, { recursive: true });
+  for (const nome of readdirSync(pasta)) if (nome.endsWith('.json')) rmSync(join(pasta, nome));
+  gravar('telas.json', cabecalho);
+  for (const lote of new Set(cenarios.map((c) => c.lote))) {
+    gravar(`${lote}.json`, { lote, cenarios: cenarios.filter((c) => c.lote === lote) });
+  }
+}
+
 function vinculosAnteriores(caminho) {
   const porCenario = new Map();
   const porEntrada = new Map();
   if (existsSync(caminho)) {
-    const antigo = JSON.parse(readFileSync(caminho, 'utf8'));
+    const antigo = lerMatriz(caminho);
     for (const entrada of antigo.cenarios ?? []) {
       porEntrada.set(entrada.id, entrada);
       for (const teste of entrada.testes ?? []) {
-        porCenario.set(`${entrada.moduloSpec}/${entrada.requisito}/${teste.cenario}`, teste);
+        // um cenário pode ter vários vínculos (contrato local, homologação, papéis)
+        const chave = `${entrada.moduloSpec}/${entrada.requisito}/${teste.cenario}`;
+        porCenario.set(chave, [...(porCenario.get(chave) ?? []), teste]);
       }
     }
   }
@@ -472,8 +501,7 @@ export function montarMatriz(raiz = raizRepo, caminhoAntigo = caminhoMatriz) {
               ...(inicialBruto.selecao ? { selecao: inicialBruto.selecao } : {}),
               ...(inicialBruto.observacao ? { observacao: inicialBruto.observacao } : {}) }
           : null;
-        const teste = anterior ?? inicial;
-        if (teste) testes.push(teste);
+        testes.push(...(anterior ?? (inicial ? [inicial] : [])));
       }
 
       const entrada = {
@@ -503,7 +531,7 @@ export function montarMatriz(raiz = raizRepo, caminhoAntigo = caminhoMatriz) {
       versao: 1,
       change: 'cobertura-e2e-integral',
       tarefa: '1.5',
-      geradoPor: 'web/e2e/matriz/gerar.mjs (preserva os vínculos de teste do JSON anterior)',
+      geradoPor: 'web/e2e/matriz/gerar.mjs (preserva os vínculos de teste dos arquivos anteriores)',
       descricao:
         'Matriz inicial de telas, estados e cenários: uma entrada por requisito vigente, com os seus cenários, tela(s), lote e testes Playwright quando já existem. A referência à exportação do Stitch está na seção telas (exportacao por id). Cenário sem vínculo em testes é lacuna explícita — ver docs/testes-e2e.md.',
       telas,
@@ -516,7 +544,7 @@ export function montarMatriz(raiz = raizRepo, caminhoAntigo = caminhoMatriz) {
 function main() {
   const { matriz, removidos } = montarMatriz();
   for (const chave of removidos) console.log(`[matriz] vínculo saiu da spec e foi descartado: ${chave}`);
-  writeFileSync(caminhoMatriz, `${JSON.stringify(matriz, null, 2)}\n`, 'utf8');
+  gravarMatriz(caminhoMatriz, matriz);
   const totalCenarios = matriz.cenarios.reduce((soma, c) => soma + c.cenariosSpec.length, 0);
   // Por cenário DISTINTO, como no verificador: vários vínculos para o mesmo
   // cenário (contrato local + homologação futura) contam uma vez só aqui.

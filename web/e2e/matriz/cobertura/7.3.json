@@ -1,0 +1,21 @@
+{
+  "lote": "7.3",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-evidencia-de-integracoes-externas",
+      "titulo": "Evidência de integrações externas",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Evidência de integrações externas",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Resultado de contrato e resultado real distintos"
+      ],
+      "testes": []
+    }
+  ]
+}

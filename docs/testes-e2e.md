@@ -11,14 +11,15 @@ Playwright já existe — ou que ainda falta.
 
 | Arquivo | Papel |
 | --- | --- |
-| `web/e2e/matriz/cobertura.json` | A matriz, versionada e legível por máquina: seção `telas` (30 telas com rota, exportação do Stitch e estados significativos) e seção `cenarios` (uma entrada por Requirement vigente). |
-| `web/e2e/matriz/gerar.mjs` | (Re)gera a matriz a partir de `openspec/specs/*/spec.md` (incluindo Agenda), da spec da change e de `screens/`. Preserva os vínculos de teste já preenchidos no JSON. |
+| `web/e2e/matriz/cobertura/` | A matriz, versionada e legível por máquina: `telas.json` (30 telas com rota, exportação do Stitch e estados significativos) e um `<lote>.json` por tarefa dona (uma entrada por Requirement vigente). Cada lote edita só o seu arquivo, para os lotes andarem em paralelo. |
+| `web/e2e/matriz/gerar.mjs` | (Re)gera a matriz a partir de `openspec/specs/*/spec.md` (incluindo Agenda), da spec da change e de `screens/`. Preserva os vínculos de teste já preenchidos. |
 | `web/e2e/matriz/verificar.mjs` | Verificador de lacunas (CLI Node, sem dependências além do Playwright já fixado). Compara inventário × matriz × specs × testes realmente descobertos. |
 | `web/e2e/matriz.spec.mts` | A mesma análise dentro do runner E2E real: erro estrutural reprova a suíte; lacuna planejada vira anotação do caso. É `.mts` (ESM de verdade) porque o verificador usa `import.meta` — num `.ts`, transpilado para CommonJS pelo Playwright, a coleta moria com `SyntaxError`; a correção dispensa mudar a configuração global. |
 | `web/e2e/fixtures/` | Massa sintética, contextos por papel e verificação da seed (tarefas 1.2–1.4) — os testes já existentes que a matriz vincula. |
 | `web/e2e/visual.spec.ts` | Pilotos visuais da tarefa 2.1 (A01 e A14): captura lado a lado Stitch/app em 390 × 844 e diff contra as baselines revisadas. Ver a seção própria abaixo. |
-| `web/e2e/visual/` | `casos.ts` (registro dos pilotos: referência, estado, viewport, máscaras planejadas), `capturar.ts` (captura do HTML com recursos estabilizados e do app), `comparar.ts` (diff de pixels e par lado a lado). |
-| `web/e2e/visual/baselines/` | PNGs revisados (`<caso>--stitch.png`, `<caso>--app.png`), máscaras medidas na geração (`<caso>--mascaras.json`) e `manifesto.json` (revisão humana por caso: referência, revisão da exportação, divergências e decisão). |
+| `web/e2e/visual-<modulo>.spec.ts` | Pares visuais de um módulo: caso, roteiro e teste no mesmo arquivo, com `executarCasoVisual(caso, browser, info, roteiro)`. Par novo nasce aqui, sem tocar em `casos.ts`, `capturar.ts` nem `visual.spec.ts`. |
+| `web/e2e/visual/` | `executar.ts` (gera ou compara um par), `casos.ts` (registro dos pilotos: referência, estado, viewport, máscaras planejadas), `capturar.ts` (captura do HTML com recursos estabilizados e do app), `comparar.ts` (diff de pixels e par lado a lado). |
+| `web/e2e/visual/baselines/` | PNGs revisados (`<caso>--stitch.png`, `<caso>--app.png`), máscaras medidas na geração (`<caso>--mascaras.json`) `<caso>--revisao.json` (revisão humana do par: referência, divergências e decisão) e `manifesto.json` (o que é comum a todos: viewport, projeto do Stitch, estabilização). |
 
 ## Esquema da matriz
 
@@ -68,8 +69,8 @@ Cenário novo numa spec entra na lista do seu requisito sem vínculo (lacuna
 `SEM_TESTE` até o lote escrever o caso); requisito novo vira entrada nova;
 tela nova em `screens/` nasce com rota/estados vazios, que o verificador
 reporta como erro até `SCREEN_META` em `gerar.mjs` ser completada. Os vínculos
-de `testes` já preenchidos são preservados do JSON anterior — a partir daqui,
-quem preenche vínculo é o lote, editando o JSON (e o título precisa ser o
+de `testes` já preenchidos são preservados — a partir daqui,
+quem preenche vínculo é o lote, editando o seu `cobertura/<lote>.json` (e o título precisa ser o
 literal que o Playwright registra; ver asserções dinâmicas da massa em
 `fixtures/verificacao.spec.ts`, cujos títulos vivem em `titulo:`).
 
@@ -170,8 +171,8 @@ externos que ele pede; o app é capturado contra a stack real do runner, no
 mesmo viewport. Referência e baseline do app são arquivos separados: a
 referência é a foto do HTML do Stitch; a baseline do app é a foto do app
 **depois** da revisão humana do par lado a lado, com as divergências
-registradas em `web/e2e/visual/baselines/manifesto.json`. Gerar a baseline
-(o modo GERAR abaixo) nunca a aprova — aprovação é o registro no manifesto.
+registradas em `web/e2e/visual/baselines/<caso>--revisao.json`. Gerar a baseline
+(o modo GERAR abaixo) nunca a aprova — aprovação é esse registro.
 
 ### Registro dos pilotos
 
@@ -220,13 +221,13 @@ Revisão humana, obrigatória antes de valer como referência:
    cores, tipografia, textos e componentes com `docs/DESIGN.md` e
    `docs/revisao-ux-app.md`.
 2. Conferir os hashes do `manifesto-execucao.json` com os PNGs gerados.
-3. Em `web/e2e/visual/baselines/manifesto.json`, preencher por caso:
+3. Em `web/e2e/visual/baselines/<caso>--revisao.json`, preencher:
    `revisao.status` → `revisada`, revisor, data, `sha256Html`, `revisaoGit`,
    `sha256ReferenciaPng`, `sha256AppPng` e a `decisao` sobre as divergências.
    Calcular `sha256Mascaras` a partir do arquivo de máscaras gravado. Os
    hashes do HTML e das máscaras usam quebras de linha LF. O modo comparar
    confere o status e os hashes antes do diff.
-4. Versionar PNGs, máscaras e manifesto juntos.
+4. Versionar PNGs, máscaras e revisão juntos.
 
 ### Comparar (uso normal e repetição)
 
@@ -293,10 +294,10 @@ Manuais equivalentes, sobre cópia da matriz (nunca sobre o arquivo versionado):
 
 ```powershell
 cd web
-Copy-Item e2e/matriz/cobertura.json $env:TEMP\cobertura-copia.json
+Copy-Item -Recurse e2e/matriz/cobertura $env:TEMP\cobertura-copia
 # renomear no editor o "titulo" do vínculo do smoke, remover um item de
 # "cenariosSpec", etc.; depois:
-node e2e/matriz/verificar.mjs --matriz $env:TEMP\cobertura-copia.json
+node e2e/matriz/verificar.mjs --matriz $env:TEMP\cobertura-copia
 # skip de execução: gerar o reporter json de uma seleção com caso pulado e
 node e2e/matriz/verificar.mjs --resultados $env:TEMP\run.json
 ```

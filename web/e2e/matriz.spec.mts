@@ -15,23 +15,24 @@
 // sem mudar a configuração global. A matriz é lida do disco (fs) em vez de
 // import de JSON, que em ESM exigiria atributo de importação.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
 
+import { lerMatriz } from './matriz/gerar.mjs';
 import { analisarMatriz, montarEntrada } from './matriz/verificar.mjs';
 
 const dirSpec = dirname(fileURLToPath(import.meta.url)); // web/e2e
 const raizRepo = join(dirSpec, '..', '..');
-const caminhoMatriz = join(dirSpec, 'matriz', 'cobertura.json');
+const caminhoMatriz = join(dirSpec, 'matriz', 'cobertura');
 
 interface MatrizJson {
   cenarios?: Array<{ id?: string }>;
 }
 
-const matrizJson = JSON.parse(readFileSync(caminhoMatriz, 'utf8')) as MatrizJson;
+const matrizJson = lerMatriz(caminhoMatriz) as MatrizJson;
 
 function analisar() {
   return analisarMatriz(montarEntrada({ raiz: raizRepo, matriz: matrizJson }));
@@ -59,8 +60,6 @@ test('matriz: 30 telas do inventário com exportação, rota, estados e cenário
     ['TELA_SEM_MATRIZ', 'TELA_SEM_CENARIO', 'ROTA_VAZIA', 'ESTADOS_VAZIOS', 'EXPORTACAO_DIVERGE', 'TELA_DESCONHECIDA'].includes(e.tipo),
   );
   expect(deTela.map((e) => `${e.tipo} ${e.detalhe}`)).toEqual([]);
-  // O arquivo da matriz é o insumo; lê-lo de novo aqui só confere o disco.
-  expect(readFileSync(caminhoMatriz, 'utf8')).toContain('"B08"');
 });
 
 test('matriz: cada cenário vigente tem referência única no requisito certo', () => {

@@ -48,6 +48,10 @@
 # O navegador usa a mesma origem do Next: API_URL é definido antes do build
 # (o rewrite de /api) e antes do `next start` (a sessão lida no servidor).
 #
+# Vagas: no máximo duas execuções ao mesmo tempo na máquina (memória do
+# Docker e do build do Next), contadas por mutex nomeado; a terceira espera
+# a sua vez. Assim vários workers podem rodar o E2E do próprio módulo.
+#
 # Playwright fixado (package.json): o instalador roda com prazo limitado e a
 # árvore de processos é encerrada se ele estourar; a coleta de navegadores
 # antigos é desligada (PLAYWRIGHT_SKIP_BROWSER_GC=1) para preservar o cache
@@ -191,6 +195,29 @@ function Obter-PortaLivre([int[]]$reservadas) {
     return $porta
 }
 
+# Devolve o mutex da vaga obtida. Execução morta no meio abandona o mutex, e
+# quem espera herda a vaga (AbandonedMutexException): nada fica preso.
+function Obter-VagaE2e([int]$vagas = 2) {
+    $mutexes = [System.Threading.WaitHandle[]]@(1..$vagas | ForEach-Object { New-Object System.Threading.Mutex($false, "Local\siena-e2e-vaga-$_") })
+    $avisou = $false
+    while ($true) {
+        try {
+            $indice = [System.Threading.WaitHandle]::WaitAny($mutexes, 30000)
+        } catch {
+            $abandonado = $_.Exception.GetBaseException()
+            if ($abandonado -isnot [System.Threading.AbandonedMutexException]) { throw }
+            $indice = $abandonado.MutexIndex
+        }
+        if ($indice -ne [System.Threading.WaitHandle]::WaitTimeout) {
+            return $mutexes[$indice]
+        }
+        if (-not $avisou) {
+            Escrever-Passo "aguardando vaga: já há $vagas execuções E2E nesta máquina"
+            $avisou = $true
+        }
+    }
+}
+
 function Novo-SegredoSintetico {
     return ([Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')).Substring(0, 32)
 }
@@ -277,8 +304,10 @@ $arqEnvCompose = $null
 $composeArgs = @()
 $codigoSaida = 0
 $falhaLimpeza = $false
+$vagaE2e = $null
 
 try {
+    $vagaE2e = Obter-VagaE2e
     foreach ($nome in @(
         'SIENA_PUSH_VAPID_PUBLIC_KEY', 'SIENA_PUSH_VAPID_PRIVATE_KEY',
         'SIENA_PUSH_VAPID_CONTACT', 'SIENA_PUSH_PROVIDERS',
@@ -772,6 +801,9 @@ try {
         } else {
             Set-Item "Env:$nome" $valor
         }
+    }
+    if ($null -ne $vagaE2e) {
+        $vagaE2e.ReleaseMutex()
     }
 }
 

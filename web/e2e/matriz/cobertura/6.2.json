@@ -1,0 +1,129 @@
+{
+  "lote": "6.2",
+  "cenarios": [
+    {
+      "id": "central-notificacoes-central-e-indicador-de-nao-lidas",
+      "titulo": "Central e indicador de não lidas",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Central e indicador de não lidas",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Central inicial para atleta ou admin",
+        "Avisos por destinatário e categoria",
+        "Falha no carregamento",
+        "Aviso de treino ou de aprovação disponível"
+      ],
+      "testes": [
+        {
+          "cenario": "Avisos por destinatário e categoria",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "notificacoes respeitam conta, categoria e leitura",
+          "observacao": "Recorte por conta/categoria via API; a central A21 é do lote 6.2."
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-persistencia-de-leitura",
+      "titulo": "Persistência de leitura",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Persistência de leitura",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Leitura persiste e atualiza o sino",
+        "Tentativa de marcar aviso alheio"
+      ],
+      "testes": []
+    },
+    {
+      "id": "central-notificacoes-contrato-de-producao-de-avisos",
+      "titulo": "Contrato de produção de avisos",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Contrato de produção de avisos",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Repetição de um evento por destinatário",
+        "Destino atualmente indisponível"
+      ],
+      "testes": []
+    },
+    {
+      "id": "central-notificacoes-avisos-de-etapas-e-convocacoes",
+      "titulo": "Avisos de etapas e convocações",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Avisos de etapas e convocações",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Preferência desligada e repetição"
+      ],
+      "testes": []
+    },
+    {
+      "id": "central-notificacoes-aviso-de-nova-cobranca",
+      "titulo": "Aviso de nova cobrança",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Aviso de nova cobrança",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Aviso disponível mesmo com push desligado",
+        "Publicação repetida do aviso"
+      ],
+      "testes": []
+    },
+    {
+      "id": "central-notificacoes-avisos-de-edicao-e-cancelamento-de-eventos-do-clube",
+      "titulo": "Avisos de edição e cancelamento de eventos do clube",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Avisos de edição e cancelamento de eventos do clube",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Alteração de evento de categoria",
+        "Cancelamento de evento geral",
+        "Publicação inicial e gravação sem mudança",
+        "Falha ao registrar o aviso"
+      ],
+      "testes": []
+    }
+  ]
+}

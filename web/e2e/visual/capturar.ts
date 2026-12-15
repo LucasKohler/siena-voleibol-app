@@ -271,7 +271,7 @@ async function estabilizarRecursos(
 // Espera pelo estado final estável antes da foto
 // ---------------------------------------------------------------------------
 
-async function esperarEstavel(pagina: Page): Promise<void> {
+export async function esperarEstavel(pagina: Page): Promise<void> {
   await pagina.evaluate(async () => {
     const pesos = [500, 600, 700, 800].map((peso) =>
       document.fonts.load(`${peso} 16px "Plus Jakarta Sans"`).catch(() => []),
@@ -345,7 +345,7 @@ export async function capturarReferencia(
 const DETALHES_REFERENCIA_A14 = 'Prova final da faculdade, saio às 20h30.';
 
 /** Login real pela A02 de uma conta sintética da massa, no contexto visual. */
-async function entrarComConta(pagina: Page, chave: string): Promise<void> {
+export async function entrarComConta(pagina: Page, chave: string): Promise<void> {
   const conta = resolverConta(chave);
   await pagina.goto('/login');
   await expect(pagina.getByRole('heading', { name: 'Entrar no Siena' })).toBeVisible();
@@ -383,7 +383,7 @@ function mascaraDaCaixa(
 }
 
 /** Máscara medida de um alvo visível; alvo ausente (ex.: card vazio) não mascara nada. */
-async function medirSeVisivel(alvo: Locator, rotulo: string): Promise<MascaraRetangulo[]> {
+export async function medirSeVisivel(alvo: Locator, rotulo: string): Promise<MascaraRetangulo[]> {
   if ((await alvo.count()) === 0) {
     return [];
   }
@@ -396,7 +396,7 @@ async function medirSeVisivel(alvo: Locator, rotulo: string): Promise<MascaraRet
 }
 
 /** Máscaras medidas de todos os alvos visíveis (ex.: cada item da agenda). */
-async function medirTodosSeVisiveis(
+export async function medirTodosSeVisiveis(
   alvo: Locator,
   rotulo: string,
 ): Promise<MascaraRetangulo[]> {
@@ -575,13 +575,22 @@ async function abrirMeuPerfil(pagina: Page, caso: CasoVisual): Promise<MascaraRe
   return [];
 }
 
-export async function capturarApp(browser: Browser, caso: CasoVisual): Promise<Captura> {
+/** Leva o app ao estado do caso e devolve as máscaras medidas. */
+export type RoteiroApp = (pagina: Page, caso: CasoVisual) => Promise<MascaraRetangulo[]>;
+
+export async function capturarApp(
+  browser: Browser,
+  caso: CasoVisual,
+  roteiro?: RoteiroApp,
+): Promise<Captura> {
   const contexto = await browser.newContext(opcoesDeContextoVisual(baseUrlDaExecucao()));
   try {
     const pagina = await contexto.newPage();
     let mascaras: MascaraRetangulo[] = [];
 
-    if (caso.id === 'a01-boas-vindas') {
+    if (roteiro) {
+      mascaras = await roteiro(pagina, caso);
+    } else if (caso.id === 'a01-boas-vindas') {
       await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
       await pagina.goto('/');
       await expect(

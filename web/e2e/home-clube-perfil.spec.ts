@@ -9,7 +9,7 @@
 // visuais continuarem válidos em qualquer ordem da suíte. Os cenários de
 // empate de treino/etapa, retorno após A13, última cobrança resolvida e
 // publicação de agenda dependem dos lotes de Treinos, Ligas, Financeiro e
-// Agenda e ficam parciais na matriz (ver web/e2e/matriz/cobertura.json).
+// Agenda e ficam parciais na matriz (ver web/e2e/matriz/cobertura/).
 
 import { expect, type Page, type Route } from '@playwright/test';
 

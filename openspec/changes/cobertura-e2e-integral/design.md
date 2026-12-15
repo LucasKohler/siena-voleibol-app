@@ -85,3 +85,12 @@ Expandir cada linha em entradas rastreáveis por tela, estado e cenário de spec
 ## Migration Plan
 
 Introduzir runner, massa, testes e evidências em lotes deste change. Ativar o gate completo com a Agenda integrada e a matriz sem lacunas. A suíte usa banco descartável e migrações existentes, permitindo reverter a configuração de CI de forma independente.
+
+## Paralelismo
+
+Revisto em 15/12/2026, com a Run pausada em 10/28: cinco tarefas prontas esperavam porque todas editavam a mesma matriz, e o worker não podia rodar o E2E.
+
+- **Arquivos que todas disputavam, agora divididos:** `matriz/cobertura.json` virou `matriz/cobertura/<lote>.json`; a revisão visual virou `baselines/<caso>--revisao.json`; caso, roteiro e teste visual novos ficam em `visual-<modulo>.spec.ts`, com `executarCasoVisual`.
+- **Ainda comuns:** `seed.sql` e os objetos da massa são da 5.2. `testar-e2e.ps1` é da 5.2, depois da 6.3, da 7.2 e da 7.4, nessa ordem.
+- **Em paralelo:** 3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 workers. A stack de cada execução é isolada (projeto Compose, portas, banco e bucket), e o runner limita a duas execuções ao mesmo tempo.
+- **Sequencial mesmo:** 4.3 e 4.4 (testes congelados, depois implementação), 5.1 e 5.2 (idem), e a integração 7.1, 7.2, 7.4, 7.5 e 7.6.

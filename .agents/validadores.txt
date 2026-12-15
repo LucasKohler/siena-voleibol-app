@@ -5,3 +5,7 @@ powershell -NoProfile -File scripts/validar.ps1
 powershell -NoProfile -File scripts/validar.ps1 -Parte api
 # Área web/ (Next.js: lint, tipos e vitest):
 powershell -NoProfile -File scripts/validar.ps1 -Parte web
+# E2E contra a stack descartável (aceita specs e opções no fim; até 2 ao mesmo tempo, a 3ª espera):
+powershell -NoProfile -File scripts/testar-e2e.ps1
+# Matriz de cobertura E2E (lacunas e vínculos):
+node web/e2e/matriz/verificar.mjs

@@ -1,0 +1,35 @@
+{
+  "id": "a07-inicio-competicao",
+  "tela": "A07",
+  "estado": "home de competição de atleta de masc_comp com resumo, cobrança em aberto, próximo treino, etapa aberta e agenda preenchidos",
+  "referencia": "screens/a07-inicio-competicao/InicioCompeticao.html",
+  "rotaApp": "/inicio",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Codex (gate visual da 3.3)",
+    "data": "2026-12-15",
+    "sha256Html": "fcccf95ec60c49acc74e4aaca8fe8b183a60bdddc7994c2c3a52a1c8fee529ec",
+    "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "812e2d5e56fb82b72449c6ad22add90cb38c6db3a4d462e14a8f582b4e18117f",
+    "sha256AppPng": "0e359f2f8cbf9f115873c3c3200349b5ddf3f3445269680d8e0e6f3333fc3983",
+    "sha256Mascaras": "d5b8b78e0a7a6219d4ef08e8dd8d543ed0e61bc5cc3d0042f7be45de6cd9d064",
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+  },
+  "mascaras": [
+    "data e horário do próximo treino (relativos ao instante da seed)",
+    "data e horário da etapa aberta (relativos ao instante da seed)",
+    "prazo de resposta da etapa aberta (relativo ao instante da seed)",
+    "item da agenda (título e data relativos ao instante da seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "A Home organiza Cobranças, Próximo treino, Etapa aberta e Agenda em quatro cards com atalhos. A referência apresenta ações de presença no card e uma seção mensal de agenda."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A frequência no cartão do atleta e o destaque colorido de cobrança no Stitch não aparecem no app. O card de etapa desloca a agenda para baixo da primeira dobra."
+    }
+  ]
+}

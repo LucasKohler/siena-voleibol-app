@@ -3,10 +3,10 @@
 //
 // Os pilotos nascem de propósito: A01 (entrada pública) e A14 (folha de
 // ausência sobre A13) na 2.1, e A07/A08, A18/A19 e A22 na 3.3. Os demais
-// pares nascem nos lotes das telas, com as suas próprias baselines
-// revisadas; este arquivo é o lugar onde cada par registra referência,
-// estado e viewport antes de qualquer PNG ser gerado. A revisão humana de
-// cada par fica em baselines/manifesto.json.
+// pares nascem nos lotes das telas, cada um no seu e2e/visual-<modulo>.spec.ts
+// (caso, roteiro e teste juntos, via executarCasoVisual), para os lotes
+// andarem em paralelo: não acrescente caso aqui. A revisão humana de cada
+// par fica em baselines/<caso>--revisao.json.
 //
 // Viewport fixo em 390 × 844 CSS px com deviceScaleFactor 1 (o projeto
 // Chromium da suíte usa o device Pixel 7; a captura visual NÃO herda esse

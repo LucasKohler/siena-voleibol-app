@@ -1,0 +1,200 @@
+{
+  "lote": "4.1",
+  "cenarios": [
+    {
+      "id": "treinos-e-presenca-cadastro-de-sessoes-por-categoria-em-b03",
+      "titulo": "Cadastro de sessões por categoria em B03",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Cadastro de sessões por categoria em B03",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "B03"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Cadastro e edição de treino avulso",
+        "Dados inválidos ou categoria trocada"
+      ],
+      "testes": []
+    },
+    {
+      "id": "treinos-e-presenca-recorrencia-semanal-opcional",
+      "titulo": "Recorrência semanal opcional",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Recorrência semanal opcional",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "B03"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Limite inclusivo da série",
+        "Limite inválido, repetição ou falha"
+      ],
+      "testes": []
+    },
+    {
+      "id": "treinos-e-presenca-responder-ao-treino-em-a13-e-a14",
+      "titulo": "Responder ao treino em A13 e A14",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Responder ao treino em A13 e A14",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "A13",
+        "A14",
+        "A07",
+        "A08"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Confirmação e desfazer",
+        "Justificativa, cancelamento e troca de resposta",
+        "Alteração concorrente e erro de gravação"
+      ],
+      "testes": [],
+      "observacao": "Cenário de alteração concorrente é congelado no lote 4.3."
+    },
+    {
+      "id": "treinos-e-presenca-prazo-e-titularidade-da-resposta",
+      "titulo": "Prazo e titularidade da resposta",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Prazo e titularidade da resposta",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "A13",
+        "A14"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Último instante antes do fechamento",
+        "Atleta fora do recorte"
+      ],
+      "testes": [
+        {
+          "cenario": "Último instante antes do fechamento",
+          "arquivo": "e2e/zz-contrato-tempo.spec.ts",
+          "titulo": "treino: resposta aberta somente antes de inicio-3h, com persistencia e releitura",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        }
+      ]
+    },
+    {
+      "id": "treinos-e-presenca-distribuicao-e-lista-de-confirmados-em-a13",
+      "titulo": "Distribuição e lista de confirmados em A13",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Distribuição e lista de confirmados em A13",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "A13",
+        "B03"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Denominador e seleção do treino",
+        "Sem treino ou sem elegíveis"
+      ],
+      "testes": [
+        {
+          "cenario": "Denominador e seleção do treino",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "treinos: distribuicao conhecida, serie e passado conferem",
+          "observacao": "Distribuição conhecida via API; a tela A13 é do lote 4.1."
+        },
+        {
+          "cenario": "Sem treino ou sem elegíveis",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "treinos: sessao sem elegiveis tem totais zerados e listas vazias"
+        }
+      ]
+    },
+    {
+      "id": "treinos-e-presenca-acompanhamento-de-respostas-em-b03",
+      "titulo": "Acompanhamento de respostas em B03",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Acompanhamento de respostas em B03",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "B03"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Resposta atualiza a visão do admin",
+        "Mudança de contexto com leitura em andamento"
+      ],
+      "testes": []
+    },
+    {
+      "id": "treinos-e-presenca-lembretes-automaticos-de-24h-e-5h",
+      "titulo": "Lembretes automáticos de 24h e 5h",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Lembretes automáticos de 24h e 5h",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "B03",
+        "A21"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Horários e elegibilidade",
+        "Execução repetida, concorrência ou retomada"
+      ],
+      "testes": [
+        {
+          "cenario": "Horários e elegibilidade",
+          "arquivo": "e2e/zz-contrato-tempo.spec.ts",
+          "titulo": "lembretes automaticos: janelas 24h/5h do ciclo global com contagens e idempotencia",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)",
+          "observacao": "Janelas e idempotência no ciclo; elegibilidade de push por inscrição é do lote 6.3."
+        },
+        {
+          "cenario": "Execução repetida, concorrência ou retomada",
+          "arquivo": "e2e/zz-contrato-tempo.spec.ts",
+          "titulo": "lembretes automaticos: janelas 24h/5h do ciclo global com contagens e idempotencia",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        }
+      ],
+      "observacao": "Cenário de execução repetida/concorrência é congelado no lote 4.3; o contrato 1.3 já cobre as janelas."
+    },
+    {
+      "id": "treinos-e-presenca-disparo-manual-em-b03",
+      "titulo": "Disparo manual em B03",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Disparo manual em B03",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "B03"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Dois pedidos de disparo manual",
+        "Sem destinatários ou fora do prazo"
+      ],
+      "testes": [],
+      "observacao": "Cenário de dois pedidos em paralelo é congelado no lote 4.3."
+    }
+  ]
+}

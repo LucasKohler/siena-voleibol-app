@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 4 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: 3.4 — Painel e fila de cadastros, Run run_9e004abdc2f8 (10/28 aceitas, base de implementação 2c46897)
+Próxima tarefa: 3.4 — Painel e fila de cadastros, pausada a pedido do Lucas, Run run_9e004abdc2f8 (10/28 aceitas)
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8 retomada na sessão sucessora. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 integrada em 2c153fe e 1.2 aceita na base local 05fa1ea.
@@ -57,4 +57,4 @@ Próxima tarefa: 3.4 — Painel e fila de cadastros, Run run_9e004abdc2f8 (10/28
 - 7.2 deve executar e2e/visual.spec.ts em ambiente isolado com seed limpa e conferir o gate na plataforma do CI. O elenco de A18 muda após aprovações descartáveis dos testes funcionais na mesma base.
 
 ## Workers em andamento (dispatch: tarefa)
-- Pi ctx_244dd2b7aceb: 3.4 no filho e2e-3-4-painel-cadastros com --setup skip, briefing msg_abb861865835. Conferir B01/B02 e comparações A01–A06/A20. Filho da 3.3 foi removido após aceite.
+- Pi ctx_244dd2b7aceb parado a pedido do Lucas. Filho e2e-3-4-painel-cadastros preservado e sem alterações; briefing msg_abb861865835. Retomar somente quando o Lucas pedir.

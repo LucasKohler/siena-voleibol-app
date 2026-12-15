@@ -1,6 +1,6 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 6 | Codex | 2026-12-15 | ADE: Orca | branch: LucasKohler/Testes-E2E
-Próxima tarefa: Run run_9e004abdc2f8: tratar resultados da onda em andamento, preencher vagas prontas e seguir sem confirmação. 16/29 aceitas.
+Próxima tarefa: Run run_9e004abdc2f8: gate da 5.2 reportada pelo Pi ctx_b4d4c5857e6c. Liberar 5.3 e 6.3 no aceite.
 
 ## Decisões (com o porquê)
 - Run run_9e004abdc2f8, retomada na sessão sucessora com 10/28 aceitas. Proposta cb4853d, stack 1.1 em 64cd66d, Agenda Change 7 em 2c153fe, 1.2 em 05fa1ea e 2.2 em ce4aa90. A base integrada aplicou 20261214120000_agenda.sql e repetiu o smoke real com limpeza. A cobertura própria da Agenda está em 6.1. O worker agora RODA o E2E do próprio módulo antes do worker_done (linha nova no validadores.txt, ~70 s por execução). O runner deixa duas execuções por vez na máquina e a terceira espera. WebKit 2405 já instalado pelo Playwright local com cache preservado.
@@ -44,6 +44,7 @@ Próxima tarefa: Run run_9e004abdc2f8: tratar resultados da onda em andamento, p
 - 3.4 — Pi ctx_bbf28e2e3867: diff restrito aos 36 arquivos; reportou 18/18 E2E direcionado, limpeza, 7/7 cenários e oito testes visuais órfãos. Reenviei ao mesmo worker para resolver no fragmento local; 3.4 original bloqueada no Orca (task_24dfaa5adf17). Evidências em %TEMP%/siena-e2e-20261215-133624-34596-45bcadaf e %TEMP%/siena-e2e-20261215-131934-45820-85ed3c81.
 - 3.5 — Pi ctx_26e5dce273be reportou A18 1/1, seleção 23/23 e integrado 84/84; o diff reescrevia a resposta de /api/atleta/clube/membros e ocultava por prefixo. Follow-up ctx_ef0b1dcee7d6 no mesmo filho: remover interceptação e corrigir categoria na massa descartável. ALVOS agora incluem identidade.spec.ts, para o caso A05 concorrente. conferir_ondas OK.
 - 3.4 — gate após A18 e 5.1: principal siena-e2e-50060-feb8103e 116/121, limpeza 0/0 e matriz OK. Aprovações persistentes do módulo mudaram as contagens da massa (masc_comp de 4 para 5, distribuição de treinos 4 para 5, Financeiro não encontrou botão para 2 atletas, A18 funcional e visual 12339/329160 pixels). O cenário financeiro da 3.4 aprova conta em masc_comp, a revisão aprova em fem_comp e o caso de reclassificação em fem_base. Corrigir isolamento na origem ou com limpeza/stack dedicada, preservando alcance de todos os contratos e baselines; sem mock, máscaras extras, alteração de asserts alheios ou expansão silenciosa de ALVOS. Candidata completa 6cc64ef, com seis vínculos visuais 3.1 aplicados pelo orquestrador; filho e2e-3-4-cadastros preservado e tarefa original bloqueada. Replanejar na sucessora junto com 5.2, sem sobreposição.
+- 3.4 — Pi ctx_f988355fdce4 reportou integrado 170/170, matriz sem órfãos e limpeza 0/0. Gate de código encontrou alvo do PostgreSQL só por porta, exclusão só por telefone e confirmação de resíduo após COMMIT. Correção restrita no mesmo filho (task_4cece5358ab4, ctx_f120f360e021).
 
 ## Pendências e dúvidas abertas
 - Manter as 30 telas, Agenda integrada, homologação real Google OAuth e Web Push e evidências completas.
@@ -54,6 +55,5 @@ Próxima tarefa: Run run_9e004abdc2f8: tratar resultados da onda em andamento, p
 
 ## Workers em andamento (dispatch: tarefa)
 - Pi ctx_3f2169ce4483: 4.3 no filho e2e-4-3-integridade.
-- Pi ctx_b4d4c5857e6c: 5.2 no filho e2e-5-2-financeiro.
 - Pi ctx_d9bede3eda12: 6.2 no filho e2e-6-2-notificacoes.
-- Pi ctx_f988355fdce4: correção 3.4 no filho preparado e2e-3-4-cadastros.
+- Pi ctx_f120f360e021: 3.4, restringir o alvo do teardown no filho e2e-3-4-cadastros.

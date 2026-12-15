@@ -374,3 +374,4 @@
 2026-12-15 | 6.1 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_9fd1418aeec4 | codex
 2026-12-15 | 6.4 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_21a09c654679 | codex
 2026-12-15 | 4.2 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 2 | pi ctx_336e15d8d710 | codex
+2026-12-15 | 3.4 | rejeitada | não rodou (diff rejeitado no gate) | Teardown escolhia o contêiner pela porta, permitia remover conta só pelo telefone e verificava resíduos após o COMMIT. Candidata devolvida para restringir o alvo. | 3 | pi ctx_f988355fdce4 | codex

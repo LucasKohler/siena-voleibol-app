@@ -369,12 +369,42 @@ testComPapeis(
         .locator('label', { hasText: 'Base Titular Fem' })
         .locator('input[type="checkbox"]')
         .check();
-      await expect(
-        paginaAdmin.getByRole('button', { name: 'Publicar (1)' }),
-      ).toBeEnabled();
-      await paginaAdmin.getByRole('button', { name: 'Publicar (1)' }).click();
+      const gatilhoPublicar = paginaAdmin.getByRole('button', { name: 'Publicar (1)' });
+      await expect(gatilhoPublicar).toBeEnabled();
+      await gatilhoPublicar.focus();
+      await paginaAdmin.keyboard.press('Enter');
 
       const confirmacao = paginaAdmin.getByRole('dialog', { name: 'Publicar convocação' });
+      await expect(confirmacao).toBeVisible();
+      await expect(confirmacao.getByText('1 convocado selecionado')).toBeVisible();
+      await expect(confirmacao).toContainText('Base Titular Fem');
+      const fecharConfirmacao = confirmacao.getByRole('button', {
+        name: 'Fechar',
+        exact: true,
+      });
+      const publicarConfirmacao = confirmacao.getByRole('button', {
+        name: 'Publicar convocação',
+      });
+      const voltarConfirmacao = confirmacao.getByRole('button', {
+        name: 'Voltar',
+        exact: true,
+      });
+      await expect(publicarConfirmacao).toBeEnabled();
+      await expect(fecharConfirmacao).toBeFocused();
+      await paginaAdmin.keyboard.press('Tab');
+      await expect(publicarConfirmacao).toBeFocused();
+      await paginaAdmin.keyboard.press('Tab');
+      await expect(voltarConfirmacao).toBeFocused();
+      await paginaAdmin.keyboard.press('Tab');
+      await expect(fecharConfirmacao).toBeFocused();
+      await paginaAdmin.keyboard.press('Shift+Tab');
+      await expect(voltarConfirmacao).toBeFocused();
+      await paginaAdmin.keyboard.press('Escape');
+      await expect(confirmacao).toBeHidden();
+      await expect(gatilhoPublicar).toBeFocused();
+
+      // A folha reabre pelo teclado no mesmo gatilho e segue com a publicação real.
+      await paginaAdmin.keyboard.press('Enter');
       await expect(confirmacao).toBeVisible();
       await expect(confirmacao.getByText('1 convocado selecionado')).toBeVisible();
       await expect(confirmacao).toContainText('Base Titular Fem');

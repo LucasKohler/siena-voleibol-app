@@ -218,6 +218,13 @@ atualizará o registro e os vínculos `homologacao: true` correspondentes.
 
 ### Critérios de conclusão
 
+Para o aceite da tarefa 7.5 da mudança `cobertura-e2e-integral`, Lucas
+autorizou duas exceções: Google OAuth real e Web Push real. O Push real
+fica adiado por indisponibilidade dos dispositivos previstos. A 7.5 pode
+ser concluída com essas exceções quando seus demais critérios forem
+atendidos. Os dez roteiros reais permanecem `PENDENTE` e seguem os
+critérios abaixo para homologação futura.
+
 1. Todas as linhas obrigatórias de Google e Push previstas para o aceite
    (incluindo Android com Chrome, iOS/iPadOS com PWA instalado e desktop
    compatível, com permissão aceita e negada, app aberto e fechado e destino
@@ -225,10 +232,10 @@ atualizará o registro e os vínculos `homologacao: true` correspondentes.
    `APROVADO`, com evidência sanitizada revisada.
 2. A revisão registrada é a revisão candidata aprovada; divergência de
    commit invalida a linha e exige nova execução.
-3. Conta/dispositivo indisponível, falha real de entrega/clique ou ausência
-   de evidência mantêm a homologação pendente e o aceite bloqueado; o
-   contrato local aprovado continua visível como contrato, sem quitar a
-   pendência.
+3. Conta ou dispositivo indisponível, falha real de entrega ou clique e
+   ausência de evidência mantêm a homologação pendente. O efeito sobre
+   o aceite da 7.5 segue as exceções registradas acima. O contrato local
+   aprovado continua registrado como evidência local.
 4. Incorporar ao pacote de evidências o estado observado do registro,
    inclusive bloqueios. Gravar `homologacao: true` somente após a execução
    real aprovada e revisada na 7.5.

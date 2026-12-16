@@ -23,12 +23,16 @@ export interface ResumoMatriz {
   comTeste: number;
   // Desses, os com vínculo parcial (`observacao` presente no vínculo):
   comTesteParcial: number;
+  // Cenários cobertos APENAS por vínculos parciais (todos com observacao):
+  // lacuna COBERTURA_PARCIAL que reprova no modo estrito.
+  coberturaParcial: number;
   // Cenários de entrada `+homologacao` ainda sem vínculo homologacao:true:
   homologacaoPendente: number;
   vinculos: number;
   semTeste: number;
   orfaos: number;
   erros: number;
+  resultados: { escopo: 'parcial' | 'integral' | 'indefinido'; selecao: string | null; itens: number } | null;
   porLote: Record<
     string,
     {
@@ -36,6 +40,7 @@ export interface ResumoMatriz {
       cenarios: number;
       comTeste: number;
       comTesteParcial: number;
+      coberturaParcial: number;
       homologacaoPendente: number;
       vinculos: number;
     }
@@ -52,6 +57,8 @@ export interface FalhaColeta {
 export interface ResultadoAnalise {
   erros: ErroMatriz[];
   lacunas: LacunaMatriz[];
+  modoDescoberta: string;
+  descobertaReal: boolean;
   resumo: ResumoMatriz;
 }
 

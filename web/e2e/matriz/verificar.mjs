@@ -16,6 +16,7 @@
 //   node e2e/matriz/verificar.mjs --auto-teste     demonstra as 4 lacunas clássicas em cópias em memória
 //   node e2e/matriz/verificar.mjs --sem-descoberta            (só varredura estática)
 //   node e2e/matriz/verificar.mjs --resultados run.json       (JSON do reporter json de uma execução real)
+//   node e2e/matriz/verificar.mjs --resultados run.json --selecao-parcial|--selecao-integral
 //   node e2e/matriz/verificar.mjs --descobertos lista.json    (descoberta prévia [{arquivo,titulo}])
 //   node e2e/matriz/verificar.mjs --matriz outro.json --raiz outro-diretorio
 //
@@ -28,17 +29,25 @@
 //   ou teste removido), REFERENCIA_NAO_LITERAL, TESTE_SKIP, TESTE_SKIP_ESTATICO
 //   e COLETA_FALHOU (o `playwright test --list` falhou: a lista é inconclusiva,
 //   então nenhum REFERENCIA_* é emitido — falha de coleta não se confunde com
-//   título renomeado).
+//   título renomeado). Com --resultados, TESTE_FALHOU registra resultado
+//   falho/timedOut/interrompido; TESTE_NAO_EXECUTADO só é emitido quando a
+//   própria seleção do resultado é integral (suíte completa sem filtro) — em
+//   seleção parcial/desconhecida a ausência de um teste não selecionado não
+//   vira falha.
 //   Lacunas planejadas (exit 1 só com --estrito): SEM_TESTE (cenário da spec
-//   ainda sem caso no lote indicado), TESTE_ORFAO (teste descoberto sem
-//   referência na matriz, fora o próprio verificador) e HOMOLOGACAO_PENDENTE
-//   (cenário de entrada `+homologacao` ainda sem vínculo de homologação real:
-//   um caso local/contrato vinculado não quita a pendência, 7.3/7.5).
+//   ainda sem caso no lote indicado), COBERTURA_PARCIAL (cenário com vínculo(s)
+//   apenas parcial(is), todos com `observacao` — não é cobertura plena),
+//   TESTE_ORFAO (teste descoberto sem referência na matriz, fora o próprio
+//   verificador) e HOMOLOGACAO_PENDENTE (cenário de entrada `+homologacao`
+//   ainda sem vínculo de homologação real: um caso local/contrato vinculado não
+//   quita a pendência, 7.3/7.5). Resultados nunca apagam essas lacunas.
 //   Totais são por CENÁRIO distinto (um cenário pode ter vários vínculos —
 //   ex.: contrato local agora e homologação depois), nunca por número de
 //   vínculos; `vinculos` no resumo guarda o total de vínculos à parte, e
 //   `comTesteParcial` conta os cenários cujo vínculo traz `observacao`
 //   (prova parcial, ex.: massa via API com a tela do lote ainda devida).
+//   `coberturaParcial` conta os cenários SEM nenhum vínculo integral (todos os
+//   vínculos têm observacao): esses reprovam no modo estrito.
 //
 // Esta biblioteca é importada também por e2e/matriz.spec.mts, que roda a
 // mesma análise dentro do runner E2E real a cada execução da suíte. A spec
@@ -60,6 +69,54 @@ const ARQUIVOS_VERIFICADOR = new Set(['e2e/matriz.spec.ts', 'e2e/matriz.spec.mts
 
 const normalizarCaminho = (caminho) => caminho.split('\\').join('/').replace(/^\.\//, '');
 const caminhoDoPlaywright = (caminho) => `e2e/${normalizarCaminho(caminho)}`;
+
+const STATUS_APROVADO = new Set(['passed', 'pass', 'aprovado', 'aprovada', 'ok']);
+const STATUS_PULADO = new Set(['skipped', 'skip', 'pulado', 'pulada', 'bloqueado', 'bloqueada']);
+const STATUS_FALHA = new Set([
+  'failed', 'fail', 'timedout', 'timed-out', 'interrupted', 'error', 'errored', 'reprovado', 'reprovada',
+]);
+
+function classificarStatusResultado(status) {
+  const s = String(status ?? '').trim().toLowerCase();
+  if (!s) return null;
+  if (STATUS_APROVADO.has(s)) return 'aprovado';
+  if (STATUS_PULADO.has(s)) return 'pulado';
+  if (STATUS_FALHA.has(s)) return 'falha';
+  return 'desconhecido';
+}
+
+function normalizarResultados(resultados) {
+  if (!resultados) return null;
+  let itens = [];
+  let selecao = null;
+  let escopo = null;
+  if (Array.isArray(resultados)) {
+    itens = resultados;
+  } else if (typeof resultados === 'object') {
+    if (Array.isArray(resultados.itens)) itens = resultados.itens;
+    else if (Array.isArray(resultados.testes)) itens = resultados.testes;
+    else if (Array.isArray(resultados.casos)) itens = resultados.casos;
+    if (typeof resultados.selecao === 'string') selecao = resultados.selecao;
+    if (resultados.escopo === 'parcial' || resultados.escopo === 'integral') escopo = resultados.escopo;
+    else if (typeof resultados.integral === 'boolean') escopo = resultados.integral ? 'integral' : 'parcial';
+    else if (typeof resultados.parcial === 'boolean') escopo = resultados.parcial ? 'parcial' : 'integral';
+  }
+  if (!escopo) {
+    const s = String(selecao ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (s && (/sem filtro/.test(s) || s === 'suite completa' || /^suite completa\b/.test(s))) escopo = 'integral';
+    else if (s.trim()) escopo = 'parcial';
+    else escopo = 'indefinido';
+  }
+  return { itens, selecao, escopo };
+}
+
+function selecaoEspecialDoVinculo(vinculo) {
+  const selecao = String(vinculo?.selecao ?? '');
+  return /SIENA_E2E_CONTRATO_|RelogioControlado|ProvedorPushLocal|ProvedorOAuthLocal/i.test(selecao);
+}
 
 // ---------------------------------------------------------------------------
 // Núcleo puro: recebe as quatro fontes já lidas e devolve erros + lacunas.
@@ -171,6 +228,17 @@ export function analisarMatriz(entrada) {
           lote: item.lote,
           detalhe: `${item.id}: cenário "${titulo}" sem teste no lote ${item.lote} (${(item.telas ?? []).join(', ') || 'transversal'})`,
         });
+        continue;
+      }
+      const vinculosDoCenario = (item.testes ?? []).filter((t) => t.cenario === titulo);
+      if (vinculosDoCenario.length > 0 && vinculosDoCenario.every((t) => Boolean(t.observacao))) {
+        lacunas.push({
+          tipo: 'COBERTURA_PARCIAL',
+          entradaId: item.id,
+          cenario: titulo,
+          lote: item.lote,
+          detalhe: `${item.id}: cenário "${titulo}" coberto apenas por vínculo(s) parcial(is) no lote ${item.lote} (${(item.telas ?? []).join(', ') || 'transversal'})`,
+        });
       }
     }
     // Homologação é pendência ortogonal ao vínculo local: cenário de entrada
@@ -216,17 +284,30 @@ export function analisarMatriz(entrada) {
       if (t.tituloCompleto) descobertosPorChave.set(chaveDeTeste(t.arquivo, t.tituloCompleto), t);
     }
   }
+  const resultadosNorm = normalizarResultados(resultados);
   const resultadosPorChave = new Map();
-  if (resultados) {
-    for (const r of resultados) {
-      const chave = chaveDeTeste(r.arquivo, r.titulo);
-      // Skip é grudento: um `skipped` de qualquer navegador/execução nunca é
-      // sobrescrito pelo `passed` de outra — o último resultado não apaga o
-      // caso pulado evidenciado por outro resultado do mesmo teste.
-      if (resultadosPorChave.get(chave) === 'skipped') continue;
-      resultadosPorChave.set(chave, r.status);
+  if (resultadosNorm) {
+    for (const r of resultadosNorm.itens) {
+      const arquivo = r?.arquivo ?? r?.file;
+      const titulo = r?.titulo ?? r?.title;
+      if (arquivo === undefined || titulo === undefined) continue;
+      const chave = chaveDeTeste(normalizarCaminho(String(arquivo)), String(titulo));
+      const classe = classificarStatusResultado(r?.status ?? r?.resultado);
+      if (!classe) continue;
+      // Conjunto de classes por teste: skip e falha são grudentos (um
+      // `skipped`/`failed` de qualquer navegador/execução não é apagado pelo
+      // `passed` de outra), e os dois lados podem coexistir.
+      if (!resultadosPorChave.has(chave)) resultadosPorChave.set(chave, new Set());
+      resultadosPorChave.get(chave).add(classe);
     }
   }
+  const errosDeResultadoEmitidos = new Set();
+  const erroDeResultado = (tipo, chave, detalhe) => {
+    const id = `${tipo}|${chave}`;
+    if (errosDeResultadoEmitidos.has(id)) return;
+    errosDeResultadoEmitidos.add(id);
+    erro(tipo, detalhe);
+  };
 
   // Falha de coleta torna a lista inconclusiva: vira UM erro próprio
   // (COLETA_FALHOU, com seleção, código e diagnóstico) e suprime os
@@ -255,9 +336,20 @@ export function analisarMatriz(entrada) {
         erro('REFERENCIA_NAO_LITERAL', `${onde}: título "${vinculo.titulo}" não aparece literal em ${vinculo.arquivo} (varredura estática)`);
       }
     }
-    const status = resultadosPorChave.get(chaveDeTeste(vinculo.arquivo, vinculo.titulo));
-    if (status === 'skipped') {
-      erro('TESTE_SKIP', `${onde}: teste "${vinculo.titulo}" foi PULADO na execução (status skipped)`);
+    const chave = chaveDeTeste(vinculo.arquivo, vinculo.titulo);
+    const statusos = resultadosPorChave.get(chave);
+    if (statusos?.has('pulado')) {
+      erroDeResultado('TESTE_SKIP', chave, `${onde}: teste "${vinculo.titulo}" foi PULADO na execução (status skipped)`);
+    }
+    if (statusos?.has('falha')) {
+      erroDeResultado('TESTE_FALHOU', chave, `${onde}: teste "${vinculo.titulo}" FALHOU na execução (status de falha)`);
+    }
+    if (resultadosNorm && resultadosNorm.escopo === 'integral' && !statusos?.size && !selecaoEspecialDoVinculo(vinculo)) {
+      erroDeResultado(
+        'TESTE_NAO_EXECUTADO',
+        chave,
+        `${onde}: teste "${vinculo.titulo}" (${vinculo.arquivo}) ausente do resultado integral (seleção completa sem filtro)`,
+      );
     }
     const texto = textosDosTestes?.get(normalizarCaminho(vinculo.arquivo));
     if (texto && /\.(skip|fixme)\s*\(/.test(texto)) {
@@ -285,11 +377,12 @@ export function analisarMatriz(entrada) {
   let totalCenarios = 0;
   let comTesteTotal = 0;
   let comTesteParcialTotal = 0;
+  let coberturaParcialTotal = 0;
   let homologacaoPendenteTotal = 0;
   let vinculosTotal = 0;
   for (const item of matriz.cenarios ?? []) {
     totalCenarios += item.cenariosSpec?.length ?? 0;
-    const lote = porLote[item.lote] ?? (porLote[item.lote] = { entradas: 0, cenarios: 0, comTeste: 0, comTesteParcial: 0, homologacaoPendente: 0, vinculos: 0 });
+    const lote = porLote[item.lote] ?? (porLote[item.lote] = { entradas: 0, cenarios: 0, comTeste: 0, comTesteParcial: 0, coberturaParcial: 0, homologacaoPendente: 0, vinculos: 0 });
     lote.entradas += 1;
     lote.cenarios += item.cenariosSpec?.length ?? 0;
     // Totais por cenário DISTINTO: vários vínculos para o mesmo cenário
@@ -301,6 +394,12 @@ export function analisarMatriz(entrada) {
     const parciais = new Set(
       (item.testes ?? []).filter((t) => validos.has(t.cenario) && t.observacao).map((t) => t.cenario),
     );
+    const somenteParciais = new Set(
+      (item.cenariosSpec ?? []).filter((titulo) => {
+        const vinculosDoCenario = (item.testes ?? []).filter((t) => t.cenario === titulo);
+        return vinculosDoCenario.length > 0 && vinculosDoCenario.every((t) => Boolean(t.observacao));
+      }),
+    );
     const pendentesHomologacao = String(item.verificacao ?? '').includes('homologacao')
       ? (item.cenariosSpec ?? []).filter(
           (titulo) => !(item.testes ?? []).some((t) => t.cenario === titulo && t.homologacao === true),
@@ -308,18 +407,34 @@ export function analisarMatriz(entrada) {
       : 0;
     lote.comTeste += cobertos.size;
     lote.comTesteParcial += parciais.size;
+    lote.coberturaParcial += somenteParciais.size;
     lote.homologacaoPendente += pendentesHomologacao;
     lote.vinculos += item.testes?.length ?? 0;
     comTesteTotal += cobertos.size;
     comTesteParcialTotal += parciais.size;
+    coberturaParcialTotal += somenteParciais.size;
     homologacaoPendenteTotal += pendentesHomologacao;
     vinculosTotal += item.testes?.length ?? 0;
   }
   const semTeste = lacunas.filter((l) => l.tipo === 'SEM_TESTE').length;
+  const modoDescoberta = coletaFalhou
+    ? 'falha-coleta'
+    : testesDescobertos
+      ? 'testes descobertos informados'
+      : textosDosTestes
+        ? 'estática (títulos literais, sem descoberta real)'
+        : 'nenhuma';
+  const descobertaReal = Boolean(testesDescobertos) && !coletaFalhou;
+
+  const resultadosResumo = resultadosNorm
+    ? { escopo: resultadosNorm.escopo, selecao: resultadosNorm.selecao, itens: resultadosNorm.itens.length }
+    : null;
 
   return {
     erros,
     lacunas,
+    modoDescoberta,
+    descobertaReal,
     resumo: {
       telasInventario: telasInventario.length,
       telasNaMatriz: matriz.telas?.length ?? 0,
@@ -327,11 +442,13 @@ export function analisarMatriz(entrada) {
       cenariosSpec: totalCenarios,
       comTeste: comTesteTotal,
       comTesteParcial: comTesteParcialTotal,
+      coberturaParcial: coberturaParcialTotal,
       homologacaoPendente: homologacaoPendenteTotal,
       vinculos: vinculosTotal,
       semTeste,
       orfaos: lacunas.filter((l) => l.tipo === 'TESTE_ORFAO').length,
       erros: erros.length,
+      resultados: resultadosResumo,
       porLote,
       porTela,
     },
@@ -484,52 +601,67 @@ function lerResultados(caminho) {
   const dados = JSON.parse(readFileSync(caminho, 'utf8'));
   const saida = [];
   const simplificado = (item) => {
-    if (item && typeof item === 'object' && 'titulo' in item && 'arquivo' in item) {
-      saida.push({ arquivo: normalizarCaminho(String(item.arquivo)), titulo: String(item.titulo), status: String(item.status ?? '') });
-      return true;
-    }
-    return false;
+    if (!item || typeof item !== 'object') return;
+    const arquivo = item.arquivo ?? item.file;
+    const titulo = item.titulo ?? item.title;
+    if (arquivo === undefined || titulo === undefined) return;
+    saida.push({
+      arquivo: normalizarCaminho(String(arquivo)),
+      titulo: String(titulo),
+      status: String(item.status ?? item.resultado ?? ''),
+    });
   };
+  let selecao = null;
+  let escopo = null;
+  if (dados && typeof dados === 'object' && !Array.isArray(dados)) {
+    if (typeof dados.selecao === 'string') selecao = dados.selecao;
+    if (dados.escopo === 'parcial' || dados.escopo === 'integral') escopo = dados.escopo;
+    else if (typeof dados.integral === 'boolean') escopo = dados.integral ? 'integral' : 'parcial';
+    else if (typeof dados.parcial === 'boolean') escopo = dados.parcial ? 'parcial' : 'integral';
+  }
   if (Array.isArray(dados)) {
     for (const item of dados) simplificado(item);
-    return saida;
-  }
-  if (Array.isArray(dados.testes)) {
+  } else if (Array.isArray(dados?.testes)) {
     for (const item of dados.testes) simplificado(item);
-    return saida;
-  }
-  const andar = (suite) => {
-    for (const spec of suite.specs ?? []) {
-      for (const teste of spec.tests ?? []) {
-        // Todas as tentativas entram: a agregação na análise é quem decide
-        // (skip grudento entre navegadores/execuções), não a última tentativa.
-        const tentativas = teste.results ?? [];
-        if (tentativas.length) {
-          for (const tentativa of tentativas) {
+  } else if (Array.isArray(dados?.casos)) {
+    for (const item of dados.casos) simplificado(item);
+  } else {
+    const andar = (suite) => {
+      for (const spec of suite.specs ?? []) {
+        for (const teste of spec.tests ?? []) {
+          // Todas as tentativas entram: a agregação na análise é quem decide
+          // (skip/falha grudento entre navegadores/execuções), não a última
+          // tentativa isolada.
+          const tentativas = teste.results ?? [];
+          if (tentativas.length) {
+            for (const tentativa of tentativas) {
+              saida.push({
+                arquivo: caminhoDoPlaywright(spec.file ?? suite.file ?? ''),
+                titulo: spec.title ?? teste.title ?? '',
+                status: tentativa?.status ?? teste.status ?? '',
+              });
+            }
+          } else {
             saida.push({
               arquivo: caminhoDoPlaywright(spec.file ?? suite.file ?? ''),
               titulo: spec.title ?? teste.title ?? '',
-              status: tentativa?.status ?? teste.status ?? '',
+              status: teste.status ?? '',
             });
           }
-        } else {
-          saida.push({
-            arquivo: caminhoDoPlaywright(spec.file ?? suite.file ?? ''),
-            titulo: spec.title ?? teste.title ?? '',
-            status: teste.status ?? '',
-          });
         }
       }
-    }
-    for (const filha of suite.suites ?? []) andar(filha);
-  };
-  for (const suite of dados.suites ?? []) andar(suite);
-  return saida;
+      for (const filha of suite.suites ?? []) andar(filha);
+    };
+    for (const suite of dados?.suites ?? []) andar(suite);
+  }
+  return { itens: saida, selecao, escopo };
 }
 
 // ---------------------------------------------------------------------------
 // Auto-teste: as quatro lacunas clássicas (cenário ausente, título renomeado,
-// skip, tela nova), mais skip grudento e falha de coleta, em cópias em memória.
+// skip, tela nova), mais skip/falha grudento, resultados aprovados/falhos/
+// ausentes em seleção parcial x integral, cobertura só parcial, vínculos
+// repetidos, falha de coleta e varredura estática sem fingir descoberta real.
 // ---------------------------------------------------------------------------
 
 function autoTeste(entradaBase) {
@@ -538,6 +670,11 @@ function autoTeste(entradaBase) {
     const passou = Boolean(extraOk && encontrada && encontrada.detalhe.includes(detalheEsperado));
     casos.push(passou);
     console.log(`AUTO-TESTE ${passou ? 'PASS' : 'FAIL'} ${nome}${encontrada ? `: ${encontrada.detalhe}` : ' (lacuna não apareceu)'}`);
+  };
+  const conferirCondicao = (nome, condicao, detalhe = '') => {
+    const passou = Boolean(condicao);
+    casos.push(passou);
+    console.log(`AUTO-TESTE ${passou ? 'PASS' : 'FAIL'} ${nome}${detalhe ? `: ${detalhe}` : ''}`);
   };
 
   // A base dos casos abaixo é sempre uma coleta bem-sucedida (falhasColeta
@@ -558,6 +695,13 @@ function autoTeste(entradaBase) {
     'referência a título renomeado',
     [...r2.erros].find((e) => e.tipo === 'REFERENCIA_NAO_DESCOBERTA' || e.tipo === 'REFERENCIA_NAO_LITERAL'),
     vinculo.titulo,
+  );
+  const rEstatico = analisarMatriz({ ...entradaBase, matriz: renomeado, testesDescobertos: null });
+  conferir(
+    'título renomeado na varredura estática (sem descoberta real)',
+    [...rEstatico.erros].find((e) => e.tipo === 'REFERENCIA_NAO_LITERAL'),
+    vinculo.titulo,
+    rEstatico.modoDescoberta.startsWith('estática') && rEstatico.descobertaReal === false,
   );
 
   const r3 = analisarMatriz({
@@ -581,6 +725,80 @@ function autoTeste(entradaBase) {
   // Outro navegador/execução aprovando NÃO apaga o skip: passed→skipped→passed
   // para o mesmo teste ainda tem de aparecer como TESTE_SKIP.
   const smoke = { arquivo: 'e2e/smoke.spec.ts', titulo: 'login sintético chega ao painel admin pela mesma origem' };
+  const base = analisarMatriz({ ...entradaBase });
+  const rAprovado = analisarMatriz({ ...entradaBase, resultados: [{ ...smoke, status: 'passed' }] });
+  conferirCondicao(
+    'resultado aprovado sem erro e preservando lacunas',
+    rAprovado.erros.length === base.erros.length &&
+      !rAprovado.erros.some((e) => ['TESTE_FALHOU', 'TESTE_SKIP', 'TESTE_NAO_EXECUTADO'].includes(e.tipo)) &&
+      rAprovado.resumo.semTeste === base.resumo.semTeste &&
+      rAprovado.resumo.coberturaParcial === base.resumo.coberturaParcial &&
+      rAprovado.resumo.homologacaoPendente === base.resumo.homologacaoPendente,
+    `erros=${rAprovado.erros.length} semTeste=${rAprovado.resumo.semTeste} coberturaParcial=${rAprovado.resumo.coberturaParcial}`,
+  );
+  const rFalha = analisarMatriz({ ...entradaBase, resultados: [{ ...smoke, status: 'failed' }] });
+  conferir('resultado falho', [...rFalha.erros].find((e) => e.tipo === 'TESTE_FALHOU'), 'login sintético');
+
+  // Seleção parcial: ausência de um teste não selecionado não é falha; as
+  // lacunas planejadas continuam exatamente as mesmas e o escopo fica dito.
+  const rAusenteParcial = analisarMatriz({
+    ...entradaBase,
+    resultados: {
+      selecao: '-RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts',
+      testes: [],
+    },
+  });
+  conferirCondicao(
+    'ausência em seleção parcial não vira TESTE_NAO_EXECUTADO e preserva lacunas',
+    !rAusenteParcial.erros.some((e) => e.tipo === 'TESTE_NAO_EXECUTADO') &&
+      rAusenteParcial.resumo.resultados?.escopo === 'parcial' &&
+      rAusenteParcial.resumo.semTeste === base.resumo.semTeste &&
+      rAusenteParcial.resumo.coberturaParcial === base.resumo.coberturaParcial &&
+      rAusenteParcial.resumo.homologacaoPendente === base.resumo.homologacaoPendente,
+    `escopo=${rAusenteParcial.resumo.resultados?.escopo} lacunas=${rAusenteParcial.lacunas.length}`,
+  );
+
+  // Resultado integral: o vínculo ausente da suíte completa vira erro próprio.
+  const rAusenteIntegral = analisarMatriz({
+    ...entradaBase,
+    resultados: { selecao: 'suíte completa (sem filtro)', testes: [] },
+  });
+  conferir(
+    'resultado integral sem teste vinculado',
+    [...rAusenteIntegral.erros].find((e) => e.tipo === 'TESTE_NAO_EXECUTADO' && e.detalhe.includes('login sintético')),
+    'login sintético',
+  );
+
+  // Cobertura apenas parcial (todos os vínculos com observacao) é lacuna
+  // própria e entra no estrito; um parcial + um integral não é só parcial.
+  const parcial = structuredClone(entradaBase.matriz);
+  const entradaAlvo = parcial.cenarios.find((c) => (c.testes ?? []).some((t) => (c.cenariosSpec ?? []).includes(t.cenario)));
+  const cenarioAlvo = entradaAlvo.cenariosSpec.find((titulo) => entradaAlvo.testes.some((t) => t.cenario === titulo));
+  for (const teste of entradaAlvo.testes.filter((t) => t.cenario === cenarioAlvo)) teste.observacao = 'parcial sintético';
+  const rParcial = analisarMatriz({ ...entradaBase, matriz: parcial });
+  conferir(
+    'cobertura apenas parcial vira lacuna',
+    [...rParcial.lacunas].find((l) => l.tipo === 'COBERTURA_PARCIAL' && l.entradaId === entradaAlvo.id && l.cenario === cenarioAlvo),
+    cenarioAlvo,
+  );
+  conferirCondicao(
+    'contagem de cobertura parcial coincide com as lacunas',
+    base.resumo.coberturaParcial === base.lacunas.filter((l) => l.tipo === 'COBERTURA_PARCIAL').length,
+    `resumo=${base.resumo.coberturaParcial}`,
+  );
+  const misto = structuredClone(entradaBase.matriz);
+  const alvoMisto = misto.cenarios.find((c) => c.cenariosSpec?.some((titulo) => c.testes?.some((t) => t.cenario === titulo && !t.observacao)));
+  const cenarioMisto = alvoMisto.cenariosSpec.find((titulo) => alvoMisto.testes.some((t) => t.cenario === titulo && !t.observacao));
+  const vinculoIntegral = alvoMisto.testes.find((t) => t.cenario === cenarioMisto && !t.observacao);
+  alvoMisto.testes.push({ ...vinculoIntegral, observacao: 'parcial misto' });
+  const rMisto = analisarMatriz({ ...entradaBase, matriz: misto });
+  conferirCondicao(
+    'vínculo parcial + integral (e vínculo repetido) não é cobertura só parcial',
+    !rMisto.lacunas.some((l) => l.tipo === 'COBERTURA_PARCIAL' && l.entradaId === alvoMisto.id && l.cenario === cenarioMisto) &&
+      rMisto.resumo.vinculos === base.resumo.vinculos + 1,
+    `vinculos=${rMisto.resumo.vinculos}`,
+  );
+
   const rSkipGrudento = analisarMatriz({
     ...entradaBase,
     resultados: [
@@ -622,15 +840,18 @@ function imprimirRelatorio(resultado, modo) {
   const { resumo, erros, lacunas } = resultado;
   console.log('[matriz] inventário x matriz x specs x testes');
   console.log(`[matriz] modo de descoberta de testes: ${modo}`);
+  if (resumo.resultados) {
+    console.log(`[matriz] resultados: seleção=${resumo.resultados.escopo} itens=${resumo.resultados.itens}${resumo.resultados.selecao ? ` (${resumo.resultados.selecao})` : ''}`);
+  }
   console.log(
-    `[matriz] telas=${resumo.telasInventario} entradas=${resumo.entradas} cenariosSpec=${resumo.cenariosSpec} comTeste=${resumo.comTeste} comTesteParcial=${resumo.comTesteParcial} homologacaoPendente=${resumo.homologacaoPendente} vinculos=${resumo.vinculos} semTeste=${resumo.semTeste} orfaos=${resumo.orfaos} erros=${resumo.erros}`,
+    `[matriz] telas=${resumo.telasInventario} entradas=${resumo.entradas} cenariosSpec=${resumo.cenariosSpec} comTeste=${resumo.comTeste} comTesteParcial=${resumo.comTesteParcial} coberturaParcial=${resumo.coberturaParcial} homologacaoPendente=${resumo.homologacaoPendente} vinculos=${resumo.vinculos} semTeste=${resumo.semTeste} orfaos=${resumo.orfaos} erros=${resumo.erros}`,
   );
   const telasResumo = resumo.telasInventario
     ? Object.entries(resumo.porTela).map(([id, total]) => `${id}:${total}`).join(' ')
     : '(inventário vazio)';
   console.log(`[matriz] cenários por tela: ${telasResumo}`);
   for (const [lote, info] of Object.entries(resumo.porLote).sort()) {
-    console.log(`[matriz] lote ${lote}: entradas=${info.entradas} cenarios=${info.cenarios} comTeste=${info.comTeste} comTesteParcial=${info.comTesteParcial} homologacaoPendente=${info.homologacaoPendente} vinculos=${info.vinculos} semTeste=${info.cenarios - info.comTeste}`);
+    console.log(`[matriz] lote ${lote}: entradas=${info.entradas} cenarios=${info.cenarios} comTeste=${info.comTeste} comTesteParcial=${info.comTesteParcial} coberturaParcial=${info.coberturaParcial} homologacaoPendente=${info.homologacaoPendente} vinculos=${info.vinculos} semTeste=${info.cenarios - info.comTeste}`);
   }
   if (erros.length) {
     console.log('[matriz] ERROS ESTRUTURAIS:');
@@ -644,6 +865,11 @@ function imprimirRelatorio(resultado, modo) {
       if (l.lote !== loteAtual) { loteAtual = l.lote; console.log(`  lote ${l.lote}:`); }
       console.log(`    SEM_TESTE ${l.detalhe}`);
     }
+  }
+  const parciais = lacunas.filter((l) => l.tipo === 'COBERTURA_PARCIAL');
+  if (parciais.length) {
+    console.log('[matriz] COBERTURA APENAS PARCIAL (não vale como cobertura plena):');
+    for (const l of parciais) console.log(`  COBERTURA_PARCIAL ${l.detalhe}`);
   }
   const orfaos = lacunas.filter((l) => l.tipo === 'TESTE_ORFAO');
   if (orfaos.length) {
@@ -668,7 +894,7 @@ function main() {
   const webDir = join(raiz, 'web');
 
   if (args.includes('--ajuda')) {
-    console.log('Uso: node e2e/matriz/verificar.mjs [--estrito] [--json <saida>] [--auto-teste] [--sem-descoberta] [--resultados <json>] [--descobertos <json>] [--matriz <json>] [--raiz <dir>]');
+    console.log('Uso: node e2e/matriz/verificar.mjs [--estrito] [--json <saida>] [--auto-teste] [--sem-descoberta] [--resultados <json>] [--selecao-parcial|--selecao-integral] [--descobertos <json>] [--matriz <json>] [--raiz <dir>]');
     return 0;
   }
 
@@ -694,6 +920,10 @@ function main() {
     }
   }
   const resultados = valorDe('--resultados') ? lerResultados(valorDe('--resultados')) : null;
+  if (resultados) {
+    if (args.includes('--selecao-parcial')) resultados.escopo = 'parcial';
+    else if (args.includes('--selecao-integral')) resultados.escopo = 'integral';
+  }
 
   const entrada = montarEntrada({ raiz, matriz, testesDescobertos, resultados, falhasColeta });
 
@@ -702,11 +932,31 @@ function main() {
   const resultado = analisarMatriz(entrada);
   imprimirRelatorio(resultado, modo);
   if (valorDe('--json')) {
-    writeFileSync(valorDe('--json'), `${JSON.stringify({ modo, resumo: resultado.resumo, erros: resultado.erros, lacunas: resultado.lacunas }, null, 2)}\n`, 'utf8');
+    writeFileSync(
+      valorDe('--json'),
+      `${JSON.stringify({
+        modo,
+        modoDescoberta: resultado.modoDescoberta,
+        descobertaReal: resultado.descobertaReal,
+        resumo: resultado.resumo,
+        erros: resultado.erros,
+        lacunas: resultado.lacunas,
+      }, null, 2)}\n`,
+      'utf8',
+    );
     console.log(`[matriz] relatório completo em ${valorDe('--json')}`);
   }
   if (resultado.erros.length > 0) return 1;
-  if (args.includes('--estrito') && resultado.resumo.semTeste + resultado.resumo.orfaos + resultado.resumo.homologacaoPendente > 0) return 1;
+  if (
+    args.includes('--estrito') &&
+    resultado.resumo.semTeste +
+      resultado.resumo.coberturaParcial +
+      resultado.resumo.orfaos +
+      resultado.resumo.homologacaoPendente >
+      0
+  ) {
+    return 1;
+  }
   return 0;
 }
 

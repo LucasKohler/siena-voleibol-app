@@ -1,12 +1,15 @@
 // Matriz de cobertura E2E (tarefa 1.5): a mesma análise de
-// e2e/matriz/verificar.mjs roda aqui dentro do runner real, contra o
-// inventário de screens/, as specs vigentes no disco e os títulos literais
-// dos specs já escritos. Erro estrutural (tela nova sem entrada, cenário
-// vigente sem referência, título renomeado sem atualizar a matriz, arquivo
-// com skip) reprova a suíte; lacuna planejada (cenário do lote futuro ainda
-// sem caso) é anotada no relatório do caso, sem reprovar — o gate estrito
-// fica para o aceite final da change (tarefa 7.5), via
-// `node e2e/matriz/verificar.mjs --estrito`.
+// e2e/matriz/verificar.mjs roda aqui dentro do runner real, mas em modo
+// ESTÁTICO: contra o inventário de screens/, as specs vigentes no disco e os
+// títulos literais dos specs já escritos — esta spec NÃO executa
+// `playwright test --list` nem se apresenta como descoberta real. Erro
+// estrutural (tela nova sem entrada, cenário vigente sem referência, título
+// literal ausente, arquivo com skip) reprova a suíte; lacuna planejada
+// (cenário do lote futuro ainda sem caso ou coberto só por vínculo parcial)
+// é anotada no relatório do caso, sem reprovar — o gate estrito fica para o
+// aceite final da change (tarefa 7.5), via
+// `node e2e/matriz/verificar.mjs --estrito`. A descoberta real é feita pela
+// CLI (ou pelo passo do CI), que informa explicitamente o modo usado.
 //
 // Esta spec é .mts (ESM de verdade), não .ts: verificar.mjs e gerar.mjs usam
 // import.meta, que num .ts — transpilado pelo Playwright para CommonJS — é
@@ -35,7 +38,9 @@ interface MatrizJson {
 const matrizJson = lerMatriz(caminhoMatriz) as MatrizJson;
 
 function analisar() {
-  return analisarMatriz(montarEntrada({ raiz: raizRepo, matriz: matrizJson }));
+  // Sem testesDescobertos: a análise usa apenas os textos literais dos specs.
+  // O resultado precisa declarar modo estático e descobertaReal=false.
+  return analisarMatriz(montarEntrada({ raiz: raizRepo, matriz: matrizJson, testesDescobertos: null }));
 }
 
 function contarSpecs() {
@@ -87,18 +92,22 @@ test('matriz: cada cenário vigente tem referência única no requisito certo', 
 
 test('matriz: vínculos de teste apontam para arquivo e título existentes, sem skip', () => {
   const resultado = analisar();
+  expect(resultado.modoDescoberta, 'esta spec só faz varredura estática').toContain('estática');
+  expect(resultado.descobertaReal, 'matriz.spec.mts não executa playwright test --list').toBe(false);
+
   const deTeste = resultado.erros.filter((e) =>
     [
       'TESTE_ARQUIVO_INEXISTENTE',
       'TESTE_CENARIO_FORA_DA_ENTRADA',
-      'REFERENCIA_NAO_DESCOBERTA',
       'REFERENCIA_NAO_LITERAL',
       'TESTE_SKIP',
       'TESTE_SKIP_ESTATICO',
-      'COLETA_FALHOU',
     ].includes(e.tipo),
   );
   expect(deTeste.map((e) => `${e.tipo} ${e.detalhe}`)).toEqual([]);
+  // A varredura estática não pode emitir os erros exclusivos de descoberta
+  // real nem declarar que a fez.
+  expect(resultado.erros.some((e) => ['REFERENCIA_NAO_DESCOBERTA', 'COLETA_FALHOU'].includes(e.tipo))).toBe(false);
   expect(resultado.resumo.comTeste).toBeGreaterThan(0);
 });
 
@@ -106,23 +115,26 @@ test('matriz: lacunas iniciais ficam explícitas por lote, sem reprovar o runner
   const resultado = analisar();
   const { resumo } = resultado;
   const semTeste = resultado.lacunas.filter((l) => l.tipo === 'SEM_TESTE');
+  const parciais = resultado.lacunas.filter((l) => l.tipo === 'COBERTURA_PARCIAL');
 
   // Lacuna planejada exige lote dono para cobrar depois; sem dono é erro.
-  for (const lacuna of semTeste) {
+  for (const lacuna of [...semTeste, ...parciais]) {
     expect(lacuna.lote, `${lacuna.entradaId}/${lacuna.cenario} sem lote`).toBeTruthy();
     expect(lacuna.entradaId).toBeTruthy();
   }
   expect(semTeste.length).toBe(resumo.semTeste);
+  expect(parciais.length).toBe(resumo.coberturaParcial);
+  expect(resultado.descobertaReal).toBe(false);
 
   test.info().annotations.push(
     {
       type: 'matriz-1.5',
-      description: `cenariosSpec=${resumo.cenariosSpec} comTeste=${resumo.comTeste} comTesteParcial=${resumo.comTesteParcial} homologacaoPendente=${resumo.homologacaoPendente} semTeste=${resumo.semTeste} entradas=${resumo.entradas} telas=${resumo.telasInventario}`,
+      description: `descoberta=estatica(descobertaReal=${resultado.descobertaReal}) cenariosSpec=${resumo.cenariosSpec} comTeste=${resumo.comTeste} comTesteParcial=${resumo.comTesteParcial} coberturaParcial=${resumo.coberturaParcial} homologacaoPendente=${resumo.homologacaoPendente} semTeste=${resumo.semTeste} entradas=${resumo.entradas} telas=${resumo.telasInventario}`,
     },
   );
   for (const [lote, info] of Object.entries(resumo.porLote).sort()) {
     console.log(
-      `[matriz 1.5] lote ${lote}: entradas=${info.entradas} cenarios=${info.cenarios} comTeste=${info.comTeste} comTesteParcial=${info.comTesteParcial} homologacaoPendente=${info.homologacaoPendente} semTeste=${info.cenarios - info.comTeste}`,
+      `[matriz 1.5] lote ${lote}: entradas=${info.entradas} cenarios=${info.cenarios} comTeste=${info.comTeste} comTesteParcial=${info.comTesteParcial} coberturaParcial=${info.coberturaParcial} homologacaoPendente=${info.homologacaoPendente} semTeste=${info.cenarios - info.comTeste}`,
     );
   }
   console.log(

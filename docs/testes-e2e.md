@@ -56,6 +56,8 @@ sobe a própria stack descartável):
 powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado e2e/zz-contrato-tempo.spec.ts
 # integridade congelada (4.3), também com relógio controlado, em stack separada
 powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado e2e/integridade.spec.ts
+# contratos controlados de identidade e treinos, em stack própria separada dos congelados
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts
 # contrato Web Push com receptor local e VAPID efêmero (6.3)
 powershell -NoProfile -File scripts/testar-e2e.ps1 -ProvedorPushLocal e2e/push.spec.ts
 # contrato OAuth com provedor local em loopback (3.2)
@@ -73,7 +75,10 @@ do verificador de lacunas para dentro do pacote, já sanitizado e validado.
 `zz-contrato-tempo.spec.ts` e `integridade.spec.ts` são os dois testes
 congelados de relógio: eles colidem nas datas 2030-05-08/09 se reunidos no
 mesmo banco, então **cada um roda em sua própria execução/stack** (nunca os
-encaixe na mesma chamada do runner). O contrato OAuth e o de Push também
+encaixe na mesma chamada do runner). O filtro `--grep "relógio controlado"`
+seleciona só os blocos controlados de `identidade.spec.ts` e `treinos.spec.ts`
+(três casos de identidade e três de treinos), também em execução/stack própria
+separada de cada congelado. O contrato OAuth e o de Push também
 falham explicitamente, sem virar skip, se forem forçados sem o provedor/receptor
 local correspondente. A rotina de homologação real continua separada em
 `docs/homologacao-e2e.md`.
@@ -177,8 +182,9 @@ O workflow `.github/workflows/e2e.yml` integra o mesmo runner ao GitHub
 Actions, sem contas Google/VAPID reais e sem alterar o
 `.github/workflows/validar.yml` (validador e build continuam preservados). Ele
 roda em matriz, cada job em sua própria stack descartável, com
-`fail-fast: false`; os dois contratos de relógio continuam em jobs/stacks
-separados:
+`fail-fast: false`; os dois contratos congelados de relógio continuam em
+jobs/stacks separados, e o contrato controlado de identidade+treinos também
+roda em job/stack própria:
 
 | Job | Seleção | Cobre |
 | --- | --- | --- |
@@ -187,6 +193,7 @@ separados:
 | `push` | `-ProvedorPushLocal e2e/push.spec.ts` | contrato Web Push local (receptor loopback + VAPID efêmero) |
 | `relogio-tempo` | `-RelogioControlado e2e/zz-contrato-tempo.spec.ts` | contrato de tempo congelado em stack própria |
 | `relogio-integridade` | `-RelogioControlado e2e/integridade.spec.ts` | integridade congelada em stack separada da anterior |
+| `relogio-identidade-treinos` | `-RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts` | contratos controlados de identidade (3 casos) e treinos (3 casos) em stack própria, separada dos congelados |
 
 No job `padrao`, a verificação estrita da matriz grava
 `${{ runner.temp }}/matriz-e2e/matriz-relatorio.json` fora da pasta de
@@ -295,8 +302,8 @@ termina não zero e não expõe a pasta/ZIP parciais.
 | --- | --- |
 | `web/e2e/matriz/cobertura/` | A matriz, versionada e legível por máquina: `telas.json` (30 telas com rota, exportação do Stitch e estados significativos) e um `<lote>.json` por tarefa dona (uma entrada por Requirement vigente). Cada lote edita só o seu arquivo, para os lotes andarem em paralelo. |
 | `web/e2e/matriz/gerar.mjs` | (Re)gera a matriz a partir de `openspec/specs/*/spec.md` (incluindo Agenda), da spec da change e de `screens/`. Preserva os vínculos de teste já preenchidos. |
-| `web/e2e/matriz/verificar.mjs` | Verificador de lacunas (CLI Node, sem dependências além do Playwright já fixado). Compara inventário × matriz × specs × testes realmente descobertos. |
-| `web/e2e/matriz.spec.mts` | A mesma análise dentro do runner E2E real: erro estrutural reprova a suíte; lacuna planejada vira anotação do caso. É `.mts` (ESM de verdade) porque o verificador usa `import.meta` — num `.ts`, transpilado para CommonJS pelo Playwright, a coleta moria com `SyntaxError`; a correção dispensa mudar a configuração global. |
+| `web/e2e/matriz/verificar.mjs` | Verificador de lacunas (CLI Node, sem dependências além do Playwright já fixado). Compara inventário × matriz × specs × testes realmente descobertos por `playwright test --list` (normal, contrato de tempo, OAuth e push); com `--resultados`, distingue seleção parcial de integral e trata resultado aprovado, falho, pulado e ausente. |
+| `web/e2e/matriz.spec.mts` | A mesma análise dentro do runner E2E real, porém em **varredura estática** dos títulos literais, sem executar `--list`: o resultado declara `modoDescoberta` estático e `descobertaReal: false`, sem alegar descoberta real. Erro estrutural reprova a suíte; lacuna planejada vira anotação do caso. É `.mts` (ESM de verdade) porque o verificador usa `import.meta` — num `.ts`, transpilado para CommonJS pelo Playwright, a coleta moria com `SyntaxError`; a correção dispensa mudar a configuração global. |
 | `web/e2e/fixtures/` | Massa sintética, contextos por papel e verificação da seed (tarefas 1.2–1.4) — os testes já existentes que a matriz vincula. |
 | `web/e2e/visual.spec.ts` | Pilotos visuais da tarefa 2.1 (A01 e A14): captura lado a lado Stitch/app em 390 × 844 e diff contra as baselines revisadas. Ver a seção própria abaixo. |
 | `web/e2e/visual-<modulo>.spec.ts` | Pares visuais de um módulo: caso, roteiro e teste no mesmo arquivo, com `executarCasoVisual(caso, browser, info, roteiro)`. Par novo nasce aqui, sem tocar em `casos.ts`, `capturar.ts` nem `visual.spec.ts`. |
@@ -362,7 +369,8 @@ literal que o Playwright registra; ver asserções dinâmicas da massa em
 cd web
 node e2e/matriz/verificar.mjs             # relatório; exit 1 só com erro estrutural
 node e2e/matriz/verificar.mjs --json ../matriz-relatorio.json
-node e2e/matriz/verificar.mjs --estrito   # exit 1 também com qualquer SEM_TESTE/órfão/homologação pendente
+node e2e/matriz/verificar.mjs --estrito   # exit 1 também com SEM_TESTE/COBERTURA_PARCIAL/órfão/homologação pendente
+node e2e/matriz/verificar.mjs --resultados ../run.json --selecao-parcial   # explicita o escopo se o JSON não trouxer seleção
 ```
 
 Dentro do runner real, a análise roda como caso da suíte:
@@ -378,8 +386,9 @@ tarefa 7.4 consumir.
 
 ### Modos de descoberta de testes
 
-1. **Descoberta real (padrão):** `playwright test --list` nas duas seleções
-   (normal e `SIENA_E2E_CONTRATO_TEMPO=1`), sem subir navegador — só coleta.
+1. **Descoberta real (padrão):** `playwright test --list` nas quatro seleções
+   (normal, contrato de tempo, contrato OAuth e contrato push), sem subir
+   navegador — só coleta.
    É ela que pega título renomeado de verdade, inclusive os registrados por
    laço na massa. Exige `node_modules` instalado; sem ele, o verificador avisa
    e degrada para o modo estático (nunca finge o outro). Se a coleta falhar
@@ -388,12 +397,22 @@ tarefa 7.4 consumir.
    trecho do diagnóstico, e suprime os `REFERENCIA_*` por vínculo — falha de
    coleta nunca se confunde com título renomeado.
 2. **Estática (`--sem-descoberta`, e sempre dentro de `matriz.spec.mts`):**
-   o título literal precisa aparecer no texto do arquivo referenciado.
+   o título literal precisa aparecer no texto do arquivo referenciado; a
+   análise informa `modoDescoberta` estático e `descobertaReal: false`
+   (`matriz.spec.mts` não executa `--list` nem se declara descoberta real).
 3. **Prévia (`--descobertos <json>`):** lista `[{arquivo, titulo}]` produzida
    por outra etapa (CI/7.4) no lugar de rodar o `--list` local.
 4. **Resultados (`--resultados <json>`):** JSON do reporter `json` de uma
-   execução real (ou lista simplificada no mesmo espírito,
-   `[{arquivo, titulo, status}]`) — é assim que um `skip` de execução aparece.
+   execução real, `relatorio-execucao.json`/`relatorio-playwright.json`
+   sanitizados ou lista simplificada `[{arquivo, titulo, status}]`. O escopo
+   vem de `selecao`/`integral`/`parcial` no JSON ou de
+   `--selecao-parcial`/`--selecao-integral`; `suíte completa (sem filtro)` é
+   integral, qualquer seleção com filtro é parcial, e lista sem metadado é
+   indeterminada. Aprovado, falho (`TESTE_FALHOU`), pulado (`TESTE_SKIP`) e
+   ausente são distinguidos: ausência só vira `TESTE_NAO_EXECUTADO` quando a
+   seleção é integral (um teste não selecionado no recorte parcial não é
+   falha). Resultados nunca apagam `SEM_TESTE`, `COBERTURA_PARCIAL` ou
+   `HOMOLOGACAO_PENDENTE`.
 
 ## Como interpretar as lacunas
 
@@ -409,15 +428,18 @@ Erros estruturais (exit 1 sempre; na suíte, caso reprovado):
 | `REFERENCIA_NAO_DESCOBERTA` | O teste referenciado não está na lista real do Playwright: foi renomeado/removido sem atualizar a matriz |
 | `REFERENCIA_NAO_LITERAL` | (modo estático) o título não aparece literal no arquivo |
 | `TESTE_SKIP` / `TESTE_SKIP_ESTATICO` | Caso referenciado pulado na execução, ou arquivo com `.skip`/`.fixme`. O estático é por arquivo: basta um skip nele para os vínculos daquele arquivo entrarem em erro até o skip sair. Na execução, o skip é **grudento**: um `skipped` de qualquer navegador/execução nunca é sobrescrito pelo `passed` de outra para o mesmo teste |
-| `COLETA_FALHOU` | O `playwright test --list` (normal ou contrato de tempo) falhou: a lista é inconclusiva, então não há `REFERENCIA_NAO_DESCOBERTA` por vínculo — a linha traz seleção, código e diagnóstico da coleta |
+| `TESTE_FALHOU` | Resultado da execução com status de falha (`failed`, `timedOut`, `interrupted` etc.) para o vínculo; vale também em seleção parcial |
+| `TESTE_NAO_EXECUTADO` | Vínculo ausente do resultado cuja seleção é **integral** (`suíte completa (sem filtro)`); em seleção parcial/indeterminada a ausência não é erro |
+| `COLETA_FALHOU` | O `playwright test --list` (normal, contrato de tempo, OAuth ou push) falhou: a lista é inconclusiva, então não há `REFERENCIA_NAO_DESCOBERTA` por vínculo — a linha traz seleção, código e diagnóstico da coleta |
 
 Lacunas planejadas (exit 1 só com `--estrito` — o gate do aceite final):
 
 | Tipo | Significado |
 | --- | --- |
 | `SEM_TESTE` | Cenário vigente ainda sem caso; a linha diz entrada, cenário, telas e lote dono |
+| `COBERTURA_PARCIAL` | Cenário cujos vínculos têm todos `observacao` (nenhum vínculo integral): há prova parcial, mas não cobertura plena; reprova no `--estrito` e não é quitado por resultado aprovado |
 | `TESTE_ORFAO` | Teste descoberto sem referência na matriz (fora `e2e/matriz.spec.mts`, o próprio verificador) — evidência executando sem dono |
-| `HOMOLOGACAO_PENDENTE` | Cenário de entrada `+homologacao` ainda sem vínculo `homologacao: true` (evidência real de Google/Push, 7.3/7.5). Pendência ortogonal: vale mesmo quando já existe caso local/contrato vinculado, e no `--estrito` reprova junto com `SEM_TESTE` |
+| `HOMOLOGACAO_PENDENTE` | Cenário de entrada `+homologacao` ainda sem vínculo `homologacao: true` (evidência real de Google/Push, 7.3/7.5). Pendência ortogonal: vale mesmo quando já existe caso local/contrato vinculado, e no `--estrito` reprova junto com `SEM_TESTE`/`COBERTURA_PARCIAL` |
 
 ## Estado inicial honesto (1.5)
 
@@ -575,14 +597,21 @@ cd web
 node e2e/matriz/verificar.mjs --auto-teste
 ```
 
-Ela deve imprimir `PASS` para: **cenário ausente** (`CENARIO_SEM_MATRIZ`),
-**título renomeado** (`REFERENCIA_NAO_DESCOBERTA`), **nova tela sem entrada**
-(`TELA_SEM_MATRIZ`, tela `A99` injetada no inventário), **skip**
-(`TESTE_SKIP` via resultados injetados e `TESTE_SKIP_ESTATICO` via texto com
-`.skip()`), **skip não sobrescrito por aprovado** de outra execução/navegador
-(`passed`→`skipped`→`passed` continua `TESTE_SKIP`) e **falha de coleta**
-(`COLETA_FALHOU` com o erro específico injetado, sem nenhum
-`REFERENCIA_NAO_DESCOBERTA` espúrio), um por linha com o detalhe encontrado.
+Ela deve imprimir `PASS` (15 demonstrações) para: **cenário ausente**
+(`CENARIO_SEM_MATRIZ`), **título renomeado** (`REFERENCIA_NAO_DESCOBERTA` e
+`REFERENCIA_NAO_LITERAL` na varredura estática, que declara
+`descobertaReal: false`), **nova tela sem entrada** (`TELA_SEM_MATRIZ`, tela
+`A99` injetada no inventário), **skip** (`TESTE_SKIP` via resultados
+injetados e `TESTE_SKIP_ESTATICO` via texto com `.skip()`), **skip não
+sobrescrito por aprovado** (`passed`→`skipped`→`passed` continua
+`TESTE_SKIP`), **resultado aprovado sem erros e preservando lacunas**,
+**resultado falho** (`TESTE_FALHOU`), **ausência em seleção parcial sem
+`TESTE_NAO_EXECUTADO`**, **ausência em resultado integral**
+(`TESTE_NAO_EXECUTADO`), **cobertura apenas parcial**
+(`COBERTURA_PARCIAL` e contagem coerente), **vínculo parcial + integral com
+vínculo repetido não é só parcial**, e **falha de coleta** (`COLETA_FALHOU`
+com o erro específico injetado, sem nenhum `REFERENCIA_NAO_DESCOBERTA`
+espúrio), um por linha com o detalhe encontrado.
 
 Manuais equivalentes, sobre cópia da matriz (nunca sobre o arquivo versionado):
 
@@ -617,6 +646,8 @@ casos em si, homologação de Google/Push (7.3/7.5), CI (7.2) e o
 o pacote HTML/ZIP de evidências da 7.4, que consome o `--json` do verificador
 e o formato da 7.2 e está documentado na seção própria acima. A execução
 local/CI e as evidências sanitizadas da 7.2 estão na seção própria acima. A spec
-também registra o limite da varredura estática:
-skip condicional em tempo de execução só aparece via `--resultados`, e título
-montado por expressão (não literal) só é conferível pela descoberta real.
+também registra o limite da varredura estática: `matriz.spec.mts` não executa
+`playwright test --list`, declara `descobertaReal: false` e confere apenas
+títulos literais; skip condicional em tempo de execução só aparece via
+`--resultados`, e título montado por expressão (não literal) só é conferível
+pela descoberta real da CLI.

@@ -40,6 +40,10 @@ jobs:
             descricao: integridade congelada em stack separada (não compartilha datas com o contrato de tempo)
             navegadores: chromium
             argumentos: '-RelogioControlado e2e/integridade.spec.ts'
+          - nome: relogio-identidade-treinos
+            descricao: contratos controlados de identidade e treinos em stack própria, separada dos congelados
+            navegadores: chromium
+            argumentos: '-RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -100,7 +104,7 @@ jobs:
             $argumentos += @('-RelatorioMatriz', $env:E2E_RELATORIO_MATRIZ)
           }
           if (-not [string]::IsNullOrWhiteSpace($env:E2E_ARGUMENTOS)) {
-            $argumentos += @($env:E2E_ARGUMENTOS -split '\s+' | Where-Object { $_ })
+            $argumentos += @([regex]::Matches($env:E2E_ARGUMENTOS, '"[^"]*"|\S+') | ForEach-Object { $_.Value.Trim('"') })
           }
           & pwsh @argumentos
           exit $LASTEXITCODE
@@ -160,9 +164,9 @@ jobs:
               $jm = Get-Content -Path $relatorioMatriz -Raw -Encoding UTF8 | ConvertFrom-Json
               $linhas += @(
                 "",
-                "| Cenários | Com teste | Sem teste | Órfãos | Homologação pendente | Erros |",
-                "| ---: | ---: | ---: | ---: | ---: | ---: |",
-                "| $($jm.resumo.cenariosSpec) | $($jm.resumo.comTeste) | $($jm.resumo.semTeste) | $($jm.resumo.orfaos) | $($jm.resumo.homologacaoPendente) | $($jm.resumo.erros) |"
+                "| Cenários | Com teste | Sem teste | Cobertura parcial | Órfãos | Homologação pendente | Erros |",
+                "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                "| $($jm.resumo.cenariosSpec) | $($jm.resumo.comTeste) | $($jm.resumo.semTeste) | $($jm.resumo.coberturaParcial) | $($jm.resumo.orfaos) | $($jm.resumo.homologacaoPendente) | $($jm.resumo.erros) |"
               )
             } else {
               $linhas += "Relatório da matriz não encontrado em $relatorioMatriz."

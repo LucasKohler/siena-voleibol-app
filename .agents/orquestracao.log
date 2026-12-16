@@ -396,3 +396,7 @@
 2026-12-16 | 8.2 Diagnósticos e publicação do runner | aceita | ok (testar-e2e.ps1 -SimularFalhaDePreparacao, 2 diagnósticos e limpeza 0/0) | - | 1 | pi ctx_5f292cafd72f | codex
 2026-12-16 | 8.3 Relógio e revalidação na API | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e S3 privado, 5/5) | - | 1 | pi ctx_8b553f48eb6b | codex
 2026-12-16 | cobertura-e2e-integral 8.1 Relatório e homologação | aceita | ok (476 arquivos e 521 links; 163 imagens Chromium; teste sintético de resíduo) | - | 2 | Pi ctx_10086dff533c e ctx_9907bfd45926 | Codex
+2026-12-16 | revisão API R1: 6 achados, 3 corrigidos, 3 justificados | revisão | ok (scripts/validar.ps1 com PostgreSQL obrigatório e S3) | - | 1 | antigravity ctx_a53ab014357f | Codex
+2026-12-16 | revisão API R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (scripts/validar.ps1 com PostgreSQL obrigatório e S3) | - | 2 | antigravity ctx_982d800e0072 | Codex
+2026-12-16 | cobertura-e2e-integral 8.4 CI e matriz | aceita | ok (auto-teste 15/15, contratos 6/6, recorte com falha reprovado, estrito com lacunas) | - | 1 | Pi ctx_4d9c14e34a1a | Codex
+2026-12-16 | revisão runner e CI R1: 11 achados, 11 corrigidos, 0 justificados | revisão | ok (scripts/testar-e2e.ps1 e matriz --auto-teste) | - | 1 | antigravity ctx_2b20daa13a2e | Codex

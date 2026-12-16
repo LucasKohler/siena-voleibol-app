@@ -17,7 +17,26 @@
         "Comprovante real revisado",
         "Atores e dados protegidos"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Presença refletida em duas sessões",
+          "arquivo": "e2e/jornada-continua.spec.ts",
+          "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
+          "observacao": "Jornada contínua: cadastro A03→A06, aprovação B02, ausência em A14 reaberta em A13, totais e justificativa em B03 e nova sessão da atleta e do admin no encerramento."
+        },
+        {
+          "cenario": "Comprovante real revisado",
+          "arquivo": "e2e/jornada-continua.spec.ts",
+          "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
+          "observacao": "Cobrança publicada para a atleta da jornada, upload real em A12, leitura privada dos bytes no S3, confirmação em B06 e cobrança paga relida em nova sessão."
+        },
+        {
+          "cenario": "Atores e dados protegidos",
+          "arquivo": "e2e/jornada-continua.spec.ts",
+          "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
+          "observacao": "Visitante, atleta de outra categoria, titular incorreto e papéis sem permissão recusados sem persistir; caixa e endpoints da outra categoria permanecem isolados no encerramento."
+        }
+      ]
     },
     {
       "id": "verificacao-ponta-a-ponta-massa-completa-repetivel-e-isolada",

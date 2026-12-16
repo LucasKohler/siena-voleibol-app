@@ -388,3 +388,4 @@
 2026-12-15 | cobertura-e2e-integral 6.2 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 2 | pi ctx_dbac3d552cf3 | Codex
 2026-12-15 | cobertura-e2e-integral 4.4 | aceita | ok (powershell -NoProfile -File scripts/testar-e2e.ps1) | - | 1 | pi ctx_0215c5dd6f61 | Codex
 2026-12-15 | 7.1 | rejeitada | não rodou (Pi sem resposta do provedor) | despacho parado após 99 min sem sinal e sem alterações no filho | 1 | pi ctx_38e0d7de3b81 | Codex
+2026-12-16 | 7.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 3 | pi ctx_466d98048b24 | Codex

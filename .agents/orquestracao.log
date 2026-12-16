@@ -408,3 +408,5 @@
 2026-12-16 | cobertura-e2e-integral 9.1 Evidências válidas e confinadas | aceita | ok (geração, extração, 771 hashes, 816 links e ensaios de resíduos e junction) | - | 1 | pi ctx_30fa51c33892 | Codex
 2026-12-16 | revisão runner, relatório e matriz R2: 9 achados, 9 corrigidos, 0 justificados | revisão | ok (auto-teste da matriz 21/21, pacote real e ensaios sintéticos) | - | 2 | antigravity ctx_ff6c2c5be855 | Codex
 2026-12-16 | cobertura-e2e-integral 7.6 Entrega de evidências verificadas | aceita | ok (HTML e ZIP, 771 hashes, 816 links, 163 imagens e 251 cenários) | - | 1 | - | Codex
+2026-12-16 | 7.5 exceções estruturadas, primeiro candidato | rejeitada | não rodou (gate de diff) | O diff rotula roteiros reais aprovados como bloqueantes, duplica o estado e admite outra fonte de autorização. Correção solicitada em ctx_f3ea9e153795. | 1 | pi ctx_98de52120d9d | Codex
+2026-12-16 | 8.5 Ligas A15/A16 e teclado B05 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_ead054ffd2d0 | Codex

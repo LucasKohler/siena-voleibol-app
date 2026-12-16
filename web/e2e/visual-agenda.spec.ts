@@ -14,15 +14,20 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   cancelarEventoDoAdmin,
   criarEventoDoAdmin,
-  type ItensDoMesApi,
+  lerEventosDoAdmin,
+  lerItensDoMes,
 } from './fixtures/agenda';
+import { lerPainelApi } from './fixtures/cadastros';
 import {
   cancelarEtapa,
   corpoDeEtapa,
   criarEtapa,
   detalharEtapaDoAdmin,
 } from './fixtures/ligas';
-import { marcarAvisosComMarcadorComoLidos } from './fixtures/notificacoes';
+import {
+  lerCaixaDeNotificacoes,
+  marcarAvisosComMarcadorComoLidos,
+} from './fixtures/notificacoes';
 import { abrirSessao } from './fixtures/papeis';
 import { entrarComConta } from './visual/capturar';
 import type { CasoVisual, MascaraRetangulo } from './visual/casos';
@@ -186,17 +191,8 @@ async function prepararItensDescartaveisA09(browser: Browser): Promise<{
 async function abrirAgenda(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
   await entrarComConta(pagina, 'femCompTitular');
   await pagina.clock.install({ time: new Date(INSTANTE_A09) });
-  const respostaItens = pagina.waitForResponse((resposta) => {
-    const url = new URL(resposta.url());
-    return (
-      resposta.request().method() === 'GET' &&
-      url.pathname === '/api/atleta/agenda/itens' &&
-      url.searchParams.get('mes') === MES_A09 &&
-      resposta.status() === 200
-    );
-  });
   await pagina.goto(caso.rotaApp);
-  const dados = (await (await respostaItens).json()) as ItensDoMesApi;
+  const dados = await lerItensDoMes(pagina, MES_A09);
   expect(dados.mes).toBe(MES_A09);
   expect(dados.itens).toHaveLength(2);
 
@@ -293,56 +289,21 @@ async function abrirFormularioDeEvento(
   await entrarComConta(pagina, 'adminPrincipal');
   await pagina.clock.install({ time: new Date('2026-11-18T12:00:00-03:00') });
 
-  const respostaPainel = pagina.waitForResponse((resposta) => {
-    const url = new URL(resposta.url());
-    return (
-      resposta.request().method() === 'GET' &&
-      url.pathname === '/api/admin/painel' &&
-      resposta.status() === 200
-    );
-  });
-  const respostaEventos = pagina.waitForResponse((resposta) => {
-    const url = new URL(resposta.url());
-    return (
-      resposta.request().method() === 'GET' &&
-      url.pathname === '/api/admin/agenda/eventos' &&
-      url.searchParams.get('category_id') === 'masc_comp' &&
-      resposta.status() === 200
-    );
-  });
-  const respostaNotificacoes = pagina.waitForResponse((resposta) => {
-    const url = new URL(resposta.url());
-    return (
-      resposta.request().method() === 'GET' &&
-      url.pathname === '/api/notificacoes' &&
-      resposta.status() === 200
-    );
-  });
-
   await pagina.goto(caso.rotaApp);
-  const [respostaDoPainel, respostaDaLista, respostaDoSino] = await Promise.all([
-    respostaPainel,
-    respostaEventos,
-    respostaNotificacoes,
-  ]);
-  const painel = (await respostaDoPainel.json()) as {
-    categories?: Array<{ category_id: string; name: string }>;
-  };
-  expect(Array.isArray(painel.categories)).toBe(true);
-  expect(painel.categories?.slice(0, 4).map((categoria) => categoria.category_id)).toEqual([
+  const painel = await lerPainelApi(pagina);
+  expect(Array.isArray(painel)).toBe(true);
+  expect(painel.slice(0, 4).map((categoria) => categoria.id)).toEqual([
     'masc_comp',
     'masc_base',
     'fem_comp',
     'fem_base',
   ]);
-  const listaDeEventos = (await respostaDaLista.json()) as {
-    eventos?: Array<{ titulo: string }>;
-  };
-  expect(Array.isArray(listaDeEventos.eventos)).toBe(true);
-  expect(listaDeEventos.eventos?.some((evento) => evento.titulo === 'Jogo E2E Masc Comp')).toBe(
+  const listaDeEventos = await lerEventosDoAdmin(pagina, 'masc_comp');
+  expect(Array.isArray(listaDeEventos)).toBe(true);
+  expect(listaDeEventos.some((evento) => evento.titulo === 'Jogo E2E Masc Comp')).toBe(
     true,
   );
-  const sino = (await respostaDoSino.json()) as { unread_count?: unknown };
+  const sino = await lerCaixaDeNotificacoes(pagina);
   expect(typeof sino.unread_count).toBe('number');
 
   await pagina.getByRole('button', { name: 'Novo evento' }).click();

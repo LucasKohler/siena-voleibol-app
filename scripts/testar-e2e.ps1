@@ -823,6 +823,7 @@ function Gerar-EvidenciasE2e {
         [string]$DirOrigem,
         [string]$Destino,
         [string]$RaizRepo,
+        [string]$Revisao,
         [string[]]$Segredos = @(),
         [string]$Etapa = '',
         [string]$MensagemFalha = '',
@@ -839,7 +840,6 @@ function Gerar-EvidenciasE2e {
     $destinoFull = $null
     $staging = $null
     $podeLimparDestino = $false
-    $revisao = 'desconhecida'
     $totais = [ordered]@{ casos = 0; aprovados = 0; falhas = 0; pulados = 0; instaveis = 0 }
     $logsCopiados = 0
     $falhasCopiadas = 0
@@ -872,13 +872,6 @@ function Gerar-EvidenciasE2e {
         if (Test-Path -PathType Leaf -Path $arqPlaywright) {
             $casos = Obter-CasosPlaywrightDoArquivo $arqPlaywright
         }
-        try {
-            $saidaGit = & git -C $RaizRepo rev-parse HEAD 2>$null
-            if ($LASTEXITCODE -eq 0 -and $saidaGit) {
-                $revisao = ([string]($saidaGit | Select-Object -First 1)).Trim()
-            }
-        } catch { }
-        if (($revisao -eq 'desconhecida') -and $env:GITHUB_SHA) { $revisao = $env:GITHUB_SHA }
         $versaoNode = ''
         try { $versaoNode = ([string](& node --version 2>$null | Select-Object -First 1)).Trim() } catch { }
         $listaCasos = @()
@@ -1280,6 +1273,14 @@ $resumoEvidencias = $null
 $resumoRelatorioEvidencias = $null
 $diagnosticoEvidenciasE2e = $null
 $evidenciasTentadas = $false
+$revisaoExecucao = 'desconhecida'
+try {
+    $saidaGit = & git -C $raiz rev-parse HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and $saidaGit) {
+        $revisaoExecucao = ([string]($saidaGit | Select-Object -First 1)).Trim()
+    }
+} catch { }
+if (($revisaoExecucao -eq 'desconhecida') -and $env:GITHUB_SHA) { $revisaoExecucao = $env:GITHUB_SHA }
 $partesSelecao = @()
 if ($SemPix) { $partesSelecao += '-SemPix' }
 if ($RelogioControlado) { $partesSelecao += '-RelogioControlado' }
@@ -1750,7 +1751,7 @@ try {
     $etapaAtual = 'concluida'
     $destinoEvidencias = if ($diretorioEvidenciasResolvido) { $diretorioEvidenciasResolvido } else { Join-Path $dirExecucao 'evidencias' }
     $evidenciasTentadas = $true
-    $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidencias -RaizRepo $raiz -Segredos $segredosExecucao -Etapa $etapaAtual -PreparacaoOk $true -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
+    $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidencias -RaizRepo $raiz -Revisao $revisaoExecucao -Segredos $segredosExecucao -Etapa $etapaAtual -PreparacaoOk $true -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
     Write-Host "==> [e2e] evidências sanitizadas: $destinoEvidencias (casos=$($resumoEvidencias.totais.casos), aprovados=$($resumoEvidencias.totais.aprovados), falhas=$($resumoEvidencias.totais.falhas), pulados=$($resumoEvidencias.totais.pulados), logs=$($resumoEvidencias.logs))" -ForegroundColor Green
     $resumoRelatorioEvidencias = Gerar-RelatorioEvidenciasE2e -Pacote $destinoEvidencias -RaizRepo $raiz -DirOrigem $dirExecucao
     if ($resumoRelatorioEvidencias) {
@@ -1814,7 +1815,7 @@ try {
             $evidenciasTentadas = $true
             try {
                 $destinoEvidenciasFalha = if ($diretorioEvidenciasResolvido) { $diretorioEvidenciasResolvido } else { Join-Path $dirExecucao 'evidencias' }
-                $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidenciasFalha -RaizRepo $raiz -Segredos $segredosExecucao -Etapa $etapaAtual -MensagemFalha $mensagemFalha -PreparacaoOk $preparacaoOk -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
+                $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidenciasFalha -RaizRepo $raiz -Revisao $revisaoExecucao -Segredos $segredosExecucao -Etapa $etapaAtual -MensagemFalha $mensagemFalha -PreparacaoOk $preparacaoOk -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
                 Write-Host "==> [e2e] evidências sanitizadas: $destinoEvidenciasFalha (casos=$($resumoEvidencias.totais.casos), aprovados=$($resumoEvidencias.totais.aprovados), falhas=$($resumoEvidencias.totais.falhas), pulados=$($resumoEvidencias.totais.pulados), logs=$($resumoEvidencias.logs), falhasExportadas=$($resumoEvidencias.falhas))" -ForegroundColor Yellow
                 $resumoRelatorioEvidencias = Gerar-RelatorioEvidenciasE2e -Pacote $destinoEvidenciasFalha -RaizRepo $raiz -DirOrigem $dirExecucao
                 if ($resumoRelatorioEvidencias) {

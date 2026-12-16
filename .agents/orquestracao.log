@@ -395,3 +395,4 @@
 2026-12-16 | 7.4 Relatório HTML e ZIP | assumida | ok (node scripts/e2e/relatorio.mjs --conferir) | 3ª falha | 3 | - | codex
 2026-12-16 | 8.2 Diagnósticos e publicação do runner | aceita | ok (testar-e2e.ps1 -SimularFalhaDePreparacao, 2 diagnósticos e limpeza 0/0) | - | 1 | pi ctx_5f292cafd72f | codex
 2026-12-16 | 8.3 Relógio e revalidação na API | aceita | ok (scripts/validar.ps1 com PostgreSQL obrigatório e S3 privado, 5/5) | - | 1 | pi ctx_8b553f48eb6b | codex
+2026-12-16 | cobertura-e2e-integral 8.1 Relatório e homologação | aceita | ok (476 arquivos e 521 links; 163 imagens Chromium; teste sintético de resíduo) | - | 2 | Pi ctx_10086dff533c e ctx_9907bfd45926 | Codex

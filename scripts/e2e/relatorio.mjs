@@ -32,6 +32,7 @@
 // sanitizada e recolhida em caminhos relativos (sem links absolutos nem
 // saídas brutas: traces/vídeos/HTML bruto/zip não entram no pacote).
 
+import { createHash } from 'node:crypto';
 import {
   constants as fsConstants,
   copyFileSync,
@@ -47,7 +48,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, parse as parsePath, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
@@ -68,12 +69,77 @@ function normalizarArquivo(caminho) {
   return String(caminho ?? '').split('\\').join('/').replace(/^\.\//, '').replace(/^web\//, '');
 }
 
+const NOME_RESERVADO_WINDOWS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+function normalizarComparacaoCaminho(caminho) {
+  const absoluto = resolve(String(caminho));
+  return process.platform === 'win32' ? absoluto.toLowerCase() : absoluto;
+}
+
+function mesmoCaminho(a, b) {
+  return normalizarComparacaoCaminho(a) === normalizarComparacaoCaminho(b);
+}
+
+function caminhoDentro(base, alvo) {
+  const baseNorm = normalizarComparacaoCaminho(base);
+  const alvoNorm = normalizarComparacaoCaminho(alvo);
+  const rel = relative(baseNorm, alvoNorm);
+  if (!rel) return true;
+  if (isAbsolute(rel) || rel.includes(':')) return false;
+  const relNorm = rel.split(sep).join('/');
+  return relNorm !== '..' && !relNorm.startsWith('../');
+}
+
+function partesRelativasSeguras(valor, opcoes = {}) {
+  const texto = String(valor ?? '');
+  if (!texto || /[\x00-\x1f]/.test(texto)) return null;
+  const normal = texto.replace(/\\/g, '/');
+  if (normal.startsWith('/') || /^[A-Za-z]:/.test(normal) || normal.includes(':')) return null;
+  const partes = [];
+  for (const parte of normal.split('/')) {
+    if (!parte) return null;
+    if (parte === '.') {
+      if (opcoes.permitirPontoAtual) continue;
+      return null;
+    }
+    if (parte === '..' || /[. ]$/.test(parte) || NOME_RESERVADO_WINDOWS.test(parte)) return null;
+    partes.push(parte);
+  }
+  return partes.length ? partes : null;
+}
+
 function chaveTeste(arquivo, titulo) {
   return `${normalizarArquivo(arquivo)}|${String(titulo ?? '')}`;
 }
 
+function hashCurto(...partes) {
+  return createHash('sha256').update(partes.map((p) => String(p ?? '')).join('\u0000')).digest('hex').slice(0, 10);
+}
+
 function normalizarStatus(status) {
   return String(status ?? '').trim().toLowerCase();
+}
+
+function valorBooleano(valor) {
+  if (typeof valor === 'boolean') return valor;
+  if (typeof valor === 'number') return valor === 1;
+  if (typeof valor === 'string') return /^(?:true|1|sim|yes)$/i.test(valor.trim());
+  return false;
+}
+
+function textoDiagnostico(valor) {
+  if (valor == null) return '';
+  if (typeof valor === 'string') return valor;
+  if (typeof valor === 'object') {
+    const partes = [valor.erro, valor.message, valor.mensagem, valor.stack].filter((x) => typeof x === 'string' && x.trim());
+    if (partes.length) return partes.join('\n');
+    try {
+      return JSON.stringify(valor);
+    } catch {
+      return '';
+    }
+  }
+  return String(valor);
 }
 
 function classeStatus(status) {
@@ -93,6 +159,43 @@ function isoValido(valor) {
 // Sanitização e cópia segura de evidências
 // ---------------------------------------------------------------------------
 
+const PARAMETROS_SENSIVEIS_SEGREDO =
+  'code|state|token|access[_-]?token|refresh[_-]?token|id[_-]?token|oauth[_-]?token|oauth[_-]?verifier|session(?:[_-]?id)?|sessionid|sid|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|siena_sessao|acesso|sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|password|passwd|pwd|pass|secret|client[_-]?secret|api[_-]?key|apikey|auth(?:orization)?|credential(?:s)?|jwt|assertion|ticket|sso[_-]?token';
+const REGEX_PARAMETROS_SENSIVEIS = new RegExp(
+  `((?:[?&#]|&amp;)(?:${PARAMETROS_SENSIVEIS_SEGREDO})=)(?!\\[REDACTED\\])[^&#\\s"'<>)\\]]+`,
+  'gi',
+);
+const PADROES_SEGREDO_RESIDUAL = [
+  { rotulo: 'cookie de sessão', regex: /siena_sessao=(?!\[REDACTED\])[^;\s"'<>]+/i },
+  { rotulo: 'link de recuperação', regex: /(?:#|%23)acesso=(?!\[REDACTED\])[^\s"'<>]+/i },
+  { rotulo: 'JWT', regex: /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/ },
+  {
+    rotulo: 'cabeçalho Authorization',
+    regex: /Authorization\s*[:=]\s*(?:(?:Bearer|Basic)\s+)?(?!\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}/i,
+  },
+  { rotulo: 'token Bearer/Basic', regex: /\b(?:Bearer|Basic)\s+(?!\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}/i },
+  { rotulo: 'credencial em URL', regex: /(?:[a-z][a-z0-9+.-]*:)?\/\/(?!\[REDACTED\])[^/\s"'<>@]+@/i },
+  { rotulo: 'token ou URL assinada', regex: new RegExp(`(?:[?#]|&(?:amp;)?)(?:${PARAMETROS_SENSIVEIS_SEGREDO})=` + `(?!\\[REDACTED\\])[^&#\\s"'<>)\\]]+`, 'i') },
+];
+
+function redigirSegredos(valor) {
+  let texto = String(valor ?? '');
+  // Credenciais embutidas na autoridade da URL (user:password@host).
+  texto = texto.replace(/((?:[a-z][a-z0-9+.-]*:)?\/\/)([^/\s"'<>@]+)@/gi, '$1[REDACTED]@');
+  // Cookie de sessão, inclusive em pares name/value de JSON/log.
+  texto = texto.replace(/(siena_sessao=)(?!\[REDACTED\])[^;\s"'<>]+/gi, '$1[REDACTED]');
+  // Links de recuperação (#acesso=...) e equivalentes percent-encoded.
+  texto = texto.replace(/(#acesso=)(?!\[REDACTED\])[^\s"'<>]+/gi, '$1[REDACTED]');
+  texto = texto.replace(/(%23acesso=)(?!\[REDACTED\])[^\s"'<>]+/gi, '$1[REDACTED]');
+  // Parâmetros sensíveis em query e também em fragmentos de acesso (#...).
+  REGEX_PARAMETROS_SENSIVEIS.lastIndex = 0;
+  texto = texto.replace(REGEX_PARAMETROS_SENSIVEIS, '$1[REDACTED]');
+  texto = texto.replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED_JWT]');
+  texto = texto.replace(/((?:Authorization)\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}/gi, '$1[REDACTED]');
+  texto = texto.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, '$1 [REDACTED]');
+  return texto;
+}
+
 function sanitizarTexto(valor, substituicoes = []) {
   let texto = String(valor ?? '');
   // Remove sequências ANSI (cores/controles do Playwright) do texto exibido.
@@ -105,16 +208,24 @@ function sanitizarTexto(valor, substituicoes = []) {
   texto = texto.replace(/\\\\[^\s"'<>|\r\n]+/g, '<caminho>');
   texto = texto.replace(/(^|[\s("'=])(\/(?:home|Users|tmp|workspace|private\/var|var\/folders)\/[^\s"'<>)]*)/g, '$1<caminho>');
   // Redação defensiva mesmo recebendo pacote já sanitizado da 7.2.
-  texto = texto.replace(/(siena_sessao=)(?!\[REDACTED\])[^;\s"'<>]+/gi, '$1[REDACTED]');
-  texto = texto.replace(/((?:\?|&)(?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=)(?!\[REDACTED\])[^&\s"'<>]+/gi, '$1[REDACTED]');
-  texto = texto.replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED_JWT]');
-  texto = texto.replace(/((?:Authorization)\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}/gi, '$1[REDACTED]');
-  texto = texto.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, '$1 [REDACTED]');
-  return texto;
+  return redigirSegredos(texto);
 }
 
 function limparTexto(valor, substituicoes = []) {
   return sanitizarTexto(valor, substituicoes).replace(/\s+/g, ' ').trim();
+}
+
+function sanitizarDados(valor, substituicoes = []) {
+  if (typeof valor === 'string') return sanitizarTexto(valor, substituicoes);
+  if (Array.isArray(valor)) return valor.map((item) => sanitizarDados(item, substituicoes));
+  if (valor && typeof valor === 'object') {
+    const saida = {};
+    for (const [chave, item] of Object.entries(valor)) {
+      saida[sanitizarTexto(chave, substituicoes)] = sanitizarDados(item, substituicoes);
+    }
+    return saida;
+  }
+  return valor;
 }
 
 function escapeHtml(valor) {
@@ -152,11 +263,16 @@ function copiarEvidenciaSanitizada(origem, destino, substituicoes) {
   }
   const original = readFileSync(origem, 'utf8');
   const sanitizado = sanitizarTexto(original, substituicoes);
-  writeFileSync(destino, sanitizado, 'utf8');
   if (ext === '.json') {
-    // O conteúdo copiado precisa continuar sendo JSON válido.
-    JSON.parse(sanitizado);
+    // Valida antes de escrever: JSON inválido nunca chega ao staging.
+    try {
+      JSON.parse(sanitizado);
+    } catch {
+      throw new Error(`JSON inválido após sanitização: ${basename(origem)}`);
+    }
   }
+  mkdirSync(dirname(destino), { recursive: true });
+  writeFileSync(destino, sanitizado, 'utf8');
   return true;
 }
 
@@ -230,10 +346,14 @@ function parseSpec(caminho) {
 }
 
 function detalhesDoCenario(raiz, entrada, tituloCenario, cacheSpecs) {
-  if (!cacheSpecs.has(entrada.spec)) {
-    cacheSpecs.set(entrada.spec, parseSpec(join(raiz, entrada.spec)));
+  const chaveCache = String(entrada.spec ?? '');
+  if (!cacheSpecs.has(chaveCache)) {
+    const partes = partesRelativasSeguras(chaveCache, { permitirPontoAtual: true });
+    const caminhoSpec = partes ? resolve(raiz, ...partes) : null;
+    const seguro = Boolean(caminhoSpec && caminhoDentro(raiz, caminhoSpec) && !mesmoCaminho(raiz, caminhoSpec));
+    cacheSpecs.set(chaveCache, seguro ? parseSpec(caminhoSpec) : new Map());
   }
-  const porReq = cacheSpecs.get(entrada.spec);
+  const porReq = cacheSpecs.get(chaveCache);
   const cenario = porReq.get(entrada.requisito)?.get(tituloCenario);
   const bullets = cenario?.bullets ?? [];
   const quando = bullets.filter((b) => b.rotulo === 'WHEN').map((b) => b.texto);
@@ -278,7 +398,45 @@ function carregarItensEvidenciasAprovadas(caminhos) {
   return itens;
 }
 
-function parseHomologacao(texto) {
+function normalizarCampoHomologacao(valor) {
+  return String(valor ?? '').replace(/`/g, '').trim();
+}
+
+function temMarcadorPendenteHomologacao(valor) {
+  return /(?:^|\W)(PENDENTE|BLOQUEADO|REPROVADO)(?:\W|$)/i.test(String(valor ?? ''));
+}
+
+function revisaoPareceCommit(valor) {
+  return /^[0-9a-f]{7,64}$/i.test(normalizarCampoHomologacao(valor));
+}
+
+function evidenciasHomologacaoValidas(valor) {
+  const bruto = normalizarCampoHomologacao(valor);
+  if (!bruto || temMarcadorPendenteHomologacao(bruto)) return false;
+  const tokens = bruto
+    .split(/\s*(?:<br\s*\/?>|;|\n|\r)\s*/i)
+    .flatMap((parte) => parte.split(','))
+    .map((parte) => parte.trim())
+    .filter(Boolean);
+  if (!tokens.length) return false;
+  return tokens.every((token) => {
+    let caminho = token.replace(/^\[[^\]]*\]\(([^)]+)\)$/, '$1').trim();
+    caminho = caminho.replace(/^`+|`+$/g, '').trim();
+    if (!caminho || temMarcadorPendenteHomologacao(caminho)) return false;
+    const partes = partesRelativasSeguras(caminho, { permitirPontoAtual: true });
+    if (!partes) return false;
+    return partes.length > 1 || /\.[A-Za-z0-9]{1,8}$/.test(partes[0]);
+  });
+}
+
+function aceiteHomologacaoValido(valor) {
+  const bruto = normalizarCampoHomologacao(valor);
+  if (!bruto || bruto.length < 2) return false;
+  if (/^(?:-|—|n\/?d|na)$/i.test(bruto)) return false;
+  return !/(?:^|\W)(PENDENTE|BLOQUEADO|REPROVADO|SEM ACEITE|NAO ACEITO|NÃO ACEITO)(?:\W|$)/i.test(bruto);
+}
+
+function parseHomologacao(texto, opcoes = {}) {
   const linhas = String(texto ?? '').split(/\r?\n/);
   let inicio = linhas.findIndex((l) => /^##\s+.*Registro de homologação/i.test(l));
   if (inicio < 0) inicio = linhas.findIndex((l) => /Registro de homologação/i.test(l));
@@ -312,6 +470,8 @@ function parseHomologacao(texto) {
     evidencias: cabecalho.findIndex((c) => normalizarCabecalho(c).includes('evidencia')),
     aceite: cabecalho.findIndex((c) => normalizarCabecalho(c).includes('aceite')),
   };
+  const temCandidata = opcoes && Object.prototype.hasOwnProperty.call(opcoes, 'revisaoCandidata');
+  const revisaoCandidata = temCandidata ? opcoes.revisaoCandidata : undefined;
   const registro = [];
   for (const linha of tabela.slice(1)) {
     const celulas = dividir(linha);
@@ -326,21 +486,56 @@ function parseHomologacao(texto) {
     const evidencias = valor(indices.evidencias);
     const aceite = valor(indices.aceite);
     const obrigatorios = [cenario, plataforma, revisao, data, resultado];
-    const vazioOuPendente = obrigatorios.some((v) => !v || /^PENDENTE$/i.test(v) || /^BLOQUEADO$/i.test(v) || /^REPROVADO$/i.test(v));
+    const camposObrigatoriosOk = obrigatorios.every((v) => Boolean(String(v ?? '').trim()) && !temMarcadorPendenteHomologacao(v));
+    const revisaoValida = revisaoPareceCommit(revisao);
+    const evidenciasValidas = evidenciasHomologacaoValidas(evidencias);
+    const aceiteValido = aceiteHomologacaoValido(aceite);
+    let revisaoCompativel = null;
+    if (temCandidata) {
+      if (!revisaoCandidata || !revisaoPareceCommit(revisaoCandidata) || !revisaoValida) {
+        revisaoCompativel = false;
+      } else {
+        revisaoCompativel =
+          normalizarCampoHomologacao(revisaoCandidata).toLowerCase() === normalizarCampoHomologacao(revisao).toLowerCase();
+      }
+    }
+    const completo =
+      camposObrigatoriosOk && revisaoValida && evidenciasValidas && aceiteValido && revisaoCompativel !== false;
     let status = 'PENDENTE';
-    if (/^APROVADO\b/i.test(resultado) && !vazioOuPendente) status = 'APROVADO';
+    if (/^APROVADO\b/i.test(resultado) && completo) status = 'APROVADO';
     else if (/^BLOQUEADO\b/i.test(resultado)) status = 'BLOQUEADO';
     else if (/^REPROVADO\b/i.test(resultado)) status = 'REPROVADO';
+    const resultadoAprovado = /^APROVADO\b/i.test(resultado);
+    const divergenciaRevisao = resultadoAprovado && revisaoCompativel === false;
+    let motivoStatus = '';
+    if (divergenciaRevisao) motivoStatus = 'registro obsoleto: revisão diverge do commit candidato';
+    else if (resultadoAprovado && !completo) {
+      const faltas = [];
+      if (!camposObrigatoriosOk) faltas.push('campos obrigatórios pendentes');
+      if (!revisaoValida) faltas.push('revisão não parece commit SHA');
+      if (!evidenciasValidas) faltas.push('evidência sanitizada ausente ou pendente');
+      if (!aceiteValido) faltas.push('aceite/revisão ausente ou pendente');
+      motivoStatus = `aprovado sem completude: ${faltas.join(', ') || 'pendente'}`;
+    } else if (!resultadoAprovado) {
+      motivoStatus = 'resultado não aprovado';
+    }
     registro.push({
-      cenario,
-      plataforma,
-      revisao,
-      data,
-      resultado,
-      evidencias,
-      aceite,
+      cenario: limparTexto(cenario),
+      plataforma: limparTexto(plataforma),
+      revisao: limparTexto(revisao),
+      data: limparTexto(data),
+      resultado: limparTexto(resultado),
+      evidencias: limparTexto(evidencias),
+      aceite: limparTexto(aceite),
       status,
-      completo: !vazioOuPendente,
+      completo,
+      revisaoValida,
+      evidenciasValidas,
+      aceiteValido,
+      revisaoCompativel,
+      divergenciaRevisao,
+      registroObsoleto: divergenciaRevisao,
+      motivoStatus,
     });
   }
   return { linhas: registro, encontrado: true };
@@ -351,13 +546,19 @@ function parseHomologacao(texto) {
 // ---------------------------------------------------------------------------
 
 function normalizarCaso(caso) {
+  const instavel = valorBooleano(caso.instavel ?? caso.flaky);
+  const erro = String(caso.erro ?? '');
+  const diagnosticoFalhaInicial = textoDiagnostico(
+    caso.primeiraFalha ?? caso.falhaInicial ?? caso.primeiraFalhaErro ?? caso.falha?.erro ?? caso.falha,
+  );
   return {
     arquivo: normalizarArquivo(caso.arquivo),
     titulo: String(caso.titulo ?? ''),
     navegador: String(caso.navegador ?? ''),
     resultado: normalizarStatus(caso.resultado ?? caso.status),
     duracaoMs: Number.isFinite(Number(caso.duracaoMs)) ? Number(caso.duracaoMs) : 0,
-    erro: String(caso.erro ?? ''),
+    erro: erro || (instavel ? diagnosticoFalhaInicial : ''),
+    instavel,
     anexos: Array.isArray(caso.anexos) ? caso.anexos.map((a) => ({ nome: String(a?.nome ?? ''), tipo: String(a?.tipo ?? '') })) : [],
   };
 }
@@ -369,8 +570,12 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
     base = join(base, 'evidencias');
   }
   const arqExecucao = join(base, 'relatorio-execucao.json');
-  if (!existsSync(arqExecucao) || !statSync(arqExecucao).isFile()) {
+  if (!existsSync(arqExecucao)) {
     throw new Error(`execução sem relatorio-execucao.json: ${entradaOriginal}`);
+  }
+  const infoExecucao = lstatSync(arqExecucao);
+  if (infoExecucao.isSymbolicLink() || !infoExecucao.isFile()) {
+    throw new Error(`relatorio-execucao.json não é arquivo regular: ${entradaOriginal}`);
   }
   const relatorio = JSON.parse(readFileSync(arqExecucao, 'utf8'));
   if (!relatorio || typeof relatorio !== 'object' || Array.isArray(relatorio)) {
@@ -385,12 +590,19 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
   const rotuloArquivo = `${String(indice + 1).padStart(2, '0')}-${rotuloBase}-${sufixo}`;
   const substituicoes = [...substituicoesBase, [base, '<execucao>'], [dirEntrada, '<execucao>'], [rotuloArquivo, `<execucao>`]];
 
-  const relatorioPlaywright = existsSync(join(base, 'relatorio-playwright.json'))
-    ? JSON.parse(readFileSync(join(base, 'relatorio-playwright.json'), 'utf8'))
-    : null;
-  const matrizRelatorio = existsSync(join(base, 'matriz-relatorio.json'))
-    ? JSON.parse(readFileSync(join(base, 'matriz-relatorio.json'), 'utf8'))
-    : null;
+  const lerJsonRegular = (nome) => {
+    const caminho = join(base, nome);
+    if (!existsSync(caminho)) return null;
+    const info = lstatSync(caminho);
+    if (info.isSymbolicLink() || !info.isFile()) return null;
+    try {
+      return JSON.parse(readFileSync(caminho, 'utf8'));
+    } catch {
+      throw new Error(`${nome} inválido: ${entradaOriginal}`);
+    }
+  };
+  const relatorioPlaywright = lerJsonRegular('relatorio-playwright.json');
+  const matrizRelatorio = lerJsonRegular('matriz-relatorio.json');
 
   let casos = Array.isArray(relatorio.casos) ? relatorio.casos.map(normalizarCaso) : [];
   if (!casos.length && Array.isArray(relatorioPlaywright?.testes)) {
@@ -401,16 +613,39 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
         navegador: t.navegador,
         resultado: t.status,
         duracaoMs: t.duracaoMs,
-        erro: '',
+        erro: t.erro ?? '',
+        instavel: t.instavel ?? normalizarStatus(t.status) === 'flaky',
         anexos: [],
       }),
     );
+  }
+  // Pacotes históricos podem trazer a instabilidade apenas no relatório reduzido do
+  // Playwright (status flaky/instavel) e não em relatorio-execucao.json; reconcilia
+  // por arquivo/título/navegador sem descartar o diagnóstico do caso.
+  if (Array.isArray(relatorioPlaywright?.testes)) {
+    const testes = relatorioPlaywright.testes.map((t) => ({
+      chave: chaveTeste(t.arquivo, t.titulo),
+      navegador: String(t.navegador ?? ''),
+      status: normalizarStatus(t.status),
+      instavel: valorBooleano(t.instavel) || normalizarStatus(t.status) === 'flaky',
+      diagnostico: textoDiagnostico(t.erro ?? t.primeiraFalha ?? t.falha),
+    }));
+    for (const caso of casos) {
+      const candidatos = testes.filter((t) => t.chave === chaveTeste(caso.arquivo, caso.titulo) && t.navegador === caso.navegador);
+      const testado = candidatos.find((t) => t.status === caso.resultado) ?? candidatos.find((t) => t.instavel) ?? null;
+      if (testado?.instavel) {
+        caso.instavel = true;
+        if (!caso.erro && testado.diagnostico) caso.erro = testado.diagnostico;
+      }
+    }
   }
 
   const logs = [];
   const dirLogs = join(base, 'logs');
   if (existsSync(dirLogs) && statSync(dirLogs).isDirectory()) {
     for (const nome of readdirSync(dirLogs).sort()) {
+      const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
+      if (!partesNome || partesNome.length !== 1) continue;
       const caminho = join(dirLogs, nome);
       if (!existsSync(caminho)) continue;
       const item = lstatSync(caminho);
@@ -424,13 +659,15 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
   const dirFalhas = join(base, 'falhas');
   if (existsSync(dirFalhas) && statSync(dirFalhas).isDirectory()) {
     for (const pastaNome of readdirSync(dirFalhas).sort()) {
+      const partesPasta = partesRelativasSeguras(pastaNome, { permitirPontoAtual: false });
+      if (!partesPasta || partesPasta.length !== 1) continue;
       const pastaOrigem = join(dirFalhas, pastaNome);
       const item = lstatSync(pastaOrigem);
       if (!item.isDirectory() || item.isSymbolicLink()) continue;
       const idFalha = `${id}-falha-${String(falhas.length + 1).padStart(2, '0')}`;
       let caso = null;
       const arqCaso = join(pastaOrigem, 'caso.json');
-      if (existsSync(arqCaso) && lstatSync(arqCaso).isFile()) {
+      if (existsSync(arqCaso) && lstatSync(arqCaso).isFile() && !lstatSync(arqCaso).isSymbolicLink()) {
         try {
           caso = JSON.parse(readFileSync(arqCaso, 'utf8'));
         } catch {
@@ -440,6 +677,8 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
       const arquivos = [];
       let manifesto = null;
       for (const nome of readdirSync(pastaOrigem).sort()) {
+        const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
+        if (!partesNome || partesNome.length !== 1) continue;
         const caminho = join(pastaOrigem, nome);
         const info = lstatSync(caminho);
         if (!info.isFile() || info.isSymbolicLink()) continue;
@@ -456,6 +695,15 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
           }
         }
       }
+      // Caminhos públicos curtos e estáveis para anexos de falha (limite de 260
+      // caracteres do Chromium no Windows); o nome original permanece nos dados.
+      const relBase = `evidencias/execucoes/${rotuloArquivo}/falhas/f-${hashCurto('falha', id, pastaNome)}`;
+      for (const arquivo of arquivos) {
+        arquivo.nomePublico =
+          arquivo.nome === 'caso.json'
+            ? 'caso.json'
+            : `a-${hashCurto('anexo', id, pastaNome, arquivo.nome)}${arquivo.ext}`;
+      }
       falhas.push({
         id: idFalha,
         nomePasta: pastaNome,
@@ -463,9 +711,24 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
         caso,
         arquivos,
         manifesto,
-        relBase: `evidencias/execucoes/${rotuloArquivo}/falhas/${pastaNome}`,
+        relBase,
       });
     }
+  }
+
+  // Preserva o diagnóstico da primeira falha exportado em falhas/ quando o
+  // caso instável veio sem texto de erro em relatorio-execucao.json.
+  for (const caso of casos) {
+    if (!caso.instavel || caso.erro) continue;
+    const chave = chaveTeste(caso.arquivo, caso.titulo);
+    const falha = falhas.find(
+      (f) =>
+        chaveTeste(f.caso?.arquivo, f.caso?.titulo) === chave &&
+        (!f.caso?.navegador || String(f.caso.navegador) === caso.navegador) &&
+        typeof f.caso?.erro === 'string' &&
+        f.caso.erro,
+    );
+    if (falha) caso.erro = falha.caso.erro;
   }
 
   const totaisRelatorio = relatorio.totais ?? {};
@@ -473,7 +736,9 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
   const aprovados = Number(totaisRelatorio.aprovados ?? casos.filter((c) => classeStatus(c.resultado) === 'aprovado').length) || 0;
   const falhasTotal = Number(totaisRelatorio.falhas ?? casos.filter((c) => classeStatus(c.resultado) === 'falha').length) || 0;
   const pulados = Number(totaisRelatorio.pulados ?? casos.filter((c) => normalizarStatus(c.resultado) === 'skipped').length) || 0;
-  const instaveis = Number(totaisRelatorio.instaveis ?? 0) || 0;
+  const instaveisDeclarados = Number(totaisRelatorio.instaveis ?? 0) || 0;
+  const instaveisNosCasos = casos.filter((c) => c.instavel).length;
+  const instaveis = Math.max(instaveisDeclarados, instaveisNosCasos);
   const navegadores = [...new Set(casos.map((c) => c.navegador).filter(Boolean))].sort();
 
   return {
@@ -490,13 +755,13 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
     casos,
     logs,
     falhas,
-    revisao: String(relatorio.revisao ?? 'desconhecida'),
-    data: isoValido(relatorio.data),
-    selecao: String(relatorio.selecao ?? ''),
-    etapa: String(relatorio.etapa ?? ''),
+    revisao: limparTexto(relatorio.revisao ?? 'desconhecida', substituicoes),
+    data: limparTexto(isoValido(relatorio.data), substituicoes),
+    selecao: limparTexto(relatorio.selecao ?? '', substituicoes),
+    etapa: limparTexto(relatorio.etapa ?? '', substituicoes),
     preparacao: {
       ok: Boolean(relatorio.preparacao?.ok),
-      erro: String(relatorio.preparacao?.erro ?? ''),
+      erro: limparTexto(relatorio.preparacao?.erro ?? '', substituicoes),
     },
     ambiente: relatorio.ambiente && typeof relatorio.ambiente === 'object' ? relatorio.ambiente : {},
     totais: { casos: totalCasos, aprovados, falhas: falhasTotal, pulados, instaveis },
@@ -515,16 +780,36 @@ function montarModelo(opcoes) {
   const substituicoesBase = [
     [resolve(raiz), '<repo>'],
     [process.cwd(), '<cwd>'],
+    [resolve(caminhoMatriz), '<matriz>'],
+    [resolve(caminhoHomologacao), '<homologacao>'],
   ];
   const execucoes = execucoesEntrada.map((dir, i) => carregarExecucao(dir, i, substituicoesBase));
-  const runOrcaTexto = opcoes.runOrca ? limparTexto(opcoes.runOrca, substituicoesBase) : null;
+  const seguro = (valor) => limparTexto(valor, substituicoesBase);
+  const seguroLinha = (valor) => sanitizarTexto(valor, substituicoesBase).trim();
+  const seguroDados = (valor) => sanitizarDados(valor, substituicoesBase);
+  const revisoesPacotes = [
+    ...new Set(
+      execucoes
+        .map((e) => String(e.revisao ?? '').trim())
+        .filter((r) => r && !/^desconhecida$/i.test(r)),
+    ),
+  ];
+  const revisaoCandidata =
+    execucoes.length > 0 &&
+    revisoesPacotes.length === 1 &&
+    execucoes.every((e) => /^[0-9a-f]{7,64}$/i.test(String(e.revisao ?? '').trim()))
+      ? revisoesPacotes[0]
+      : null;
+  const runOrcaTexto = opcoes.runOrca ? seguro(opcoes.runOrca) : null;
 
   const resultadosPorChave = new Map();
   const todosResultados = [];
   for (const execucao of execucoes) {
     for (const falha of execucao.falhas) {
-      falha.arquivosRel = falha.arquivos.map((a) => `${falha.relBase}/${a.nome}`);
-      falha.arquivosImagem = falha.arquivos.filter((a) => EXT_IMAGEM.has(a.ext)).map((a) => `${falha.relBase}/${a.nome}`);
+      falha.arquivosRel = falha.arquivos.map((a) => `${falha.relBase}/${a.nomePublico}`);
+      falha.arquivosImagem = falha.arquivos.filter((a) => EXT_IMAGEM.has(a.ext)).map((a) => `${falha.relBase}/${a.nomePublico}`);
+      falha.arquivosOriginais = falha.arquivos.map((a) => a.nome);
+      falha.imagensOriginais = falha.arquivos.filter((a) => EXT_IMAGEM.has(a.ext)).map((a) => a.nome);
       falha.casoJsonRel = `${falha.relBase}/caso.json`;
       falha.linkCaso = `${falha.relBase}/caso.json`;
     }
@@ -542,6 +827,9 @@ function montarModelo(opcoes) {
         candidatas.find((f) => !f.caso?.navegador) ??
         (classeStatus(caso.resultado) === 'falha' ? candidatas[0] : null) ??
         null;
+      const erroDiagnostico =
+        caso.erro ||
+        (caso.instavel && typeof falha?.caso?.erro === 'string' ? falha.caso.erro : '');
       const resultado = {
         chave,
         execucaoId: execucao.id,
@@ -555,8 +843,9 @@ function montarModelo(opcoes) {
         navegador: caso.navegador,
         status: caso.resultado,
         statusClasse: classeStatus(caso.resultado),
+        instavel: Boolean(caso.instavel),
         duracaoMs: caso.duracaoMs,
-        erro: caso.erro,
+        erro: erroDiagnostico,
         anexos: caso.anexos,
         falha,
       };
@@ -609,6 +898,7 @@ function montarModelo(opcoes) {
       }
       const linksSemResultado = chavesLinks.filter((chave) => !(resultadosPorChave.get(chave)?.length));
       const classes = resultadosLinks.map((r) => r.statusClasse);
+      const instavel = resultadosLinks.some((r) => r.instavel);
       const semTeste = links.length === 0;
       const parcial = links.some((l) => Boolean(l.observacao));
       const homologacaoPendente =
@@ -621,6 +911,7 @@ function montarModelo(opcoes) {
       else if (!resultadosLinks.length) execucao = 'nao_executado';
       else if (classes.includes('falha')) execucao = 'falha';
       else if (classes.includes('bloqueado')) execucao = 'bloqueado';
+      else if (instavel) execucao = 'instavel';
       else if (linksSemResultado.length > 0) execucao = 'nao_executado';
       else if (classes.every((c) => c === 'aprovado')) execucao = 'aprovado';
       else execucao = 'bloqueado';
@@ -630,6 +921,7 @@ function montarModelo(opcoes) {
       else if (execucao === 'falha') aceite = 'falha';
       else if (execucao === 'bloqueado') aceite = 'bloqueado';
       else if (execucao === 'nao_executado') aceite = 'nao_executado';
+      else if (execucao === 'instavel') aceite = 'instavel';
       else if (homologacaoPendente) aceite = 'homologacao_pendente';
       else if (parcial) aceite = 'parcial';
       else aceite = 'aceito';
@@ -663,6 +955,18 @@ function montarModelo(opcoes) {
       if (execucao === 'bloqueado') {
         motivos.push(`Resultado bloqueado/skip nas execuções: ${resultadosLinks.filter((r) => r.statusClasse === 'bloqueado').map((r) => `${r.navegador || 'navegador'}=${r.status}`).join(', ')}.`);
       }
+      if (instavel) {
+        const diagnosticos = resultadosLinks
+          .filter((r) => r.instavel)
+          .map((r) => {
+            const msg = limparTexto(r.erro, substituicoesBase).slice(0, 240);
+            const falha = r.falha ? ` [falha inicial: ${r.falha.relBase}]` : '';
+            return `${r.execucaoRotulo}/${r.navegador || 'navegador'}=${r.status}${falha}${msg ? `: ${msg}` : ''}`;
+          });
+        motivos.push(
+          `Resultado final instável (passou após retry; não conta como aceite): ${diagnosticos.join(' | ') || 'sem diagnóstico textual'}`,
+        );
+      }
       if (homologacaoPendente) {
         motivos.push('Homologação real pendente no registro (docs/homologacao-e2e.md); contrato local não quita o aceite.');
       }
@@ -679,41 +983,42 @@ function montarModelo(opcoes) {
       if (!motivos.length && aceite === 'aceito') {
         motivos.push('Todos os vínculos executados passaram nas execuções fornecidas.');
       }
-      const ancora = `cenario-${slug(entrada.id)}-${slug(tituloCenario)}`;
+      const ancora = `cenario-${slug(seguroLinha(entrada.id))}-${slug(seguroLinha(tituloCenario))}`;
       const item = {
-        id: `${entrada.id}#${tituloCenario}`,
+        id: seguroLinha(`${entrada.id}#${tituloCenario}`),
         ancora,
-        entradaId: entrada.id,
-        entradaTitulo: entrada.titulo,
-        requisito: entrada.requisito,
-        moduloSpec: entrada.moduloSpec,
-        spec: entrada.spec,
-        lote: entrada.lote,
-        telas: Array.isArray(entrada.telas) ? entrada.telas : [],
-        papel: entrada.papel,
-        categoria: entrada.categoria,
-        verificacao: entrada.verificacao,
-        titulo: tituloCenario,
-        roteiro: detalhes.roteiro,
-        esperado: detalhes.esperado,
-        bullets: detalhes.bullets,
+        entradaId: seguroLinha(entrada.id),
+        entradaTitulo: seguro(entrada.titulo),
+        requisito: seguro(entrada.requisito),
+        moduloSpec: seguro(entrada.moduloSpec),
+        spec: seguro(entrada.spec),
+        lote: seguro(entrada.lote),
+        telas: Array.isArray(entrada.telas) ? entrada.telas.map((t) => seguroLinha(t)) : [],
+        papel: seguro(entrada.papel),
+        categoria: seguro(entrada.categoria),
+        verificacao: seguro(entrada.verificacao),
+        titulo: seguroLinha(tituloCenario),
+        roteiro: detalhes.roteiro.map((x) => seguro(x)),
+        esperado: detalhes.esperado.map((x) => seguro(x)),
+        bullets: detalhes.bullets.map((b) => ({ rotulo: seguro(b.rotulo), texto: seguro(b.texto) })),
         links: links.map((l) => ({
-          cenario: l.cenario,
-          arquivo: normalizarArquivo(l.arquivo),
-          titulo: l.titulo,
-          selecao: l.selecao ?? null,
-          observacao: l.observacao ?? null,
+          cenario: seguroLinha(l.cenario),
+          arquivo: seguroLinha(normalizarArquivo(l.arquivo)),
+          titulo: seguroLinha(l.titulo),
+          selecao: l.selecao != null ? seguro(l.selecao) : null,
+          observacao: l.observacao != null ? seguro(l.observacao) : null,
           homologacao: l.homologacao === true,
         })),
-        linksSemResultado,
+        linksSemResultado: linksSemResultado.map((chave) => seguroLinha(chave)),
         resultados: resultadosLinks.map((r) => ({
-          execucaoId: r.execucaoId,
-          execucaoRotulo: r.execucaoRotulo,
-          execucaoRevisao: r.execucaoRevisao,
-          execucaoSelecao: r.execucaoSelecao,
-          navegador: r.navegador,
-          status: r.status,
+          execucaoId: seguro(r.execucaoId),
+          execucaoRotulo: seguro(r.execucaoRotulo),
+          execucaoRevisao: seguro(r.execucaoRevisao),
+          execucaoSelecao: seguro(r.execucaoSelecao),
+          navegador: seguro(r.navegador),
+          status: seguro(r.status),
           statusClasse: r.statusClasse,
+          instavel: Boolean(r.instavel),
           duracaoMs: r.duracaoMs,
           erro: limparTexto(r.erro, substituicoesBase).slice(0, 800),
           falhaId: r.falha?.id ?? null,
@@ -721,10 +1026,11 @@ function montarModelo(opcoes) {
         })),
         execucao,
         aceite,
+        instavel,
         parcial,
         homologacaoPendente,
         conflito,
-        motivos,
+        motivos: motivos.map((m) => seguro(m)),
         evidenciasAprovadas: [],
       };
       cenarios.push(item);
@@ -745,7 +1051,9 @@ function montarModelo(opcoes) {
   for (const pacoteManifesto of carregarItensEvidenciasAprovadas(opcoes.evidenciasAprovadas)) {
     const dados = pacoteManifesto.item;
     sequenciaAprovada += 1;
-    const idBase = slug(String(dados.id ?? dados.caso ?? dados.idVisual ?? `aprovada-${sequenciaAprovada}`)) || `aprovada-${sequenciaAprovada}`;
+    const idBase =
+      slug(limparTexto(String(dados.id ?? dados.caso ?? dados.idVisual ?? `aprovada-${sequenciaAprovada}`), substituicoesBase)) ||
+      `aprovada-${sequenciaAprovada}`;
     let id = idBase;
     for (let n = 2; evidenciasAprovadas.some((e) => e.id === id); n += 1) id = `${idBase}-${n}`;
     const revisaoObj = dados.revisao && typeof dados.revisao === 'object' ? dados.revisao : {};
@@ -801,14 +1109,15 @@ function montarModelo(opcoes) {
       return nome;
     };
     const relativoSeguro = (valor, contexto) => {
-      const texto = String(valor ?? '').replace(/\\/g, '/');
-      if (!texto || texto.startsWith('/') || texto.includes(':') || texto.split('/').includes('..')) {
+      const partes = partesRelativasSeguras(valor, { permitirPontoAtual: true });
+      if (!partes) {
         throw new Error(`caminho inválido (${contexto}) na evidência aprovada ${id}: ${valor}`);
       }
-      const origem = resolve(pacoteManifesto.dirBase, texto);
+      const origem = resolve(pacoteManifesto.dirBase, ...partes);
       if (!existsSync(origem)) throw new Error(`arquivo ausente na evidência aprovada ${id}: ${valor}`);
-      const rel = relative(realpathSync(pacoteManifesto.dirBase), realpathSync(origem));
-      if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || resolve(realpathSync(pacoteManifesto.dirBase), rel) !== realpathSync(origem)) {
+      const baseReal = realpathSync(pacoteManifesto.dirBase);
+      const origemReal = realpathSync(origem);
+      if (!caminhoDentro(baseReal, origemReal) || mesmoCaminho(baseReal, origemReal)) {
         throw new Error(`caminho fora do diretório do manifesto na evidência aprovada ${id}: ${valor}`);
       }
       const info = lstatSync(origem);
@@ -816,7 +1125,7 @@ function montarModelo(opcoes) {
       return origem;
     };
     const adicionarArquivo = (origem, nomeOriginal) => {
-      if (resolve(origem) === resolve(pacoteManifesto.manifestoOrigem)) return;
+      if (mesmoCaminho(origem, pacoteManifesto.manifestoOrigem)) return;
       const ext = extname(origem).toLowerCase();
       if (!EXT_PERMITIDAS.has(ext) || EXT_PROIBIDAS.has(ext)) {
         throw new Error(`tipo de arquivo não permitido na evidência aprovada ${id}: ${basename(origem)}`);
@@ -834,17 +1143,29 @@ function montarModelo(opcoes) {
         adicionarArquivo(origem, basename(origem));
       }
     } else if (pastaRel) {
-      const textoPasta = String(pastaRel).replace(/\\/g, '/');
-      if (!textoPasta || textoPasta.startsWith('/') || /^[A-Za-z]:/.test(textoPasta) || textoPasta.split('/').includes('..')) {
+      const partesPasta = partesRelativasSeguras(pastaRel, { permitirPontoAtual: true });
+      if (!partesPasta) {
         throw new Error(`pasta inválida na evidência aprovada ${id}: ${pastaRel}`);
       }
-      const pastaAbs = resolve(pacoteManifesto.dirBase, textoPasta);
-      const relPasta = relative(pacoteManifesto.dirBase, pastaAbs);
-      if (relPasta.startsWith('..') || !existsSync(pastaAbs) || !statSync(pastaAbs).isDirectory()) {
+      const pastaAbs = resolve(pacoteManifesto.dirBase, ...partesPasta);
+      if (!existsSync(pastaAbs)) {
+        throw new Error(`pasta de evidência aprovada inválida: ${pastaRel}`);
+      }
+      const baseReal = realpathSync(pacoteManifesto.dirBase);
+      const pastaReal = realpathSync(pastaAbs);
+      if (!caminhoDentro(baseReal, pastaReal) || mesmoCaminho(baseReal, pastaReal)) {
+        throw new Error(`pasta fora do diretório do manifesto na evidência aprovada ${id}: ${pastaRel}`);
+      }
+      const infoPasta = lstatSync(pastaAbs);
+      if (infoPasta.isSymbolicLink() || !infoPasta.isDirectory()) {
         throw new Error(`pasta de evidência aprovada inválida: ${pastaRel}`);
       }
       for (const nome of readdirSync(pastaAbs).sort()) {
-        const relArquivo = relative(pacoteManifesto.dirBase, join(pastaAbs, nome)).split(sep).join('/');
+        const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
+        if (!partesNome || partesNome.length !== 1) {
+          throw new Error(`arquivo inválido na pasta da evidência aprovada ${id}: ${nome}`);
+        }
+        const relArquivo = [...partesPasta, ...partesNome].join('/');
         const origem = relativoSeguro(relArquivo, 'pasta');
         adicionarArquivo(origem, nome);
       }
@@ -854,7 +1175,7 @@ function montarModelo(opcoes) {
         for (const nome of readdirSync(pacoteManifesto.dirBase).sort()) {
           if (!nome.startsWith(`${prefixoRevisao}--`)) continue;
           const origem = relativoSeguro(nome, 'revisão');
-          if (origem !== resolve(pacoteManifesto.manifestoOrigem)) adicionarArquivo(origem, nome);
+          if (!mesmoCaminho(origem, pacoteManifesto.manifestoOrigem)) adicionarArquivo(origem, nome);
         }
       }
     }
@@ -871,8 +1192,8 @@ function montarModelo(opcoes) {
       resultado,
       decisao,
       caso: caso ? limparTexto(caso, substituicoesBase) : null,
-      tela,
-      arquivo: arquivoTeste,
+      tela: tela ? seguroLinha(tela) : null,
+      arquivo: seguroLinha(arquivoTeste),
       titulo: limparTexto(tituloTeste, substituicoesBase),
       cenarios: encontrados.map((c) => ({ id: c.id, titulo: c.titulo, ancora: c.ancora })),
       arquivos: arquivosPublicos,
@@ -917,13 +1238,21 @@ function montarModelo(opcoes) {
     porExecucao: contagem('execucao'),
     conflitos: 0,
     parciais: cenarios.filter((c) => c.parcial).length,
+    instaveis: cenarios.filter((c) => c.instavel).length,
     evidenciasAprovadas: evidenciasAprovadas.length,
   };
 
   const comparacoesMatriz = execucoes.map((execucao) => {
     const rel = execucao.matrizRelatorio;
-    if (!rel || !rel.resumo) {
-      return { execucaoId: execucao.id, execucaoRotulo: execucao.rotuloArquivo, disponivel: false, compativel: null, diferencas: [], resumo: null };
+    if (!rel || !rel.resumo || typeof rel.resumo !== 'object' || Array.isArray(rel.resumo)) {
+      return {
+        execucaoId: seguro(execucao.id),
+        execucaoRotulo: seguro(execucao.rotuloArquivo),
+        disponivel: false,
+        compativel: null,
+        diferencas: [],
+        resumo: null,
+      };
     }
     const mapaRel = rel.resumo;
     const campos = [
@@ -939,52 +1268,82 @@ function montarModelo(opcoes) {
     const diferencas = [];
     for (const [campo, atual] of campos) {
       if (Number(mapaRel[campo]) !== Number(atual)) {
-        diferencas.push({ campo, noPacote: mapaRel[campo] ?? null, naMatrizAtual: atual });
+        const noPacote = mapaRel[campo] ?? null;
+        diferencas.push({
+          campo,
+          noPacote: typeof noPacote === 'string' ? seguro(noPacote) : noPacote,
+          naMatrizAtual: atual,
+        });
       }
     }
+    const valorResumo = (valor) => (typeof valor === 'string' ? seguro(valor) : valor ?? null);
     return {
-      execucaoId: execucao.id,
-      execucaoRotulo: execucao.rotuloArquivo,
+      execucaoId: seguro(execucao.id),
+      execucaoRotulo: seguro(execucao.rotuloArquivo),
       disponivel: true,
       compativel: diferencas.length === 0,
       diferencas,
       resumo: {
-        modo: rel.modo ?? null,
-        telasInventario: rel.resumo.telasInventario ?? null,
-        telasNaMatriz: rel.resumo.telasNaMatriz ?? null,
-        entradas: rel.resumo.entradas ?? null,
-        cenariosSpec: rel.resumo.cenariosSpec ?? null,
-        comTeste: rel.resumo.comTeste ?? null,
-        comTesteParcial: rel.resumo.comTesteParcial ?? null,
-        homologacaoPendente: rel.resumo.homologacaoPendente ?? null,
-        vinculos: rel.resumo.vinculos ?? null,
-        semTeste: rel.resumo.semTeste ?? null,
-        orfaos: rel.resumo.orfaos ?? null,
-        erros: rel.resumo.erros ?? null,
+        modo: valorResumo(rel.modo),
+        telasInventario: valorResumo(rel.resumo.telasInventario),
+        telasNaMatriz: valorResumo(rel.resumo.telasNaMatriz),
+        entradas: valorResumo(rel.resumo.entradas),
+        cenariosSpec: valorResumo(rel.resumo.cenariosSpec),
+        comTeste: valorResumo(rel.resumo.comTeste),
+        comTesteParcial: valorResumo(rel.resumo.comTesteParcial),
+        homologacaoPendente: valorResumo(rel.resumo.homologacaoPendente),
+        vinculos: valorResumo(rel.resumo.vinculos),
+        semTeste: valorResumo(rel.resumo.semTeste),
+        orfaos: valorResumo(rel.resumo.orfaos),
+        erros: valorResumo(rel.resumo.erros),
       },
-      erros: Array.isArray(rel.erros) ? rel.erros : [],
-      lacunas: Array.isArray(rel.lacunas) ? rel.lacunas : [],
+      erros: seguroDados(Array.isArray(rel.erros) ? rel.erros : []),
+      lacunas: seguroDados(Array.isArray(rel.lacunas) ? rel.lacunas : []),
     };
   });
 
-  const textoHomologacao = existsSync(caminhoHomologacao) ? readFileSync(caminhoHomologacao, 'utf8') : '';
+  const textoHomologacao =
+    existsSync(caminhoHomologacao) && statSync(caminhoHomologacao).isFile() ? readFileSync(caminhoHomologacao, 'utf8') : '';
+  const registroHomologacao = parseHomologacao(textoHomologacao, { revisaoCandidata });
+  const linhasHomologacao = Array.isArray(registroHomologacao?.linhas)
+    ? registroHomologacao.linhas.map((l) => ({
+        ...l,
+        cenario: seguro(l.cenario),
+        plataforma: seguro(l.plataforma),
+        revisao: seguro(l.revisao),
+        data: seguro(l.data),
+        resultado: seguro(l.resultado),
+        evidencias: seguro(l.evidencias),
+        aceite: seguro(l.aceite),
+      }))
+    : [];
   const homologacao = {
     encontrado: textoHomologacao.length > 0,
-    caminhoOriginal: relative(raiz, caminhoHomologacao).split(sep).join('/'),
-    registro: parseHomologacao(textoHomologacao),
+    caminhoOriginal: seguro(relative(raiz, caminhoHomologacao).split(sep).join('/')),
+    revisaoCandidata,
+    revisoesPacotes: revisoesPacotes.map((r) => seguro(r)),
+    registro: { ...(registroHomologacao ?? {}), linhas: linhasHomologacao },
     textoSanitizado: sanitizarTexto(textoHomologacao, substituicoesBase),
   };
-  if (homologacao.registro && !Array.isArray(homologacao.registro.linhas)) {
-    homologacao.registro.linhas = [];
-  }
-  const linhasHomologacao = homologacao.registro.linhas ?? [];
   homologacao.resumo = {
     total: linhasHomologacao.length,
     aprovados: linhasHomologacao.filter((l) => l.status === 'APROVADO').length,
     pendentes: linhasHomologacao.filter((l) => l.status === 'PENDENTE').length,
     bloqueados: linhasHomologacao.filter((l) => l.status === 'BLOQUEADO').length,
     reprovados: linhasHomologacao.filter((l) => l.status === 'REPROVADO').length,
-    todosAprovados: linhasHomologacao.length > 0 && linhasHomologacao.every((l) => l.status === 'APROVADO' && l.completo),
+    divergentes: linhasHomologacao.filter((l) => l.divergenciaRevisao).length,
+    revisaoCandidata,
+    todosAprovados:
+      linhasHomologacao.length > 0 &&
+      linhasHomologacao.every(
+        (l) =>
+          l.status === 'APROVADO' &&
+          l.completo &&
+          l.evidenciasValidas &&
+          l.aceiteValido &&
+          l.revisaoValida &&
+          l.revisaoCompativel !== false,
+      ),
   };
 
   // Prova visual/falhas por tela: usa o manifesto (campo tela) e o título.
@@ -1000,47 +1359,49 @@ function montarModelo(opcoes) {
       if (!tela || !porTela.has(tela)) continue;
       if (!provaVisualPorTela.has(tela)) provaVisualPorTela.set(tela, []);
       provaVisualPorTela.get(tela).push({
-        execucaoId: execucao.id,
-        execucaoRotulo: execucao.rotuloArquivo,
-        falhaId: falha.id,
-        titulo: falha.caso?.titulo ?? falha.nomePasta,
-        arquivo: falha.caso?.arquivo ?? '',
+        execucaoId: seguro(execucao.id),
+        execucaoRotulo: seguro(execucao.rotuloArquivo),
+        falhaId: seguro(falha.id),
+        titulo: seguro(falha.caso?.titulo ?? falha.nomePasta),
+        arquivo: seguro(normalizarArquivo(falha.caso?.arquivo ?? '')),
         erro: limparTexto(falha.caso?.erro ?? '', substituicoesBase).slice(0, 800),
         relBase: falha.relBase,
         casoJsonRel: falha.casoJsonRel,
         imagens: falha.arquivosImagem,
+        imagensOriginais: falha.imagensOriginais,
         arquivos: falha.arquivosRel,
-        manifesto: falha.manifesto,
+        arquivosOriginais: falha.arquivosOriginais,
+        manifesto: seguroDados(falha.manifesto),
       });
     }
   }
 
   // Detalhes de execuções para o HTML/JSON, sem caminhos absolutos.
   const execucoesPublicas = execucoes.map((execucao) => ({
-    id: execucao.id,
-    rotulo: execucao.rotulo,
-    rotuloArquivo: execucao.rotuloArquivo,
-    origem: execucao.origem,
+    id: seguro(execucao.id),
+    rotulo: seguro(execucao.rotulo),
+    rotuloArquivo: seguro(execucao.rotuloArquivo),
+    origem: seguro(execucao.origem),
     ancora: `execucao-${slug(execucao.rotuloArquivo)}`,
-    revisao: execucao.revisao,
-    data: execucao.data,
-    selecao: limparTexto(execucao.selecao, substituicoesBase),
-    etapa: execucao.etapa,
+    revisao: seguro(execucao.revisao),
+    data: seguro(execucao.data),
+    selecao: seguro(execucao.selecao),
+    etapa: seguro(execucao.etapa),
     preparacao: {
       ok: execucao.preparacao.ok,
-      erro: limparTexto(execucao.preparacao.erro, substituicoesBase),
+      erro: seguro(execucao.preparacao.erro),
     },
     ambiente: {
-      os: limparTexto(execucao.ambiente.os ?? '', substituicoesBase),
-      powershell: limparTexto(execucao.ambiente.powershell ?? '', substituicoesBase),
-      node: limparTexto(execucao.ambiente.node ?? '', substituicoesBase),
+      os: seguro(execucao.ambiente.os ?? ''),
+      powershell: seguro(execucao.ambiente.powershell ?? ''),
+      node: seguro(execucao.ambiente.node ?? ''),
       ci: Boolean(execucao.ambiente.ci),
-      githubRunId: execucao.ambiente.githubRunId ?? null,
-      githubJob: execucao.ambiente.githubJob ?? null,
+      githubRunId: execucao.ambiente.githubRunId != null ? seguro(execucao.ambiente.githubRunId) : null,
+      githubJob: execucao.ambiente.githubJob != null ? seguro(execucao.ambiente.githubJob) : null,
     },
     totais: execucao.totais,
-    artefatos: execucao.artefatos,
-    navegadores: execucao.navegadores,
+    artefatos: seguroDados(execucao.artefatos),
+    navegadores: execucao.navegadores.map((n) => seguro(n)),
     links: {
       relatorioExecucao: `evidencias/execucoes/${execucao.rotuloArquivo}/relatorio-execucao.json`,
       relatorioPlaywright: execucao.relatorioPlaywright
@@ -1050,24 +1411,34 @@ function montarModelo(opcoes) {
         ? `evidencias/execucoes/${execucao.rotuloArquivo}/matriz-relatorio.json`
         : null,
     },
-    logs: execucao.logs.map((l) => ({ nome: l.nome, href: l.relDestino })),
+    logs: execucao.logs.map((l) => ({ nome: seguro(l.nome), href: l.relDestino })),
     falhas: execucao.falhas.map((f) => ({
-      id: f.id,
+      id: seguro(f.id),
       ancora: `falha-${slug(f.id)}`,
-      nomePasta: f.nomePasta,
-      titulo: limparTexto(f.caso?.titulo ?? f.nomePasta, substituicoesBase),
-      arquivo: normalizarArquivo(f.caso?.arquivo ?? ''),
-      navegador: f.caso?.navegador ?? '',
-      resultado: f.caso?.resultado ?? '',
-      erro: limparTexto(f.caso?.erro ?? '', substituicoesBase),
+      nomePasta: seguro(f.nomePasta),
+      titulo: seguro(f.caso?.titulo ?? f.nomePasta),
+      arquivo: seguro(normalizarArquivo(f.caso?.arquivo ?? '')),
+      navegador: seguro(f.caso?.navegador ?? ''),
+      resultado: seguro(f.caso?.resultado ?? ''),
+      instavel:
+        Boolean(f.caso?.instavel) ||
+        execucao.casos.some(
+          (c) =>
+            c.instavel &&
+            chaveTeste(c.arquivo, c.titulo) === chaveTeste(f.caso?.arquivo, f.caso?.titulo) &&
+            (!f.caso?.navegador || String(f.caso.navegador) === c.navegador),
+        ),
+      erro: seguro(f.caso?.erro ?? ''),
       casoJson: f.casoJsonRel,
       imagens: f.arquivosImagem,
+      imagensOriginais: f.imagensOriginais,
       arquivos: f.arquivosRel,
-      anexosSanitizados: Array.isArray(f.caso?.anexosSanitizados) ? f.caso.anexosSanitizados : [],
-      anexosExcluidos: Array.isArray(f.caso?.anexosExcluidos) ? f.caso.anexosExcluidos.map((x) => limparTexto(x, substituicoesBase)) : [],
-      manifesto: f.manifesto,
+      arquivosOriginais: f.arquivosOriginais,
+      anexosSanitizados: seguroDados(Array.isArray(f.caso?.anexosSanitizados) ? f.caso.anexosSanitizados : []),
+      anexosExcluidos: Array.isArray(f.caso?.anexosExcluidos) ? f.caso.anexosExcluidos.map((x) => seguro(x)) : [],
+      manifesto: seguroDados(f.manifesto),
       tela: (() => {
-        const t = typeof f.manifesto?.tela === 'string' ? f.manifesto.tela.toUpperCase() : null;
+        const t = typeof f.manifesto?.tela === 'string' ? seguro(f.manifesto.tela.toUpperCase()) : null;
         if (t) return t;
         const m = /\b([AB]\d{2})\b/.exec(`${f.caso?.titulo ?? ''} ${f.caso?.arquivo ?? ''}`);
         return m ? m[1] : null;
@@ -1079,13 +1450,14 @@ function montarModelo(opcoes) {
         (r) => r.execucaoId === execucao.id && r.navegador === c.navegador && r.status === c.resultado,
       );
       return {
-        arquivo: c.arquivo,
-        titulo: limparTexto(c.titulo, substituicoesBase),
-        navegador: limparTexto(c.navegador, substituicoesBase),
-        resultado: c.resultado,
+        arquivo: seguro(normalizarArquivo(c.arquivo)),
+        titulo: seguro(c.titulo),
+        navegador: seguro(c.navegador),
+        resultado: seguro(c.resultado),
         statusClasse: classeStatus(c.resultado),
+        instavel: Boolean(c.instavel),
         duracaoMs: c.duracaoMs,
-        erro: limparTexto(c.erro, substituicoesBase).slice(0, 800),
+        erro: seguro(c.erro).slice(0, 800),
         falhaId: resultado?.falha?.id ?? null,
         falhaRelBase: resultado?.falha?.relBase ?? null,
       };
@@ -1093,20 +1465,46 @@ function montarModelo(opcoes) {
     origemInterna: undefined,
   }));
 
+  // Instabilidades preservadas como pendência explícita: resultado final pode
+  // ser passed, mas retry/falha inicial impedem o aceite pleno.
+  const instabilidades = [];
+  for (const execucao of execucoes) {
+    for (const caso of execucao.casos) {
+      if (!caso.instavel) continue;
+      const chave = chaveTeste(caso.arquivo, caso.titulo);
+      const resultado = (resultadosPorChave.get(chave) ?? []).find(
+        (r) => r.execucaoId === execucao.id && r.navegador === caso.navegador && r.status === caso.resultado,
+      );
+      instabilidades.push({
+        execucaoId: seguro(execucao.id),
+        execucaoRotulo: seguro(execucao.rotuloArquivo),
+        arquivo: seguro(normalizarArquivo(caso.arquivo)),
+        titulo: seguro(caso.titulo),
+        navegador: seguro(caso.navegador),
+        resultado: seguro(caso.resultado),
+        instavel: true,
+        erro: seguro(resultado?.erro ?? caso.erro).slice(0, 800),
+        falhaId: resultado?.falha?.id ?? null,
+        falhaRelBase: resultado?.falha?.relBase ?? null,
+        casoJson: resultado?.falha?.casoJsonRel ?? null,
+      });
+    }
+  }
+
   // Histórico de resultados conflitantes por teste (preserva todos os lados).
   const conflitos = [];
   for (const [chave, resultados] of resultadosPorChave.entries()) {
     const classes = new Set(resultados.map((r) => r.statusClasse));
     if (classes.size > 1) {
       conflitos.push({
-        chave,
-        arquivo: resultados[0]?.arquivo ?? '',
-        titulo: resultados[0]?.titulo ?? '',
+        chave: seguro(chave),
+        arquivo: seguro(resultados[0]?.arquivo ?? ''),
+        titulo: seguro(resultados[0]?.titulo ?? ''),
         resultados: resultados.map((r) => ({
-          execucaoId: r.execucaoId,
-          execucaoRotulo: r.execucaoRotulo,
-          navegador: r.navegador,
-          status: r.status,
+          execucaoId: seguro(r.execucaoId),
+          execucaoRotulo: seguro(r.execucaoRotulo),
+          navegador: seguro(r.navegador),
+          status: seguro(r.status),
           statusClasse: r.statusClasse,
           duracaoMs: r.duracaoMs,
           erro: limparTexto(r.erro, substituicoesBase).slice(0, 400),
@@ -1130,33 +1528,66 @@ function montarModelo(opcoes) {
       if (telaA16) notas.push('A16 registrada como divergência observada (evidência visual/funcional); o aceite permanece pendente.');
       if (jornada71) notas.push('Intermitência de publicação/execução da jornada 7.1 observada nesta evidência; repetir em stack limpa antes do aceite.');
       falhasObservadas.push({
-        execucaoId: execucao.id,
-        execucaoRotulo: execucao.rotuloArquivo,
-        arquivo: caso.arquivo,
-        titulo: caso.titulo,
-        navegador: caso.navegador,
-        resultado: caso.resultado,
-        erro: caso.erro,
+        execucaoId: seguro(execucao.id),
+        execucaoRotulo: seguro(execucao.rotuloArquivo),
+        arquivo: seguro(caso.arquivo),
+        titulo: seguro(caso.titulo),
+        navegador: seguro(caso.navegador),
+        resultado: seguro(caso.resultado),
+        erro: seguro(caso.erro),
         falhaId: caso.falhaId,
         falhaRelBase: caso.falhaRelBase,
-        notas,
+        notas: notas.map((n) => seguro(n)),
       });
     }
   }
+
+  const situacaoDaTela = (porAceite, total) => {
+    if (porAceite.falha) return { classe: 'falha', rotulo: 'falha' };
+    if (porAceite.bloqueado) return { classe: 'bloqueado', rotulo: 'bloqueado' };
+    if (porAceite.sem_teste) return { classe: 'sem_teste', rotulo: 'lacuna sem teste' };
+    if (porAceite.nao_executado) return { classe: 'nao_executado', rotulo: 'não executado' };
+    if (porAceite.instavel) return { classe: 'instavel', rotulo: 'instável (não conta como aceite)' };
+    if (porAceite.homologacao_pendente) return { classe: 'homologacao_pendente', rotulo: 'homologação pendente' };
+    if (porAceite.parcial) return { classe: 'parcial', rotulo: 'parcial' };
+    if (total > 0 && porAceite.aceito === total) return { classe: 'aceito', rotulo: 'com cenários' };
+    return { classe: 'gap', rotulo: 'sem cenário' };
+  };
 
   const telasPublicas = telas.map((tela) => {
     const cenariosTela = porTela.get(tela.id) ?? [];
     const porAceite = {};
     for (const c of cenariosTela) porAceite[c.aceite] = (porAceite[c.aceite] ?? 0) + 1;
+    const situacao = situacaoDaTela(porAceite, cenariosTela.length);
     return {
-      id: tela.id,
-      nome: tela.nome,
-      rota: tela.rota,
-      exportacao: tela.exportacao,
-      estadosSignificativos: tela.estadosSignificativos ?? [],
-      ancora: `tela-${slug(tela.id)}`,
-      cenarios: cenariosTela.map((c) => ({ id: c.id, titulo: c.titulo, ancora: c.ancora, lote: c.lote, execucao: c.execucao, aceite: c.aceite })),
+      id: seguroLinha(tela.id),
+      nome: seguro(tela.nome),
+      rota: seguro(tela.rota),
+      exportacao: seguro(tela.exportacao),
+      estadosSignificativos: (Array.isArray(tela.estadosSignificativos) ? tela.estadosSignificativos : []).map((e) =>
+        seguro(e),
+      ),
+      ancora: `tela-${slug(seguroLinha(tela.id))}`,
+      cenarios: cenariosTela.map((c) => ({
+        id: c.id,
+        titulo: c.titulo,
+        ancora: c.ancora,
+        lote: c.lote,
+        execucao: c.execucao,
+        aceite: c.aceite,
+      })),
       porAceite,
+      situacao: situacao.classe,
+      situacaoRotulo: situacao.rotulo,
+      lacunas: {
+        semTeste: porAceite.sem_teste ?? 0,
+        naoExecutado: porAceite.nao_executado ?? 0,
+        instavel: porAceite.instavel ?? 0,
+        bloqueado: porAceite.bloqueado ?? 0,
+        homologacaoPendente: porAceite.homologacao_pendente ?? 0,
+        parcial: porAceite.parcial ?? 0,
+        falha: porAceite.falha ?? 0,
+      },
       provaVisual: provaVisualPorTela.get(tela.id) ?? [],
       evidenciasAprovadas: evidenciasAprovadasPorTela.get(tela.id) ?? [],
     };
@@ -1174,40 +1605,92 @@ function montarModelo(opcoes) {
     else if (real.exportacao !== tela.exportacao) inconsistenciasInventario.push(`exportação divergente em ${tela.id}`);
   }
 
+  const pendenciasSeguras = (opcoes.pendencias ?? []).map((p) => seguro(p));
+  const resumoPublico = {
+    totalTelas: telas.length,
+    totalEntradas: entradas.length,
+    totalCenarios: cenarios.length,
+    ...resumo,
+    execucoes: execucoes.length,
+    casos: execucoes.reduce((s, e) => s + e.totais.casos, 0),
+    aprovadosCasos: execucoes.reduce((s, e) => s + e.totais.aprovados, 0),
+    falhasCasos: execucoes.reduce((s, e) => s + e.totais.falhas, 0),
+    puladosCasos: execucoes.reduce((s, e) => s + e.totais.pulados, 0),
+    instaveisCasos: execucoes.reduce((s, e) => s + e.totais.instaveis, 0),
+  };
+
+  const motivosGate = [];
+  const aceitePendenteGate = resumoPublico.totalCenarios - (resumoPublico.porAceite.aceito ?? 0);
+  if (!execucoes.length) motivosGate.push('Nenhuma execução fornecida.');
+  if (aceitePendenteGate > 0) motivosGate.push(`${aceitePendenteGate} cenário(s) sem aceite pleno.`);
+  if (resumoPublico.falhasCasos > 0) motivosGate.push(`${resumoPublico.falhasCasos} caso(s) com falha.`);
+  if (resumoPublico.puladosCasos > 0) motivosGate.push(`${resumoPublico.puladosCasos} caso(s) pulados/bloqueados.`);
+  if (resumoPublico.instaveisCasos > 0) motivosGate.push(`${resumoPublico.instaveisCasos} caso(s) instável(is).`);
+  if (!execucoes.length || !execucoes.every((e) => e.preparacao.ok)) {
+    motivosGate.push('Há execução com preparação falhada.');
+  }
+  if (inconsistenciasInventario.length > 0) {
+    motivosGate.push(`Inventário de telas divergente da matriz (${inconsistenciasInventario.length}).`);
+  }
+  if (resumoPublico.telasComCobertura < resumoPublico.totalTelas) {
+    motivosGate.push('Nem todas as telas da matriz têm cenário vinculado.');
+  }
+  if (!homologacao.resumo.todosAprovados) {
+    motivosGate.push('Homologação real não concluída com evidência, aceite e commit da candidata.');
+  }
+  if (revisaoCandidata == null) {
+    motivosGate.push('Commit candidato não informado de forma inequívoca nos pacotes.');
+  }
+  if (pendenciasSeguras.length > 0) motivosGate.push(`${pendenciasSeguras.length} pendência(s) registrada(s).`);
+  const gate = { ok: motivosGate.length === 0, motivos: motivosGate };
+  resumoPublico.gate = gate;
+  resumoPublico.gateOk = gate.ok;
+
+  const entradasPublicas = entradas.map((entrada) => ({
+    ...seguroDados(entrada),
+    id: seguroLinha(entrada.id),
+    titulo: seguro(entrada.titulo),
+    requisito: seguro(entrada.requisito),
+    moduloSpec: seguro(entrada.moduloSpec),
+    spec: seguro(entrada.spec),
+    lote: seguro(entrada.lote),
+    papel: seguro(entrada.papel),
+    categoria: seguro(entrada.categoria),
+    verificacao: seguro(entrada.verificacao),
+    observacao: entrada.observacao != null ? seguro(entrada.observacao) : entrada.observacao,
+    telas: Array.isArray(entrada.telas) ? entrada.telas.map((t) => seguroLinha(t)) : [],
+  }));
+  const telasMatrizPublicas = telas.map((tela) => ({ ...seguroDados(tela), id: seguroLinha(tela.id) }));
+
   return {
     geradoEm: DATA_GERACAO,
     runOrca: runOrcaTexto,
-    pendencias: (opcoes.pendencias ?? []).map((p) => limparTexto(p, substituicoesBase)),
+    pendencias: pendenciasSeguras,
     evidenciasAprovadas,
+    revisaoCandidata: revisaoCandidata ? seguro(revisaoCandidata) : null,
+    revisoesPacotes: revisoesPacotes.map((r) => seguro(r)),
+    gate,
     matriz: {
-      telas,
-      entradas,
+      telas: telasMatrizPublicas,
+      entradas: entradasPublicas,
       resumoCalculado,
       resumo: resumoCalculado,
       telasInventario: inventarioAtual.length,
-      inconsistenciasInventario,
+      inconsistenciasInventario: inconsistenciasInventario.map((x) => seguro(x)),
       comparacoes: comparacoesMatriz,
     },
-    resumo: {
-      totalTelas: telas.length,
-      totalEntradas: entradas.length,
-      totalCenarios: cenarios.length,
-      ...resumo,
-      execucoes: execucoes.length,
-      casos: execucoes.reduce((s, e) => s + e.totais.casos, 0),
-      aprovadosCasos: execucoes.reduce((s, e) => s + e.totais.aprovados, 0),
-      falhasCasos: execucoes.reduce((s, e) => s + e.totais.falhas, 0),
-      puladosCasos: execucoes.reduce((s, e) => s + e.totais.pulados, 0),
-      instaveisCasos: execucoes.reduce((s, e) => s + e.totais.instaveis, 0),
-    },
+    resumo: resumoPublico,
     telas: telasPublicas,
     cenarios,
     execucoes: execucoesPublicas,
+    instabilidades,
     conflitos,
     falhasObservadas,
     homologacao: {
       encontrado: homologacao.encontrado,
       caminhoOriginal: homologacao.caminhoOriginal,
+      revisaoCandidata: homologacao.revisaoCandidata ? seguro(homologacao.revisaoCandidata) : null,
+      revisoesPacotes: homologacao.revisoesPacotes,
       resumo: homologacao.resumo,
       registro: linhasHomologacao,
       arquivoCopiado: 'homologacao-registro.md',
@@ -1246,7 +1729,7 @@ function copiarEvidenciasDasExecucoes(modelo, staging) {
       const destinoFalha = join(staging, falha.relBase);
       mkdirSync(destinoFalha, { recursive: true });
       for (const arquivo of falha.arquivos) {
-        const destino = join(destinoFalha, arquivo.nome);
+        const destino = join(destinoFalha, arquivo.nomePublico);
         try {
           copiarEvidenciaSanitizada(arquivo.origem, destino, subst);
         } catch {
@@ -1277,15 +1760,19 @@ function badge(classe, texto) {
     aceito: 'ok',
     aprovado: 'ok',
     parcial: 'partial',
+    partial: 'partial',
     homologacao_pendente: 'warn',
     nao_executado: 'muted',
     sem_teste: 'gap',
     bloqueado: 'blocked',
     falha: 'fail',
+    instavel: 'warn',
     APROVADO: 'ok',
     PENDENTE: 'warn',
     REPROVADO: 'fail',
     BLOQUEADO: 'blocked',
+    gap: 'gap',
+    warn: 'warn',
   };
   return `<span class="badge ${mapa[classe] ?? 'muted'}">${escapeHtml(texto ?? classe)}</span>`;
 }
@@ -1299,6 +1786,7 @@ function rotuloAceite(aceite) {
     sem_teste: 'Lacuna sem teste',
     bloqueado: 'Bloqueado',
     falha: 'Falha',
+    instavel: 'Instável (não conta como aceite)',
   }[aceite] ?? aceite;
 }
 
@@ -1308,6 +1796,7 @@ function rotuloExecucao(execucao) {
     falha: 'Execução: falha',
     bloqueado: 'Execução: bloqueada',
     nao_executado: 'Execução: não executado',
+    instavel: 'Execução: instável (não conta como aceite)',
     sem_teste: 'Sem teste',
   }[execucao] ?? execucao;
 }
@@ -1329,7 +1818,7 @@ nav{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 0;padding:10px 0;border-t
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}.panel.fail{border-left:4px solid var(--fail)}.panel.warn{border-left:4px solid var(--warn)}.panel.ok{border-left:4px solid var(--ok)}
 table{border-collapse:collapse;width:100%;background:var(--card);font-size:.9rem}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:#eef1f5;font-size:.82rem}tr:target{outline:3px solid #f0b429;background:#fffaf0}
 .badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.76rem;font-weight:650;white-space:nowrap;margin:1px 2px 1px 0;border:1px solid transparent}.badge.ok{background:var(--okbg);color:var(--ok)}.badge.fail{background:var(--failbg);color:var(--fail)}.badge.warn{background:var(--warnbg);color:var(--warn)}.badge.blocked{background:var(--blockedbg);color:var(--blocked)}.badge.gap{background:var(--gapbg);color:var(--gap)}.badge.partial{background:var(--partialbg);color:var(--partial)}.badge.muted{background:#eef1f5;color:var(--muted)}
-ul{margin:5px 0 5px 20px;padding:0}li{margin:2px 0}.small{font-size:.84rem}.cenario{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:9px 0}.cenario.falha{border-left:4px solid var(--fail)}.cenario.sem_teste{border-left:4px solid #c58a00}.cenario.parcial{border-left:4px solid var(--partial)}.cenario.homologacao_pendente{border-left:4px solid var(--warn)}
+ul{margin:5px 0 5px 20px;padding:0}li{margin:2px 0}.small{font-size:.84rem}.cenario{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:9px 0}.cenario.falha{border-left:4px solid var(--fail)}.cenario.sem_teste{border-left:4px solid #c58a00}.cenario.parcial{border-left:4px solid var(--partial)}.cenario.homologacao_pendente{border-left:4px solid var(--warn)}.cenario.instavel{border-left:4px solid var(--warn)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px}.tela{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.tela h4{margin-top:0}
 pre{background:#141a22;color:#eef3f8;padding:9px;border-radius:6px;overflow:auto;max-height:280px;font-size:.8rem;white-space:pre-wrap;word-break:break-word}.erro pre{max-height:180px}
 .imgbox{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.imgbox figure{margin:0;font-size:.78rem;max-width:280px}.imgbox img{max-width:100%;max-height:190px;border:1px solid var(--line);border-radius:4px;background:#fff}
@@ -1345,18 +1834,22 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   const revisoes = [...new Set(modelo.execucoes.map((e) => e.revisao).filter(Boolean))];
   const aprovadosCenarios = resumo.porAceite.aceito ?? 0;
   const aceitePendente = resumo.totalCenarios - aprovadosCenarios;
-  const gateOk = aceitePendente === 0 && resumo.falhasCasos === 0 && resumo.puladosCasos === 0 && resumo.instaveisCasos === 0 && resumo.homologacao.resumo.todosAprovados && modelo.pendencias.length === 0;
+  const gateOk = Boolean(modelo.gate?.ok);
+  const gateMotivos = Array.isArray(modelo.gate?.motivos) ? modelo.gate.motivos : [];
 
   h.push('<header>');
   h.push('<h1>Relatório navegável de evidências E2E — Siena Voleibol</h1>');
   if (modelo.runOrca) h.push(`<p>Run Orca <code>${escapeHtml(modelo.runOrca)}</code></p>`);
   h.push(`<p class="small">Gerado em <code>${escapeHtml(modelo.geradoEm)}</code> · Origem: pacotes sanitizados de <code>scripts/testar-e2e.ps1</code> · Matriz <code>web/e2e/matriz/cobertura</code> · Homologação <code>${escapeHtml(modelo.homologacao.caminhoOriginal || 'docs/homologacao-e2e.md')}</code></p>`);
   h.push(`<p>${badge(gateOk ? 'aceito' : 'bloqueado', gateOk ? 'Aceite completo' : 'Aceite pendente')} Revisões: ${revisoes.length ? revisoes.map((r) => `<code>${escapeHtml(r)}</code>`).join(', ') : '<span class="muted">não informada</span>'}</p>`);
-  h.push(`<nav><a href="#resumo">Resumo</a><a href="#execucoes">Execuções</a><a href="#telas">Telas (30)</a><a href="#jornadas">Jornadas e cenários</a><a href="#cenarios-indice">Índice de cenários</a><a href="#lacunas">Lacunas e pendências</a><a href="#homologacao">Homologação</a><a href="#divergencias">Divergências observadas</a>${modelo.evidenciasAprovadas.length ? '<a href="#evidencias-aprovadas">Provas aprovadas</a>' : ''}<a href="#verificacao">Verificação do pacote</a></nav>`);
+  h.push(`<nav><a href="#resumo">Resumo</a><a href="#execucoes">Execuções</a><a href="#telas">Telas (30)</a><a href="#jornadas">Jornadas e cenários</a><a href="#cenarios-indice">Índice de cenários</a><a href="#lacunas">Lacunas e pendências</a><a href="#homologacao">Homologação</a><a href="#divergencias">Divergências observadas</a><a href="#instabilidades">Instabilidades</a>${modelo.evidenciasAprovadas.length ? '<a href="#evidencias-aprovadas">Provas aprovadas</a>' : ''}<a href="#verificacao">Verificação do pacote</a></nav>`);
   h.push('</header><main>');
 
   // --- Resumo -------------------------------------------------------------
   h.push('<section id="resumo"><h2>Resumo</h2>');
+  if (!gateOk && gateMotivos.length) {
+    h.push(`<div class="panel warn"><h3>Gate de aceite bloqueado</h3><ul>${gateMotivos.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul></div>`);
+  }
   if (modelo.pendencias.length) {
     h.push(`<div class="panel warn"><h3>Pendências registradas na execução</h3><ul>${modelo.pendencias.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>`);
   }
@@ -1378,7 +1871,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   h.push('<div class="panel"><h3>Leitura dos totais</h3>');
   h.push(`<p><strong>Execução:</strong> ${Object.entries(resumo.porExecucao).map(([k, v]) => `${badge(k, `${rotuloExecucao(k)} (${v})`)}`).join(' ')}</p>`);
   h.push(`<p><strong>Aceite da matriz:</strong> ${Object.entries(resumo.porAceite).map(([k, v]) => `${badge(k, `${rotuloAceite(k)} (${v})`)}`).join(' ')}</p>`);
-  h.push(`<p class="small">Contagem por cenário distinto da matriz (${resumo.entradas} entradas, ${resumo.vinculos} vínculos, ${resumo.parciais} cenários com vínculo parcial, ${resumo.conflitos} com histórico conflitante). Vínculo parcial (com <code>observacao</code>) e contrato local de integração externa nunca contam como aceite; <strong>${resumo.homologacaoPendente}</strong> cenários aguardam homologação real e <strong>${resumo.semTeste}</strong> são lacunas explícitas.</p>`);
+  h.push(`<p class="small">Contagem por cenário distinto da matriz (${resumo.entradas} entradas, ${resumo.vinculos} vínculos, ${resumo.parciais} cenários com vínculo parcial, ${resumo.conflitos} com histórico conflitante, ${resumo.instaveis} cenários com resultado instável). Vínculo parcial (com <code>observacao</code>), resultado instável (passou após retry) e contrato local de integração externa nunca contam como aceite; <strong>${resumo.homologacaoPendente}</strong> cenários aguardam homologação real e <strong>${resumo.semTeste}</strong> são lacunas explícitas.</p>`);
   h.push(`<p class="small">Links diretos: ${link('indice-dados.json', 'indice-dados.json')} · ${link('verificacao.json', 'verificacao.json')} · ${link('homologacao-registro.md', 'homologacao-registro.md')}</p>`);
   h.push('</div>');
 
@@ -1422,19 +1915,20 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
       h.push('<h4>Falhas e provas anexadas</h4>');
       for (const falha of execucao.falhas) {
         h.push(`<div class="panel fail" id="${escapeHtml(falha.ancora)}">`);
-        h.push(`<p><strong>${escapeHtml(falha.titulo)}</strong> ${badge('falha', falha.resultado || 'falha')}${falha.tela ? ` ${badge('warn', `tela ${falha.tela}`)}` : ''}</p>`);
+        h.push(`<p><strong>${escapeHtml(falha.titulo)}</strong> ${badge('falha', falha.resultado || 'falha')}${falha.instavel ? ` ${badge('instavel', 'instável')}` : ''}${falha.tela ? ` ${badge('warn', `tela ${falha.tela}`)}` : ''}</p>`);
         h.push(`<p class="small"><code>${escapeHtml(falha.arquivo)}</code> · navegador <code>${escapeHtml(falha.navegador)}</code> · ${link(falha.casoJson, 'caso.json')}</p>`);
         if (falha.erro) h.push(`<div class="erro"><pre>${escapeHtml(falha.erro)}</pre></div>`);
         if (falha.imagens.length) {
           h.push('<div class="imgbox">');
-          for (const img of falha.imagens) {
-            const nome = img.split('/').pop();
+          for (const [indice, img] of falha.imagens.entries()) {
+            const nome = falha.imagensOriginais?.[indice] ?? img.split('/').pop();
             h.push(`<figure>${link(img, nome)}<br><img loading="lazy" src="${escapeHtml(hrefRelativo(img))}" alt="${escapeHtml(nome)}"></figure>`);
           }
           h.push('</div>');
         }
         if (falha.arquivos.length) {
-          h.push(`<details><summary>Artefatos sanitizados (${falha.arquivos.length})</summary><ul class="small">${falha.arquivos.map((a) => `<li>${link(a, a.split('/').pop())}</li>`).join('')}</ul></details>`);
+          const originais = falha.arquivosOriginais ?? [];
+          h.push(`<details><summary>Artefatos sanitizados (${falha.arquivos.length})</summary><ul class="small">${falha.arquivos.map((a, indice) => `<li>${link(a, originais[indice] ?? a.split('/').pop())}</li>`).join('')}</ul></details>`);
         }
         if (falha.anexosExcluidos.length) {
           h.push(`<p class="small muted">Excluídos na sanitização: ${falha.anexosExcluidos.map((x) => escapeHtml(x)).join('; ')}</p>`);
@@ -1446,7 +1940,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
       h.push(`<details><summary>Casos executados (${execucao.casos.length})</summary><table><thead><tr><th>Resultado</th><th>Navegador</th><th>Arquivo / título</th><th>Duração</th><th>Evidência</th></tr></thead><tbody>`);
       for (const caso of execucao.casos) {
         const evid = caso.falhaRelBase ? link(`${caso.falhaRelBase}/caso.json`, 'falha') : '<span class="muted">relatório da execução</span>';
-        h.push(`<tr><td>${badge(caso.statusClasse, caso.resultado)}</td><td>${escapeHtml(caso.navegador)}</td><td><code>${escapeHtml(caso.arquivo)}</code><br>${escapeHtml(caso.titulo)}${caso.erro ? `<div class="small muted">${escapeHtml(caso.erro.slice(0, 180))}</div>` : ''}</td><td>${escapeHtml(caso.duracaoMs)} ms</td><td>${evid}</td></tr>`);
+        h.push(`<tr><td>${badge(caso.statusClasse, caso.resultado)}${caso.instavel ? ` ${badge('instavel', 'instável')}` : ''}</td><td>${escapeHtml(caso.navegador)}</td><td><code>${escapeHtml(caso.arquivo)}</code><br>${escapeHtml(caso.titulo)}${caso.erro ? `<div class="small muted">${escapeHtml(caso.erro.slice(0, 180))}</div>` : ''}</td><td>${escapeHtml(caso.duracaoMs)} ms</td><td>${evid}</td></tr>`);
       }
       h.push('</tbody></table></details>');
     }
@@ -1470,12 +1964,26 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   h.push('<section id="telas"><h2>Telas (30)</h2><p class="small">Cada tela lista rota, exportação Stitch de referência, estados significativos, cenários da matriz que a exercitam e provas visuais quando presentes.</p><div class="grid">');
   for (const tela of modelo.telas) {
     const total = tela.cenarios.length;
-    const pior = tela.cenarios.some((c) => c.aceite === 'falha') ? 'falha' : tela.cenarios.some((c) => c.aceite === 'homologacao_pendente' || c.aceite === 'parcial' || c.aceite === 'bloqueado') ? 'warn' : total ? 'ok' : 'gap';
+    const pior = tela.situacao ?? 'gap';
+    const rotuloPior = tela.situacaoRotulo ?? 'sem cenário';
     h.push(`<article class="tela" id="${escapeHtml(tela.ancora)}">`);
-    h.push(`<h4>${escapeHtml(tela.id)} — ${escapeHtml(tela.nome)} ${badge(pior, pior === 'ok' ? 'com cenários' : pior === 'warn' ? 'pendências' : pior === 'falha' ? 'falha' : 'sem cenário')}</h4>`);
+    h.push(`<h4>${escapeHtml(tela.id)} — ${escapeHtml(tela.nome)} ${badge(pior, rotuloPior)}</h4>`);
     h.push(`<p class="small"><strong>Rota:</strong> <code>${escapeHtml(tela.rota)}</code><br><strong>Referência Stitch:</strong> <code>${escapeHtml(tela.exportacao)}</code></p>`);
     h.push(`<p class="small"><strong>Estados significativos:</strong></p><ul class="small">${tela.estadosSignificativos.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`);
     h.push(`<p class="small"><strong>Cenários (${total}):</strong> ${Object.entries(tela.porAceite).map(([k, v]) => badge(k, `${rotuloAceite(k)}: ${v}`)).join(' ')}</p>`);
+    const lacunasTela = [
+      ['semTeste', 'sem teste'],
+      ['naoExecutado', 'não executado'],
+      ['instavel', 'instável'],
+      ['bloqueado', 'bloqueado'],
+      ['homologacaoPendente', 'homologação pendente'],
+      ['parcial', 'parcial'],
+      ['falha', 'falha'],
+    ]
+      .filter(([chave]) => (tela.lacunas?.[chave] ?? 0) > 0)
+      .map(([chave, rotulo]) => `${rotulo}: ${tela.lacunas[chave]}`);
+    if (!total) h.push('<p class="small"><strong>Lacuna:</strong> tela sem cenário vinculado na matriz.</p>');
+    else if (lacunasTela.length) h.push(`<p class="small"><strong>Lacunas da tela:</strong> ${escapeHtml(lacunasTela.join(' · '))}</p>`);
     if (total) {
       h.push(`<details><summary>Cenários desta tela</summary><ul class="small">${tela.cenarios.map((c) => `<li><a href="#${escapeHtml(c.ancora)}">${escapeHtml(c.titulo)}</a> ${badge(c.aceite, rotuloAceite(c.aceite))} <span class="muted">lote ${escapeHtml(c.lote)}</span></li>`).join('')}</ul></details>`);
     }
@@ -1484,7 +1992,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
       for (const pv of tela.provaVisual) {
         h.push(`<p class="small">${badge('falha', 'divergência visual')} <code>${escapeHtml(pv.execucaoRotulo)}</code> — ${escapeHtml(pv.titulo)} · ${link(pv.casoJsonRel, 'caso.json')}</p>`);
         const linksImgs = pv.imagens.slice(0, 6);
-        if (linksImgs.length) h.push(`<div class="imgbox">${linksImgs.map((img) => `<figure>${link(img, img.split('/').pop())}<br><img loading="lazy" src="${escapeHtml(hrefRelativo(img))}" alt="${escapeHtml(img.split('/').pop())}"></figure>`).join('')}</div>`);
+        if (linksImgs.length) h.push(`<div class="imgbox">${linksImgs.map((img, indice) => { const nome = pv.imagensOriginais?.[indice] ?? img.split('/').pop(); return `<figure>${link(img, nome)}<br><img loading="lazy" src="${escapeHtml(hrefRelativo(img))}" alt="${escapeHtml(nome)}"></figure>`; }).join('')}</div>`);
         if (pv.erro) h.push(`<div class="erro"><pre>${escapeHtml(pv.erro)}</pre></div>`);
       }
       h.push('</div>');
@@ -1515,7 +2023,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
       if (entrada.observacao) h.push(`<p class="small"><strong>Observação da matriz:</strong> ${escapeHtml(entrada.observacao)}</p>`);
       for (const c of cs) {
         h.push(`<div class="cenario ${escapeHtml(c.aceite)}" id="${escapeHtml(c.ancora)}">`);
-        h.push(`<p><strong>${escapeHtml(c.titulo)}</strong> ${badge(c.execucao, rotuloExecucao(c.execucao))} ${badge(c.aceite, rotuloAceite(c.aceite))}${c.parcial ? ' ' + badge('parcial', 'vínculo parcial') : ''}${c.homologacaoPendente ? ' ' + badge('warn', 'homologação pendente') : ''}${c.conflito ? ' ' + badge('warn', 'histórico conflitante') : ''}</p>`);
+        h.push(`<p><strong>${escapeHtml(c.titulo)}</strong> ${badge(c.execucao, rotuloExecucao(c.execucao))} ${badge(c.aceite, rotuloAceite(c.aceite))}${c.instavel && c.aceite !== 'instavel' ? ' ' + badge('instavel', 'instável (não conta como aceite)') : ''}${c.parcial ? ' ' + badge('parcial', 'vínculo parcial') : ''}${c.homologacaoPendente ? ' ' + badge('warn', 'homologação pendente') : ''}${c.conflito ? ' ' + badge('warn', 'histórico conflitante') : ''}</p>`);
         h.push(`<p class="small"><strong>Referência:</strong> <code>${escapeHtml(c.spec)}</code> — ${escapeHtml(c.requisito)} · lote ${escapeHtml(c.lote)} · telas: ${c.telas.length ? c.telas.map((t) => `<a href="#tela-${escapeHtml(slug(t))}">${escapeHtml(t)}</a>`).join(', ') : 'transversal'}<br><strong>Dados sintéticos/papéis:</strong> ${escapeHtml(c.papel)} · categoria: ${escapeHtml(c.categoria)} · massa descartável da execução (ver <code>logs/seed-massa.log</code> nos pacotes)</p>`);
         h.push(`<p class="small"><strong>Roteiro (esperado das regras):</strong></p><ul class="small">${c.bullets.length ? c.bullets.map((b) => `<li><strong>${escapeHtml(b.rotulo)}</strong> ${escapeHtml(b.texto)}</li>`).join('') : `<li>${escapeHtml(c.roteiro.join(' '))} — esperado: ${escapeHtml(c.esperado.join(' '))}</li>`}</ul>`);
         if (c.links.length) {
@@ -1531,7 +2039,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
           h.push('<p class="small"><strong>Observado nas execuções:</strong></p><ul class="small">');
           for (const r of c.resultados) {
             const evid = r.falhaLink ? ` · ${link(`${r.falhaLink}/caso.json`, 'caso.json da falha')}` : '';
-            h.push(`<li>${badge(r.statusClasse, r.status)} <code>${escapeHtml(r.execucaoRotulo)}</code> · navegador <code>${escapeHtml(r.navegador || 'n/d')}</code> · ${escapeHtml(r.duracaoMs)} ms${r.erro ? ` · <span class="muted">${escapeHtml(r.erro.slice(0, 220))}</span>` : ''}${evid}</li>`);
+            h.push(`<li>${badge(r.statusClasse, r.status)}${r.instavel ? ` ${badge('instavel', 'instável')}` : ''} <code>${escapeHtml(r.execucaoRotulo)}</code> · navegador <code>${escapeHtml(r.navegador || 'n/d')}</code> · ${escapeHtml(r.duracaoMs)} ms${r.erro ? ` · <span class="muted">${escapeHtml(r.erro.slice(0, 220))}</span>` : ''}${evid}</li>`);
           }
           h.push('</ul>');
         } else {
@@ -1577,6 +2085,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   agrupar('Casos não executados', (c) => c.execucao === 'nao_executado', 'Há vínculo, mas nenhum resultado nas execuções fornecidas (ou só parte dos vínculos foi executada).');
   agrupar('Bloqueados / pulados', (c) => c.execucao === 'bloqueado', 'Resultado skipped/bloqueado ou situação impedida nas execuções fornecidas.');
   agrupar('Falhas observadas', (c) => c.aceite === 'falha', 'Cenários com pelo menos um resultado de falha nas execuções fornecidas.');
+  agrupar('Casos instáveis (não são aceite pleno)', (c) => c.instavel, 'O resultado final passou, mas houve retry/falha inicial (instavel=true); permanece pendência com diagnóstico preservado.');
   agrupar('Vínculos parciais (não são aceite pleno)', (c) => c.parcial, 'Cenário com observação limitando o que o vínculo prova.');
   agrupar('Homologação real pendente', (c) => c.homologacaoPendente, 'Cenário de entrada +homologacao sem vínculo homologacao:true; contrato local não quita.');
   const errosMatriz = modelo.matriz.comparacoes.flatMap((c) => (c.erros ?? []).map((e) => ({ execucao: c.execucaoRotulo, ...e })));
@@ -1599,11 +2108,14 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   }
   h.push('<section id="homologacao"><h2>Registros de homologação real (Google OAuth e Web Push)</h2>');
   const hr = modelo.homologacao.resumo;
-  h.push(`<div class="panel ${hr.todosAprovados ? 'ok' : 'warn'}"><p>${badge(hr.todosAprovados ? 'APROVADO' : 'PENDENTE', hr.todosAprovados ? 'Homologação concluída' : 'Homologação pendente')} Registro em <code>${escapeHtml(modelo.homologacao.caminhoOriginal || 'docs/homologacao-e2e.md')}</code>: ${hr.total} linhas · aprovados=${hr.aprovados} · pendentes=${hr.pendentes} · bloqueados=${hr.bloqueados} · reprovados=${hr.reprovados}. Cópia sanitizada no pacote: ${link('homologacao-registro.md', 'homologacao-registro.md')}.</p><p class="small">Resultado de contrato local (OAuth/Push sintéticos) é exibido como contrato na matriz e <strong>não</strong> substitui a linha real. Enquanto o registro estiver pendente/bloqueado, o aceite permanece pendente.</p></div>`);
+  h.push(`<div class="panel ${hr.todosAprovados ? 'ok' : 'warn'}"><p>${badge(hr.todosAprovados ? 'APROVADO' : 'PENDENTE', hr.todosAprovados ? 'Homologação concluída' : 'Homologação pendente')} Registro em <code>${escapeHtml(modelo.homologacao.caminhoOriginal || 'docs/homologacao-e2e.md')}</code>: ${hr.total} linhas · aprovados=${hr.aprovados} · pendentes=${hr.pendentes} · bloqueados=${hr.bloqueados} · reprovados=${hr.reprovados} · divergentes=${hr.divergentes ?? 0}. Cópia sanitizada no pacote: ${link('homologacao-registro.md', 'homologacao-registro.md')}.</p><p class="small">Commit candidato: <code>${escapeHtml(modelo.homologacao.revisaoCandidata || 'não informado de forma inequívoca')}</code>. Resultado de contrato local (OAuth/Push sintéticos) é exibido como contrato na matriz e <strong>não</strong> substitui a linha real. Enquanto o registro estiver pendente, bloqueado ou obsoleto, o aceite permanece pendente.</p></div>`);
   if (modelo.homologacao.registro.length) {
     h.push('<table><thead><tr><th>Cenário</th><th>Plataforma real</th><th>Revisão</th><th>Data</th><th>Resultado</th><th>Evidências sanitizadas</th><th>Revisão/aceite</th><th>Status</th></tr></thead><tbody>');
     for (const l of modelo.homologacao.registro) {
-      h.push(`<tr><td>${escapeHtml(l.cenario)}</td><td>${escapeHtml(l.plataforma)}</td><td>${escapeHtml(l.revisao)}</td><td>${escapeHtml(l.data)}</td><td>${escapeHtml(l.resultado)}</td><td>${escapeHtml(l.evidencias)}</td><td>${escapeHtml(l.aceite)}</td><td>${badge(l.status, l.status)}</td></tr>`);
+      const statusBadge = l.divergenciaRevisao
+        ? badge('REPROVADO', 'registro obsoleto')
+        : badge(l.status, l.status);
+      h.push(`<tr><td>${escapeHtml(l.cenario)}</td><td>${escapeHtml(l.plataforma)}</td><td>${escapeHtml(l.revisao)}</td><td>${escapeHtml(l.data)}</td><td>${escapeHtml(l.resultado)}</td><td>${escapeHtml(l.evidencias)}</td><td>${escapeHtml(l.aceite)}</td><td>${statusBadge}${l.motivoStatus ? `<br><span class="small muted">${escapeHtml(l.motivoStatus)}</span>` : ''}</td></tr>`);
     }
     h.push('</tbody></table>');
   } else {
@@ -1613,6 +2125,21 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   h.push(`<h3>Cenários da matriz aguardando homologação real (${pendHomolog.length})</h3>`);
   if (!pendHomolog.length) h.push('<p class="small muted">Nenhum cenário +homologacao pendente na matriz.</p>');
   else h.push(`<ul class="small">${pendHomolog.map((c) => `<li><a href="#${escapeHtml(c.ancora)}">${escapeHtml(c.titulo)}</a> — <code>${escapeHtml(c.entradaId)}</code> (lote ${escapeHtml(c.lote)}) ${c.links.length ? `contrato local: ${c.links.map((l) => `<code>${escapeHtml(l.arquivo)}</code>`).join(', ')}` : 'sem vínculo local'}</li>`).join('')}</ul>`);
+  h.push('</section>');
+
+  // --- Instabilidades -----------------------------------------------------
+  h.push('<section id="instabilidades"><h2>Instabilidades do runner (não contam como aceite)</h2>');
+  if (!modelo.instabilidades.length) {
+    h.push('<p class="small muted">Nenhum caso com instavel=true nos pacotes fornecidos.</p>');
+  } else {
+    h.push(`<p class="small">${modelo.instabilidades.length} resultado(s) final(is) marcado(s) como instável(is) (passou após retry); o diagnóstico da primeira falha é preservado e o gate permanece bloqueado.</p>`);
+    for (const inst of modelo.instabilidades) {
+      h.push(`<div class="panel warn"><p>${badge('instavel', 'instável')} <strong>${escapeHtml(inst.titulo)}</strong> <code>${escapeHtml(inst.execucaoRotulo)}</code> · navegador <code>${escapeHtml(inst.navegador)}</code> · resultado final <code>${escapeHtml(inst.resultado)}</code></p>`);
+      h.push(`<p class="small"><code>${escapeHtml(inst.arquivo)}</code>${inst.falhaRelBase ? ` · ${link(`${inst.falhaRelBase}/caso.json`, 'evidência da falha inicial')}` : ''}</p>`);
+      if (inst.erro) h.push(`<div class="erro"><pre>${escapeHtml(inst.erro)}</pre></div>`);
+      h.push('</div>');
+    }
+  }
   h.push('</section>');
 
   // --- Divergências observadas -------------------------------------------
@@ -1788,27 +2315,32 @@ function extrairZip(zipPath, destino) {
   // Valida o ZIP inteiro (CRC, tamanhos, caminhos e duplicatas) antes de tocar no destino.
   const entradas = lerZipParaExtrair(origemZip);
   const vistos = new Set();
+  const partesPorEntrada = [];
   for (const entrada of entradas) {
     const nomeNorm = entrada.nome.replace(/\\/g, '/');
-    if (!nomeNorm || /[:\x00-\x1f]/.test(nomeNorm) || nomeNorm.replace(/\/$/, '').split('/').some((parte) => !parte || /[. ]$/.test(parte))) {
-      throw new Error(`caminho inválido no ZIP: ${entrada.nome}`);
-    }
-    const chave = nomeNorm.replace(/\/$/, '').toLowerCase();
-    if (!chave || vistos.has(chave)) throw new Error(`caminho duplicado ou vazio no ZIP: ${entrada.nome}`);
+    const ehPasta = nomeNorm.endsWith('/');
+    const partes = partesRelativasSeguras(ehPasta ? nomeNorm.slice(0, -1) : nomeNorm, {
+      permitirPontoAtual: false,
+    });
+    if (!partes) throw new Error(`caminho inválido no ZIP: ${entrada.nome}`);
+    const chave = partes.join('/').toLowerCase();
+    if (vistos.has(chave)) throw new Error(`caminho duplicado ou vazio no ZIP: ${entrada.nome}`);
     vistos.add(chave);
+    partesPorEntrada.push({ entrada, partes, ehPasta });
   }
   const alvo = destinoDiretorioNovoOuVazio(destino, 'destino da extração');
   const pai = dirname(alvo);
   if (pai) mkdirSync(pai, { recursive: true });
   const staging = criarStagingUnico(pai, '.relatorio-extracao');
   try {
-    for (const entrada of entradas) {
-      const nomeNorm = entrada.nome.replace(/\\/g, '/');
-      const partes = nomeNorm.split('/').filter(Boolean);
-      if (nomeNorm.endsWith('/')) {
-        mkdirSync(join(staging, ...partes), { recursive: true });
+    for (const { entrada, partes, ehPasta } of partesPorEntrada) {
+      const caminho = join(staging, ...partes);
+      if (!caminhoDentro(staging, caminho) || mesmoCaminho(staging, caminho)) {
+        throw new Error(`caminho fora do destino da extração no ZIP: ${entrada.nome}`);
+      }
+      if (ehPasta) {
+        mkdirSync(caminho, { recursive: true });
       } else {
-        const caminho = join(staging, ...partes);
         mkdirSync(dirname(caminho), { recursive: true });
         writeFileSync(caminho, entrada.conteudo);
       }
@@ -1877,8 +2409,9 @@ function verificarPacote(pasta, esperado = null) {
       }
       continue;
     }
+    const linkDiag = redigirSegredos(bruto);
     if (/^(https?:|mailto:|file:)/i.test(bruto) || bruto.startsWith('/') || bruto.startsWith('\\') || /^[A-Za-z]:/.test(bruto)) {
-      erros.push(`link absoluto/externo no index.html: ${bruto}`);
+      erros.push(`link absoluto/externo no index.html: ${linkDiag}`);
       continue;
     }
     const semHash = bruto.split('#')[0].split('?')[0];
@@ -1886,22 +2419,29 @@ function verificarPacote(pasta, esperado = null) {
     try {
       rel = decodeURIComponent(semHash);
     } catch {
-      erros.push(`link com codificação inválida: ${bruto}`);
+      erros.push(`link com codificação inválida: ${linkDiag}`);
       continue;
     }
-    const normal = rel.replace(/\\/g, '/');
-    if (normal.split('/').includes('..')) {
-      erros.push(`link sai do pacote: ${bruto}`);
+    const partes = partesRelativasSeguras(rel, { permitirPontoAtual: true });
+    if (!partes) {
+      erros.push(`link inválido ou fora do pacote: ${linkDiag}`);
       continue;
     }
-    const destino = resolve(absoluto, normal);
-    const dentro = destino === absoluto || destino.startsWith(absoluto + sep);
-    if (!dentro) {
-      erros.push(`link fora do pacote: ${bruto}`);
+    const destino = resolve(absoluto, ...partes);
+    if (!caminhoDentro(absoluto, destino) || mesmoCaminho(absoluto, destino)) {
+      erros.push(`link fora do pacote: ${linkDiag}`);
       continue;
+    }
+    if (existsSync(destino) && statSync(destino).isFile()) {
+      const baseReal = realpathSync(absoluto);
+      const destinoReal = realpathSync(destino);
+      if (!caminhoDentro(baseReal, destinoReal) || mesmoCaminho(baseReal, destinoReal)) {
+        erros.push(`link fora do pacote: ${linkDiag}`);
+        continue;
+      }
     }
     linksVerificados += 1;
-    if (!existsSync(destino) || !statSync(destino).isFile()) erros.push(`link quebrado no index.html: ${bruto}`);
+    if (!existsSync(destino) || !statSync(destino).isFile()) erros.push(`link quebrado no index.html: ${linkDiag}`);
   }
   checagem('links relativos e âncoras do index.html', erros.filter((e) => e.includes('link') || e.includes('âncora')).length === 0, `${linksVerificados} links de arquivo conferidos`);
 
@@ -1930,6 +2470,7 @@ function verificarPacote(pasta, esperado = null) {
   const caminhosProibidos = (alvo.caminhosProibidos ?? []).filter((c) => c && c.length > 3);
   const vazamentos = [];
   const linksAbsolutos = [];
+  const residuosSegredo = [];
   for (const rel of arquivos) {
     const ext = extname(rel).toLowerCase();
     if (EXT_IMAGEM.has(ext)) continue;
@@ -1946,6 +2487,12 @@ function verificarPacote(pasta, esperado = null) {
     if (/(^|[^A-Za-z0-9])[A-Za-z]:[\\/]/.test(texto)) {
       erros.push(`caminho absoluto do Windows em arquivo do pacote: ${rel}`);
     }
+    for (const padrao of PADROES_SEGREDO_RESIDUAL) {
+      if (padrao.regex.test(texto)) {
+        // Diagnóstico nunca repete o valor sensível encontrado.
+        residuosSegredo.push(`${redigirSegredos(rel)} (${padrao.rotulo})`);
+      }
+    }
     if (ext === '.json') {
       try {
         JSON.parse(texto);
@@ -1956,6 +2503,7 @@ function verificarPacote(pasta, esperado = null) {
   }
   checagem('sem caminho absoluto da origem no pacote', vazamentos.length === 0, vazamentos.slice(0, 4).join('; '));
   checagem('sem links absolutos em arquivos do pacote', linksAbsolutos.length === 0, linksAbsolutos.slice(0, 4).join(', '));
+  checagem('sem segredos residuais nos arquivos do pacote', residuosSegredo.length === 0, residuosSegredo.slice(0, 8).join('; '));
 
   const resultado = {
     ok: erros.length === 0,
@@ -2098,9 +2646,9 @@ function publicarArquivoNovo(origemTmp, destino) {
 function prepararStaging(saidaFinal, raiz) {
   const alvo = destinoDiretorioNovoOuVazio(saidaFinal, 'destino do relatório');
   const raizAbs = resolve(raiz);
-  const raizVolume = resolve(alvo, sep).split(sep)[0] + sep;
-  if (alvo === resolve(sep) || alvo === raizVolume.slice(0, -1)) throw new Error('destino do relatório não pode ser a raiz do volume');
-  if (alvo === raizAbs || raizAbs.startsWith(alvo + sep)) throw new Error('destino do relatório não pode conter o repositório');
+  const raizVolume = parsePath(alvo).root;
+  if (raizVolume && mesmoCaminho(alvo, raizVolume)) throw new Error('destino do relatório não pode ser a raiz do volume');
+  if (caminhoDentro(alvo, raizAbs)) throw new Error('destino do relatório não pode conter o repositório');
   const pai = dirname(alvo);
   mkdirSync(pai, { recursive: true });
   const staging = criarStagingUnico(pai, '.relatorio-preparo');
@@ -2129,7 +2677,7 @@ function gerar(opcoes) {
   const caminhoHomologacao = opcoes.homologacao ? resolve(opcoes.homologacao) : join(raiz, 'docs', 'homologacao-e2e.md');
   const saidaFinal = resolve(opcoes.saida);
   const zipFinal = resolve(opcoes.zip || `${saidaFinal}.zip`);
-  if (zipFinal === saidaFinal || zipFinal.startsWith(saidaFinal + sep)) {
+  if (mesmoCaminho(zipFinal, saidaFinal) || caminhoDentro(saidaFinal, zipFinal)) {
     throw new Error('o ZIP precisa ficar fora da pasta do pacote (não pode ser incluído em si mesmo)');
   }
   // Recusa destinos existentes antes de gerar qualquer coisa; nada alheio é apagado.

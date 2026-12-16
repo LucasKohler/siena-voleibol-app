@@ -24,16 +24,6 @@ const TITULO_B03 = 'Treino Visual B03';
 const DATA_A13 = '2030-04-04';
 const DATA_B03 = '2030-04-11';
 
-// A massa de masc_comp tem quatro atletas ativos. Outros specs do lote 3.3
-// aprovam contas descartáveis na mesma categoria; o recorte visual fixa os
-// quatro nomes da massa para que o caso não dependa da ordem do VALIDADOR.
-const NOMES_DO_RECORTE_MASC_COMP = new Set([
-  'José María Fernández de los Ángeles Júnior',
-  'Rafael Souza Lima',
-  'Caio Menezes Rocha',
-  'Google Masc Comp',
-]);
-
 const CASO_A13: CasoVisual = {
   id: 'a13-treino-presenca',
   tela: 'A13',
@@ -134,58 +124,6 @@ async function esperarTelaEstavel(pagina: Page): Promise<void> {
   await pagina.evaluate(() => window.scrollTo(0, 0));
 }
 
-function nomeDoItem(item: unknown): string | null {
-  if (!item || typeof item !== 'object') {
-    return null;
-  }
-  const registro = item as { nome?: unknown; name?: unknown };
-  const nome = registro.nome ?? registro.name;
-  return typeof nome === 'string' ? nome : null;
-}
-
-async function restringirDetalheAoRecorte(pagina: Page, caminho: string): Promise<void> {
-  await pagina.route(`**${caminho}`, async (rota) => {
-    const resposta = await rota.fetch();
-    if (!resposta.ok()) {
-      await rota.fulfill({ response: resposta });
-      return;
-    }
-    const corpo = (await resposta.json()) as Record<string, unknown>;
-    const filtrar = (lista: unknown): unknown[] =>
-      Array.isArray(lista)
-        ? lista.filter((item) => {
-            const nome = nomeDoItem(item);
-            return nome !== null && NOMES_DO_RECORTE_MASC_COMP.has(nome);
-          })
-        : [];
-    const confirmados = filtrar(corpo.confirmados);
-    const ausentes = filtrar(corpo.ausentes);
-    const temListaDePendentes = Array.isArray(corpo.pendentes);
-    const pendentes = temListaDePendentes ? filtrar(corpo.pendentes) : [];
-    const totalDoRecorte = temListaDePendentes
-      ? confirmados.length + ausentes.length + pendentes.length
-      : NOMES_DO_RECORTE_MASC_COMP.size;
-    const pendentesDoRecorte = temListaDePendentes
-      ? pendentes.length
-      : Math.max(0, totalDoRecorte - confirmados.length - ausentes.length);
-    await rota.fulfill({
-      response: resposta,
-      json: {
-        ...corpo,
-        confirmados,
-        ausentes,
-        pendentes,
-        totais: {
-          going: confirmados.length,
-          absent: ausentes.length,
-          pending: pendentesDoRecorte,
-          total: totalDoRecorte,
-        },
-      },
-    });
-  });
-}
-
 async function prepararA13(pagina: Page): Promise<MascaraRetangulo[]> {
   const browser = pagina.context().browser();
   if (!browser) {
@@ -203,8 +141,6 @@ async function prepararA13(pagina: Page): Promise<MascaraRetangulo[]> {
 
   await entrarNaPagina(pagina, 'mascCompTitular');
   await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
-  const caminhoDoDetalhe = `/api/atleta/treinos/${encodeURIComponent(treinoId)}`;
-  await restringirDetalheAoRecorte(pagina, caminhoDoDetalhe);
   await pagina.goto(`/treino?treino=${encodeURIComponent(treinoId)}`);
   await expect(
     pagina.getByRole('region', { name: 'Treino selecionado' }),
@@ -245,8 +181,6 @@ async function prepararB03(pagina: Page): Promise<MascaraRetangulo[]> {
 
   await entrarNaPagina(pagina, 'adminPrincipal');
   await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
-  const caminhoDoDetalhe = `/api/admin/treinos/${encodeURIComponent(treinoId)}`;
-  await restringirDetalheAoRecorte(pagina, caminhoDoDetalhe);
   await pagina.goto('/admin/treinos?category_id=masc_comp');
   await expect(pagina.getByRole('button', { name: 'Novo treino' })).toBeVisible();
   const chip = pagina.getByRole('button', { name: new RegExp(TITULO_B03) });

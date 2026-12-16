@@ -7,14 +7,14 @@
 // em contas descartáveis aprovadas pelo fluxo real (fixtures/identidade.ts):
 // nenhum caso muta a conta da massa, para a verificação 1.2 e os pilotos
 // visuais continuarem válidos em qualquer ordem da suíte. As contas
-// descartáveis da 3.3 ficam em fem_comp para não alterar o elenco de
-// masc_comp fotografado por A18 em qualquer ordem. Os cenários de
+// descartáveis da 3.3 são removidas após cada teste. Os cenários de
 // empate de treino/etapa, retorno após A13, última cobrança resolvida e
 // publicação de agenda dependem dos lotes de Treinos, Ligas, Financeiro e
 // Agenda e ficam parciais na matriz (ver web/e2e/matriz/cobertura/).
 
 import { expect, type Page, type Route } from '@playwright/test';
 
+import { limparContasDescartaveisCriadas, registrarContaDescartavel } from './fixtures/cadastros';
 import { CONTAS, ETAPAS, TREINO_DISTRIBUICAO } from './fixtures/dados';
 import {
   abrirSessaoComCredenciais,
@@ -27,6 +27,8 @@ import {
 import { baseUrlDaExecucao, sessaoAtual, testComPapeis } from './fixtures/papeis';
 
 const test = testComPapeis;
+
+test.afterEach(limparContasDescartaveisCriadas);
 
 // ---------------------------------------------------------------------------
 // Helpers locais da suíte 3.3
@@ -190,7 +192,9 @@ async function criarAtletaAprovado(
   categoriaId: string,
 ): Promise<{ identidade: IdentidadeDescartavel; usuarioID: string }> {
   const identidade = identidadeDa33(rotulo);
+  registrarContaDescartavel(identidade);
   const usuarioID = await cadastrarDescartavelNaUi(page, identidade, categoriaId);
+  registrarContaDescartavel(identidade, usuarioID);
   const fila = await filaDeCadastros(paginaAdmin);
   const cadastro = fila.find((c) => c.user_id === usuarioID);
   expect(cadastro, 'cadastro descartável na fila de B02').toBeTruthy();

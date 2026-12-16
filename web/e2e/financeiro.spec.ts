@@ -288,7 +288,9 @@ test.describe('financeiro 5.1', () => {
     ).toHaveValue(pix.codigo_pix);
     await expect(botao.locator('.material-symbols-outlined')).toHaveText('content_copy');
 
-    await botao.click();
+    await botao.focus();
+    await expect(botao).toBeFocused();
+    await botao.press('Enter');
     const copiado = await titular.pagina.evaluate(
       () => (window as Window & { __pixCopiado?: string }).__pixCopiado ?? null,
     );
@@ -299,7 +301,13 @@ test.describe('financeiro 5.1', () => {
       .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
     expect(caminhosDoQr).toEqual(caminhosDoQrDeReferencia(copiado ?? ''));
     await expect(titular.pagina.getByText('Código PIX copiado', { exact: true })).toBeVisible();
-    await expect(titular.pagina.getByRole('button', { name: 'Código PIX copiado!' })).toBeVisible();
+    await expect(titular.pagina.getByRole('button', { name: 'Código PIX copiado!' })).toBeFocused();
+
+    const voltar = titular.pagina.getByRole('link', { name: 'Voltar para a lista de cobranças' });
+    await voltar.focus();
+    await voltar.press('Enter');
+    await expect(titular.pagina).toHaveURL(/\/cobrancas$/);
+    await expect(titular.pagina.getByText(cobranca.titulo, { exact: true }).first()).toBeVisible();
   });
 
   test('Editar PIX do clube', async ({ abrirPaginaDe }) => {

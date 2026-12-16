@@ -21,6 +21,8 @@
 // e clique no service worker real são explicitamente eventos de teste
 // (dispatch manual no Worker), separados de qualquer entrega externa.
 
+import { limparContasDescartaveisCriadas } from './fixtures/cadastros';
+
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 import { CONTAS } from './fixtures/dados';
@@ -242,6 +244,7 @@ if (SELECAO_DE_CONTRATO) {
     test.afterEach(async () => {
       await restaurarComportamentoPush().catch(() => undefined);
       await restaurarRelogioControlado().catch(() => undefined);
+      limparContasDescartaveisCriadas();
     });
 
     test('6.3 A06: opt-in durante análise recebe aviso de aprovação por VAPID uma única vez', async ({

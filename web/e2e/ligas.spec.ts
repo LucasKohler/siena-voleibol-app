@@ -240,9 +240,24 @@ testComPapeis(
   },
 );
 
+async function aguardarEncerramentoDaDisponibilidade(
+  paginaAdmin: Page,
+  etapaId: string,
+  revisao: number,
+): Promise<void> {
+  // O ciclo normal pode persistir o fechamento até um minuto após o prazo.
+  await expect
+    .poll(async () => {
+      const etapa = await detalharEtapaDoAdmin(paginaAdmin, etapaId);
+      return { estado: etapa.estado, revisao: etapa.revisao };
+    }, { timeout: 75_000, intervals: [250, 500, 1000, 2000] })
+    .toEqual({ estado: 'closed_waiting_list', revisao });
+}
+
 testComPapeis(
   '4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa',
-  async ({ paginaAdmin, abrirPaginaDe }) => {
+  async ({ paginaAdmin, abrirPaginaDe }, testInfo) => {
+    testInfo.setTimeout(100_000);
     const titulo = tituloDaEtapa('B05 A16 lista');
     const localOriginal = 'Ginásio Montagem 4.2';
     const localAjustado = 'Ginásio Montagem Ajustado 4.2';
@@ -328,10 +343,11 @@ testComPapeis(
         previsao_publicacao: somarHoras(-2),
       });
       expect(encerrada.revisao).toBe(3);
+      await aguardarEncerramentoDaDisponibilidade(paginaAdmin, criada.id, encerrada.revisao + 1);
 
       const montagem = await lerMontagemDeConvocacao(paginaAdmin, criada.id);
       expect(montagem.status, JSON.stringify(montagem.corpo)).toBe(200);
-      expect(montagem.corpo.estado).toBe('open_availability');
+      expect(montagem.corpo.estado).toBe('closed_waiting_list');
       expect(montagem.corpo.grupos).toHaveLength(6);
       const grupoCentral = montagem.corpo.grupos.find(
         (grupo) => grupo.grupo === 'middle_blocker',
@@ -362,7 +378,7 @@ testComPapeis(
 
       const publicada = await detalharEtapaDoAdmin(paginaAdmin, criada.id);
       expect(publicada.estado).toBe('published');
-      expect(publicada.revisao).toBe(4);
+      expect(publicada.revisao).toBe(5);
       expect(publicada.local).toBe(localAjustado);
 
       const listaTitular = await lerListaPublicada(titular.pagina, criada.id);
@@ -464,7 +480,7 @@ testComPapeis(
       expect(cancelada.estado).toBe('cancelled');
       expect(cancelada.titulo).toBe(titulo);
       expect(cancelada.local).toBe(localAjustado);
-      expect(cancelada.revisao).toBe(5);
+      expect(cancelada.revisao).toBe(6);
 
       await titular.pagina.goto('/inicio');
       await expect(titular.pagina.locator('a[data-card="etapa-aberta"]')).toHaveCount(0);
@@ -505,7 +521,8 @@ testComPapeis(
 
 testComPapeis(
   '4.2 B05 atomicidade: seleção inválida não grava e publicação concorrente tem um vencedor',
-  async ({ paginaAdmin, abrirPaginaDe }) => {
+  async ({ paginaAdmin, abrirPaginaDe }, testInfo) => {
+    testInfo.setTimeout(100_000);
     const titulo = tituloDaEtapa('B05 atomicidade');
     let etapaId: string | null = null;
     let paginaAtleta: Page | null = null;
@@ -522,16 +539,18 @@ testComPapeis(
       );
       etapaId = criada.id;
       expect(criada.estado).toBe('open_availability');
+      const revisaoEncerrada = criada.revisao + 1;
+      await aguardarEncerramentoDaDisponibilidade(paginaAdmin, criada.id, revisaoEncerrada);
 
-      const invalida = await publicarEtapa(paginaAdmin, criada.id, criada.revisao, [
+      const invalida = await publicarEtapa(paginaAdmin, criada.id, revisaoEncerrada, [
         { atleta_id: CONTAS.femCompTitular.id, grupo: 'opposite' },
       ]);
       expect(invalida.status).toBeGreaterThanOrEqual(400);
       expect(invalida.status).toBeLessThan(500);
 
       const depoisDaInvalida = await detalharEtapaDoAdmin(paginaAdmin, criada.id);
-      expect(depoisDaInvalida.estado).toBe('open_availability');
-      expect(depoisDaInvalida.revisao).toBe(criada.revisao);
+      expect(depoisDaInvalida.estado).toBe('closed_waiting_list');
+      expect(depoisDaInvalida.revisao).toBe(revisaoEncerrada);
 
       const titular = await abrirPaginaDe('femBaseTitular');
       paginaAtleta = titular.pagina;
@@ -542,7 +561,7 @@ testComPapeis(
       const caixaAntes = await lerCaixa(titular.pagina);
       expect(avisosDaEtapa(caixaAntes, criada.id, 'callup_published')).toHaveLength(0);
 
-      const concorrentes = await paginaAdmin.evaluate(async (caminho) => {
+      const concorrentes = await paginaAdmin.evaluate(async ({ caminho, revisao }) => {
         const disparar = async () => {
           const resposta = await fetch(caminho, {
             method: 'POST',
@@ -551,7 +570,7 @@ testComPapeis(
               'content-type': 'application/json',
               Origin: window.location.origin,
             },
-            body: JSON.stringify({ revisao: 1, convocados: [] }),
+            body: JSON.stringify({ revisao, convocados: [] }),
           });
           return {
             status: resposta.status,
@@ -559,14 +578,14 @@ testComPapeis(
           };
         };
         return Promise.all([disparar(), disparar()]);
-      }, `/api/admin/etapas/${criada.id}/publicacao`);
+      }, { caminho: `/api/admin/etapas/${criada.id}/publicacao`, revisao: revisaoEncerrada });
 
       const status = concorrentes.map((r) => r.status).sort((a, b) => a - b);
       expect(status).toEqual([200, 409]);
 
       const publicada = await detalharEtapaDoAdmin(paginaAdmin, criada.id);
       expect(publicada.estado).toBe('published');
-      expect(publicada.revisao).toBe(criada.revisao + 1);
+      expect(publicada.revisao).toBe(revisaoEncerrada + 1);
 
       const vencedora = concorrentes.find((r) => r.status === 200)!;
       const corpo = vencedora.corpo as {

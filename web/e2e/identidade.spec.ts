@@ -16,6 +16,7 @@
 
 import { expect, type Page } from '@playwright/test';
 
+import { limparContasDescartaveisCriadas, registrarContaDescartavel } from './fixtures/cadastros';
 import { CONTAS, SENHA_ATLETA_E2E } from './fixtures/dados';
 import {
   SENHA_ERRADA_IDENTIDADE,
@@ -31,7 +32,7 @@ import {
   lerJsonIdentidade,
   loginViaApi,
   nomeDaCategoria,
-  novaIdentidade,
+  novaIdentidade as gerarIdentidade,
   restaurarRelogioRealIdentidade,
   resultadoDaBuscaDeConta,
   selecionarCategoriaUi,
@@ -41,6 +42,14 @@ import {
 import { abrirContexto, baseUrlDaExecucao, sessaoAtual, testComPapeis } from './fixtures/papeis';
 
 const test = testComPapeis;
+
+test.afterEach(limparContasDescartaveisCriadas);
+
+function novaIdentidade(rotulo: string) {
+  const identidade = gerarIdentidade(rotulo);
+  registrarContaDescartavel(identidade);
+  return identidade;
+}
 
 const MENSAGEM_GENERICA = 'E-mail, telefone ou senha incorretos.';
 const MENSAGEM_RECUSADA =

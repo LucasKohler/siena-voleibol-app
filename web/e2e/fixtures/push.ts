@@ -13,6 +13,8 @@
 // explicitamente eventos de teste (dispatch manual no Worker), nunca uma
 // entrega de servico de push externo.
 
+import { registrarContaDescartavel } from './cadastros';
+
 import {
   createDecipheriv,
   createHmac,
@@ -875,12 +877,14 @@ export async function criarContaPendentePush(
   opcoesMock: OpcoesMockPush = {},
 ): Promise<ContaPush> {
   const identidade = novaIdentidade(`6.3 ${rotulo}`);
+  registrarContaDescartavel(identidade);
   const mock = await abrirContextoPush(browser, {
     endpoint: novoEndpointPush(rotulo),
     ...opcoesMock,
   });
   await mock.pagina.goto('/login');
   const userId = await cadastrarDescartavelViaApi(mock.pagina, identidade, categoria);
+  registrarContaDescartavel(identidade, userId);
   return { userId, identidade, contexto: mock.contexto, pagina: mock.pagina };
 }
 
@@ -919,10 +923,12 @@ export async function criarContaAtivaSemMockPush(
   categoria: string,
 ): Promise<ContaPush> {
   const identidade = novaIdentidade(`6.3 ${rotulo}`);
+  registrarContaDescartavel(identidade);
   const contexto = await abrirContexto(browser);
   const pagina = await contexto.newPage();
   await pagina.goto('/login');
   const userId = await cadastrarDescartavelViaApi(pagina, identidade, categoria);
+  registrarContaDescartavel(identidade, userId);
   await aprovarCadastroPush(paginaAdmin, userId);
   return { userId, identidade, contexto, pagina };
 }

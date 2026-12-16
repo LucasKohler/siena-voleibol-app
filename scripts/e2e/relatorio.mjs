@@ -90,6 +90,29 @@ function caminhoDentro(base, alvo) {
   return relNorm !== '..' && !relNorm.startsWith('../');
 }
 
+function infoEhLinkOuJunction(caminho, info = null) {
+  let alvoInfo = info;
+  if (!alvoInfo) {
+    try {
+      alvoInfo = lstatSync(caminho);
+    } catch {
+      return false;
+    }
+  }
+  if (alvoInfo.isSymbolicLink()) return true;
+  // No Windows um junction pode vir como diretório comum no lstat; o realpath
+  // diverge do filho direto do pai real quando o próprio caminho é o link.
+  try {
+    const paiReal = realpathSync(dirname(caminho));
+    const esperado = join(paiReal, basename(caminho));
+    const real = realpathSync(caminho);
+    const normalizar = (valor) => (process.platform === 'win32' ? String(valor).toLowerCase() : String(valor));
+    return normalizar(real) !== normalizar(esperado);
+  } catch {
+    return true;
+  }
+}
+
 function partesRelativasSeguras(valor, opcoes = {}) {
   const texto = String(valor ?? '');
   if (!texto || /[\x00-\x1f]/.test(texto)) return null;
@@ -167,11 +190,23 @@ const REGEX_PARAMETROS_SENSIVEIS = new RegExp(
 );
 const PADROES_SEGREDO_RESIDUAL = [
   { rotulo: 'cookie de sessão', regex: /siena_sessao=(?!\[REDACTED\])[^;\s"'<>]+/i },
+  {
+    rotulo: 'cookie de sessão em JSON',
+    regex: /("name"\s*:\s*"siena_sessao"[^{}]*?"value"\s*:\s*")(?!(?:\s*|\[REDACTED\])")(?:[^"\\]|\\.)*"/i,
+  },
+  {
+    rotulo: 'cookie de sessão em JSON',
+    regex: /("siena_sessao"\s*:\s*")(?!(?:\s*|\[REDACTED\])")(?:[^"\\]|\\.)*"/i,
+  },
+  {
+    rotulo: 'cookie de sessão em JSON',
+    regex: /("value"\s*:\s*")(?!(?:\s*|\[REDACTED\])")(?:[^"\\]|\\.)*("[^{}]*?"name"\s*:\s*"siena_sessao")/i,
+  },
   { rotulo: 'link de recuperação', regex: /(?:#|%23)acesso=(?!\[REDACTED\])[^\s"'<>]+/i },
   { rotulo: 'JWT', regex: /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/ },
   {
     rotulo: 'cabeçalho Authorization',
-    regex: /Authorization\s*[:=]\s*(?:(?:Bearer|Basic)\s+)?(?!\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}/i,
+    regex: /(?:"|')?Authorization(?:"|')?\s*[:=]\s*(?:"|')?(?:(?:Bearer|Basic)\s+)?(?!\[REDACTED\])(?!(?:Bearer|Basic)\b)[A-Za-z0-9._~+/=-]{6,}/i,
   },
   { rotulo: 'token Bearer/Basic', regex: /\b(?:Bearer|Basic)\s+(?!\[REDACTED\])[A-Za-z0-9._~+/=-]{6,}/i },
   { rotulo: 'credencial em URL', regex: /(?:[a-z][a-z0-9+.-]*:)?\/\/(?!\[REDACTED\])[^/\s"'<>@]+@/i },
@@ -184,6 +219,18 @@ function redigirSegredos(valor) {
   texto = texto.replace(/((?:[a-z][a-z0-9+.-]*:)?\/\/)([^/\s"'<>@]+)@/gi, '$1[REDACTED]@');
   // Cookie de sessão, inclusive em pares name/value de JSON/log.
   texto = texto.replace(/(siena_sessao=)(?!\[REDACTED\])[^;\s"'<>]+/gi, '$1[REDACTED]');
+  texto = texto.replace(
+    /("name"\s*:\s*"siena_sessao"[^{}]*?"value"\s*:\s*")(?!(?:\s*|\[REDACTED\])")(?:[^"\\]|\\.)*(")/gi,
+    '$1[REDACTED]$2',
+  );
+  texto = texto.replace(
+    /("value"\s*:\s*")(?!(?:\s*|\[REDACTED\])")(?:[^"\\]|\\.)*("[^{}]*?"name"\s*:\s*"siena_sessao")/gi,
+    '$1[REDACTED]$2',
+  );
+  texto = texto.replace(
+    /("siena_sessao"\s*:\s*")(?!(?:\s*|\[REDACTED\])")(?:[^"\\]|\\.)*(")/gi,
+    '$1[REDACTED]$2',
+  );
   // Links de recuperação (#acesso=...) e equivalentes percent-encoded.
   texto = texto.replace(/(#acesso=)(?!\[REDACTED\])[^\s"'<>]+/gi, '$1[REDACTED]');
   texto = texto.replace(/(%23acesso=)(?!\[REDACTED\])[^\s"'<>]+/gi, '$1[REDACTED]');
@@ -191,7 +238,10 @@ function redigirSegredos(valor) {
   REGEX_PARAMETROS_SENSIVEIS.lastIndex = 0;
   texto = texto.replace(REGEX_PARAMETROS_SENSIVEIS, '$1[REDACTED]');
   texto = texto.replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED_JWT]');
-  texto = texto.replace(/((?:Authorization)\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}/gi, '$1[REDACTED]');
+  texto = texto.replace(
+    /((?:"|')?Authorization(?:"|')?\s*[:=]\s*(?:"|')?)(?:(?:Bearer|Basic)\s+)?(?!\[REDACTED\])(?!(?:Bearer|Basic)\b)[A-Za-z0-9._~+/=-]{6,}/gi,
+    '$1[REDACTED]',
+  );
   texto = texto.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, '$1 [REDACTED]');
   return texto;
 }
@@ -220,12 +270,45 @@ function sanitizarDados(valor, substituicoes = []) {
   if (Array.isArray(valor)) return valor.map((item) => sanitizarDados(item, substituicoes));
   if (valor && typeof valor === 'object') {
     const saida = {};
-    for (const [chave, item] of Object.entries(valor)) {
-      saida[sanitizarTexto(chave, substituicoes)] = sanitizarDados(item, substituicoes);
+    const entradas = Object.entries(valor);
+    const entradaNome = entradas.find(([chave]) => String(chave).trim().toLowerCase() === 'name');
+    const nomeCookie = typeof entradaNome?.[1] === 'string' ? entradaNome[1].trim().toLowerCase() : '';
+    for (const [chave, item] of entradas) {
+      const chaveNormalizada = String(chave ?? '').trim().toLowerCase();
+      let itemSanitizado;
+      if (typeof item === 'string' && ['authorization', 'proxy-authorization'].includes(chaveNormalizada)) {
+        itemSanitizado = item.trim() ? '[REDACTED]' : item;
+      } else if (
+        typeof item === 'string' &&
+        ((chaveNormalizada === 'value' && nomeCookie === 'siena_sessao') || chaveNormalizada === 'siena_sessao')
+      ) {
+        itemSanitizado = item.trim() ? '[REDACTED]' : item;
+      } else {
+        itemSanitizado = sanitizarDados(item, substituicoes);
+      }
+      saida[sanitizarTexto(chave, substituicoes)] = itemSanitizado;
     }
     return saida;
   }
   return valor;
+}
+
+function contemCookieSessaoNaoRedigido(valor) {
+  if (Array.isArray(valor)) return valor.some((item) => contemCookieSessaoNaoRedigido(item));
+  if (!valor || typeof valor !== 'object') return false;
+  const entradas = Object.entries(valor);
+  const valorNaoVazioNaoRedigido = (item) =>
+    typeof item === 'string' && item.trim() !== '' && item.trim() !== '[REDACTED]';
+  const entradaNome = entradas.find(([chave]) => String(chave).trim().toLowerCase() === 'name');
+  if (typeof entradaNome?.[1] === 'string' && entradaNome[1].trim().toLowerCase() === 'siena_sessao') {
+    const entradaValor = entradas.find(([chave]) => String(chave).trim().toLowerCase() === 'value');
+    if (entradaValor && valorNaoVazioNaoRedigido(entradaValor[1])) return true;
+  }
+  for (const [chave, item] of entradas) {
+    if (String(chave).trim().toLowerCase() === 'siena_sessao' && valorNaoVazioNaoRedigido(item)) return true;
+    if (contemCookieSessaoNaoRedigido(item)) return true;
+  }
+  return false;
 }
 
 function escapeHtml(valor) {
@@ -252,7 +335,7 @@ function assinaturaImagemValida(caminho, ext) {
 
 function copiarEvidenciaSanitizada(origem, destino, substituicoes) {
   const item = lstatSync(origem);
-  if (item.isSymbolicLink() || !item.isFile()) return false;
+  if (infoEhLinkOuJunction(origem, item) || !item.isFile()) return false;
   const ext = extname(origem).toLowerCase();
   if (!EXT_PERMITIDAS.has(ext) || EXT_PROIBIDAS.has(ext)) return false;
   mkdirSync(dirname(destino), { recursive: true });
@@ -262,29 +345,42 @@ function copiarEvidenciaSanitizada(origem, destino, substituicoes) {
     return true;
   }
   const original = readFileSync(origem, 'utf8');
-  const sanitizado = sanitizarTexto(original, substituicoes);
+  let sanitizado;
   if (ext === '.json') {
-    // Valida antes de escrever: JSON inválido nunca chega ao staging.
+    // Sanitiza o JSON pela estrutura (parse/redação/stringify) para preservar
+    // escapes e nunca quebrar o documento; JSON inválido nunca chega ao staging.
     try {
+      const dados = JSON.parse(original);
+      sanitizado = `${JSON.stringify(sanitizarDados(dados, substituicoes), null, 2)}\n`;
       JSON.parse(sanitizado);
     } catch {
       throw new Error(`JSON inválido após sanitização: ${basename(origem)}`);
     }
+  } else {
+    sanitizado = sanitizarTexto(original, substituicoes);
   }
   mkdirSync(dirname(destino), { recursive: true });
   writeFileSync(destino, sanitizado, 'utf8');
   return true;
 }
 
-function coletarArquivos(pasta, prefixo = '') {
+function coletarArquivos(pasta, prefixo = '', linksEncontrados = null) {
   const lista = [];
   if (!existsSync(pasta)) return lista;
   for (const nome of readdirSync(pasta).sort()) {
     const caminho = join(pasta, nome);
-    const item = lstatSync(caminho);
-    if (item.isSymbolicLink()) continue;
+    let item;
+    try {
+      item = lstatSync(caminho);
+    } catch {
+      continue;
+    }
     const rel = prefixo ? `${prefixo}/${nome}` : nome;
-    if (item.isDirectory()) lista.push(...coletarArquivos(caminho, rel));
+    if (infoEhLinkOuJunction(caminho, item)) {
+      if (Array.isArray(linksEncontrados)) linksEncontrados.push(rel);
+      continue;
+    }
+    if (item.isDirectory()) lista.push(...coletarArquivos(caminho, rel, linksEncontrados));
     else if (item.isFile()) lista.push(rel);
   }
   return lista;
@@ -300,6 +396,20 @@ function hrefRelativo(caminhoRel) {
 
 function carregarMatriz(caminhoMatriz) {
   if (!existsSync(caminhoMatriz)) throw new Error(`matriz não encontrada: ${caminhoMatriz}`);
+  const infoMatriz = lstatSync(caminhoMatriz);
+  if (infoEhLinkOuJunction(caminhoMatriz, infoMatriz)) {
+    throw new Error(`matriz é link ou junction: ${caminhoMatriz}`);
+  }
+  if (infoMatriz.isDirectory()) {
+    for (const nome of readdirSync(caminhoMatriz)) {
+      if (!nome.toLowerCase().endsWith('.json')) continue;
+      const caminhoEntrada = join(caminhoMatriz, nome);
+      const infoEntrada = lstatSync(caminhoEntrada);
+      if (infoEhLinkOuJunction(caminhoEntrada, infoEntrada)) {
+        throw new Error(`entrada da matriz é link ou junction: ${nome}`);
+      }
+    }
+  }
   const matriz = lerMatriz(caminhoMatriz);
   const telas = Array.isArray(matriz.telas) ? matriz.telas : [];
   const entradas = Array.isArray(matriz.cenarios) ? matriz.cenarios : [];
@@ -309,7 +419,16 @@ function carregarMatriz(caminhoMatriz) {
 
 function parseSpec(caminho) {
   const resultado = new Map();
-  if (!existsSync(caminho) || !statSync(caminho).isFile()) return resultado;
+  let info;
+  try {
+    info = lstatSync(caminho);
+  } catch {
+    return resultado;
+  }
+  if (infoEhLinkOuJunction(caminho, info)) {
+    throw new Error(`spec é link ou junction: ${caminho}`);
+  }
+  if (!info.isFile()) return resultado;
   const linhas = readFileSync(caminho, 'utf8').split(/\r?\n/);
   let requisito = null;
   let cenario = null;
@@ -372,8 +491,12 @@ function carregarItensEvidenciasAprovadas(caminhos) {
   for (const caminhoOriginal of caminhos ?? []) {
     if (!caminhoOriginal) continue;
     const abs = resolve(caminhoOriginal);
-    if (!existsSync(abs) || !statSync(abs).isFile()) {
+    if (!existsSync(abs)) {
       throw new Error(`manifesto de evidência aprovada não encontrado: ${caminhoOriginal}`);
+    }
+    const infoManifesto = lstatSync(abs);
+    if (infoEhLinkOuJunction(abs, infoManifesto) || !infoManifesto.isFile()) {
+      throw new Error(`manifesto de evidência aprovada não é arquivo regular: ${caminhoOriginal}`);
     }
     let json;
     try {
@@ -565,16 +688,27 @@ function normalizarCaso(caso) {
 
 function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
   const dirEntrada = resolve(entradaOriginal);
+  if (existsSync(dirEntrada)) {
+    const infoEntrada = lstatSync(dirEntrada);
+    if (infoEhLinkOuJunction(dirEntrada, infoEntrada) || !infoEntrada.isDirectory()) {
+      throw new Error(`entrada de execução não é diretório regular: ${entradaOriginal}`);
+    }
+  }
   let base = dirEntrada;
-  if (!existsSync(join(base, 'relatorio-execucao.json')) && existsSync(join(base, 'evidencias', 'relatorio-execucao.json'))) {
-    base = join(base, 'evidencias');
+  const dirEvidencias = join(dirEntrada, 'evidencias');
+  if (!existsSync(join(base, 'relatorio-execucao.json')) && existsSync(join(dirEvidencias, 'relatorio-execucao.json'))) {
+    const infoEvidencias = lstatSync(dirEvidencias);
+    if (infoEhLinkOuJunction(dirEvidencias, infoEvidencias) || !infoEvidencias.isDirectory()) {
+      throw new Error(`pasta evidencias não é diretório regular: ${entradaOriginal}`);
+    }
+    base = dirEvidencias;
   }
   const arqExecucao = join(base, 'relatorio-execucao.json');
   if (!existsSync(arqExecucao)) {
     throw new Error(`execução sem relatorio-execucao.json: ${entradaOriginal}`);
   }
   const infoExecucao = lstatSync(arqExecucao);
-  if (infoExecucao.isSymbolicLink() || !infoExecucao.isFile()) {
+  if (infoEhLinkOuJunction(arqExecucao, infoExecucao) || !infoExecucao.isFile()) {
     throw new Error(`relatorio-execucao.json não é arquivo regular: ${entradaOriginal}`);
   }
   const relatorio = JSON.parse(readFileSync(arqExecucao, 'utf8'));
@@ -594,7 +728,10 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
     const caminho = join(base, nome);
     if (!existsSync(caminho)) return null;
     const info = lstatSync(caminho);
-    if (info.isSymbolicLink() || !info.isFile()) return null;
+    if (infoEhLinkOuJunction(caminho, info)) {
+      throw new Error(`${nome} é link ou junction: ${entradaOriginal}`);
+    }
+    if (!info.isFile()) return null;
     try {
       return JSON.parse(readFileSync(caminho, 'utf8'));
     } catch {
@@ -604,7 +741,9 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
   const relatorioPlaywright = lerJsonRegular('relatorio-playwright.json');
   const matrizRelatorio = lerJsonRegular('matriz-relatorio.json');
 
-  let casos = Array.isArray(relatorio.casos) ? relatorio.casos.map(normalizarCaso) : [];
+  const casosDoRelatorio = Array.isArray(relatorio.casos) ? relatorio.casos.map(normalizarCaso) : [];
+  let casos = casosDoRelatorio;
+  let usouFallbackPlaywright = false;
   if (!casos.length && Array.isArray(relatorioPlaywright?.testes)) {
     casos = relatorioPlaywright.testes.map((t) =>
       normalizarCaso({
@@ -618,6 +757,7 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
         anexos: [],
       }),
     );
+    usouFallbackPlaywright = casos.length > 0;
   }
   // Pacotes históricos podem trazer a instabilidade apenas no relatório reduzido do
   // Playwright (status flaky/instavel) e não em relatorio-execucao.json; reconcilia
@@ -642,77 +782,114 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
 
   const logs = [];
   const dirLogs = join(base, 'logs');
-  if (existsSync(dirLogs) && statSync(dirLogs).isDirectory()) {
-    for (const nome of readdirSync(dirLogs).sort()) {
-      const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
-      if (!partesNome || partesNome.length !== 1) continue;
-      const caminho = join(dirLogs, nome);
-      if (!existsSync(caminho)) continue;
-      const item = lstatSync(caminho);
-      if (!item.isFile() || item.isSymbolicLink()) continue;
-      if (extname(nome).toLowerCase() !== '.log') continue;
-      logs.push({ nome, origem: caminho, relDestino: `evidencias/execucoes/${rotuloArquivo}/logs/${nome}` });
+  if (existsSync(dirLogs)) {
+    const infoDirLogs = lstatSync(dirLogs);
+    if (infoEhLinkOuJunction(dirLogs, infoDirLogs)) {
+      throw new Error(`logs é link ou junction: ${entradaOriginal}`);
+    }
+    if (infoDirLogs.isDirectory()) {
+      for (const nome of readdirSync(dirLogs).sort()) {
+        const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
+        if (!partesNome || partesNome.length !== 1) continue;
+        const caminho = join(dirLogs, nome);
+        let item;
+        try {
+          item = lstatSync(caminho);
+        } catch {
+          continue;
+        }
+        if (infoEhLinkOuJunction(caminho, item)) {
+          throw new Error(`log é link ou junction: ${nome}`);
+        }
+        if (!item.isFile()) continue;
+        if (extname(nome).toLowerCase() !== '.log') continue;
+        logs.push({ nome, origem: caminho, relDestino: `evidencias/execucoes/${rotuloArquivo}/logs/${nome}` });
+      }
     }
   }
 
   const falhas = [];
   const dirFalhas = join(base, 'falhas');
-  if (existsSync(dirFalhas) && statSync(dirFalhas).isDirectory()) {
-    for (const pastaNome of readdirSync(dirFalhas).sort()) {
-      const partesPasta = partesRelativasSeguras(pastaNome, { permitirPontoAtual: false });
-      if (!partesPasta || partesPasta.length !== 1) continue;
-      const pastaOrigem = join(dirFalhas, pastaNome);
-      const item = lstatSync(pastaOrigem);
-      if (!item.isDirectory() || item.isSymbolicLink()) continue;
-      const idFalha = `${id}-falha-${String(falhas.length + 1).padStart(2, '0')}`;
-      let caso = null;
-      const arqCaso = join(pastaOrigem, 'caso.json');
-      if (existsSync(arqCaso) && lstatSync(arqCaso).isFile() && !lstatSync(arqCaso).isSymbolicLink()) {
+  if (existsSync(dirFalhas)) {
+    const infoDirFalhas = lstatSync(dirFalhas);
+    if (infoEhLinkOuJunction(dirFalhas, infoDirFalhas)) {
+      throw new Error(`falhas é link ou junction: ${entradaOriginal}`);
+    }
+    if (infoDirFalhas.isDirectory()) {
+      for (const pastaNome of readdirSync(dirFalhas).sort()) {
+        const partesPasta = partesRelativasSeguras(pastaNome, { permitirPontoAtual: false });
+        if (!partesPasta || partesPasta.length !== 1) continue;
+        const pastaOrigem = join(dirFalhas, pastaNome);
+        let item;
         try {
-          caso = JSON.parse(readFileSync(arqCaso, 'utf8'));
+          item = lstatSync(pastaOrigem);
         } catch {
-          caso = null;
+          continue;
         }
-      }
-      const arquivos = [];
-      let manifesto = null;
-      for (const nome of readdirSync(pastaOrigem).sort()) {
-        const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
-        if (!partesNome || partesNome.length !== 1) continue;
-        const caminho = join(pastaOrigem, nome);
-        const info = lstatSync(caminho);
-        if (!info.isFile() || info.isSymbolicLink()) continue;
-        const ext = extname(nome).toLowerCase();
-        if (!EXT_PERMITIDAS.has(ext) || EXT_PROIBIDAS.has(ext)) continue;
-        if (EXT_IMAGEM.has(ext) && !assinaturaImagemValida(caminho, ext)) continue;
-        arquivos.push({ nome, origem: caminho, ext });
-        if (ext === '.json' && nome !== 'caso.json' && !manifesto) {
+        if (infoEhLinkOuJunction(pastaOrigem, item)) {
+          throw new Error(`pasta de falha é link ou junction: ${pastaNome}`);
+        }
+        if (!item.isDirectory()) continue;
+        const idFalha = `${id}-falha-${String(falhas.length + 1).padStart(2, '0')}`;
+        let caso = null;
+        let casoJsonDisponivel = false;
+        const arquivos = [];
+        let manifesto = null;
+        for (const nome of readdirSync(pastaOrigem).sort()) {
+          const partesNome = partesRelativasSeguras(nome, { permitirPontoAtual: false });
+          if (!partesNome || partesNome.length !== 1) continue;
+          const caminho = join(pastaOrigem, nome);
+          let info;
           try {
-            const conteudo = JSON.parse(readFileSync(caminho, 'utf8'));
-            if (conteudo && typeof conteudo === 'object' && typeof conteudo.tela === 'string') manifesto = conteudo;
+            info = lstatSync(caminho);
           } catch {
-            // JSON de anexo inválido não é manifesto; permanece apenas como evidência textual.
+            continue;
+          }
+          if (infoEhLinkOuJunction(caminho, info)) {
+            throw new Error(`arquivo de falha é link ou junction: ${pastaNome}/${nome}`);
+          }
+          if (!info.isFile()) continue;
+          const ext = extname(nome).toLowerCase();
+          if (!EXT_PERMITIDAS.has(ext) || EXT_PROIBIDAS.has(ext)) continue;
+          if (EXT_IMAGEM.has(ext) && !assinaturaImagemValida(caminho, ext)) continue;
+          let conteudoJson = null;
+          if (ext === '.json') {
+            try {
+              conteudoJson = JSON.parse(readFileSync(caminho, 'utf8'));
+              // Só anexo JSON cuja sanitização estrutural continua válida vira link.
+              JSON.parse(JSON.stringify(sanitizarDados(conteudoJson, substituicoes)));
+            } catch {
+              continue;
+            }
+          }
+          arquivos.push({ nome, origem: caminho, ext });
+          if (nome === 'caso.json') {
+            caso = conteudoJson;
+            casoJsonDisponivel = true;
+          } else if (ext === '.json' && !manifesto && conteudoJson && typeof conteudoJson === 'object' && typeof conteudoJson.tela === 'string') {
+            manifesto = conteudoJson;
           }
         }
+        // Caminhos públicos curtos e estáveis para anexos de falha (limite de 260
+        // caracteres do Chromium no Windows); o nome original permanece nos dados.
+        const relBase = `evidencias/execucoes/${rotuloArquivo}/falhas/f-${hashCurto('falha', id, pastaNome)}`;
+        for (const arquivo of arquivos) {
+          arquivo.nomePublico =
+            arquivo.nome === 'caso.json'
+              ? 'caso.json'
+              : `a-${hashCurto('anexo', id, pastaNome, arquivo.nome)}${arquivo.ext}`;
+        }
+        falhas.push({
+          id: idFalha,
+          nomePasta: pastaNome,
+          origem: pastaOrigem,
+          caso,
+          casoJsonDisponivel,
+          arquivos,
+          manifesto,
+          relBase,
+        });
       }
-      // Caminhos públicos curtos e estáveis para anexos de falha (limite de 260
-      // caracteres do Chromium no Windows); o nome original permanece nos dados.
-      const relBase = `evidencias/execucoes/${rotuloArquivo}/falhas/f-${hashCurto('falha', id, pastaNome)}`;
-      for (const arquivo of arquivos) {
-        arquivo.nomePublico =
-          arquivo.nome === 'caso.json'
-            ? 'caso.json'
-            : `a-${hashCurto('anexo', id, pastaNome, arquivo.nome)}${arquivo.ext}`;
-      }
-      falhas.push({
-        id: idFalha,
-        nomePasta: pastaNome,
-        origem: pastaOrigem,
-        caso,
-        arquivos,
-        manifesto,
-        relBase,
-      });
     }
   }
 
@@ -732,10 +909,20 @@ function carregarExecucao(entradaOriginal, indice, substituicoesBase) {
   }
 
   const totaisRelatorio = relatorio.totais ?? {};
-  const totalCasos = Number(totaisRelatorio.casos ?? casos.length) || 0;
-  const aprovados = Number(totaisRelatorio.aprovados ?? casos.filter((c) => classeStatus(c.resultado) === 'aprovado').length) || 0;
-  const falhasTotal = Number(totaisRelatorio.falhas ?? casos.filter((c) => classeStatus(c.resultado) === 'falha').length) || 0;
-  const pulados = Number(totaisRelatorio.pulados ?? casos.filter((c) => normalizarStatus(c.resultado) === 'skipped').length) || 0;
+  const contagemCasos = {
+    casos: casos.length,
+    aprovados: casos.filter((c) => classeStatus(c.resultado) === 'aprovado').length,
+    falhas: casos.filter((c) => classeStatus(c.resultado) === 'falha').length,
+    pulados: casos.filter((c) => ['skipped', 'skip'].includes(normalizarStatus(c.resultado))).length,
+  };
+  const contar = (campo) => {
+    const declarado = Number(totaisRelatorio[campo] ?? contagemCasos[campo]) || 0;
+    return usouFallbackPlaywright ? Math.max(declarado, contagemCasos[campo]) : declarado;
+  };
+  const totalCasos = contar('casos');
+  const aprovados = contar('aprovados');
+  const falhasTotal = contar('falhas');
+  const pulados = contar('pulados');
   const instaveisDeclarados = Number(totaisRelatorio.instaveis ?? 0) || 0;
   const instaveisNosCasos = casos.filter((c) => c.instavel).length;
   const instaveis = Math.max(instaveisDeclarados, instaveisNosCasos);
@@ -810,8 +997,8 @@ function montarModelo(opcoes) {
       falha.arquivosImagem = falha.arquivos.filter((a) => EXT_IMAGEM.has(a.ext)).map((a) => `${falha.relBase}/${a.nomePublico}`);
       falha.arquivosOriginais = falha.arquivos.map((a) => a.nome);
       falha.imagensOriginais = falha.arquivos.filter((a) => EXT_IMAGEM.has(a.ext)).map((a) => a.nome);
-      falha.casoJsonRel = `${falha.relBase}/caso.json`;
-      falha.linkCaso = `${falha.relBase}/caso.json`;
+      falha.casoJsonRel = falha.casoJsonDisponivel ? `${falha.relBase}/caso.json` : null;
+      falha.linkCaso = falha.casoJsonRel;
     }
     const falhasPorChave = new Map();
     for (const falha of execucao.falhas) {
@@ -900,7 +1087,7 @@ function montarModelo(opcoes) {
       const classes = resultadosLinks.map((r) => r.statusClasse);
       const instavel = resultadosLinks.some((r) => r.instavel);
       const semTeste = links.length === 0;
-      const parcial = links.some((l) => Boolean(l.observacao));
+      const parcial = links.length > 0 && links.every((l) => Boolean(l.observacao));
       const homologacaoPendente =
         String(entrada.verificacao ?? '').includes('homologacao') &&
         !links.some((l) => l.cenario === tituloCenario && l.homologacao === true);
@@ -1023,6 +1210,7 @@ function montarModelo(opcoes) {
           erro: limparTexto(r.erro, substituicoesBase).slice(0, 800),
           falhaId: r.falha?.id ?? null,
           falhaLink: r.falha?.relBase ?? null,
+          falhaCasoJson: r.falha?.casoJsonRel ?? null,
         })),
         execucao,
         aceite,
@@ -1121,7 +1309,7 @@ function montarModelo(opcoes) {
         throw new Error(`caminho fora do diretório do manifesto na evidência aprovada ${id}: ${valor}`);
       }
       const info = lstatSync(origem);
-      if (info.isSymbolicLink() || !info.isFile()) throw new Error(`arquivo não regular na evidência aprovada ${id}: ${valor}`);
+      if (infoEhLinkOuJunction(origem, info) || !info.isFile()) throw new Error(`arquivo não regular na evidência aprovada ${id}: ${valor}`);
       return origem;
     };
     const adicionarArquivo = (origem, nomeOriginal) => {
@@ -1157,7 +1345,7 @@ function montarModelo(opcoes) {
         throw new Error(`pasta fora do diretório do manifesto na evidência aprovada ${id}: ${pastaRel}`);
       }
       const infoPasta = lstatSync(pastaAbs);
-      if (infoPasta.isSymbolicLink() || !infoPasta.isDirectory()) {
+      if (infoEhLinkOuJunction(pastaAbs, infoPasta) || !infoPasta.isDirectory()) {
         throw new Error(`pasta de evidência aprovada inválida: ${pastaRel}`);
       }
       for (const nome of readdirSync(pastaAbs).sort()) {
@@ -1302,8 +1490,13 @@ function montarModelo(opcoes) {
     };
   });
 
-  const textoHomologacao =
-    existsSync(caminhoHomologacao) && statSync(caminhoHomologacao).isFile() ? readFileSync(caminhoHomologacao, 'utf8') : '';
+  let textoHomologacao = '';
+  if (existsSync(caminhoHomologacao)) {
+    const infoHomologacao = lstatSync(caminhoHomologacao);
+    if (!infoEhLinkOuJunction(caminhoHomologacao, infoHomologacao) && infoHomologacao.isFile()) {
+      textoHomologacao = readFileSync(caminhoHomologacao, 'utf8');
+    }
+  }
   const registroHomologacao = parseHomologacao(textoHomologacao, { revisaoCandidata });
   const linhasHomologacao = Array.isArray(registroHomologacao?.linhas)
     ? registroHomologacao.linhas.map((l) => ({
@@ -1460,6 +1653,7 @@ function montarModelo(opcoes) {
         erro: seguro(c.erro).slice(0, 800),
         falhaId: resultado?.falha?.id ?? null,
         falhaRelBase: resultado?.falha?.relBase ?? null,
+        falhaCasoJson: resultado?.falha?.casoJsonRel ?? null,
       };
     }),
     origemInterna: undefined,
@@ -1537,6 +1731,7 @@ function montarModelo(opcoes) {
         erro: seguro(caso.erro),
         falhaId: caso.falhaId,
         falhaRelBase: caso.falhaRelBase,
+        falhaCasoJson: caso.falhaCasoJson ?? null,
         notas: notas.map((n) => seguro(n)),
       });
     }
@@ -1916,7 +2111,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
       for (const falha of execucao.falhas) {
         h.push(`<div class="panel fail" id="${escapeHtml(falha.ancora)}">`);
         h.push(`<p><strong>${escapeHtml(falha.titulo)}</strong> ${badge('falha', falha.resultado || 'falha')}${falha.instavel ? ` ${badge('instavel', 'instável')}` : ''}${falha.tela ? ` ${badge('warn', `tela ${falha.tela}`)}` : ''}</p>`);
-        h.push(`<p class="small"><code>${escapeHtml(falha.arquivo)}</code> · navegador <code>${escapeHtml(falha.navegador)}</code> · ${link(falha.casoJson, 'caso.json')}</p>`);
+        h.push(`<p class="small"><code>${escapeHtml(falha.arquivo)}</code> · navegador <code>${escapeHtml(falha.navegador)}</code> · ${falha.casoJson ? link(falha.casoJson, 'caso.json') : '<span class="muted">caso.json indisponível</span>'}</p>`);
         if (falha.erro) h.push(`<div class="erro"><pre>${escapeHtml(falha.erro)}</pre></div>`);
         if (falha.imagens.length) {
           h.push('<div class="imgbox">');
@@ -1939,7 +2134,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
     if (execucao.casos.length) {
       h.push(`<details><summary>Casos executados (${execucao.casos.length})</summary><table><thead><tr><th>Resultado</th><th>Navegador</th><th>Arquivo / título</th><th>Duração</th><th>Evidência</th></tr></thead><tbody>`);
       for (const caso of execucao.casos) {
-        const evid = caso.falhaRelBase ? link(`${caso.falhaRelBase}/caso.json`, 'falha') : '<span class="muted">relatório da execução</span>';
+        const evid = caso.falhaCasoJson ? link(caso.falhaCasoJson, 'falha') : '<span class="muted">relatório da execução</span>';
         h.push(`<tr><td>${badge(caso.statusClasse, caso.resultado)}${caso.instavel ? ` ${badge('instavel', 'instável')}` : ''}</td><td>${escapeHtml(caso.navegador)}</td><td><code>${escapeHtml(caso.arquivo)}</code><br>${escapeHtml(caso.titulo)}${caso.erro ? `<div class="small muted">${escapeHtml(caso.erro.slice(0, 180))}</div>` : ''}</td><td>${escapeHtml(caso.duracaoMs)} ms</td><td>${evid}</td></tr>`);
       }
       h.push('</tbody></table></details>');
@@ -1990,7 +2185,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
     if (tela.provaVisual.length) {
       h.push('<div class="panel fail"><p class="small"><strong>Prova visual / divergência observada:</strong></p>');
       for (const pv of tela.provaVisual) {
-        h.push(`<p class="small">${badge('falha', 'divergência visual')} <code>${escapeHtml(pv.execucaoRotulo)}</code> — ${escapeHtml(pv.titulo)} · ${link(pv.casoJsonRel, 'caso.json')}</p>`);
+        h.push(`<p class="small">${badge('falha', 'divergência visual')} <code>${escapeHtml(pv.execucaoRotulo)}</code> — ${escapeHtml(pv.titulo)} · ${pv.casoJsonRel ? link(pv.casoJsonRel, 'caso.json') : '<span class="muted">caso.json indisponível</span>'}</p>`);
         const linksImgs = pv.imagens.slice(0, 6);
         if (linksImgs.length) h.push(`<div class="imgbox">${linksImgs.map((img, indice) => { const nome = pv.imagensOriginais?.[indice] ?? img.split('/').pop(); return `<figure>${link(img, nome)}<br><img loading="lazy" src="${escapeHtml(hrefRelativo(img))}" alt="${escapeHtml(nome)}"></figure>`; }).join('')}</div>`);
         if (pv.erro) h.push(`<div class="erro"><pre>${escapeHtml(pv.erro)}</pre></div>`);
@@ -2038,7 +2233,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
         if (c.resultados.length) {
           h.push('<p class="small"><strong>Observado nas execuções:</strong></p><ul class="small">');
           for (const r of c.resultados) {
-            const evid = r.falhaLink ? ` · ${link(`${r.falhaLink}/caso.json`, 'caso.json da falha')}` : '';
+            const evid = r.falhaCasoJson ? ` · ${link(r.falhaCasoJson, 'caso.json da falha')}` : '';
             h.push(`<li>${badge(r.statusClasse, r.status)}${r.instavel ? ` ${badge('instavel', 'instável')}` : ''} <code>${escapeHtml(r.execucaoRotulo)}</code> · navegador <code>${escapeHtml(r.navegador || 'n/d')}</code> · ${escapeHtml(r.duracaoMs)} ms${r.erro ? ` · <span class="muted">${escapeHtml(r.erro.slice(0, 220))}</span>` : ''}${evid}</li>`);
           }
           h.push('</ul>');
@@ -2046,9 +2241,9 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
           h.push('<p class="small muted"><strong>Observado:</strong> sem resultado nas execuções fornecidas.</p>');
         }
         if (c.motivos.length) h.push(`<p class="small"><strong>Situação:</strong> ${c.motivos.map((m) => escapeHtml(m)).join(' ')}</p>`);
-        if (c.resultados.some((r) => r.falhaLink)) {
-          const falhas = [...new Set(c.resultados.map((r) => r.falhaLink).filter(Boolean))];
-          h.push(`<p class="small"><strong>Artefatos:</strong> ${falhas.map((f) => link(`${f}/caso.json`, `${f.split('/').pop()} / caso.json`)).join(' · ')}</p>`);
+        if (c.resultados.some((r) => r.falhaCasoJson)) {
+          const falhas = [...new Set(c.resultados.map((r) => r.falhaCasoJson).filter(Boolean))];
+          h.push(`<p class="small"><strong>Artefatos:</strong> ${falhas.map((f) => { const partes = f.split('/'); return link(f, `${partes[partes.length - 2] ?? f} / caso.json`); }).join(' · ')}</p>`);
         }
         h.push('</div>');
       }
@@ -2135,7 +2330,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
     h.push(`<p class="small">${modelo.instabilidades.length} resultado(s) final(is) marcado(s) como instável(is) (passou após retry); o diagnóstico da primeira falha é preservado e o gate permanece bloqueado.</p>`);
     for (const inst of modelo.instabilidades) {
       h.push(`<div class="panel warn"><p>${badge('instavel', 'instável')} <strong>${escapeHtml(inst.titulo)}</strong> <code>${escapeHtml(inst.execucaoRotulo)}</code> · navegador <code>${escapeHtml(inst.navegador)}</code> · resultado final <code>${escapeHtml(inst.resultado)}</code></p>`);
-      h.push(`<p class="small"><code>${escapeHtml(inst.arquivo)}</code>${inst.falhaRelBase ? ` · ${link(`${inst.falhaRelBase}/caso.json`, 'evidência da falha inicial')}` : ''}</p>`);
+      h.push(`<p class="small"><code>${escapeHtml(inst.arquivo)}</code>${inst.casoJson ? ` · ${link(inst.casoJson, 'evidência da falha inicial')}` : ''}</p>`);
       if (inst.erro) h.push(`<div class="erro"><pre>${escapeHtml(inst.erro)}</pre></div>`);
       h.push('</div>');
     }
@@ -2150,7 +2345,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
     h.push(`<p class="small">${modelo.falhasObservadas.length} falha(s) observada(s). A seção preserva a causa e a evidência de cada uma; nenhuma é promovida a aceite.</p>`);
     for (const f of modelo.falhasObservadas) {
       h.push(`<div class="panel fail"><p><strong>${escapeHtml(f.titulo)}</strong> ${badge('falha', f.resultado)} <code>${escapeHtml(f.execucaoRotulo)}</code> · navegador <code>${escapeHtml(f.navegador)}</code></p>`);
-      h.push(`<p class="small"><code>${escapeHtml(f.arquivo)}</code>${f.falhaRelBase ? ` · ${link(`${f.falhaRelBase}/caso.json`, 'evidência da falha')}` : ''}</p>`);
+      h.push(`<p class="small"><code>${escapeHtml(f.arquivo)}</code>${f.falhaCasoJson ? ` · ${link(f.falhaCasoJson, 'evidência da falha')}` : ''}</p>`);
       if (f.notas.length) h.push(`<ul class="small">${f.notas.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`);
       if (f.erro) h.push(`<div class="erro"><pre>${escapeHtml(f.erro)}</pre></div>`);
       h.push('</div>');
@@ -2159,7 +2354,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   const semProvaVisual = modelo.telas.filter((t) => t.provaVisual.length);
   h.push(`<h3>Provas visuais / divergências por tela (${semProvaVisual.length})</h3>`);
   if (!semProvaVisual.length) h.push('<p class="small muted">Nenhuma prova visual de falha anexada nos pacotes fornecidos.</p>');
-  else h.push(`<ul class="small">${semProvaVisual.map((t) => `<li><a href="#${escapeHtml(t.ancora)}">${escapeHtml(t.id)} — ${escapeHtml(t.nome)}</a>: ${t.provaVisual.length} prova(s) (${t.provaVisual.map((p) => link(p.casoJsonRel, 'caso.json')).join(', ')})</li>`).join('')}</ul>`);
+  else h.push(`<ul class="small">${semProvaVisual.map((t) => `<li><a href="#${escapeHtml(t.ancora)}">${escapeHtml(t.id)} — ${escapeHtml(t.nome)}</a>: ${t.provaVisual.length} prova(s) (${t.provaVisual.map((p) => (p.casoJsonRel ? link(p.casoJsonRel, 'caso.json') : '<span class="muted">caso.json indisponível</span>')).join(', ')})</li>`).join('')}</ul>`);
   h.push('</section>');
 
   // --- Verificação do pacote ---------------------------------------------
@@ -2200,7 +2395,11 @@ function dataHoraDos(d) {
 
 function criarZip(pastaRaiz, destinoZip) {
   if (existsSync(destinoZip)) throw new Error(`ZIP de destino já existe e não será sobrescrito: ${destinoZip}`);
-  const arquivos = coletarArquivos(pastaRaiz);
+  const linksEncontrados = [];
+  const arquivos = coletarArquivos(pastaRaiz, '', linksEncontrados);
+  if (linksEncontrados.length) {
+    throw new Error(`pacote contém link ou junction: ${linksEncontrados.join(', ')}`);
+  }
   const chunks = [];
   const centrais = [];
   let offset = 0;
@@ -2309,8 +2508,12 @@ function lerZipParaExtrair(zipPath) {
 
 function extrairZip(zipPath, destino) {
   const origemZip = resolve(zipPath);
-  if (!existsSync(origemZip) || !statSync(origemZip).isFile()) {
+  if (!existsSync(origemZip)) {
     throw new Error(`ZIP não encontrado: ${zipPath}`);
+  }
+  const infoZip = lstatSync(origemZip);
+  if (infoEhLinkOuJunction(origemZip, infoZip) || !infoZip.isFile()) {
+    throw new Error(`ZIP não é arquivo regular: ${zipPath}`);
   }
   // Valida o ZIP inteiro (CRC, tamanhos, caminhos e duplicatas) antes de tocar no destino.
   const entradas = lerZipParaExtrair(origemZip);
@@ -2366,15 +2569,33 @@ function verificarPacote(pasta, esperado = null) {
     checagens.push({ nome, ok, detalhe });
     if (!ok) erros.push(detalhe ? `${nome}: ${detalhe}` : nome);
   };
+  if (existsSync(absoluto)) {
+    const infoPacote = lstatSync(absoluto);
+    if (infoEhLinkOuJunction(absoluto, infoPacote) || !infoPacote.isDirectory()) {
+      erros.push('pacote não é diretório regular');
+    }
+  } else {
+    erros.push('pacote ausente');
+  }
   const indexPath = join(absoluto, 'index.html');
-  checagem('index.html presente', existsSync(indexPath) && statSync(indexPath).isFile(), 'index.html');
+  const infoIndex = existsSync(indexPath) ? lstatSync(indexPath) : null;
+  checagem(
+    'index.html presente',
+    Boolean(infoIndex && !infoEhLinkOuJunction(indexPath, infoIndex) && infoIndex.isFile()),
+    'index.html',
+  );
   const dadosPath = join(absoluto, 'indice-dados.json');
   let dados = null;
   if (existsSync(dadosPath)) {
-    try {
-      dados = JSON.parse(readFileSync(dadosPath, 'utf8'));
-    } catch {
-      erros.push('indice-dados.json inválido');
+    const infoDados = lstatSync(dadosPath);
+    if (infoEhLinkOuJunction(dadosPath, infoDados) || !infoDados.isFile()) {
+      erros.push('indice-dados.json não é arquivo regular');
+    } else {
+      try {
+        dados = JSON.parse(readFileSync(dadosPath, 'utf8'));
+      } catch {
+        erros.push('indice-dados.json inválido');
+      }
     }
   } else {
     erros.push('indice-dados.json ausente');
@@ -2432,7 +2653,17 @@ function verificarPacote(pasta, esperado = null) {
       erros.push(`link fora do pacote: ${linkDiag}`);
       continue;
     }
-    if (existsSync(destino) && statSync(destino).isFile()) {
+    let infoDestino = null;
+    try {
+      infoDestino = lstatSync(destino);
+    } catch {
+      infoDestino = null;
+    }
+    if (infoDestino && (infoEhLinkOuJunction(destino, infoDestino) || !infoDestino.isFile())) {
+      erros.push(`link para arquivo não regular no index.html: ${linkDiag}`);
+      continue;
+    }
+    if (infoDestino) {
       const baseReal = realpathSync(absoluto);
       const destinoReal = realpathSync(destino);
       if (!caminhoDentro(baseReal, destinoReal) || mesmoCaminho(baseReal, destinoReal)) {
@@ -2441,7 +2672,7 @@ function verificarPacote(pasta, esperado = null) {
       }
     }
     linksVerificados += 1;
-    if (!existsSync(destino) || !statSync(destino).isFile()) erros.push(`link quebrado no index.html: ${linkDiag}`);
+    if (!infoDestino) erros.push(`link quebrado no index.html: ${linkDiag}`);
   }
   checagem('links relativos e âncoras do index.html', erros.filter((e) => e.includes('link') || e.includes('âncora')).length === 0, `${linksVerificados} links de arquivo conferidos`);
 
@@ -2460,7 +2691,11 @@ function verificarPacote(pasta, esperado = null) {
   }
 
   // Arquivos proibidos / links absolutos em conteúdo textual.
-  const arquivos = coletarArquivos(absoluto);
+  const linksNoPacote = [];
+  const arquivos = coletarArquivos(absoluto, '', linksNoPacote);
+  if (linksNoPacote.length) {
+    checagem('sem links ou junctions no pacote', false, linksNoPacote.join(', '));
+  }
   const proibidos = arquivos.filter((rel) => {
     const ext = extname(rel).toLowerCase();
     if (rel === 'index.html') return false;
@@ -2495,7 +2730,10 @@ function verificarPacote(pasta, esperado = null) {
     }
     if (ext === '.json') {
       try {
-        JSON.parse(texto);
+        const conteudoJson = JSON.parse(texto);
+        if (contemCookieSessaoNaoRedigido(conteudoJson)) {
+          residuosSegredo.push(`${redigirSegredos(rel)} (cookie de sessão em JSON)`);
+        }
       } catch {
         erros.push(`JSON inválido no pacote: ${rel}`);
       }

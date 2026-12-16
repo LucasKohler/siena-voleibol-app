@@ -22,7 +22,7 @@ import {
   PAINEL_ESPERADO,
   type CategoriaId,
 } from './dados';
-import { abrirContexto } from './papeis';
+import { abrirContexto, sessaoAtual } from './papeis';
 import {
   abrirSessaoComCredenciais,
   cadastrarDescartavelViaApi,
@@ -60,6 +60,37 @@ export async function gravarChaveLocal(pagina: Page, chave: string, valor: strin
 
 export async function removerChaveLocal(pagina: Page, chave: string): Promise<void> {
   await pagina.evaluate((nome) => window.localStorage.removeItem(nome), chave);
+}
+
+export interface PreferenciaDoAdmin {
+  chave: string;
+  valor: string | null;
+}
+
+/** Captura a preferência de categoria da conta admin antes de uma jornada que a altera. */
+export async function capturarPreferenciaDoAdmin(paginaAdmin: Page): Promise<PreferenciaDoAdmin> {
+  const sessao = await sessaoAtual(paginaAdmin);
+  if (!sessao || sessao.role !== 'admin') {
+    throw new Error('limpeza 3.4: sessão admin ausente ao capturar a preferência de categoria');
+  }
+  const chave = chaveDaCategoriaDoAdmin(sessao.user_id);
+  return { chave, valor: await lerChaveLocal(paginaAdmin, chave) };
+}
+
+/** Restaura o valor exato (inclusive ausência) e confere que a chave voltou ao inicial. */
+export async function restaurarPreferenciaDoAdmin(
+  paginaAdmin: Page,
+  preferencia: PreferenciaDoAdmin,
+): Promise<void> {
+  if (preferencia.valor === null) {
+    await removerChaveLocal(paginaAdmin, preferencia.chave);
+  } else {
+    await gravarChaveLocal(paginaAdmin, preferencia.chave, preferencia.valor);
+  }
+  const atual = await lerChaveLocal(paginaAdmin, preferencia.chave);
+  if (atual !== preferencia.valor) {
+    throw new Error('limpeza 3.4: preferência de categoria do admin não foi restaurada');
+  }
 }
 
 export interface LinhaDoPainelApi {
@@ -250,8 +281,14 @@ export async function reclassificarCadastroViaApi(
 type ContaDescartavelRegistrada = { email: string; usuarioId?: string };
 
 const contasDescartaveisCriadas = new Map<string, ContaDescartavelRegistrada>();
+const treinosDescartaveisCriados = new Set<string>();
+const etapasDescartaveisCriadas = new Set<string>();
+const eventosDescartaveisCriados = new Set<string>();
+const objetosS3Descartaveis = new Set<string>();
 
 const PADRAO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PADRAO_CHAVE_S3 =
+  /^cobrancas\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|jpg|png)$/;
 
 /** Registra a identidade para a limpeza verificável do teardown. */
 export function registrarContaDescartavel(
@@ -269,12 +306,35 @@ export function registrarContaDescartavel(
   });
 }
 
-function executarDocker(args: string[], entrada?: string): string {
+function registrarUuidDescartavel(conjunto: Set<string>, id: string, rotulo: string): void {
+  if (!PADRAO_UUID.test(id)) {
+    throw new Error(`limpeza 3.4: UUID de ${rotulo} criado pelo teste com formato inesperado`);
+  }
+  conjunto.add(id.toLowerCase());
+}
+
+/** Registra a sessão de treino criada pelo teste para exclusão física no teardown. */
+export function registrarTreinoDescartavel(id: string): void {
+  registrarUuidDescartavel(treinosDescartaveisCriados, id, 'treino');
+}
+
+/** Registra a etapa de liga criada pelo teste para exclusão física no teardown. */
+export function registrarEtapaDescartavel(id: string): void {
+  registrarUuidDescartavel(etapasDescartaveisCriadas, id, 'etapa');
+}
+
+/** Registra o evento de clube criado pelo teste para exclusão física no teardown. */
+export function registrarEventoDescartavel(id: string): void {
+  registrarUuidDescartavel(eventosDescartaveisCriados, id, 'evento');
+}
+
+function executarDocker(args: string[], entrada?: string, ambiente?: NodeJS.ProcessEnv): string {
   const resultado = spawnSync('docker', args, {
     encoding: 'utf8',
     input: entrada,
     timeout: 30_000,
     windowsHide: true,
+    env: ambiente ?? process.env,
   });
   if (resultado.error) {
     throw new Error(`limpeza 3.4: falha ao chamar docker (${resultado.error.message})`);
@@ -316,16 +376,21 @@ function bancoDaExecucao(): { porta: string; usuario: string; banco: string } {
 const PROJETO_COMPOSE_DESCARTÁVEL = /^siena-e2e-\d+-[0-9a-f]{8}$/;
 
 /**
- * Localiza o contêiner da execução descartável pelo mapeamento exato de porta
- * e pelos labels Compose de serviço PostgreSQL e projeto siena-e2e do runner.
- * Exige um único candidato: banco externo ou colisão recusam antes do psql.
+ * Localiza um contêiner da execução descartável pelo mapeamento exato de porta
+ * e pelos labels Compose de serviço e projeto siena-e2e do runner. Exige um
+ * único candidato: ambiente externo ou colisão recusam antes de qualquer ação.
  */
-function containerDoPostgres(porta: string): string {
-  const publicacaoEsperada = `127.0.0.1:${porta}->5432/tcp`;
+function containerDoCompose(
+  porta: string,
+  servico: string,
+  portaInterna: number,
+  descricao: string,
+): string {
+  const publicacaoEsperada = `127.0.0.1:${porta}->${portaInterna}/tcp`;
   const saida = executarDocker([
     'ps',
     '--filter',
-    'label=com.docker.compose.service=postgres',
+    `label=com.docker.compose.service=${servico}`,
     '--filter',
     'label=com.docker.compose.project',
     '--format',
@@ -341,8 +406,8 @@ function containerDoPostgres(porta: string): string {
     const [brutoId, brutoProjeto, brutoServico, brutoPortas] = campos;
     const id = brutoId.trim();
     const projeto = brutoProjeto.trim();
-    const servico = brutoServico.trim();
-    if (servico !== 'postgres' || !PROJETO_COMPOSE_DESCARTÁVEL.test(projeto)) {
+    const servicoVisto = brutoServico.trim();
+    if (servicoVisto !== servico || !PROJETO_COMPOSE_DESCARTÁVEL.test(projeto)) {
       continue;
     }
     const publicacoes = brutoPortas.split(',').map((item) => item.trim());
@@ -350,18 +415,22 @@ function containerDoPostgres(porta: string): string {
       continue;
     }
     if (!/^[0-9a-f]+$/i.test(id)) {
-      throw new Error('limpeza 3.4: contêiner PostgreSQL descartável com ID inválido');
+      throw new Error(`limpeza 3.4: contêiner ${descricao} descartável com ID inválido`);
     }
     candidatos.push(id);
   }
   if (candidatos.length !== 1) {
     const motivo =
       candidatos.length === 0
-        ? `nenhum contêiner PostgreSQL do projeto descartável siena-e2e publica exatamente ${publicacaoEsperada}`
-        : `mais de um contêiner PostgreSQL do projeto descartável siena-e2e publica exatamente ${publicacaoEsperada} (${candidatos.length} candidatos)`;
-    throw new Error(`limpeza 3.4: ${motivo}; recusando executar psql`);
+        ? `nenhum contêiner ${descricao} do projeto descartável siena-e2e publica exatamente ${publicacaoEsperada}`
+        : `mais de um contêiner ${descricao} do projeto descartável siena-e2e publica exatamente ${publicacaoEsperada} (${candidatos.length} candidatos)`;
+    throw new Error(`limpeza 3.4: ${motivo}; recusando continuar`);
   }
   return candidatos[0];
+}
+
+function containerDoPostgres(porta: string): string {
+  return containerDoCompose(porta, 'postgres', 5432, 'PostgreSQL');
 }
 
 function literalSql(valor: string, rotulo: string): string {
@@ -378,36 +447,192 @@ function literalEmailSintetico(email: string): string {
   return literalSql(email, 'e-mail');
 }
 
+function configuracaoS3DaExecucao(): {
+  container: string;
+  bucket: string;
+  accessKey: string;
+  secretKey: string;
+} {
+  const endpointBruto = process.env.SIENA_E2E_S3_ENDPOINT ?? process.env.S3_ENDPOINT;
+  if (!endpointBruto) {
+    throw new Error('limpeza 3.4: endpoint S3 da execução ausente; rode pelo scripts/testar-e2e.ps1');
+  }
+  let url: URL;
+  try {
+    url = new URL(endpointBruto);
+  } catch {
+    throw new Error('limpeza 3.4: endpoint S3 da execução inválido');
+  }
+  if (
+    url.protocol !== 'http:' ||
+    !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname) ||
+    !url.port ||
+    (url.pathname !== '/' && url.pathname !== '') ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.username !== '' ||
+    url.password !== ''
+  ) {
+    throw new Error('limpeza 3.4: endpoint S3 precisa ser o loopback HTTP da execução');
+  }
+  const bucket = process.env.SIENA_E2E_S3_BUCKET ?? process.env.S3_BUCKET ?? 'comprovantes';
+  if (bucket !== 'comprovantes') {
+    throw new Error('limpeza 3.4: bucket S3 da execução inesperado (esperado comprovantes)');
+  }
+  const accessKey = process.env.SIENA_E2E_S3_ACCESS_KEY ?? process.env.S3_ACCESS_KEY;
+  const secretKey = process.env.SIENA_E2E_S3_SECRET_KEY ?? process.env.S3_SECRET_KEY;
+  if (!accessKey || !secretKey) {
+    throw new Error('limpeza 3.4: credenciais S3 da execução ausentes; rode pelo scripts/testar-e2e.ps1');
+  }
+  const container = containerDoCompose(url.port, 's3', 8333, 'SeaweedFS');
+  return { container, bucket, accessKey, secretKey };
+}
+
+// Imagem já usada pelo serviço s3-init do docker-compose.e2e.yml; roda na mesma
+// rede do contêiner SeaweedFS descoberto pelo projeto descartável. As
+// credenciais chegam ao contêiner por variáveis herdadas do processo docker, sem
+// aparecerem na linha de comando.
+const IMAGEM_AWS_CLI = 'amazon/aws-cli:2.15.30';
+
+function executarAwsCliS3(config: ReturnType<typeof configuracaoS3DaExecucao>, args: string[]): string {
+  return executarDocker(
+    [
+      'run',
+      '--rm',
+      '--network',
+      `container:${config.container}`,
+      '-e',
+      'AWS_ACCESS_KEY_ID',
+      '-e',
+      'AWS_SECRET_ACCESS_KEY',
+      '-e',
+      'AWS_DEFAULT_REGION',
+      '-e',
+      'AWS_EC2_METADATA_DISABLED',
+      IMAGEM_AWS_CLI,
+      '--endpoint-url',
+      'http://127.0.0.1:8333',
+      ...args,
+    ],
+    undefined,
+    {
+      ...process.env,
+      AWS_ACCESS_KEY_ID: config.accessKey,
+      AWS_SECRET_ACCESS_KEY: config.secretKey,
+      AWS_DEFAULT_REGION: 'us-east-1',
+      AWS_EC2_METADATA_DISABLED: 'true',
+    },
+  );
+}
+
+function removerObjetosDoS3(chaves: string[]): void {
+  if (chaves.length === 0) return;
+  const config = configuracaoS3DaExecucao();
+  for (const chave of chaves) {
+    if (!PADRAO_CHAVE_S3.test(chave)) {
+      throw new Error(`limpeza 3.4: chave S3 fora do padrão de comprovante descartável: ${chave}`);
+    }
+    executarAwsCliS3(config, [
+      's3api',
+      'delete-object',
+      '--bucket',
+      config.bucket,
+      '--key',
+      chave,
+    ]);
+  }
+  const prefixos = [
+    ...new Set(chaves.map((chave) => `cobrancas/${chave.split('/')[1] ?? ''}/`)),
+  ];
+  for (const prefixo of prefixos) {
+    const saida = executarAwsCliS3(config, [
+      '--output',
+      'json',
+      's3api',
+      'list-objects-v2',
+      '--bucket',
+      config.bucket,
+      '--prefix',
+      prefixo,
+    ]);
+    let listagem: unknown;
+    try {
+      listagem = JSON.parse(saida);
+    } catch {
+      throw new Error('limpeza 3.4: resposta inesperada ao conferir objetos do S3');
+    }
+    const registros =
+      typeof listagem === 'object' &&
+      listagem !== null &&
+      Array.isArray((listagem as { Contents?: unknown }).Contents)
+        ? (listagem as { Contents: unknown[] }).Contents
+        : [];
+    const presentes = new Set<string>();
+    for (const registro of registros) {
+      if (typeof registro !== 'object' || registro === null) continue;
+      const chave = (registro as { Key?: unknown }).Key;
+      if (typeof chave === 'string') presentes.add(chave);
+    }
+    const restantes = chaves.filter((chave) =>
+      chave.startsWith(prefixo) && presentes.has(chave),
+    );
+    if (restantes.length > 0) {
+      throw new Error(
+        `limpeza 3.4: objetos do S3 permanecem após DELETE: ${restantes.join(', ')}`,
+      );
+    }
+  }
+}
+
 /**
- * Remove as contas criadas por este módulo e seus dependentes (perfis, decisões,
- * notificações, cobranças e comprovantes), conferindo em seguida que nenhuma
- * linha dessas tabelas ficou associada às identidades registradas.
+ * Remove as contas e os recursos criados por este módulo (perfis, decisões,
+ * notificações, cobranças, comprovantes, treinos, etapas e eventos), apaga os
+ * objetos S3 dos comprovantes e confere zero linhas residuais e ausência dos
+ * objetos. A seleção usa apenas e-mails sintéticos e UUIDs registrados pelos
+ * próprios testes, sem tocar na massa 1.2.
  */
 export function limparContasDescartaveisCriadas(): void {
   const contas = [...contasDescartaveisCriadas.values()];
-  if (contas.length === 0) {
+  const treinos = [...treinosDescartaveisCriados];
+  const etapas = [...etapasDescartaveisCriadas];
+  const eventos = [...eventosDescartaveisCriados];
+  const precisaBanco =
+    contas.length > 0 || treinos.length > 0 || etapas.length > 0 || eventos.length > 0;
+  if (!precisaBanco && objetosS3Descartaveis.size === 0) {
     return;
   }
-  const { porta, usuario, banco } = bancoDaExecucao();
-  const container = containerDoPostgres(porta);
-  const valores = contas
-    .map(
-      (conta) =>
-        `(${literalEmailSintetico(conta.email)}, ${
-          conta.usuarioId === undefined
-            ? 'NULL'
-            : literalSql(conta.usuarioId, 'UUID confirmado')
-        })`,
-    )
-    .join(',\n    ');
-  const sql = `
+  if (precisaBanco) {
+    const { porta, usuario, banco } = bancoDaExecucao();
+    const container = containerDoPostgres(porta);
+    const valores = contas
+      .map(
+        (conta) =>
+          `(${literalEmailSintetico(conta.email)}, ${
+            conta.usuarioId === undefined
+              ? 'NULL'
+              : literalSql(conta.usuarioId, 'UUID confirmado')
+          })`,
+      )
+      .join(',\n    ');
+    const inserirUuids = (tabela: string, ids: string[]): string => {
+      if (ids.length === 0) return '';
+      const linhas = ids
+        .map((id) => {
+          if (!PADRAO_UUID.test(id)) {
+            throw new Error('limpeza 3.4: UUID de recurso descartável com formato inesperado');
+          }
+          return `(${literalSql(id, 'UUID de recurso descartável')}::uuid)`;
+        })
+        .join(',\n    ');
+      return `INSERT INTO ${tabela} (id) VALUES\n    ${linhas};`;
+    };
+    const sql = `
 BEGIN;
 CREATE TEMP TABLE alvos_cadastros_34 (
   email text NOT NULL PRIMARY KEY,
   usuario_id text
 ) ON COMMIT DROP;
-INSERT INTO alvos_cadastros_34 (email, usuario_id) VALUES
-    ${valores};
+${contas.length === 0 ? '' : `INSERT INTO alvos_cadastros_34 (email, usuario_id) VALUES\n    ${valores};`}
 CREATE TEMP TABLE contas_cadastros_34 ON COMMIT DROP AS
   SELECT DISTINCT u.id
   FROM users u
@@ -417,11 +642,46 @@ CREATE TEMP TABLE contas_cadastros_34 ON COMMIT DROP AS
 CREATE TEMP TABLE cobrancas_cadastros_34 ON COMMIT DROP AS
   SELECT c.id FROM charges c
   WHERE c.athlete_id IN (SELECT id FROM contas_cadastros_34);
+CREATE TEMP TABLE objetos_s3_cadastros_34 ON COMMIT DROP AS
+  SELECT DISTINCT cr.object_key
+  FROM charge_receipts cr
+  WHERE cr.charge_id IN (SELECT id FROM cobrancas_cadastros_34)
+     OR cr.sender_id IN (SELECT id FROM contas_cadastros_34);
+CREATE TEMP TABLE alvos_treinos_cadastros_34 (id uuid NOT NULL PRIMARY KEY) ON COMMIT DROP;
+${inserirUuids('alvos_treinos_cadastros_34', treinos)}
+CREATE TEMP TABLE alvos_etapas_cadastros_34 (id uuid NOT NULL PRIMARY KEY) ON COMMIT DROP;
+${inserirUuids('alvos_etapas_cadastros_34', etapas)}
+CREATE TEMP TABLE alvos_eventos_cadastros_34 (id uuid NOT NULL PRIMARY KEY) ON COMMIT DROP;
+${inserirUuids('alvos_eventos_cadastros_34', eventos)}
+CREATE TEMP TABLE series_treinos_cadastros_34 ON COMMIT DROP AS
+  SELECT DISTINCT ts.series_id
+  FROM training_sessions ts
+  WHERE ts.id IN (SELECT id FROM alvos_treinos_cadastros_34)
+    AND ts.series_id IS NOT NULL;
+CREATE TEMP TABLE requisicoes_eventos_cadastros_34 ON COMMIT DROP AS
+  SELECT DISTINCT ce.creation_request_id
+  FROM club_events ce
+  WHERE ce.id IN (SELECT id FROM alvos_eventos_cadastros_34);
 DELETE FROM charge_receipts
   WHERE charge_id IN (SELECT id FROM cobrancas_cadastros_34)
      OR sender_id IN (SELECT id FROM contas_cadastros_34);
 DELETE FROM charges WHERE id IN (SELECT id FROM cobrancas_cadastros_34);
 DELETE FROM users WHERE id IN (SELECT id FROM contas_cadastros_34);
+DELETE FROM club_events WHERE id IN (SELECT id FROM alvos_eventos_cadastros_34);
+DELETE FROM club_event_creation_requests
+  WHERE id IN (SELECT creation_request_id FROM requisicoes_eventos_cadastros_34);
+DELETE FROM league_stages WHERE id IN (SELECT id FROM alvos_etapas_cadastros_34);
+DELETE FROM training_sessions WHERE id IN (SELECT id FROM alvos_treinos_cadastros_34);
+DELETE FROM training_creation_requests
+  WHERE series_id IN (SELECT series_id FROM series_treinos_cadastros_34);
+DELETE FROM notifications
+  WHERE recipient_user_id IN (SELECT id FROM contas_cadastros_34)
+     OR resource_id IN (
+       SELECT id::text FROM alvos_treinos_cadastros_34
+       UNION SELECT id::text FROM alvos_etapas_cadastros_34
+       UNION SELECT id::text FROM alvos_eventos_cadastros_34
+       UNION SELECT id::text FROM cobrancas_cadastros_34
+     );
 CREATE TEMP TABLE verificacao_cadastros_34 ON COMMIT DROP AS
   SELECT
     (SELECT count(*) FROM users u JOIN alvos_cadastros_34 a
@@ -438,7 +698,25 @@ CREATE TEMP TABLE verificacao_cadastros_34 ON COMMIT DROP AS
     (SELECT count(*) FROM stage_availabilities WHERE athlete_id IN (SELECT id FROM contas_cadastros_34)) AS disponibilidades,
     (SELECT count(*) FROM call_ups WHERE athlete_id IN (SELECT id FROM contas_cadastros_34)) AS convocacoes,
     (SELECT count(*) FROM charges WHERE id IN (SELECT id FROM cobrancas_cadastros_34)) AS cobrancas,
-    (SELECT count(*) FROM charge_receipts WHERE charge_id IN (SELECT id FROM cobrancas_cadastros_34) OR sender_id IN (SELECT id FROM contas_cadastros_34)) AS comprovantes_de_cobranca;
+    (SELECT count(*) FROM charge_receipts WHERE charge_id IN (SELECT id FROM cobrancas_cadastros_34) OR sender_id IN (SELECT id FROM contas_cadastros_34)) AS comprovantes_de_cobranca,
+    (SELECT count(*) FROM training_sessions WHERE id IN (SELECT id FROM alvos_treinos_cadastros_34)) AS sessoes_de_treino,
+    (SELECT count(*) FROM training_creation_requests WHERE series_id IN (SELECT series_id FROM series_treinos_cadastros_34)) AS requisicoes_de_treino,
+    (SELECT count(*) FROM training_attendance WHERE training_id IN (SELECT id FROM alvos_treinos_cadastros_34)) AS presencas_de_treino,
+    (SELECT count(*) FROM training_reminder_phases WHERE training_id IN (SELECT id FROM alvos_treinos_cadastros_34)) AS fases_de_lembrete,
+    (SELECT count(*) FROM push_deliveries WHERE training_id IN (SELECT id FROM alvos_treinos_cadastros_34)) AS entregas_push_de_treino,
+    (SELECT count(*) FROM league_stages WHERE id IN (SELECT id FROM alvos_etapas_cadastros_34)) AS etapas_de_liga,
+    (SELECT count(*) FROM stage_availabilities WHERE stage_id IN (SELECT id FROM alvos_etapas_cadastros_34)) AS disponibilidades_de_etapa,
+    (SELECT count(*) FROM league_stage_position_slots WHERE stage_id IN (SELECT id FROM alvos_etapas_cadastros_34)) AS vagas_de_etapa,
+    (SELECT count(*) FROM call_ups WHERE stage_id IN (SELECT id FROM alvos_etapas_cadastros_34)) AS convocacoes_de_etapa,
+    (SELECT count(*) FROM push_deliveries WHERE league_stage_id IN (SELECT id FROM alvos_etapas_cadastros_34)) AS entregas_push_de_etapa,
+    (SELECT count(*) FROM club_events WHERE id IN (SELECT id FROM alvos_eventos_cadastros_34)) AS eventos_de_clube,
+    (SELECT count(*) FROM club_event_creation_requests WHERE id IN (SELECT creation_request_id FROM requisicoes_eventos_cadastros_34)) AS requisicoes_de_evento,
+    (SELECT count(*) FROM notifications WHERE resource_id IN (
+       SELECT id::text FROM alvos_treinos_cadastros_34
+       UNION SELECT id::text FROM alvos_etapas_cadastros_34
+       UNION SELECT id::text FROM alvos_eventos_cadastros_34
+       UNION SELECT id::text FROM cobrancas_cadastros_34
+     )) AS notificacoes_de_recursos;
 DO $$
 DECLARE
   v_contagens jsonb;
@@ -449,7 +727,7 @@ BEGIN
     FROM jsonb_each_text(v_contagens) AS item(chave, valor)
     WHERE item.valor::bigint <> 0
   ) THEN
-    RAISE EXCEPTION 'limpeza 3.4: resíduo após excluir contas descartáveis: %', v_contagens;
+    RAISE EXCEPTION 'limpeza 3.4: resíduo após excluir dados descartáveis: %', v_contagens;
   END IF;
 END
 $$;
@@ -466,40 +744,78 @@ SELECT 'LIMPEZA_CADASTROS_34=' || concat_ws('|',
   disponibilidades,
   convocacoes,
   cobrancas,
-  comprovantes_de_cobranca
+  comprovantes_de_cobranca,
+  sessoes_de_treino,
+  requisicoes_de_treino,
+  presencas_de_treino,
+  fases_de_lembrete,
+  entregas_push_de_treino,
+  etapas_de_liga,
+  disponibilidades_de_etapa,
+  vagas_de_etapa,
+  convocacoes_de_etapa,
+  entregas_push_de_etapa,
+  eventos_de_clube,
+  requisicoes_de_evento,
+  notificacoes_de_recursos
 )
 FROM verificacao_cadastros_34;
+SELECT 'OBJETOS_S3_CADASTROS_34=' || COALESCE(string_agg(object_key, '|' ORDER BY object_key), '')
+FROM objetos_s3_cadastros_34;
 COMMIT;
 `;
-  const saida = executarDocker(
-    [
-      'exec',
-      '-i',
-      container,
-      'psql',
-      '-X',
-      '-q',
-      '-At',
-      '-U',
-      usuario,
-      '-d',
-      banco,
-      '--no-password',
-      '-v',
-      'ON_ERROR_STOP=1',
-    ],
-    sql,
-  );
-  const prefixo = 'LIMPEZA_CADASTROS_34=';
-  const linha = saida.split(/\r?\n/).find((item) => item.startsWith(prefixo));
-  if (!linha) {
-    throw new Error(`limpeza 3.4: psql não devolveu a verificação; saída: ${saida.trim()}`);
+    const saida = executarDocker(
+      [
+        'exec',
+        '-i',
+        container,
+        'psql',
+        '-X',
+        '-q',
+        '-At',
+        '-U',
+        usuario,
+        '-d',
+        banco,
+        '--no-password',
+        '-v',
+        'ON_ERROR_STOP=1',
+      ],
+      sql,
+    );
+    const linhas = saida.split(/\r?\n/);
+    const prefixo = 'LIMPEZA_CADASTROS_34=';
+    const linha = linhas.find((item) => item.startsWith(prefixo));
+    if (!linha) {
+      throw new Error(`limpeza 3.4: psql não devolveu a verificação; saída: ${saida.trim()}`);
+    }
+    const contagens = linha.slice(prefixo.length).split('|');
+    if (contagens.length !== 26 || contagens.some((valor) => valor !== '0')) {
+      throw new Error(`limpeza 3.4: resíduo após excluir dados descartáveis: ${linha}`);
+    }
+    const prefixoObjetos = 'OBJETOS_S3_CADASTROS_34=';
+    const linhaObjetos = linhas.find((item) => item.startsWith(prefixoObjetos));
+    if (!linhaObjetos) {
+      throw new Error(`limpeza 3.4: psql não devolveu os objetos S3; saída: ${saida.trim()}`);
+    }
+    const bruto = linhaObjetos.slice(prefixoObjetos.length);
+    const chaves = bruto === '' ? [] : bruto.split('|');
+    if (chaves.some((chave) => !PADRAO_CHAVE_S3.test(chave))) {
+      throw new Error(`limpeza 3.4: psql devolveu chave S3 fora do padrão: ${bruto}`);
+    }
+    for (const chave of chaves) {
+      objetosS3Descartaveis.add(chave);
+    }
+    contasDescartaveisCriadas.clear();
+    treinosDescartaveisCriados.clear();
+    etapasDescartaveisCriadas.clear();
+    eventosDescartaveisCriados.clear();
   }
-  const contagens = linha.slice(prefixo.length).split('|');
-  if (contagens.length !== 13 || contagens.some((valor) => valor !== '0')) {
-    throw new Error(`limpeza 3.4: resíduo após excluir contas descartáveis: ${linha}`);
+  if (objetosS3Descartaveis.size > 0) {
+    const chaves = [...objetosS3Descartaveis].sort();
+    removerObjetosDoS3(chaves);
+    objetosS3Descartaveis.clear();
   }
-  contasDescartaveisCriadas.clear();
 }
 
 export async function criarCadastroPendente(

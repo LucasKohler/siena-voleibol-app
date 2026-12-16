@@ -8,6 +8,12 @@
 
 import { expect, type Browser, type Page } from '@playwright/test';
 
+import {
+  capturarPreferenciaDoAdmin,
+  limparContasDescartaveisCriadas,
+  registrarTreinoDescartavel,
+  restaurarPreferenciaDoAdmin,
+} from './fixtures/cadastros';
 import { abrirSessao, resolverConta, testComPapeis } from './fixtures/papeis';
 import {
   criarTreino,
@@ -18,6 +24,14 @@ import { INSTANTE_VISUAL_FIXO, LARGURA_VISUAL, type CasoVisual, type MascaraReta
 import { executarCasoVisual } from './visual/executar';
 
 const test = testComPapeis;
+
+test.afterEach(() => {
+  limparContasDescartaveisCriadas();
+});
+
+test.afterAll(() => {
+  limparContasDescartaveisCriadas();
+});
 
 const TITULO_A13 = 'Treino Visual A13';
 const TITULO_B03 = 'Treino Visual B03';
@@ -69,12 +83,20 @@ async function criarSessaoFixa(
 ): Promise<string> {
   const admin = await abrirSessao(browser, 'adminPrincipal');
   try {
-    const [criado] = await criarTreino(
+    const criados = await criarTreino(
       admin.pagina,
       pedidoVisual(titulo, data, local),
       `visual-4.1-${data}`,
     );
-    return criado.id;
+    for (const criado of criados) {
+      registrarTreinoDescartavel(criado.id);
+    }
+    if (criados.length !== 1) {
+      throw new Error(
+        `visual 4.1: criação de treino fixo devolveu ${criados.length} sessões (esperado 1)`,
+      );
+    }
+    return criados[0].id;
   } finally {
     await admin.contexto.close();
   }
@@ -180,40 +202,45 @@ async function prepararB03(pagina: Page): Promise<MascaraRetangulo[]> {
   await garantirResposta(browser, 'mascCompTelefone', treinoId, 'going');
 
   await entrarNaPagina(pagina, 'adminPrincipal');
-  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
-  await pagina.goto('/admin/treinos?category_id=masc_comp');
-  await expect(pagina.getByRole('button', { name: 'Novo treino' })).toBeVisible();
-  const chip = pagina.getByRole('button', { name: new RegExp(TITULO_B03) });
-  await expect(chip).toBeVisible();
-  await chip.click();
-  await expect(
-    pagina.getByRole('region', { name: 'Resumo do treino' }),
-  ).toContainText(TITULO_B03);
-  await expect(pagina.getByRole('region', { name: 'Resumo do treino' })).toContainText(
-    '2 vão',
-  );
-  await expect(pagina.getByRole('region', { name: 'Resumo do treino' })).toContainText(
-    '1 sem resposta',
-  );
-  await esperarTelaEstavel(pagina);
+  const preferenciaAdmin = await capturarPreferenciaDoAdmin(pagina);
+  try {
+    await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+    await pagina.goto('/admin/treinos?category_id=masc_comp');
+    await expect(pagina.getByRole('button', { name: 'Novo treino' })).toBeVisible();
+    const chip = pagina.getByRole('button', { name: new RegExp(TITULO_B03) });
+    await expect(chip).toBeVisible();
+    await chip.click();
+    await expect(
+      pagina.getByRole('region', { name: 'Resumo do treino' }),
+    ).toContainText(TITULO_B03);
+    await expect(pagina.getByRole('region', { name: 'Resumo do treino' })).toContainText(
+      '2 vão',
+    );
+    await expect(pagina.getByRole('region', { name: 'Resumo do treino' })).toContainText(
+      '1 sem resposta',
+    );
+    await esperarTelaEstavel(pagina);
 
-  const faixa = pagina.getByRole('group', { name: 'Treinos da categoria' });
-  const caixa = await faixa.boundingBox();
-  if (!caixa) {
-    throw new Error('faixa de treinos de B03 sem retângulo para mascarar');
+    const faixa = pagina.getByRole('group', { name: 'Treinos da categoria' });
+    const caixa = await faixa.boundingBox();
+    if (!caixa) {
+      throw new Error('faixa de treinos de B03 sem retângulo para mascarar');
+    }
+    const margem = 2;
+    const x = Math.max(0, Math.floor(caixa.x) - margem);
+    const y = Math.max(0, Math.floor(caixa.y) - margem);
+    return [
+      {
+        rotulo: 'faixa horizontal de treinos da categoria (datas relativas à seed)',
+        x,
+        y,
+        width: Math.min(LARGURA_VISUAL - x, Math.ceil(caixa.width) + margem * 2),
+        height: Math.min(844 - y, Math.ceil(caixa.height) + margem * 2),
+      },
+    ];
+  } finally {
+    await restaurarPreferenciaDoAdmin(pagina, preferenciaAdmin);
   }
-  const margem = 2;
-  const x = Math.max(0, Math.floor(caixa.x) - margem);
-  const y = Math.max(0, Math.floor(caixa.y) - margem);
-  return [
-    {
-      rotulo: 'faixa horizontal de treinos da categoria (datas relativas à seed)',
-      x,
-      y,
-      width: Math.min(LARGURA_VISUAL - x, Math.ceil(caixa.width) + margem * 2),
-      height: Math.min(844 - y, Math.ceil(caixa.height) + margem * 2),
-    },
-  ];
 }
 
 test('visual 4.1 A13: presença do treino em 390x844 confere com as referências revisadas', async ({

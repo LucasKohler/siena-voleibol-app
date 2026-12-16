@@ -8,10 +8,16 @@ import { expect, type Page } from '@playwright/test';
 
 import { COMPROVANTE_PDF } from './fixtures/arquivos';
 import {
+  capturarPreferenciaDoAdmin,
   decidirCadastroNaB02,
   filaDeCadastros,
   limparContasDescartaveisCriadas,
   registrarContaDescartavel,
+  registrarEtapaDescartavel,
+  registrarEventoDescartavel,
+  registrarTreinoDescartavel,
+  restaurarPreferenciaDoAdmin,
+  type PreferenciaDoAdmin,
 } from './fixtures/cadastros';
 import {
   abrirSessaoComCredenciais,
@@ -19,14 +25,12 @@ import {
   novaIdentidade,
 } from './fixtures/identidade';
 import {
-  cancelarEventoDoAdmin,
   criarEventoDoAdmin,
   dataCivilNoFuso,
   esperarAgendaCarregada,
   horaCivilNoFuso,
   lerEventosDoAdmin,
   lerItensDoMes,
-  marcarAvisosDaAgendaComoLidos,
   rotuloDoMes,
 } from './fixtures/agenda';
 import {
@@ -44,7 +48,6 @@ import {
 } from './fixtures/financeiro';
 import {
   avisosDaEtapa,
-  cancelarSeAtiva,
   corpoDeEtapa,
   criarEtapa,
   dataCivilSP,
@@ -53,7 +56,6 @@ import {
   horaCivilSP,
   lerCaixa,
   lerListaPublicada,
-  marcarAvisosDaEtapaComoLidos,
   responderDisponibilidade,
   somarHoras,
 } from './fixtures/ligas';
@@ -66,7 +68,6 @@ import {
   criarTreino,
   detalheDoAdmin,
   detalheDoAtleta,
-  editarTreino,
   listarTreinosDoAdmin,
   responderTreino,
   type PedidoDeTreino,
@@ -113,24 +114,20 @@ test(TITULO_DA_JORNADA, async ({
   registrarContaDescartavel(identidade);
 
   let usuarioId: string | null = null;
-  let treinoId: string | null = null;
   let tituloTreino = '';
-  let pedidoDoTreino: PedidoDeTreino | null = null;
-  let etapaId: string | null = null;
-  let eventoId: string | null = null;
   let tituloEvento = '';
   let paginaFemBaseTitular: Page | null = null;
-  let paginaFemBaseSegundo: Page | null = null;
+  let preferenciaAdmin: PreferenciaDoAdmin | null = null;
 
   try {
+    preferenciaAdmin = await capturarPreferenciaDoAdmin(paginaAdmin);
     // Outra categoria observada desde antes das mutações para comprovar que
     // nada da jornada vaza para a sua caixa ou para seus endpoints.
     const outraCategoria = await abrirPaginaDe('mascCompTitular');
     const caixaOutraAntes = await lerCaixaDeNotificacoes(outraCategoria.pagina);
     const femBaseTitular = await abrirPaginaDe('femBaseTitular');
-    const femBaseSegundo = await abrirPaginaDe('femBaseSegundoTelefone');
+    await abrirPaginaDe('femBaseSegundoTelefone');
     paginaFemBaseTitular = femBaseTitular.pagina;
-    paginaFemBaseSegundo = femBaseSegundo.pagina;
 
     // 1. Cadastro real pela UI (A03→A06) e aprovação real em B02.
     usuarioId = await cadastrarDescartavelNaUi(page, identidade, 'fem_base');
@@ -154,7 +151,7 @@ test(TITULO_DA_JORNADA, async ({
     // A14; a justificativa aparece em B03 e não para outra atleta da categoria.
     tituloTreino = `Treino Jornada 7.1 ${sufixo}`;
     const observacao = 'Aula de laboratório no mesmo horário.';
-    pedidoDoTreino = {
+    const pedidoDoTreino: PedidoDeTreino = {
       categoria: 'fem_base',
       titulo: tituloTreino,
       // 48 h: entra como próximo treino antes do treino da massa (+6 dias).
@@ -167,7 +164,7 @@ test(TITULO_DA_JORNADA, async ({
       pedidoDoTreino,
       `e2e-7.1-treino-${sufixo}`,
     );
-    treinoId = treino.id;
+    registrarTreinoDescartavel(treino.id);
 
     const antesDoTreino = await detalheDoAdmin(paginaAdmin, treino.id);
     const totaisAntes = antesDoTreino.totais as {
@@ -180,7 +177,24 @@ test(TITULO_DA_JORNADA, async ({
     await page.goto(`/treino?treino=${encodeURIComponent(treino.id)}`);
     const cartaoTreino = page.getByRole('region', { name: 'Treino selecionado' });
     await expect(cartaoTreino).toContainText(tituloTreino);
-    await cartaoTreino.getByRole('button', { name: 'Não vou' }).click();
+    const gatilhoAusencia = cartaoTreino.getByRole('button', { name: 'Não vou', exact: true });
+    await gatilhoAusencia.focus();
+    await expect(gatilhoAusencia).toBeFocused();
+    await page.keyboard.press('Enter');
+    const dialogoAusencia = page.getByRole('dialog', { name: 'Justificar ausência' });
+    await expect(dialogoAusencia).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const aberto = document.querySelector('[role="dialog"]');
+          return aberto !== null && aberto.contains(document.activeElement);
+        }),
+      )
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialogoAusencia).toBeHidden();
+    await expect(gatilhoAusencia).toBeFocused();
+    await gatilhoAusencia.click();
     await expect(page.getByRole('heading', { name: 'Justificar ausência' })).toBeVisible();
     await page.getByRole('button', { name: 'Estudos', exact: true }).click();
     await page.getByLabel('Detalhes (opcional)').fill(observacao);
@@ -249,7 +263,7 @@ test(TITULO_DA_JORNADA, async ({
         previsao: somarHoras(72),
       }),
     );
-    etapaId = criada.id;
+    registrarEtapaDescartavel(criada.id);
     const disponibilidade = await responderDisponibilidade(page, criada.id, true, 0);
     expect(disponibilidade.status, JSON.stringify(disponibilidade.corpo)).toBe(200);
 
@@ -360,7 +374,7 @@ test(TITULO_DA_JORNADA, async ({
     if (evento === undefined) {
       throw new Error('EVENTO-AUSENTE: criação não devolveu o evento');
     }
-    eventoId = evento.id;
+    registrarEventoDescartavel(evento.id);
 
     // 5. Cobrança individual, upload real pela titular, leitura privada no S3
     // e confirmação em B06.
@@ -762,48 +776,12 @@ test(TITULO_DA_JORNADA, async ({
       }
     }
   } finally {
-    if (eventoId !== null) {
-      const eventos = await lerEventosDoAdmin(paginaAdmin, 'fem_base');
-      const atual = eventos.find((item) => item.id === eventoId);
-      if (atual && atual.cancelado_em === null) {
-        await cancelarEventoDoAdmin(paginaAdmin, atual.id, atual.revisao);
+    try {
+      if (preferenciaAdmin !== null) {
+        await restaurarPreferenciaDoAdmin(paginaAdmin, preferenciaAdmin);
       }
-    }
-    if (paginaFemBaseTitular !== null) {
-      await marcarAvisosDaAgendaComoLidos(paginaFemBaseTitular, [tituloEvento]).catch(
-        () => undefined,
-      );
-    }
-    if (paginaFemBaseSegundo !== null) {
-      await marcarAvisosDaAgendaComoLidos(paginaFemBaseSegundo, [tituloEvento]).catch(
-        () => undefined,
-      );
-    }
-    if (etapaId !== null) {
-      await cancelarSeAtiva(paginaAdmin, etapaId);
-      if (paginaFemBaseTitular !== null) {
-        await marcarAvisosDaEtapaComoLidos(paginaFemBaseTitular, etapaId).catch(
-          () => undefined,
-        );
-      }
-      if (paginaFemBaseSegundo !== null) {
-        await marcarAvisosDaEtapaComoLidos(paginaFemBaseSegundo, etapaId).catch(
-          () => undefined,
-        );
-      }
-    }
-    if (treinoId !== null && pedidoDoTreino !== null) {
-      const lista = await listarTreinosDoAdmin(paginaAdmin, 'fem_base');
-      const atual = lista.find((item) => item.id === treinoId);
-      if (atual) {
-        await editarTreino(paginaAdmin, treinoId, {
-          ...pedidoDoTreino,
-          data: '2020-01-01',
-          hora_inicio: '10:00',
-          hora_fim: '11:00',
-          revisao: atual.revisao,
-        });
-      }
+    } finally {
+      limparContasDescartaveisCriadas();
     }
   }
 });

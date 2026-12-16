@@ -95,3 +95,5 @@ Revisto em 15/12/2026, com a Run pausada em 10/28: cinco tarefas prontas esperav
 - **Em paralelo:** 3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 workers. A stack de cada execução é isolada (projeto Compose, portas, banco e bucket), e o runner limita a duas execuções ao mesmo tempo.
 - **Sequencial mesmo:** 4.3 e 4.4 (testes congelados, depois implementação), 5.1 e 5.2 (idem), e a integração 7.1, 7.2, 7.4, 7.5 e 7.6.
 - A estabilização 7.7 pode rodar junto com a 7.4 porque altera somente os dois specs e entra antes da verificação 7.5.
+- As correções da revisão R1 (8.1 a 8.5) separam gerador, runner, API, CI/matriz e specs web. As verificações já iniciadas em 7.5 conservam sua revisão de origem. Reexecute os gates afetados após integrar as correções e use o novo intervalo na segunda revisão.
+- A entrega 7.6 consolida o que foi observado na 7.5. Se faltar homologação real ou decisão visual, entregue os dois arquivos verificados com esses aceites em aberto.

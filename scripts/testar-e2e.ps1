@@ -384,7 +384,11 @@ function Sanitizar-TextoE2e {
     $r = [regex]::Replace($r, 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}', '[REDACTED_JWT]')
     $r = [regex]::Replace($r, '(?i)(#acesso=)[^\s"''<>]+', '$1[REDACTED]')
     $r = [regex]::Replace($r, '(?i)(%23acesso=)[^\s"''<>]+', '$1[REDACTED]')
-    $r = [regex]::Replace($r, '(?i)([?&](?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=)[^&\s"''<>]+', '$1[REDACTED]')
+    # Parâmetros sensíveis em query e em fragmentos (#...), inclusive com o
+    # separador HTML &amp; e os mesmos nomes redigidos pelo gerador de relatório.
+    $parametrosSensiveisUrl = 'code|state|token|access[_-]?token|refresh[_-]?token|id[_-]?token|oauth[_-]?token|oauth[_-]?verifier|session(?:[_-]?id)?|sessionid|sid|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|siena_sessao|acesso|sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|password|passwd|pwd|pass|secret|client[_-]?secret|api[_-]?key|apikey|auth(?:orization)?|credential(?:s)?|jwt|assertion|ticket|sso[_-]?token'
+    $padraoParametrosSensiveisUrl = '(?i)((?:[?&#]|&amp;)(?:' + $parametrosSensiveisUrl + ')=)(?!\[REDACTED\])[^&#\s"''<>)\]]+'
+    $r = [regex]::Replace($r, $padraoParametrosSensiveisUrl, '$1[REDACTED]')
     $r = [regex]::Replace($r, '(?i)([a-z][a-z0-9+.-]*://[^/\s:@]+:)[^@/\s]+(@)', '$1[REDACTED]$2')
     return $r
 }
@@ -1131,6 +1135,8 @@ function Gerar-EvidenciasE2e {
         $permitidosTopo = @('relatorio-execucao.json', 'relatorio-playwright.json', 'matriz-relatorio.json')
         $regexLog = '^logs/[A-Za-z0-9._-]+\.log$'
         $regexFalha = '^falhas/[0-9]{2,}-[A-Za-z0-9-]+/(caso\.json|[0-9]{2,}-[A-Za-z0-9-]+\.(png|jpg|jpeg|webp|json|txt))$'
+        $parametrosSensiveisUrl = 'code|state|token|access[_-]?token|refresh[_-]?token|id[_-]?token|oauth[_-]?token|oauth[_-]?verifier|session(?:[_-]?id)?|sessionid|sid|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|siena_sessao|acesso|sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|password|passwd|pwd|pass|secret|client[_-]?secret|api[_-]?key|apikey|auth(?:orization)?|credential(?:s)?|jwt|assertion|ticket|sso[_-]?token'
+        $padraoParametrosSensiveisUrlResidual = '(?i)(?:[?#]|&(?:amp;)?)(?:' + $parametrosSensiveisUrl + ')=(?!\[REDACTED\])[^&#\s"''<>)\]]+'
         foreach ($arq in $arquivosPacote) {
             $rel = ($arq.Substring($stagingFull.Length) -replace '^[\\/]+', '') -replace '\\', '/'
             if ($rel.StartsWith('falhas/') -and -not $declaradosFalha.ContainsKey($rel)) {
@@ -1158,7 +1164,7 @@ function Gerar-EvidenciasE2e {
                 if ([regex]::IsMatch($conteudo, 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}')) { $violacoes.Add("JWT em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)(Authorization\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}')) { $violacoes.Add("cabecalho Authorization em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}')) { $violacoes.Add("token Bearer/Basic em $rel") }
-                if ([regex]::IsMatch($conteudo, '(?i)[?&](?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=(?!\[REDACTED\])[^&\s"''<>]+')) { $violacoes.Add("token ou URL assinada em $rel") }
+                if ([regex]::IsMatch($conteudo, $padraoParametrosSensiveisUrlResidual)) { $violacoes.Add("token ou URL assinada em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)[a-z][a-z0-9+.-]*://[^/\s:@]+:(?!\[REDACTED\]@)[^@/\s]+@')) { $violacoes.Add("credencial em URL em $rel") }
                 if ($ext -eq '.json' -and -not ($rel -match '/caso\.json$')) {
                     try { $null = $conteudo | ConvertFrom-Json } catch { $violacoes.Add("JSON invalido no pacote: $rel") }

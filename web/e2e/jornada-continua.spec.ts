@@ -36,6 +36,7 @@ import {
   criarCobrancaApi,
   dataCivilDaquiA,
   exigirObjetoPrivadoNoBucket,
+  executarCicloControlado,
   listarFilaDaCategoria,
   pedirJson,
   selecionarCategoria,
@@ -259,6 +260,9 @@ test(TITULO_DA_JORNADA, async ({
       previsao_publicacao: somarHoras(-2),
     });
     expect(fechada.revisao).toBe(2);
+    if (process.env.SIENA_E2E_CONTRATO_TEMPO === '1') {
+      await executarCicloControlado();
+    }
 
     // A edição deixou o prazo no passado. No binário padrão o ciclo
     // periódico (1 min) chama EncerrarVencidas e persiste

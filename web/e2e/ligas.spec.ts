@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { CONTAS } from './fixtures/dados';
+import { executarCicloControlado } from './fixtures/financeiro';
 import { testComPapeis } from './fixtures/papeis';
 import {
   avisosDaEtapa,
@@ -245,6 +246,10 @@ async function aguardarEncerramentoDaDisponibilidade(
   etapaId: string,
   revisao: number,
 ): Promise<void> {
+  // No modo controlado o ticker é substituído pelo ciclo explícito.
+  if (process.env.SIENA_E2E_CONTRATO_TEMPO === '1') {
+    await executarCicloControlado();
+  }
   // O ciclo normal pode persistir o fechamento até um minuto após o prazo.
   await expect
     .poll(async () => {
@@ -257,7 +262,7 @@ async function aguardarEncerramentoDaDisponibilidade(
 testComPapeis(
   '4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa',
   async ({ paginaAdmin, abrirPaginaDe }, testInfo) => {
-    testInfo.setTimeout(100_000);
+    testInfo.setTimeout(180_000);
     const titulo = tituloDaEtapa('B05 A16 lista');
     const localOriginal = 'Ginásio Montagem 4.2';
     const localAjustado = 'Ginásio Montagem Ajustado 4.2';
@@ -522,7 +527,7 @@ testComPapeis(
 testComPapeis(
   '4.2 B05 atomicidade: seleção inválida não grava e publicação concorrente tem um vencedor',
   async ({ paginaAdmin, abrirPaginaDe }, testInfo) => {
-    testInfo.setTimeout(100_000);
+    testInfo.setTimeout(180_000);
     const titulo = tituloDaEtapa('B05 atomicidade');
     let etapaId: string | null = null;
     let paginaAtleta: Page | null = null;

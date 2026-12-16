@@ -7,6 +7,184 @@ governada pela matriz inicial da tarefa **1.5** do change
 cada cenário vigente, qual é o lote dono, como será verificado e qual teste
 Playwright já existe — ou que ainda falta.
 
+## Execução local, seleção de casos e relatório (7.2)
+
+O comando único, local e no CI, é o runner descartável:
+
+```powershell
+# a partir da raiz do repositório
+powershell -NoProfile -File scripts/testar-e2e.ps1
+```
+
+Ele sobe PostgreSQL 17 migrado e SeaweedFS privados em projeto Compose
+exclusivo, compila e sobe a API Go, gera a massa sintética, faz o build de
+produção do Next e roda o Playwright contra essa stack; no fim derruba
+tudo, confere contêineres/volumes restantes e imprime o caminho dos logs e
+das evidências sanitizadas. Requer `docker` (com Compose), `go`, `node` e
+`npm` no PATH. No Windows funciona com PowerShell 5.1 ou 7; no Linux/CI usa
+`pwsh`. Sem `node_modules` o runner roda `npm ci` com o lockfile fixado; ele
+instala o Chromium headless shell do Playwright, salvo em `--headed`/`--debug`.
+
+### Selecionar casos
+
+Tudo que vem depois das opções do runner é repassado literalmente ao
+`playwright test`, então a seleção usa os mesmos filtros do Playwright:
+
+```powershell
+# uma spec
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/smoke.spec.ts
+# um caso ou grupo pelo título
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/visual.spec.ts --grep A01
+# um projeto (chromium e o padrão; os demais são restritos à 2.2)
+powershell -NoProfile -File scripts/testar-e2e.ps1 e2e/responsividade-navegacao.spec.ts --project=webkit-mobile
+# massa sem PIX ou ordem invertida da massa
+powershell -NoProfile -File scripts/testar-e2e.ps1 -SemPix e2e/fixtures/verificacao.spec.ts
+powershell -NoProfile -File scripts/testar-e2e.ps1 -OrdemInvertida e2e/fixtures/verificacao.spec.ts
+```
+
+Os projetos `chromium-desktop` e `webkit-mobile` só descobrem
+`responsividade-navegacao.spec.ts` (tarefa 2.2); para rodá-los localmente é
+preciso ter o navegador instalado em `web/` (`npx playwright install webkit`;
+no Linux, `--with-deps`). O projeto padrão `chromium` usa o dispositivo
+Pixel 7 e roda a suíte inteira.
+
+Opções do runner para os contratos congelados e provedores de teste (cada uma
+sobe a própria stack descartável):
+
+```powershell
+# contrato de tempo congelado (1.3/1.4)
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado e2e/zz-contrato-tempo.spec.ts
+# integridade congelada (4.3), também com relógio controlado, em stack separada
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelogioControlado e2e/integridade.spec.ts
+# contrato Web Push com receptor local e VAPID efêmero (6.3)
+powershell -NoProfile -File scripts/testar-e2e.ps1 -ProvedorPushLocal e2e/push.spec.ts
+# contrato OAuth com provedor local em loopback (3.2)
+powershell -NoProfile -File scripts/testar-e2e.ps1 -ProvedorOAuthLocal e2e/identidade-oauth.spec.ts
+# ensaio de falha de preparação (gera relatório de falha sem subir a API)
+powershell -NoProfile -File scripts/testar-e2e.ps1 -SimularFalhaDePreparacao
+# prova local da pós-verificação: injeta resíduo, não publica o pacote e deixa
+# apenas <destino>.falha.json fora dele, com saída não zero
+powershell -NoProfile -File scripts/testar-e2e.ps1 -SimularFalhaDePreparacao -SimularFalhaEvidencias -DiretorioEvidencias "$env:TEMP\siena-e2e-prova-falha"
+```
+
+`-RelatorioMatriz <arquivo>` (usado pelo job padrão do CI) copia o relatório
+do verificador de lacunas para dentro do pacote, já sanitizado e validado.
+
+`zz-contrato-tempo.spec.ts` e `integridade.spec.ts` são os dois testes
+congelados de relógio: eles colidem nas datas 2030-05-08/09 se reunidos no
+mesmo banco, então **cada um roda em sua própria execução/stack** (nunca os
+encaixe na mesma chamada do runner). O contrato OAuth e o de Push também
+falham explicitamente, sem virar skip, se forem forçados sem o provedor/receptor
+local correspondente. A rotina de homologação real continua separada em
+`docs/homologacao-e2e.md`.
+
+### Relatório, evidências e gate
+
+O runner define `SIENA_E2E_REPORT_FILE` para o reporter `json` do Playwright
+(ver `web/playwright.config.ts`). O JSON bruto fica só no diretório temporário
+da execução, é usado como insumo e é apagado no `finally`; nunca é copiado
+para o pacote. O pacote sanitizado é montado numa pasta intermediária irmã
+(`.e2e-preparo-<id>`) e só é movido para o destino público depois da
+validação integral (estrutura, tipos, JSON, segredos e padrões sensíveis),
+inclusive quando a falha foi de preparação ou de teste. O destino padrão é
+`<temp>/siena-e2e-*/evidencias`; para publicar em outro lugar use
+`-DiretorioEvidencias <pasta>` (o CI usa `runner.temp`, fora do repositório),
+que é substituído a cada execução:
+
+```powershell
+powershell -NoProfile -File scripts/testar-e2e.ps1 -DiretorioEvidencias .agents/tmp/e2e-evidencias e2e/smoke.spec.ts
+```
+
+Um pacote validado contém:
+
+- `relatorio-execucao.json`: revisão (commit), data UTC, ambiente (SO,
+  PowerShell, Node, se é GitHub Actions e run/job), seleção, etapa,
+  preparação (`ok`/erro), totais (casos, aprovados, falhas, pulados,
+  instáveis) e a lista de casos com arquivo, título, navegador, resultado,
+  duração, erro sanitizado e metadados de anexos (somente nome e tipo, sem
+  caminhos). `relatorio-playwright.json` é uma redução sanitizada derivada do
+  reporter, no formato consumido por `verificar.mjs --resultados`: apenas
+  arquivo, título, navegador, status, duração e instabilidade por caso — sem
+  `config`, `stdout`/`stderr`, bytes inline/base64 de anexos, caminhos de
+  anexo nem HTML bruto. `matriz-relatorio.json` é incluído quando o job passa
+  `-RelatorioMatriz <arquivo>` (job padrão do CI), já sanitizado e validado
+  dentro do pacote.
+- `logs/`: somente os logs de diagnóstico da execução (compose, migrações,
+  seed, build, API, web, provedor de teste e Playwright), sanitizados.
+- `falhas/<n>-<caso>/`: nas falhas, `caso.json` com o erro e as listas de
+  anexos exportados/excluídos, mais imagens e JSON/TXT sanitizados permitidos.
+  Anexos só são lidos de `playwright-output` da própria execução, com o
+  caminho normalizado dentro dessa raiz e sem seguir links/reparse points para
+  fora; a lista segura aceita apenas imagens raster `png`/`jpg`/`jpeg`/`webp`
+  (com assinatura de arquivo conferida) e `json`/`txt` sanitizados. Traces
+  (`trace.zip`), vídeos (`webm`/`mp4`), HTML bruto, `log`/`md` de anexo e
+  qualquer outra extensão são excluídos; casos com credenciais ou links
+  (`identidade`, `identidade-oauth`, `push` e `zz-contrato-tempo`) não exportam
+  imagem bruta. Padrões de cookie, token, JWT, link de recuperação, URL
+  assinada, `Authorization` e os segredos literais da execução são redigidos e
+  conferidos na pós-verificação.
+
+A pós-verificação percorre a pasta intermediária sem seguir links, exige os
+dois relatórios JSON válidos, reprova extensão/estrutura fora do pacote e
+procura segredo literal, cookie, link de recuperação, JWT, `Authorization`,
+token Bearer/Basic ou URL assinada nos arquivos de texto. Se algo falhar — na
+sanitização, na escrita ou na própria pós-verificação — a pasta intermediária
+é removida, o destino público fica ausente (sem resíduo nem pacote parcial) e
+o gate termina não zero; um diagnóstico mínimo seguro é gravado **fora do
+pacote** em `<destino>.falha.json` (irmão da pasta de publicação) com data,
+etapa, seleção, preparação e mensagem sanitizada, sem casos, anexos ou logs.
+Assim o upload do CI (`if: always()`) nunca publica material reprovado.
+
+O gate é obrigatório e não mascara resultado: o runner sai diferente de zero
+em falha de preparação (e ainda assim grava o pacote validado com o relatório
+de falha, o erro e os logs disponíveis), em falha de asserção/regressão visual,
+em qualquer caso `skipped` (o runner recusa skip), em falha ao gerar/sanitizar
+evidências (pacote não publicado, só o diagnóstico externo mínimo) ou em falha
+de limpeza. Um caso instável ou um diff visual aparece em
+`relatorio-execucao.json` e em `falhas/` com o diagnóstico, sem alterar
+baseline nem esconder a falha. Para provar localmente que uma falha de
+pós-verificação não publica nada, use
+`-SimularFalhaDePreparacao -SimularFalhaEvidencias -DiretorioEvidencias <pasta>`:
+o runner injeta um `zip` proibido na pasta intermediária, remove tudo e deixa
+apenas `<pasta>.falha.json` ao lado, com saída não zero.
+
+### GitHub Actions
+
+O workflow `.github/workflows/e2e.yml` integra o mesmo runner ao GitHub
+Actions, sem contas Google/VAPID reais e sem alterar o
+`.github/workflows/validar.yml` (validador e build continuam preservados). Ele
+roda em matriz, cada job em sua própria stack descartável, com
+`fail-fast: false`; os dois contratos de relógio continuam em jobs/stacks
+separados:
+
+| Job | Seleção | Cobre |
+| --- | --- | --- |
+| `padrao` | `scripts/testar-e2e.ps1` | suíte completa (Chromium móvel, desktop e WebKit móvel), incluindo `matriz.spec.mts`; roda também `verificar.mjs --estrito --json` |
+| `oauth` | `-ProvedorOAuthLocal e2e/identidade-oauth.spec.ts` | contrato OAuth local (6 casos) |
+| `push` | `-ProvedorPushLocal e2e/push.spec.ts` | contrato Web Push local (receptor loopback + VAPID efêmero) |
+| `relogio-tempo` | `-RelogioControlado e2e/zz-contrato-tempo.spec.ts` | contrato de tempo congelado em stack própria |
+| `relogio-integridade` | `-RelogioControlado e2e/integridade.spec.ts` | integridade congelada em stack separada da anterior |
+
+No job `padrao`, a verificação estrita da matriz grava
+`${{ runner.temp }}/matriz-e2e/matriz-relatorio.json` fora da pasta de
+publicação e registra o código de saída em `matriz-resultado.json`; mesmo que
+ela reprove por lacuna ou erro estrutural, o passo do runner continua e executa
+a suíte na sua própria stack, recebendo o relatório da matriz via
+`-RelatorioMatriz` para incluí-lo no pacote validado. O passo do runner também
+continua se a suíte falhar; ao final o job falha se qualquer um dos dois
+diagnósticos falhar, e o resumo do Actions mostra separadamente os totais da
+suíte, a preparação/etapa e os totais/código da matriz estrita (inclusive o
+diagnóstico externo seguro se o pacote não tiver sido publicado). Os artefatos
+são publicados sempre em `if: always()`, mas somente a pasta
+`${{ runner.temp }}/evidencias-e2e` **já validada** é enviada como
+`e2e-evidencias-<job>-<run_attempt>` (por 14 dias): em falha de teste ou
+preparação o pacote validado traz o diagnóstico; em falha de
+geração/sanitização a pasta não existe (o upload falha com
+`if-no-files-found: error` e nenhum resíduo é publicado, só o diagnóstico
+irmão fora do pacote aparece no resumo). O gate hospedado em si só ocorre em
+`push`, `pull_request` ou `workflow_dispatch` (não é disparado por commit local
+sem push; os comandos desta seção reproduzem o gate localmente).
+
 ## Arquivos
 
 | Arquivo | Papel |
@@ -229,6 +407,18 @@ Revisão humana, obrigatória antes de valer como referência:
    confere o status e os hashes antes do diff.
 4. Versionar PNGs, máscaras e revisão juntos.
 
+Atualizar referência é sempre deliberado: o modo comparar nunca promove a
+captura obtida a baseline; uma diferença acima da tolerância falha com os
+diffs anexados (`diff-referencia-vs-baseline.png`,
+`diff-app-vs-baseline.png`) e o caso em `falhas/` das evidências. Se a
+alteração for aprovada na revisão do produto/design, repita o ciclo acima
+(gerar em pasta limpa com `SIENA_E2E_VISUAL_ATUALIZAR=1`, revisar o par lado a
+lado e atualizar `baselines/<caso>--revisao.json` com os novos hashes e a
+decisão) e só então rode o modo comparar; sem essa revisão o caso continua
+reprovando. Em alguns módulos o modo explícito de revisão pode emitir o JSON
+candidato com `SIENA_E2E_REVISAR=1`, mas ele só vale depois da conferência
+humana do par — nunca use para mascarar um diff inesperado.
+
 ### Comparar (uso normal e repetição)
 
 ```powershell
@@ -321,6 +511,8 @@ Fora da 1.5, por desenho: comparações visuais das demais telas com o Stitch
 (2.2 e lotes de tela; os pilotos A01/A14 da 2.1 estão na seção acima), os
 casos em si, homologação de Google/Push (7.3/7.5), CI (7.2) e o
 índice/ZIP de evidências (7.4) — este documento e o `--json` do verificador são
-os insumos deles. A spec também registra o limite da varredura estática:
+os insumos deles. A execução local/CI e as evidências sanitizadas da 7.2
+estão na seção própria acima; o índice HTML/ZIP continua na 7.4. A spec
+também registra o limite da varredura estática:
 skip condicional em tempo de execução só aparece via `--resultados`, e título
 montado por expressão (não literal) só é conferível pela descoberta real.

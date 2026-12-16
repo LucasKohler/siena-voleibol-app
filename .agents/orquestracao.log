@@ -390,3 +390,4 @@
 2026-12-15 | 7.1 | rejeitada | não rodou (Pi sem resposta do provedor) | despacho parado após 99 min sem sinal e sem alterações no filho | 1 | pi ctx_38e0d7de3b81 | Codex
 2026-12-16 | 7.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 3 | pi ctx_466d98048b24 | Codex
 2026-12-16 | 7.2 | rejeitada | falhou | gate de diff: pacote pode ser publicado após reprovação da sanitização e lacunas não reprovam o CI | 1 | pi ctx_cafb0f77399f | Codex
+2026-12-16 | 7.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | pi ctx_4db986ab798e | Codex

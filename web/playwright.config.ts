@@ -23,6 +23,14 @@ if (origem.protocol !== 'http:' || !['127.0.0.1', 'localhost', '::1'].includes(o
   throw new Error('SIENA_E2E_BASE_URL precisa ser uma origem HTTP de loopback da execução.');
 }
 
+// Relatório da execução (tarefa 7.2): o runner define SIENA_E2E_REPORT_FILE
+// dentro do diretório temporário da própria execução; o JSON bruto gravado
+// ali é insumo interno (removido no finally) para o relatório reduzido e
+// sanitizado do pacote (por cenário/navegador e `verificar.mjs --resultados`),
+// sem config, stdout/stderr, bytes inline de anexos ou caminhos. Sem a
+// variável (execução direta), fica só a linha no console.
+const reportFile = process.env.SIENA_E2E_REPORT_FILE;
+
 export default defineConfig({
   testDir: './e2e',
   outputDir: process.env.SIENA_E2E_OUTPUT_DIR ?? 'test-results',
@@ -33,7 +41,9 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['line']],
+  reporter: reportFile
+    ? [['line'], ['json', { outputFile: reportFile }]]
+    : [['line']],
   use: {
     baseURL: origem.origin,
     locale: 'pt-BR',

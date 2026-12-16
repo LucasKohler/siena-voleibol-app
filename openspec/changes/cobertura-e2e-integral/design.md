@@ -94,3 +94,4 @@ Revisto em 15/12/2026, com a Run pausada em 10/28: cinco tarefas prontas esperav
 - **Ainda comuns:** `seed.sql` e os objetos da massa são da 5.2. `testar-e2e.ps1` é da 5.2, depois da 6.3, da 7.2 e da 7.4, nessa ordem.
 - **Em paralelo:** 3.4, 4.1, 4.2, 5.1, 6.1 e 6.4, até 4 workers. A stack de cada execução é isolada (projeto Compose, portas, banco e bucket), e o runner limita a duas execuções ao mesmo tempo.
 - **Sequencial mesmo:** 4.3 e 4.4 (testes congelados, depois implementação), 5.1 e 5.2 (idem), e a integração 7.1, 7.2, 7.4, 7.5 e 7.6.
+- A estabilização 7.7 pode rodar junto com a 7.4 porque altera somente os dois specs e entra antes da verificação 7.5.

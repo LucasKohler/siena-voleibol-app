@@ -1,0 +1,183 @@
+name: E2E
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E — ${{ matrix.nome }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: e2e-${{ github.ref }}-${{ matrix.nome }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: padrao
+            descricao: suíte completa (Chromium móvel, Chromium desktop e WebKit móvel)
+            navegadores: chromium webkit
+            argumentos: ''
+          - nome: oauth
+            descricao: contrato OAuth com provedor local de teste
+            navegadores: chromium
+            argumentos: '-ProvedorOAuthLocal e2e/identidade-oauth.spec.ts'
+          - nome: push
+            descricao: contrato Web Push com receptor local e VAPID efêmero
+            navegadores: chromium
+            argumentos: '-ProvedorPushLocal e2e/push.spec.ts'
+          - nome: relogio-tempo
+            descricao: contrato de tempo congelado em stack própria
+            navegadores: chromium
+            argumentos: '-RelogioControlado e2e/zz-contrato-tempo.spec.ts'
+          - nome: relogio-integridade
+            descricao: integridade congelada em stack separada (não compartilha datas com o contrato de tempo)
+            navegadores: chromium
+            argumentos: '-RelogioControlado e2e/integridade.spec.ts'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache: true
+          cache-dependency-path: api/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependências do web
+        working-directory: web
+        run: npm ci
+      - name: Instalar navegadores do Playwright
+        working-directory: web
+        run: npx playwright install --with-deps ${{ matrix.navegadores }}
+      - name: Verificar lacunas da matriz (estrito)
+        id: matriz
+        if: matrix.nome == 'padrao'
+        working-directory: web
+        shell: pwsh
+        run: |
+          if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+            $PSNativeCommandUseErrorActionPreference = $false
+          }
+          $dir = Join-Path "${{ runner.temp }}" 'matriz-e2e'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $relatorio = Join-Path $dir 'matriz-relatorio.json'
+          $resultado = Join-Path $dir 'matriz-resultado.json'
+          $codigo = 0
+          $preferencia = $ErrorActionPreference
+          try {
+            $ErrorActionPreference = 'Continue'
+            node e2e/matriz/verificar.mjs --estrito --json $relatorio
+            $codigo = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $preferencia
+          }
+          [ordered]@{ codigo = $codigo; relatorio = $relatorio } |
+            ConvertTo-Json | Set-Content -Path $resultado -Encoding UTF8
+          if ($codigo -ne 0) { exit $codigo }
+      - name: Rodar o gate E2E com evidências sanitizadas
+        id: e2e
+        if: ${{ !cancelled() && (matrix.nome != 'padrao' || steps.matriz.outcome == 'success' || steps.matriz.outcome == 'failure') }}
+        shell: pwsh
+        env:
+          E2E_DIR_EVIDENCIAS: ${{ runner.temp }}/evidencias-e2e
+          E2E_RELATORIO_MATRIZ: ${{ runner.temp }}/matriz-e2e/matriz-relatorio.json
+          E2E_ARGUMENTOS: ${{ matrix.argumentos }}
+        run: |
+          if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+            $PSNativeCommandUseErrorActionPreference = $false
+          }
+          $argumentos = @('-NoProfile', '-File', 'scripts/testar-e2e.ps1', '-DiretorioEvidencias', $env:E2E_DIR_EVIDENCIAS)
+          if ('${{ matrix.nome }}' -eq 'padrao') {
+            $argumentos += @('-RelatorioMatriz', $env:E2E_RELATORIO_MATRIZ)
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:E2E_ARGUMENTOS)) {
+            $argumentos += @($env:E2E_ARGUMENTOS -split '\s+' | Where-Object { $_ })
+          }
+          & pwsh @argumentos
+          exit $LASTEXITCODE
+      - name: Resumir os relatórios E2E e da matriz
+        if: always()
+        shell: pwsh
+        run: |
+          $linhas = @(
+            "### E2E - ${{ matrix.nome }} (${{ matrix.descricao }})",
+            "",
+            "#### Suíte E2E",
+            ""
+          )
+          $relatorio = Join-Path "${{ runner.temp }}" 'evidencias-e2e/relatorio-execucao.json'
+          if (Test-Path -PathType Leaf -Path $relatorio) {
+            $r = Get-Content -Path $relatorio -Raw -Encoding UTF8 | ConvertFrom-Json
+            $preparacao = if ($r.preparacao.ok) { 'ok' } else { "falhou - $($r.preparacao.erro)" }
+            $linhas += @(
+              "Revisão testada: $($r.revisao)",
+              "",
+              "| Casos | Aprovados | Falhas | Pulados | Instáveis |",
+              "| ---: | ---: | ---: | ---: | ---: |",
+              "| $($r.totais.casos) | $($r.totais.aprovados) | $($r.totais.falhas) | $($r.totais.pulados) | $($r.totais.instaveis) |",
+              "",
+              "Preparação: $preparacao",
+              "Etapa: $($r.etapa)",
+              "Seleção: $($r.selecao)",
+              "Ambiente: $($r.ambiente.os) · Node $($r.ambiente.node) · PowerShell $($r.ambiente.powershell)"
+            )
+          } else {
+            $falha = Join-Path "${{ runner.temp }}" 'evidencias-e2e.falha.json'
+            if (Test-Path -PathType Leaf -Path $falha) {
+              $f = Get-Content -Path $falha -Raw -Encoding UTF8 | ConvertFrom-Json
+              $linhas += @(
+                "Pacote de evidências não publicado (falha na geração/sanitização).",
+                "Diagnóstico seguro fora do pacote: etapa=$($f.etapa); preparação=$($f.preparacaoOk); mensagem=$($f.mensagem)"
+              )
+            } else {
+              $linhas += "Relatório de execução não encontrado em $relatorio"
+            }
+          }
+          if ('${{ matrix.nome }}' -eq 'padrao') {
+            $linhas += @(
+              "",
+              "#### Matriz (verificação estrita)",
+              ""
+            )
+            $resultadoMatriz = Join-Path "${{ runner.temp }}" 'matriz-e2e/matriz-resultado.json'
+            $relatorioMatriz = Join-Path "${{ runner.temp }}" 'matriz-e2e/matriz-relatorio.json'
+            if (Test-Path -PathType Leaf -Path $resultadoMatriz) {
+              $rm = Get-Content -Path $resultadoMatriz -Raw -Encoding UTF8 | ConvertFrom-Json
+              $linhas += "Código de saída do verificador estrito: $($rm.codigo)"
+            } else {
+              $linhas += 'Resultado da verificação estrita não encontrado.'
+            }
+            if (Test-Path -PathType Leaf -Path $relatorioMatriz) {
+              $jm = Get-Content -Path $relatorioMatriz -Raw -Encoding UTF8 | ConvertFrom-Json
+              $linhas += @(
+                "",
+                "| Cenários | Com teste | Sem teste | Órfãos | Homologação pendente | Erros |",
+                "| ---: | ---: | ---: | ---: | ---: | ---: |",
+                "| $($jm.resumo.cenariosSpec) | $($jm.resumo.comTeste) | $($jm.resumo.semTeste) | $($jm.resumo.orfaos) | $($jm.resumo.homologacaoPendente) | $($jm.resumo.erros) |"
+              )
+            } else {
+              $linhas += "Relatório da matriz não encontrado em $relatorioMatriz."
+            }
+          }
+          $linhas += @(
+            "",
+            "Artefato sanitizado: e2e-evidencias-${{ matrix.nome }}-${{ github.run_attempt }} (somente pacote validado após a pós-verificação: relatorio-execucao.json, relatorio-playwright.json reduzido, logs e falhas com screenshots/diffs permitidos; sem traces, vídeos, HTML bruto, bytes inline, cookies, tokens, links de recuperação ou URLs assinadas)."
+          )
+          $linhas | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+      - name: Publicar evidências sanitizadas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-evidencias-${{ matrix.nome }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidencias-e2e
+          if-no-files-found: error
+          retention-days: 14

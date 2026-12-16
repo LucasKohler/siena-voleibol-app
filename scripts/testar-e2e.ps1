@@ -55,14 +55,44 @@
 # (o rewrite de /api) e antes do `next start` (a sessão lida no servidor).
 #
 # Vagas: no máximo duas execuções ao mesmo tempo na máquina (memória do
-# Docker e do build do Next), contadas por mutex nomeado; a terceira espera
+# Docker e do build do Next), contadas por mutex nomeado no Windows e por
+# arquivos de trava exclusivos no temp fora do Windows; a terceira espera
 # a sua vez. Assim vários workers podem rodar o E2E do próprio módulo.
 #
 # Playwright fixado (package.json): o instalador roda com prazo limitado e a
 # árvore de processos é encerrada se ele estourar; a coleta de navegadores
 # antigos é desligada (PLAYWRIGHT_SKIP_BROWSER_GC=1) para preservar o cache
 # de outras suítes. Em headless instala-se só o Chromium headless shell.
+#
+# Relatório e evidências (tarefa 7.2): o runner grava o reporter json do
+# Playwright em SIENA_E2E_REPORT_FILE (dentro do diretório temporário da
+# execução), exige zero casos pulados e gera uma pasta de evidências
+# sanitizadas com relatorio-execucao.json (revisão, data, ambiente, seleção,
+# preparação, totais e casos por navegador), relatorio-playwright.json
+# (reduzido e derivado do reporter: apenas resultado/duração por caso, sem
+# config, stdout/stderr, bytes inline de anexos ou caminhos), logs dos
+# serviços e, nas falhas, screenshots/diffs/erro dos casos afetados.
+# O pacote é montado numa pasta intermediária irmã e só é exposto no destino
+# público depois da validação integral; resíduo, segredo ou falha de
+# sanitização remove a pasta intermediária e mantém o destino ausente,
+# gravando um diagnóstico mínimo seguro em <destino>.falha.json (fora do
+# pacote). Anexos só são lidos de playwright-output da própria execução, sem
+# seguir links/reparse points; só saem imagens raster permitidas (png/jpg/
+# jpeg/webp com assinatura conferida) e json/txt sanitizados. Traces (.zip),
+# vídeos, HTML bruto, logs/markdown de anexo e tipos fora da lista nunca são
+# copiados; casos com credenciais ou links (identidade, identidade-oauth,
+# push e zz-contrato-tempo) não exportam imagem bruta; padrões de cookie,
+# token, JWT, link de recuperação, URL assinada e segredos literais da
+# execução são redigidos e conferidos antes de publicar.
+# -RelatorioMatriz <arquivo> (usado pelo job padrão do CI) inclui cópia
+# sanitizada do relatório do verificador de lacunas no pacote validado.
+# -SimularFalhaEvidencias injeta um resíduo proibido na pasta intermediária
+# para provar localmente que a pós-verificação nunca expõe o pacote.
+# Sem -DiretorioEvidencias a pasta fica em <temp>\siena-e2e-*\evidencias;
+# com -DiretorioEvidencias <pasta> ela substitui o destino indicado (o CI usa
+# runner.temp, fora do repositório).
 
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$SemPix,
     [switch]$RelogioControlado,
@@ -70,6 +100,9 @@ param(
     [switch]$ProvedorOAuthLocal,
     [switch]$OrdemInvertida,
     [switch]$SimularFalhaDePreparacao,
+    [switch]$SimularFalhaEvidencias,
+    [string]$DiretorioEvidencias,
+    [string]$RelatorioMatriz,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgumentosRestantes
 )
 
@@ -78,6 +111,10 @@ $raiz = Split-Path -Parent $PSScriptRoot
 $webDir = Join-Path $raiz 'web'
 $apiDir = Join-Path $raiz 'api'
 $arqCompose = Join-Path $raiz 'docker-compose.e2e.yml'
+$diretorioEvidenciasResolvido = $null
+if ($DiretorioEvidencias) {
+    $diretorioEvidenciasResolvido = [System.IO.Path]::GetFullPath($DiretorioEvidencias)
+}
 
 function Escrever-Passo([string]$rotulo) {
     Write-Host "==> [e2e] $rotulo" -ForegroundColor Cyan
@@ -139,8 +176,16 @@ function Invoke-InstalacaoPlaywright([string]$rotulo, [string]$pasta, [string]$a
     $processo = $null
     Push-Location $pasta
     try {
-        $processo = Start-Process -FilePath $comando -ArgumentList $argumentos -WorkingDirectory $pasta -NoNewWindow -PassThru `
-            -RedirectStandardOutput $arquivoLog -RedirectStandardError $arquivoErroLog
+        $paramsInstalador = @{
+            FilePath = $comando
+            ArgumentList = $argumentos
+            WorkingDirectory = $pasta
+            PassThru = $true
+            RedirectStandardOutput = $arquivoLog
+            RedirectStandardError = $arquivoErroLog
+        }
+        if ($env:OS -eq 'Windows_NT') { $paramsInstalador.NoNewWindow = $true }
+        $processo = Start-Process @paramsInstalador
     } finally {
         Pop-Location
     }
@@ -205,23 +250,845 @@ function Obter-PortaLivre([int[]]$reservadas) {
 # Devolve o mutex da vaga obtida. Execução morta no meio abandona o mutex, e
 # quem espera herda a vaga (AbandonedMutexException): nada fica preso.
 function Obter-VagaE2e([int]$vagas = 2) {
-    $mutexes = [System.Threading.WaitHandle[]]@(1..$vagas | ForEach-Object { New-Object System.Threading.Mutex($false, "Local\siena-e2e-vaga-$_") })
+    if ($env:OS -eq 'Windows_NT') {
+        $mutexes = [System.Threading.WaitHandle[]]@(1..$vagas | ForEach-Object { New-Object System.Threading.Mutex($false, "Local\siena-e2e-vaga-$_") })
+        $avisou = $false
+        while ($true) {
+            try {
+                $indice = [System.Threading.WaitHandle]::WaitAny($mutexes, 30000)
+            } catch {
+                $abandonado = $_.Exception.GetBaseException()
+                if ($abandonado -isnot [System.Threading.AbandonedMutexException]) { throw }
+                $indice = $abandonado.MutexIndex
+            }
+            if ($indice -ne [System.Threading.WaitHandle]::WaitTimeout) {
+                return $mutexes[$indice]
+            }
+            if (-not $avisou) {
+                Escrever-Passo "aguardando vaga: já há $vagas execuções E2E nesta máquina"
+                $avisou = $true
+            }
+        }
+    }
+    # Fora do Windows (CI Linux) usa arquivos de trava exclusivos no temp.
+    $arquivosTrava = 1..$vagas | ForEach-Object { Join-Path ([System.IO.Path]::GetTempPath()) "siena-e2e-vaga-$_.lock" }
     $avisou = $false
     while ($true) {
-        try {
-            $indice = [System.Threading.WaitHandle]::WaitAny($mutexes, 30000)
-        } catch {
-            $abandonado = $_.Exception.GetBaseException()
-            if ($abandonado -isnot [System.Threading.AbandonedMutexException]) { throw }
-            $indice = $abandonado.MutexIndex
-        }
-        if ($indice -ne [System.Threading.WaitHandle]::WaitTimeout) {
-            return $mutexes[$indice]
+        foreach ($arquivoTrava in $arquivosTrava) {
+            try {
+                $stream = [System.IO.File]::Open($arquivoTrava, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                $vaga = [pscustomobject]@{ Stream = $stream }
+                $vaga | Add-Member -MemberType ScriptMethod -Name ReleaseMutex -Value { $this.Stream.Dispose() }
+                return $vaga
+            } catch [System.IO.IOException] {
+            }
         }
         if (-not $avisou) {
             Escrever-Passo "aguardando vaga: já há $vagas execuções E2E nesta máquina"
             $avisou = $true
         }
+        Start-Sleep -Seconds 2
+    }
+}
+
+function Limpar-NomeE2e([string]$texto) {
+    if ([string]::IsNullOrWhiteSpace($texto)) { return 'caso' }
+    $nome = $texto.Normalize([System.Text.NormalizationForm]::FormD)
+    $nome = [regex]::Replace($nome, '[^\x00-\x7F]', '')
+    $nome = [regex]::Replace($nome, '[^A-Za-z0-9]+', '-')
+    $nome = $nome.Trim('-').ToLowerInvariant()
+    if ($nome.Length -gt 80) { $nome = $nome.Substring(0, 80).Trim('-') }
+    if ($nome -eq '') { $nome = 'caso' }
+    return $nome
+}
+
+function Sanitizar-TextoE2e {
+    param(
+        [AllowNull()][string]$texto,
+        [string[]]$segredos = @(),
+        [hashtable]$substituicoes = @{}
+    )
+    if ($null -eq $texto) { return $texto }
+    $r = [string]$texto
+    foreach ($chave in $substituicoes.Keys) {
+        $valor = [string]$chave
+        if ($valor -ne '') {
+            $destino = [string]$substituicoes[$chave]
+            $r = $r.Replace($valor, $destino)
+            $valorBarra = $valor.Replace('\', '/')
+            if ($valorBarra -ne $valor) { $r = $r.Replace($valorBarra, $destino) }
+            $valorJson = $valor.Replace('\', '\\')
+            if ($valorJson -ne $valor) { $r = $r.Replace($valorJson, $destino) }
+        }
+    }
+    foreach ($segredo in @($segredos)) {
+        if ($null -ne $segredo -and ([string]$segredo).Length -ge 6) {
+            $r = $r.Replace([string]$segredo, '[REDACTED]')
+        }
+    }
+    $r = [regex]::Replace($r, '(?i)(siena_sessao=)[^;\s"''<>]+', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)("name"\s*:\s*"siena_sessao"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    $r = [regex]::Replace($r, '(?i)(Authorization\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)(Basic\s+)[A-Za-z0-9+/=]{6,}', '$1[REDACTED]')
+    $r = [regex]::Replace($r, 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}', '[REDACTED_JWT]')
+    $r = [regex]::Replace($r, '(?i)(#acesso=)[^\s"''<>]+', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)(%23acesso=)[^\s"''<>]+', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)([?&](?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=)[^&\s"''<>]+', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)([a-z][a-z0-9+.-]*://[^/\s:@]+:)[^@\s]+(@)', '$1[REDACTED]$2')
+    return $r
+}
+
+function Ler-TextoCompartilhado([string]$arquivo) {
+    # Logs de API/web seguem abertos pelo processo enquanto as evidências são
+    # geradas; no Windows o leitor precisa permitir leitura/escrita concorrente.
+    $stream = [System.IO.File]::Open($arquivo, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+    try {
+        $leitor = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8, $true)
+        try { return $leitor.ReadToEnd() } finally { $leitor.Dispose() }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+function Coletar-CasosPlaywright {
+    param($no, [string]$arquivoHerdado, $casos)
+    if ($null -eq $no) { return }
+    $arquivo = $arquivoHerdado
+    if ($no.PSObject.Properties.Name -contains 'file' -and $no.file) { $arquivo = [string]$no.file }
+    if ($no.PSObject.Properties.Name -contains 'specs') {
+        foreach ($spec in @($no.specs)) {
+            $arquivoSpec = $arquivo
+            if ($spec.PSObject.Properties.Name -contains 'file' -and $spec.file) { $arquivoSpec = [string]$spec.file }
+            foreach ($teste in @($spec.tests)) {
+                $resultados = @($teste.results)
+                $ultimo = $null
+                if ($resultados.Count -gt 0) { $ultimo = $resultados[$resultados.Count - 1] }
+                $status = 'desconhecido'
+                if ($ultimo -and $ultimo.PSObject.Properties.Name -contains 'status') { $status = [string]$ultimo.status }
+                elseif ($teste.PSObject.Properties.Name -contains 'status') { $status = [string]$teste.status }
+                $erro = ''
+                if ($ultimo) {
+                    if (($ultimo.PSObject.Properties.Name -contains 'errors') -and @($ultimo.errors).Count -gt 0) {
+                        $erro = (@($ultimo.errors | ForEach-Object { if ($_ -and $_.PSObject.Properties.Name -contains 'message') { [string]$_.message } }) | Where-Object { $_ }) -join "`n"
+                    } elseif (($ultimo.PSObject.Properties.Name -contains 'error') -and $ultimo.error) {
+                        $erro = [string]$ultimo.error.message
+                    }
+                }
+                $anexos = @()
+                if ($ultimo -and ($ultimo.PSObject.Properties.Name -contains 'attachments')) {
+                    foreach ($a in @($ultimo.attachments)) {
+                        $anexos += [ordered]@{
+                            nome = [string]$a.name
+                            tipo = [string]$a.contentType
+                            caminho = [string]$a.path
+                        }
+                    }
+                }
+                $arquivoNorm = ($arquivoSpec -replace '\\', '/')
+                $arquivoNorm = $arquivoNorm -replace '^\./', ''
+                if ($arquivoNorm -and -not $arquivoNorm.StartsWith('e2e/')) { $arquivoNorm = "e2e/$arquivoNorm" }
+                $duracao = 0
+                if ($ultimo -and ($ultimo.PSObject.Properties.Name -contains 'duration')) { $duracao = [int64]$ultimo.duration }
+                $instavel = $false
+                if ($teste.PSObject.Properties.Name -contains 'status') { $instavel = ([string]$teste.status -eq 'flaky') }
+                $casos.Add([ordered]@{
+                    arquivo = $arquivoNorm
+                    titulo = [string]$spec.title
+                    navegador = [string]$teste.projectName
+                    resultado = $status
+                    duracaoMs = $duracao
+                    instavel = $instavel
+                    erro = $erro
+                    anexos = $anexos
+                }) | Out-Null
+            }
+        }
+    }
+    if ($no.PSObject.Properties.Name -contains 'suites') {
+        foreach ($filha in @($no.suites)) { Coletar-CasosPlaywright -no $filha -arquivoHerdado $arquivo -casos $casos }
+    }
+}
+
+function Obter-CasosPlaywrightDoArquivo([string]$arquivo) {
+    if (-not (Test-Path -PathType Leaf -Path $arquivo)) { return $null }
+    try {
+        $bruto = [System.IO.File]::ReadAllText($arquivo, [System.Text.Encoding]::UTF8)
+        $dados = $bruto | ConvertFrom-Json
+    } catch {
+        return $null
+    }
+    $casos = New-Object System.Collections.Generic.List[object]
+    foreach ($suite in @($dados.suites)) {
+        if ($null -ne $suite) { Coletar-CasosPlaywright -no $suite -arquivoHerdado '' -casos $casos }
+    }
+    return ,$casos
+}
+
+function Remover-BarrasFinaisE2e([string]$caminho) {
+    if ([string]::IsNullOrEmpty($caminho)) { return $caminho }
+    return $caminho.TrimEnd([char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar))
+}
+
+function Testar-AtributoReparseE2e($item) {
+    if ($null -eq $item) { return $false }
+    return (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
+function Obter-ItemCaminhoE2e([string]$Caminho) {
+    if ([string]::IsNullOrWhiteSpace($Caminho)) { return $null }
+    $item = Get-Item -LiteralPath $Caminho -Force -ErrorAction SilentlyContinue
+    if ($null -ne $item) { return $item }
+    # Windows PowerShell 5.1 nao acessa por caminho completo nomes acima de
+    # MAX_PATH; a enumeracao do diretorio pai (curto) devolve o FileInfo
+    # correto e preserva a conferencia de atributos/reparse point.
+    if ($env:OS -eq 'Windows_NT') {
+        try {
+            $pai = [System.IO.Path]::GetDirectoryName($Caminho)
+            $nome = [System.IO.Path]::GetFileName($Caminho)
+            if ($pai -and $nome) {
+                foreach ($candidato in @(Get-ChildItem -LiteralPath $pai -Force -ErrorAction SilentlyContinue)) {
+                    if ($candidato.Name -eq $nome) { return $candidato }
+                }
+            }
+        } catch { }
+    }
+    return $null
+}
+
+function Invoke-NodeArquivoEvidenciaE2e([string]$Modo, [string]$Origem, [string]$Destino = '') {
+    $env:SIENA_E2E_ANEXO_MODO = $Modo
+    $env:SIENA_E2E_ANEXO_ORIGEM = $Origem
+    if ($Destino) { $env:SIENA_E2E_ANEXO_DESTINO = $Destino } else { Remove-Item Env:SIENA_E2E_ANEXO_DESTINO -ErrorAction SilentlyContinue }
+    $codigoNode = 1
+    $saida = ''
+    $preferenciaAnterior = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $scriptNode = @'
+const fs = require('node:fs');
+const path = require('node:path');
+const modo = process.env.SIENA_E2E_ANEXO_MODO;
+const origem = process.env.SIENA_E2E_ANEXO_ORIGEM;
+const destino = process.env.SIENA_E2E_ANEXO_DESTINO;
+const nativo = (p) => process.platform === 'win32' ? path.toNamespacedPath(p) : p;
+const lerBytes = (p) => {
+  try { return fs.readFileSync(nativo(p)); } catch { return fs.readFileSync(p); }
+};
+const escreverBytes = (p, dados) => {
+  try { fs.writeFileSync(p, dados); } catch { fs.writeFileSync(nativo(p), dados); }
+};
+const tamanho = (p) => {
+  try { return fs.statSync(p).size; } catch { return fs.statSync(nativo(p)).size; }
+};
+const remover = (p) => {
+  let info = null;
+  try { info = fs.lstatSync(nativo(p)); } catch {
+    try { info = fs.lstatSync(p); } catch { return; }
+  }
+  const alvo = (() => { try { fs.lstatSync(nativo(p)); return nativo(p); } catch { return p; } })();
+  if (info.isSymbolicLink()) {
+    try { fs.unlinkSync(alvo); } catch { fs.rmdirSync(alvo); }
+    return;
+  }
+  if (info.isDirectory()) {
+    const nomes = (() => { try { return fs.readdirSync(nativo(p)); } catch { return fs.readdirSync(p); } })();
+    for (const nome of nomes) remover(path.join(p, nome));
+    try { fs.rmdirSync(nativo(p)); } catch { fs.rmdirSync(p); }
+    return;
+  }
+  fs.unlinkSync(alvo);
+};
+try {
+  if (modo === 'hex') {
+    const bytes = lerBytes(origem);
+    process.stdout.write(bytes.subarray(0, 12).toString('hex').toUpperCase());
+  } else if (modo === 'base64') {
+    process.stdout.write(lerBytes(origem).toString('base64'));
+  } else if (modo === 'copiar') {
+    const dados = lerBytes(origem);
+    escreverBytes(destino, dados);
+    if (tamanho(origem) !== tamanho(destino)) {
+      throw new Error('tamanho copiado difere da origem');
+    }
+  } else if (modo === 'remover') {
+    remover(origem);
+  } else {
+    throw new Error('modo desconhecido');
+  }
+} catch (erro) {
+  process.stdout.write('ERRO_NODE:' + String((erro && erro.message) || erro));
+  process.exit(1);
+}
+'@
+        $saida = & node -e $scriptNode 2>$null
+        $codigoNode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $preferenciaAnterior
+        Remove-Item Env:SIENA_E2E_ANEXO_MODO -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_E2E_ANEXO_ORIGEM -ErrorAction SilentlyContinue
+        Remove-Item Env:SIENA_E2E_ANEXO_DESTINO -ErrorAction SilentlyContinue
+    }
+    $textoSaida = if ($null -eq $saida) { '' } else { ([string]$saida).Trim() }
+    return @{ ok = ($codigoNode -eq 0); saida = $textoSaida }
+}
+
+function Remover-CaminhoE2e([string]$Caminho) {
+    if ([string]::IsNullOrWhiteSpace($Caminho)) { return }
+    try {
+        if (Test-Path -LiteralPath $Caminho) {
+            Remove-Item -LiteralPath $Caminho -Recurse -Force -ErrorAction Stop
+        }
+    } catch { }
+    if ($null -eq (Obter-ItemCaminhoE2e $Caminho)) { return }
+    if ($env:OS -eq 'Windows_NT') {
+        $resultado = Invoke-NodeArquivoEvidenciaE2e -Modo 'remover' -Origem $Caminho
+        if ($resultado.ok -and $null -eq (Obter-ItemCaminhoE2e $Caminho)) { return }
+    }
+    try {
+        if (Test-Path -LiteralPath $Caminho) {
+            [System.IO.Directory]::Delete($Caminho, $true)
+        }
+    } catch { }
+}
+
+function Copiar-ArquivoEvidenciaE2e([string]$Origem, [string]$Destino) {
+    try {
+        Copy-Item -LiteralPath $Origem -Destination $Destino -Force -ErrorAction Stop
+        $copiado = Obter-ItemCaminhoE2e $Destino
+        if ($null -ne $copiado -and -not $copiado.PSIsContainer) { return }
+    } catch { }
+    try {
+        [System.IO.File]::Copy($Origem, $Destino, $true)
+        $copiado = Obter-ItemCaminhoE2e $Destino
+        if ($null -ne $copiado -and -not $copiado.PSIsContainer) { return }
+    } catch { }
+    if ($env:OS -eq 'Windows_NT') {
+        $resultadoNode = Invoke-NodeArquivoEvidenciaE2e -Modo 'copiar' -Origem $Origem -Destino $Destino
+        if ($resultadoNode.ok) { return }
+    }
+    throw 'nao foi possivel copiar o anexo seguro'
+}
+
+function Escrever-TextoEvidenciaE2e([string]$Destino, [string]$Conteudo) {
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    try {
+        [System.IO.File]::WriteAllText($Destino, $Conteudo, $utf8)
+        return
+    } catch { }
+    if ($env:OS -eq 'Windows_NT') {
+        $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('siena-e2e-texto-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp')
+        try {
+            [System.IO.File]::WriteAllText($tmp, $Conteudo, $utf8)
+            $resultado = Invoke-NodeArquivoEvidenciaE2e -Modo 'copiar' -Origem $tmp -Destino $Destino
+            if ($resultado.ok) { return }
+        } finally {
+            try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    }
+    throw 'nao foi possivel gravar o anexo seguro'
+}
+
+function Ler-TextoEvidenciaE2e([string]$Arquivo) {
+    try { return Ler-TextoCompartilhado $Arquivo } catch { }
+    if ($env:OS -eq 'Windows_NT') {
+        $resultadoNode = Invoke-NodeArquivoEvidenciaE2e -Modo 'base64' -Origem $Arquivo
+        if ($resultadoNode.ok) {
+            return [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($resultadoNode.saida))
+        }
+    }
+    throw 'nao foi possivel ler o anexo seguro'
+}
+
+function Resolver-AnexoSeguroE2e {
+    param([string]$RaizAnexos, [string]$CaminhoCru)
+    if ([string]::IsNullOrWhiteSpace($RaizAnexos)) {
+        return @{ ok = $false; motivo = 'diretorio playwright-output da execucao ausente' }
+    }
+    if ([string]::IsNullOrWhiteSpace($CaminhoCru)) {
+        return @{ ok = $false; motivo = 'sem arquivo exportavel no relatorio' }
+    }
+    $raizItem = Obter-ItemCaminhoE2e $RaizAnexos
+    if ($null -eq $raizItem -or -not $raizItem.PSIsContainer) {
+        return @{ ok = $false; motivo = 'diretorio playwright-output da execucao ausente' }
+    }
+    if (Testar-AtributoReparseE2e $raizItem) {
+        return @{ ok = $false; motivo = 'playwright-output e link/reparse point; anexos recusados' }
+    }
+    try {
+        $raizFull = Remover-BarrasFinaisE2e ([System.IO.Path]::GetFullPath($RaizAnexos))
+        if ([System.IO.Path]::IsPathRooted($CaminhoCru)) {
+            $completo = [System.IO.Path]::GetFullPath($CaminhoCru)
+        } else {
+            $completo = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($raizFull, $CaminhoCru))
+        }
+    } catch {
+        return @{ ok = $false; motivo = 'caminho de anexo invalido' }
+    }
+    $comparacao = if ($env:OS -eq 'Windows_NT') { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+    $separador = [System.IO.Path]::DirectorySeparatorChar
+    $prefixo = $raizFull + $separador
+    if (-not $completo.StartsWith($prefixo, $comparacao)) {
+        return @{ ok = $false; motivo = 'anexo fora do diretorio playwright-output da execucao' }
+    }
+    $relativo = $completo.Substring($prefixo.Length)
+    $partes = @($relativo -split '[\\/]+' | Where-Object { $_ -ne '' })
+    if ($partes.Count -eq 0) {
+        return @{ ok = $false; motivo = 'anexo nao e arquivo regular' }
+    }
+    $atual = $raizFull
+    for ($i = 0; $i -lt $partes.Count; $i++) {
+        $parte = $partes[$i]
+        if ($parte -eq '.' -or $parte -eq '..') {
+            return @{ ok = $false; motivo = 'caminho de anexo invalido' }
+        }
+        $atual = Join-Path $atual $parte
+        $item = Obter-ItemCaminhoE2e $atual
+        if ($null -eq $item) {
+            return @{ ok = $false; motivo = 'arquivo inexistente na execucao' }
+        }
+        if (Testar-AtributoReparseE2e $item) {
+            return @{ ok = $false; motivo = 'anexo passa por link/reparse point' }
+        }
+        $ultimo = ($i -eq ($partes.Count - 1))
+        if (-not $ultimo -and -not $item.PSIsContainer) {
+            return @{ ok = $false; motivo = 'caminho de anexo invalido' }
+        }
+        if ($ultimo -and $item.PSIsContainer) {
+            return @{ ok = $false; motivo = 'anexo nao e arquivo regular' }
+        }
+    }
+    return @{ ok = $true; caminho = $completo }
+}
+
+function Testar-AssinaturaImagemE2e([string]$caminho, [string]$extensao) {
+    $hex = ''
+    try {
+        $stream = [System.IO.File]::Open($caminho, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+        try {
+            $buffer = New-Object byte[] 12
+            $lidos = $stream.Read($buffer, 0, 12)
+        } finally {
+            $stream.Dispose()
+        }
+        if ($lidos -ge 4) {
+            $hex = -join ($buffer[0..($lidos - 1)] | ForEach-Object { $_.ToString('X2') })
+        }
+    } catch {
+        if ($env:OS -eq 'Windows_NT') {
+            $resultadoNode = Invoke-NodeArquivoEvidenciaE2e -Modo 'hex' -Origem $caminho
+            if ($resultadoNode.ok) { $hex = $resultadoNode.saida }
+        }
+    }
+    if ($hex.Length -lt 8) { return $false }
+    if ($extensao -eq '.png') { return $hex.StartsWith('89504E47') }
+    if ($extensao -eq '.jpg' -or $extensao -eq '.jpeg') { return $hex.StartsWith('FFD8FF') }
+    if ($extensao -eq '.webp') {
+        return ($hex.Length -ge 24 -and $hex.Substring(0, 8) -eq '52494646' -and $hex.Substring(16, 8) -eq '57454250')
+    }
+    return $false
+}
+
+function Coletar-ArquivosPacoteE2e {
+    param([string]$Pasta, $Lista, $Violacoes)
+    foreach ($item in @(Get-ChildItem -LiteralPath $Pasta -Force -ErrorAction SilentlyContinue)) {
+        if (Testar-AtributoReparseE2e $item) {
+            $Violacoes.Add("link ou reparse point no pacote: $($item.Name)") | Out-Null
+            continue
+        }
+        if ($item.PSIsContainer) {
+            Coletar-ArquivosPacoteE2e -Pasta $item.FullName -Lista $Lista -Violacoes $Violacoes
+        } else {
+            $Lista.Add($item.FullName) | Out-Null
+        }
+    }
+}
+
+function Limpar-PacoteEvidenciasE2e {
+    param([string]$Destino, [string]$RaizRepo)
+    if ([string]::IsNullOrWhiteSpace($Destino)) { return $null }
+    $destinoFull = Remover-BarrasFinaisE2e ([System.IO.Path]::GetFullPath($Destino))
+    $raizUnidade = Remover-BarrasFinaisE2e ([System.IO.Path]::GetPathRoot($destinoFull))
+    if ($raizUnidade -and $destinoFull -eq $raizUnidade) {
+        throw 'destino de evidencias nao pode ser a raiz do volume'
+    }
+    if ($RaizRepo) {
+        $repoFull = Remover-BarrasFinaisE2e ([System.IO.Path]::GetFullPath($RaizRepo))
+        $comparacao = if ($env:OS -eq 'Windows_NT') { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+        $separador = [System.IO.Path]::DirectorySeparatorChar
+        if ($destinoFull.Equals($repoFull, $comparacao) -or $repoFull.StartsWith($destinoFull + $separador, $comparacao)) {
+            throw 'destino de evidencias nao pode conter o repositorio'
+        }
+    }
+    if (Test-Path -LiteralPath $destinoFull) {
+        $item = Get-Item -LiteralPath $destinoFull -Force -ErrorAction SilentlyContinue
+        if (Testar-AtributoReparseE2e $item) { throw 'destino de evidencias e link/reparse point' }
+        Remover-CaminhoE2e $destinoFull
+        if (Test-Path -LiteralPath $destinoFull) { throw 'nao foi possivel limpar o destino de evidencias' }
+    }
+    $diagnostico = "$destinoFull.falha.json"
+    if (Test-Path -LiteralPath $diagnostico) {
+        Remover-CaminhoE2e $diagnostico
+    }
+    return $destinoFull
+}
+
+function Registrar-DiagnosticoFalhaEvidenciasE2e {
+    param([string]$Destino, [string]$DirOrigem, [string]$RaizRepo, [string[]]$Segredos = @(), [string]$Etapa = '', [string]$Selecao = '', [bool]$PreparacaoOk = $false, [string]$Mensagem = '')
+    try {
+        $alvo = $null
+        if (-not [string]::IsNullOrWhiteSpace($Destino)) {
+            $destinoNormalizado = Remover-BarrasFinaisE2e ([System.IO.Path]::GetFullPath($Destino))
+            $alvo = "$destinoNormalizado.falha.json"
+        } elseif ($DirOrigem) {
+            $alvo = Join-Path $DirOrigem 'falha-evidencias.json'
+        } else {
+            return $null
+        }
+        $pai = [System.IO.Path]::GetDirectoryName($alvo)
+        if ($pai -and -not (Test-Path -PathType Container -Path $pai)) {
+            New-Item -ItemType Directory -Path $pai -Force | Out-Null
+        }
+        $substituicoes = @{}
+        if ($DirOrigem) { $substituicoes[[string]$DirOrigem] = '<execucao>' }
+        if ($RaizRepo) { $substituicoes[[string]$RaizRepo] = '<repo>' }
+        $mensagemSegura = ''
+        try {
+            $mensagemSegura = Sanitizar-TextoE2e -texto ([string]$Mensagem) -segredos $Segredos -substituicoes $substituicoes
+        } catch {
+            $mensagemSegura = 'falha ao gerar ou sanitizar as evidencias; mensagem original omitida'
+        }
+        $mensagemSegura = [regex]::Replace([string]$mensagemSegura, '\s+', ' ').Trim()
+        if ($mensagemSegura.Length -gt 500) { $mensagemSegura = $mensagemSegura.Substring(0, 500) + '...' }
+        $etapaSegura = Sanitizar-TextoE2e -texto ([string]$Etapa) -segredos $Segredos -substituicoes $substituicoes
+        $selecaoSegura = Sanitizar-TextoE2e -texto ([string]$Selecao) -segredos $Segredos -substituicoes $substituicoes
+        $diagnostico = [ordered]@{
+            tipo = 'falha-evidencia-e2e'
+            data = [DateTime]::UtcNow.ToString('o')
+            etapa = $etapaSegura
+            selecao = $selecaoSegura
+            preparacaoOk = $PreparacaoOk
+            mensagem = $mensagemSegura
+        }
+        [System.IO.File]::WriteAllText($alvo, (($diagnostico | ConvertTo-Json -Depth 5) + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        return $alvo
+    } catch {
+        return $null
+    }
+}
+
+function Gerar-EvidenciasE2e {
+    param(
+        [string]$DirOrigem,
+        [string]$Destino,
+        [string]$RaizRepo,
+        [string[]]$Segredos = @(),
+        [string]$Etapa = '',
+        [string]$MensagemFalha = '',
+        [bool]$PreparacaoOk = $false,
+        [string]$Selecao = '',
+        [string]$RelatorioMatriz = '',
+        [bool]$SimularFalha = $false
+    )
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $agora = [DateTime]::UtcNow.ToString('o')
+    $substituicoes = @{}
+    if ($DirOrigem) { $substituicoes[[string]$DirOrigem] = '<execucao>' }
+    if ($RaizRepo) { $substituicoes[[string]$RaizRepo] = '<repo>' }
+    $destinoFull = $null
+    $staging = $null
+    $podeLimparDestino = $false
+    $revisao = 'desconhecida'
+    $totais = [ordered]@{ casos = 0; aprovados = 0; falhas = 0; pulados = 0; instaveis = 0 }
+    $logsCopiados = 0
+    $falhasCopiadas = 0
+    try {
+        $destinoFull = Limpar-PacoteEvidenciasE2e -Destino $Destino -RaizRepo $RaizRepo
+        if (-not $destinoFull) { throw 'destino de evidencias vazio' }
+        $podeLimparDestino = $true
+        $pai = [System.IO.Path]::GetDirectoryName($destinoFull)
+        $nomePacote = [System.IO.Path]::GetFileName($destinoFull)
+        if (-not $pai -or -not $nomePacote) { throw 'destino de evidencias invalido' }
+        if (-not (Test-Path -PathType Container -Path $pai)) {
+            New-Item -ItemType Directory -Path $pai -Force | Out-Null
+        }
+        $staging = Join-Path $pai ('.e2e-preparo-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+        New-Item -ItemType Directory -Path $staging -Force | Out-Null
+        $dirLogs = Join-Path $staging 'logs'
+        New-Item -ItemType Directory -Path $dirLogs -Force | Out-Null
+        $logs = @('api-build.log', 'api-saida.log', 'api-erro.log', 'web-saida.log', 'web-erro.log', 'migrate.log', 'migrate-status.log', 'seed.log', 'seed-hashes.log', 'seed-massa.log', 'seed-objetos.log', 'seed-cp.log', 'web-build.log', 'npm-install.log', 'playwright-install.log', 'playwright-install-erro.log', 'playwright.log', 'compose-up.log', 'compose-down.log', 'compose-diagnostico.log', 'docker-version.log', 's3-init.log', 'provedor-saida.log', 'provedor-erro.log')
+        foreach ($nomeLog in $logs) {
+            $origem = Join-Path $DirOrigem $nomeLog
+            if (Test-Path -PathType Leaf -Path $origem) {
+                $texto = Ler-TextoCompartilhado $origem
+                $sanitizado = Sanitizar-TextoE2e -texto $texto -segredos $Segredos -substituicoes $substituicoes
+                [System.IO.File]::WriteAllText((Join-Path $dirLogs $nomeLog), $sanitizado, $utf8)
+                $logsCopiados++
+            }
+        }
+        $arqPlaywright = Join-Path $DirOrigem 'playwright-resultados.json'
+        $casos = $null
+        if (Test-Path -PathType Leaf -Path $arqPlaywright) {
+            $casos = Obter-CasosPlaywrightDoArquivo $arqPlaywright
+        }
+        try {
+            $saidaGit = & git -C $RaizRepo rev-parse HEAD 2>$null
+            if ($LASTEXITCODE -eq 0 -and $saidaGit) {
+                $revisao = ([string]($saidaGit | Select-Object -First 1)).Trim()
+            }
+        } catch { }
+        if (($revisao -eq 'desconhecida') -and $env:GITHUB_SHA) { $revisao = $env:GITHUB_SHA }
+        $versaoNode = ''
+        try { $versaoNode = ([string](& node --version 2>$null | Select-Object -First 1)).Trim() } catch { }
+        $listaCasos = @()
+        $testesRelatorio = @()
+        $selecaoSegura = Sanitizar-TextoE2e -texto ([string]$Selecao) -segredos $Segredos -substituicoes $substituicoes
+        $etapaSegura = Sanitizar-TextoE2e -texto ([string]$Etapa) -segredos $Segredos -substituicoes $substituicoes
+        $raizAnexos = if ($DirOrigem) { Join-Path $DirOrigem 'playwright-output' } else { '' }
+        if ($null -ne $casos) {
+            $indiceFalha = 0
+            foreach ($caso in $casos) {
+                $resultado = [string]$caso.resultado
+                $totais.casos = [int]$totais.casos + 1
+                if ($resultado -eq 'passed') { $totais.aprovados = [int]$totais.aprovados + 1 }
+                elseif ($resultado -eq 'skipped') { $totais.pulados = [int]$totais.pulados + 1 }
+                else { $totais.falhas = [int]$totais.falhas + 1 }
+                if ([bool]$caso.instavel) { $totais.instaveis = [int]$totais.instaveis + 1 }
+                $erroSan = Sanitizar-TextoE2e -texto ([string]$caso.erro) -segredos $Segredos -substituicoes $substituicoes
+                $arquivoSan = Sanitizar-TextoE2e -texto ([string]$caso.arquivo) -segredos $Segredos -substituicoes $substituicoes
+                $tituloSan = Sanitizar-TextoE2e -texto ([string]$caso.titulo) -segredos $Segredos -substituicoes $substituicoes
+                $navegadorSan = Sanitizar-TextoE2e -texto ([string]$caso.navegador) -segredos $Segredos -substituicoes $substituicoes
+                $anexosRel = @()
+                foreach ($anexo in @($caso.anexos)) {
+                    $anexosRel += [ordered]@{
+                        nome = Sanitizar-TextoE2e -texto ([string]$anexo.nome) -segredos $Segredos -substituicoes $substituicoes
+                        tipo = Sanitizar-TextoE2e -texto ([string]$anexo.tipo) -segredos $Segredos -substituicoes $substituicoes
+                    }
+                }
+                $listaCasos += [ordered]@{
+                    arquivo = $arquivoSan
+                    titulo = $tituloSan
+                    navegador = $navegadorSan
+                    resultado = $resultado
+                    duracaoMs = [int64]$caso.duracaoMs
+                    erro = $erroSan
+                    anexos = $anexosRel
+                }
+                $testesRelatorio += [ordered]@{
+                    arquivo = $arquivoSan
+                    titulo = $tituloSan
+                    navegador = $navegadorSan
+                    status = $resultado
+                    duracaoMs = [int64]$caso.duracaoMs
+                    instavel = [bool]$caso.instavel
+                }
+                if ($resultado -in @('failed', 'timedOut', 'interrupted')) {
+                    $indiceFalha++
+                    $arquivoNorm = [string]$caso.arquivo
+                    $sensivel = $arquivoNorm -match '(^|/)(identidade|identidade-oauth|push|zz-contrato-tempo)\.spec\.(ts|mts)$'
+                    $pasta = Join-Path (Join-Path $staging 'falhas') ("{0:00}-{1}" -f $indiceFalha, (Limpar-NomeE2e "$($caso.navegador) $($caso.titulo)"))
+                    New-Item -ItemType Directory -Path $pasta -Force | Out-Null
+                    $anexosSanitizados = @()
+                    $anexosExcluidos = @()
+                    $contadorAnexo = 0
+                    foreach ($anexo in @($caso.anexos)) {
+                        $caminhoCru = [string]$anexo.caminho
+                        $nomeCru = if ($caminhoCru) { [System.IO.Path]::GetFileName($caminhoCru) } else { [string]$anexo.nome }
+                        $nomeCru = Sanitizar-TextoE2e -texto $nomeCru -segredos $Segredos -substituicoes $substituicoes
+                        if (-not $caminhoCru) {
+                            $anexosExcluidos += "${nomeCru}: sem arquivo exportavel no relatorio"
+                            continue
+                        }
+                        $resolucao = Resolver-AnexoSeguroE2e -RaizAnexos $raizAnexos -CaminhoCru $caminhoCru
+                        if (-not $resolucao.ok) {
+                            $anexosExcluidos += "${nomeCru}: $($resolucao.motivo)"
+                            continue
+                        }
+                        $caminhoAnexo = [string]$resolucao.caminho
+                        $ext = [System.IO.Path]::GetExtension($caminhoAnexo).ToLowerInvariant()
+                        if ($ext -in @('.zip', '.webm', '.mp4')) {
+                            $anexosExcluidos += "${nomeCru}: trace/video bruto excluido da publicacao"
+                            continue
+                        }
+                        if ($ext -in @('.html', '.htm')) {
+                            $anexosExcluidos += "${nomeCru}: HTML bruto excluido da publicacao"
+                            continue
+                        }
+                        if ($sensivel -and $ext -in @('.png', '.jpg', '.jpeg', '.webp')) {
+                            $anexosExcluidos += "${nomeCru}: imagem bruta excluida de caso com credencial/link"
+                            continue
+                        }
+                        if ($ext -notin @('.png', '.jpg', '.jpeg', '.webp', '.json', '.txt')) {
+                            $anexosExcluidos += "${nomeCru}: extensao fora da lista de artefatos seguros"
+                            continue
+                        }
+                        if ($ext -in @('.png', '.jpg', '.jpeg', '.webp') -and -not (Testar-AssinaturaImagemE2e $caminhoAnexo $ext)) {
+                            $anexosExcluidos += "${nomeCru}: assinatura de imagem invalida"
+                            continue
+                        }
+                        $proximoContador = $contadorAnexo + 1
+                        $nomeBaseAnexo = [System.IO.Path]::GetFileNameWithoutExtension($caminhoAnexo)
+                        $nomeBaseAnexo = [regex]::Replace($nomeBaseAnexo, '-[0-9a-fA-F]{40}$', '')
+                        $nomeBaseAnexo = Limpar-NomeE2e $nomeBaseAnexo
+                        if ($nomeBaseAnexo.Length -gt 48) { $nomeBaseAnexo = $nomeBaseAnexo.Substring(0, 48).Trim('-') }
+                        $nomeDestino = ("{0:00}-{1}{2}" -f $proximoContador, $nomeBaseAnexo, $ext)
+                        $destinoAnexo = Join-Path $pasta $nomeDestino
+                        try {
+                            if ($ext -in @('.json', '.txt')) {
+                                $conteudo = Ler-TextoEvidenciaE2e $caminhoAnexo
+                                $conteudo = Sanitizar-TextoE2e -texto $conteudo -segredos $Segredos -substituicoes $substituicoes
+                                Escrever-TextoEvidenciaE2e $destinoAnexo $conteudo
+                            } else {
+                                Copiar-ArquivoEvidenciaE2e -Origem $caminhoAnexo -Destino $destinoAnexo
+                            }
+                        } catch {
+                            Remover-CaminhoE2e $destinoAnexo
+                            $anexosExcluidos += "${nomeCru}: falha ao exportar anexo seguro"
+                            continue
+                        }
+                        $contadorAnexo = $proximoContador
+                        $anexosSanitizados += $nomeDestino
+                    }
+                    $detalheFalha = [ordered]@{
+                        revisao = $revisao
+                        arquivo = $arquivoSan
+                        titulo = $tituloSan
+                        navegador = $navegadorSan
+                        resultado = $resultado
+                        duracaoMs = [int64]$caso.duracaoMs
+                        erro = $erroSan
+                        anexosSanitizados = $anexosSanitizados
+                        anexosExcluidos = $anexosExcluidos
+                    }
+                    [System.IO.File]::WriteAllText((Join-Path $pasta 'caso.json'), (($detalheFalha | ConvertTo-Json -Depth 8) + "`n"), $utf8)
+                    $falhasCopiadas++
+                }
+            }
+        }
+        $relatorioPlaywright = [ordered]@{
+            revisao = $revisao
+            data = $agora
+            selecao = $selecaoSegura
+            testes = $testesRelatorio
+        }
+        [System.IO.File]::WriteAllText((Join-Path $staging 'relatorio-playwright.json'), (($relatorioPlaywright | ConvertTo-Json -Depth 8) + "`n"), $utf8)
+        if ($RelatorioMatriz -and (Test-Path -PathType Leaf -Path $RelatorioMatriz)) {
+            $textoMatriz = Ler-TextoCompartilhado $RelatorioMatriz
+            $textoMatriz = Sanitizar-TextoE2e -texto $textoMatriz -segredos $Segredos -substituicoes $substituicoes
+            try { $null = $textoMatriz | ConvertFrom-Json } catch { throw 'relatorio da matriz recebido nao e JSON valido' }
+            [System.IO.File]::WriteAllText((Join-Path $staging 'matriz-relatorio.json'), $textoMatriz, $utf8)
+        }
+        $osDescricao = if ($PSVersionTable.PSVersion.Major -ge 6 -and $PSVersionTable.OS) { [string]$PSVersionTable.OS } else { [System.Environment]::OSVersion.VersionString.Trim() }
+        $relatorio = [ordered]@{
+            revisao = $revisao
+            data = $agora
+            ambiente = [ordered]@{
+                os = $osDescricao
+                powershell = $PSVersionTable.PSVersion.ToString()
+                node = $versaoNode
+                ci = ($env:GITHUB_ACTIONS -eq 'true')
+                githubRunId = if ($env:GITHUB_RUN_ID) { $env:GITHUB_RUN_ID } else { $null }
+                githubJob = if ($env:GITHUB_JOB) { $env:GITHUB_JOB } else { $null }
+            }
+            selecao = $selecaoSegura
+            etapa = $etapaSegura
+            preparacao = [ordered]@{
+                ok = $PreparacaoOk
+                erro = if ($PreparacaoOk) { $null } else { Sanitizar-TextoE2e -texto $MensagemFalha -segredos $Segredos -substituicoes $substituicoes }
+            }
+            totais = $totais
+            casos = $listaCasos
+            artefatos = [ordered]@{ logs = $logsCopiados; falhas = $falhasCopiadas; traces = 0 }
+        }
+        [System.IO.File]::WriteAllText((Join-Path $staging 'relatorio-execucao.json'), (($relatorio | ConvertTo-Json -Depth 10) + "`n"), $utf8)
+        if ($SimularFalha) {
+            [System.IO.File]::WriteAllText((Join-Path $staging 'residuo-pos-verificacao.zip'), 'residuo sintetico de teste', $utf8)
+        }
+        $violacoes = New-Object System.Collections.Generic.List[string]
+        $arquivosPacote = New-Object System.Collections.Generic.List[string]
+        Coletar-ArquivosPacoteE2e -Pasta $staging -Lista $arquivosPacote -Violacoes $violacoes
+        $stagingFull = Remover-BarrasFinaisE2e ([System.IO.Path]::GetFullPath($staging))
+        $declaradosFalha = @{}
+        $dirFalhas = Join-Path $staging 'falhas'
+        if (Test-Path -PathType Container -Path $dirFalhas) {
+            foreach ($dirCaso in @(Get-ChildItem -LiteralPath $dirFalhas -Directory -Force -ErrorAction SilentlyContinue)) {
+                $relDir = (($dirCaso.FullName.Substring($stagingFull.Length) -replace '^[\\/]+', '') -replace '\\', '/')
+                $casoJson = Join-Path $dirCaso.FullName 'caso.json'
+                if (-not (Test-Path -LiteralPath $casoJson -PathType Leaf)) {
+                    $violacoes.Add("falha sem caso.json: $relDir") | Out-Null
+                    continue
+                }
+                $declaradosFalha["$relDir/caso.json"] = $true
+                try {
+                    $jc = [System.IO.File]::ReadAllText($casoJson, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+                    foreach ($anexoSan in @($jc.anexosSanitizados)) {
+                        if ($anexoSan) { $declaradosFalha["$relDir/$([string]$anexoSan)"] = $true }
+                    }
+                } catch {
+                    $violacoes.Add("caso.json invalido: $relDir/caso.json") | Out-Null
+                }
+            }
+        }
+        $permitidosTopo = @('relatorio-execucao.json', 'relatorio-playwright.json', 'matriz-relatorio.json')
+        $regexLog = '^logs/[A-Za-z0-9._-]+\.log$'
+        $regexFalha = '^falhas/[0-9]{2}-[A-Za-z0-9-]+/(caso\.json|[0-9]{2}-[A-Za-z0-9-]+\.(png|jpg|jpeg|webp|json|txt))$'
+        foreach ($arq in $arquivosPacote) {
+            $rel = ($arq.Substring($stagingFull.Length) -replace '^[\\/]+', '') -replace '\\', '/'
+            if ($rel.StartsWith('falhas/') -and -not $declaradosFalha.ContainsKey($rel)) {
+                $violacoes.Add("arquivo nao declarado no caso: $rel") | Out-Null
+            }
+            $ext = [System.IO.Path]::GetExtension($arq).ToLowerInvariant()
+            if ($ext -in @('.zip', '.webm', '.mp4')) { $violacoes.Add("binario bruto exportado: $rel") }
+            if ($ext -in @('.html', '.htm')) { $violacoes.Add("HTML bruto exportado: $rel") }
+            if ($ext -notin @('.json', '.log', '.png', '.jpg', '.jpeg', '.webp', '.txt')) {
+                $violacoes.Add("extensao fora da lista de artefatos seguros no pacote: $rel")
+            }
+            if (($permitidosTopo -notcontains $rel) -and -not ($rel -match $regexLog) -and -not ($rel -match $regexFalha)) {
+                $violacoes.Add("arquivo fora da estrutura do pacote: $rel")
+            }
+            if ($ext -in @('.log', '.txt', '.json')) {
+                $conteudo = Ler-TextoCompartilhado $arq
+                foreach ($segredo in @($Segredos)) {
+                    if ($null -ne $segredo -and ([string]$segredo).Length -ge 6 -and $conteudo.Contains([string]$segredo)) {
+                        $violacoes.Add("segredo literal em $rel")
+                    }
+                }
+                if ([regex]::IsMatch($conteudo, '(?i)siena_sessao=(?!\[REDACTED\])[^;\s"''<>]+')) { $violacoes.Add("cookie de sessao em $rel") }
+                if ([regex]::IsMatch($conteudo, '(?i)(#|%23)acesso=(?!\[REDACTED\])[^\s"''<>]+')) { $violacoes.Add("link de recuperacao em $rel") }
+                if ([regex]::IsMatch($conteudo, 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}')) { $violacoes.Add("JWT em $rel") }
+                if ([regex]::IsMatch($conteudo, '(?i)(Authorization\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}')) { $violacoes.Add("cabecalho Authorization em $rel") }
+                if ([regex]::IsMatch($conteudo, '(?i)(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}')) { $violacoes.Add("token Bearer/Basic em $rel") }
+                if ([regex]::IsMatch($conteudo, '(?i)[?&](?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=(?!\[REDACTED\])[^&\s"''<>]+')) { $violacoes.Add("token ou URL assinada em $rel") }
+            }
+        }
+        foreach ($obrigatorio in @('relatorio-execucao.json', 'relatorio-playwright.json')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $staging $obrigatorio) -PathType Leaf)) {
+                $violacoes.Add("relatorio obrigatorio ausente: $obrigatorio")
+            }
+        }
+        foreach ($relJson in @('relatorio-execucao.json', 'relatorio-playwright.json', 'matriz-relatorio.json')) {
+            $caminhoJson = Join-Path $staging $relJson
+            if (Test-Path -LiteralPath $caminhoJson -PathType Leaf) {
+                try { $null = [System.IO.File]::ReadAllText($caminhoJson, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $violacoes.Add("JSON invalido no pacote: $relJson") }
+            }
+        }
+        if ($violacoes.Count -gt 0) {
+            throw "sanitizacao das evidencias falhou: $(@($violacoes) -join '; ')"
+        }
+        if (Test-Path -LiteralPath $destinoFull) { Remover-CaminhoE2e $destinoFull }
+        if (Test-Path -LiteralPath $destinoFull) { throw 'destino de evidencias ja existe e nao foi removido' }
+        [System.IO.Directory]::Move($staging, $destinoFull)
+        $staging = $null
+        return [ordered]@{ destino = $destinoFull; revisao = $revisao; totais = $totais; logs = $logsCopiados; falhas = $falhasCopiadas }
+    } catch {
+        $erroGeracao = $_.Exception.Message
+        if ($staging) { Remover-CaminhoE2e $staging }
+        if ($podeLimparDestino -and $destinoFull) { Remover-CaminhoE2e $destinoFull }
+        if ($podeLimparDestino -and $destinoFull) {
+            $diagnostico = Registrar-DiagnosticoFalhaEvidenciasE2e -Destino $destinoFull -DirOrigem $DirOrigem -RaizRepo $RaizRepo -Segredos $Segredos -Etapa $Etapa -Selecao $Selecao -PreparacaoOk $PreparacaoOk -Mensagem $erroGeracao
+            if ($diagnostico) { $script:diagnosticoEvidenciasE2e = $diagnostico }
+        }
+        throw
     }
 }
 
@@ -308,7 +1175,7 @@ $nomesAmbiente = @(
     'SIENA_E2E_POSTGRES_PORT', 'SIENA_E2E_POSTGRES_PASSWORD',
     'SIENA_E2E_S3_PORT', 'SIENA_E2E_S3_SECRET_KEY',
     'SIENA_E2E_SEED_COM_PIX', 'SIENA_E2E_ORDEM_INVERTIDA', 'SIENA_E2E_S3_ENDPOINT', 'SIENA_E2E_S3_BUCKET',
-    'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY',
+    'SIENA_E2E_S3_ACCESS_KEY', 'SIENA_E2E_S3_SECRET_KEY', 'SIENA_E2E_REPORT_FILE',
     'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO',
     'SIENA_E2E_CONTRATO_PUSH', 'SIENA_E2E_PUSH_RECEBEDOR_ADDR', 'SIENA_E2E_PUSH_RECEBEDOR_URL',
     'SIENA_E2E_OAUTH_BASE_URL', 'SIENA_E2E_OAUTH_CONTROLE_URL',
@@ -329,9 +1196,33 @@ $arqEnvCompose = $null
 $composeArgs = @()
 $codigoSaida = 0
 $falhaLimpeza = $false
+$falhaEvidencias = $false
 $vagaE2e = $null
+$etapaAtual = 'inicio'
+$preparacaoOk = $false
+$mensagemFalha = ''
+$segredosExecucao = @()
+$resumoEvidencias = $null
+$diagnosticoEvidenciasE2e = $null
+$evidenciasTentadas = $false
+$partesSelecao = @()
+if ($SemPix) { $partesSelecao += '-SemPix' }
+if ($RelogioControlado) { $partesSelecao += '-RelogioControlado' }
+if ($ProvedorPushLocal) { $partesSelecao += '-ProvedorPushLocal' }
+if ($ProvedorOAuthLocal) { $partesSelecao += '-ProvedorOAuthLocal' }
+if ($OrdemInvertida) { $partesSelecao += '-OrdemInvertida' }
+if ($SimularFalhaDePreparacao) { $partesSelecao += '-SimularFalhaDePreparacao' }
+if ($SimularFalhaEvidencias) { $partesSelecao += '-SimularFalhaEvidencias' }
+if ($ArgumentosRestantes) { $partesSelecao += @($ArgumentosRestantes) }
+$selecaoTexto = if ($partesSelecao.Count -gt 0) { $partesSelecao -join ' ' } else { 'suíte completa (sem filtro)' }
 
 try {
+    # Nunca deixa um pacote anterior no destino público: mesmo se a execução
+    # falhar antes de gerar as novas evidências, o caminho de publicação fica
+    # ausente (e o upload do CI não encontra resíduo para publicar).
+    if ($diretorioEvidenciasResolvido) {
+        $null = Limpar-PacoteEvidenciasE2e -Destino $diretorioEvidenciasResolvido -RaizRepo $raiz
+    }
     $vagaE2e = Obter-VagaE2e
     foreach ($nome in @(
         'SIENA_PUSH_VAPID_PUBLIC_KEY', 'SIENA_PUSH_VAPID_PRIVATE_KEY',
@@ -342,7 +1233,8 @@ try {
         'SIENA_E2E_CONTROLE_ADDR', 'SIENA_E2E_CONTROLE_URL', 'SIENA_E2E_CONTRATO_TEMPO',
         'SIENA_E2E_CONTRATO_PUSH', 'SIENA_E2E_PUSH_RECEBEDOR_ADDR', 'SIENA_E2E_PUSH_RECEBEDOR_URL',
         'SIENA_E2E_OAUTH_BASE_URL', 'SIENA_E2E_OAUTH_CONTROLE_URL',
-        'SIENA_E2E_OAUTH_CLIENT_ID', 'SIENA_E2E_OAUTH_CLIENT_SECRET'
+        'SIENA_E2E_OAUTH_CLIENT_ID', 'SIENA_E2E_OAUTH_CLIENT_SECRET',
+        'SIENA_E2E_REPORT_FILE'
     )) {
     # SIENA_E2E_CONTRATO_OAUTH herdada NÃO é removida de propósito: sem
     # -ProvedorOAuthLocal ela registra os casos congelados, que falham
@@ -352,19 +1244,22 @@ try {
     }
     $env:NEXT_TELEMETRY_DISABLED = '1'
 
+    # Identidade da execução: diretório temporário próprio (logs e saída do
+    # Playwright), projeto Compose único e portas de loopback livres. O
+    # diretório nasce antes da pré-checagem para que até uma ferramenta
+    # ausente produza relatório de falha da preparação.
+    $sufixo = [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $projetoCompose = "siena-e2e-$PID-$sufixo"
+    $dirExecucao = Join-Path ([System.IO.Path]::GetTempPath()) "siena-e2e-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$PID-$sufixo"
+    New-Item -ItemType Directory -Path $dirExecucao -Force | Out-Null
+    $etapaAtual = 'preparacao'
+
     # Pré-checagem: ferramenta ausente vira diagnóstico claro, sem stack pela metade.
     foreach ($ferramenta in @('docker', 'go', 'node', 'npm')) {
         if ($null -eq (Get-Command $ferramenta -ErrorAction SilentlyContinue)) {
             throw "ferramenta obrigatória não encontrada no PATH: $ferramenta"
         }
     }
-
-    # Identidade da execução: diretório temporário próprio (logs e saída do
-    # Playwright), projeto Compose único e quatro portas de loopback livres.
-    $sufixo = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-    $projetoCompose = "siena-e2e-$PID-$sufixo"
-    $dirExecucao = Join-Path ([System.IO.Path]::GetTempPath()) "siena-e2e-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$PID-$sufixo"
-    New-Item -ItemType Directory -Path $dirExecucao -Force | Out-Null
 
     $portasReservadas = @()
     $portaPostgres = Obter-PortaLivre $portasReservadas; $portasReservadas += $portaPostgres
@@ -412,6 +1307,9 @@ try {
         $clienteOAuthId = 'siena-e2e-oauth-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.invalid'
         $clienteOAuthSegredo = Novo-SegredoSintetico
     }
+    $segredosExecucao = @($segredoPostgres, $segredoS3, $senhaAdmin)
+    if ($ProvedorOAuthLocal -and $clienteOAuthSegredo) { $segredosExecucao += $clienteOAuthSegredo }
+    if ($ProvedorPushLocal -and $parVapid -and $parVapid.privateKey) { $segredosExecucao += [string]$parVapid.privateKey }
 
     $rotuloPortas = "execução $projetoCompose (postgres $portaPostgres, s3 $portaS3, api $portaApi, web $portaWeb"
     if ($modoControlado) { $rotuloPortas += ", controle $portaControle" }
@@ -444,7 +1342,8 @@ try {
     # 2. API Go: binário desta execução, migrações do banco vazio e somente
     # então a conta sintética do smoke, pela CLI própria (`migrate up`,
     # `seed admin`). As credenciais do seed vivem só no ambiente do passo.
-    $exeApi = Join-Path $dirExecucao 'siena-api-e2e.exe'
+    $nomeExeApi = if ($env:OS -eq 'Windows_NT') { 'siena-api-e2e.exe' } else { 'siena-api-e2e' }
+    $exeApi = Join-Path $dirExecucao $nomeExeApi
     # Modo controlado compila o binário dedicado com o canal de controle;
     # o padrão é o binário de sempre, sem a tag e sem listener nenhum.
     $argumentosBuildApi = @('build')
@@ -483,7 +1382,7 @@ try {
     # contêiner e objetos dos comprovantes conferidos no bucket privado
     # (PUT/HEAD/GET anônimo) ANTES da suíte. Os intermediários com hashes
     # vivem só no diretório temporário e são apagados no finally.
-    $fixturesDir = Join-Path $raiz 'web\e2e\fixtures'
+    $fixturesDir = Join-Path $raiz 'web/e2e/fixtures'
     $semeadorGo = Join-Path $fixturesDir 'semeador.go'
     $arqHashes = Join-Path $dirExecucao 'hashes-semente.json'
     Invoke-PassoE2e 'gerando os hashes da massa sintética (semeador hashes)' $apiDir (Join-Path $dirExecucao 'seed-hashes.log') { & go run $semeadorGo hashes (Join-Path $fixturesDir 'contas-sementes.json') | Set-Content -Path $arqHashes -Encoding UTF8 }
@@ -530,7 +1429,7 @@ try {
     # o início (o processo já nasceu com a cópia); base e cliente seguem
     # para a API na seção seguinte.
     if ($ProvedorOAuthLocal) {
-        $arqProvedorOAuth = Join-Path $raiz 'scripts\e2e\provedor-oauth.mjs'
+        $arqProvedorOAuth = Join-Path $raiz 'scripts/e2e/provedor-oauth.mjs'
         if (-not (Test-Path -PathType Leaf -Path $arqProvedorOAuth)) {
             throw "provedor OAuth local não encontrado: $arqProvedorOAuth"
         }
@@ -542,10 +1441,16 @@ try {
         try {
             Escrever-Passo 'subindo o provedor OAuth local de teste em segundo plano (loopback)'
             $nodeExeProvedor = (Get-Command node).Source
-            $procProvedor = Start-Process -FilePath $nodeExeProvedor -WorkingDirectory $raiz -WindowStyle Hidden -PassThru `
-                -ArgumentList "`"$arqProvedorOAuth`"" `
-                -RedirectStandardOutput (Join-Path $dirExecucao 'provedor-saida.log') `
-                -RedirectStandardError (Join-Path $dirExecucao 'provedor-erro.log')
+            $paramsProvedor = @{
+                FilePath = $nodeExeProvedor
+                WorkingDirectory = $raiz
+                PassThru = $true
+                ArgumentList = "`"$arqProvedorOAuth`""
+                RedirectStandardOutput = (Join-Path $dirExecucao 'provedor-saida.log')
+                RedirectStandardError = (Join-Path $dirExecucao 'provedor-erro.log')
+            }
+            if ($env:OS -eq 'Windows_NT') { $paramsProvedor.WindowStyle = 'Hidden' }
+            $procProvedor = Start-Process @paramsProvedor
         } finally {
             Remove-Item Env:SIENA_E2E_OAUTH_ADDR -ErrorAction SilentlyContinue
             Remove-Item Env:SIENA_E2E_OAUTH_ISSUER -ErrorAction SilentlyContinue
@@ -591,9 +1496,15 @@ try {
         $env:SIENA_E2E_OAUTH_CLIENT_SECRET = $clienteOAuthSegredo
     }
     Escrever-Passo 'subindo a API em segundo plano'
-    $procApi = Start-Process -FilePath $exeApi -WorkingDirectory $apiDir -NoNewWindow -PassThru `
-        -RedirectStandardOutput (Join-Path $dirExecucao 'api-saida.log') `
-        -RedirectStandardError (Join-Path $dirExecucao 'api-erro.log')
+    $paramsApi = @{
+        FilePath = $exeApi
+        WorkingDirectory = $apiDir
+        PassThru = $true
+        RedirectStandardOutput = (Join-Path $dirExecucao 'api-saida.log')
+        RedirectStandardError = (Join-Path $dirExecucao 'api-erro.log')
+    }
+    if ($env:OS -eq 'Windows_NT') { $paramsApi.NoNewWindow = $true }
+    $procApi = Start-Process @paramsApi
     if ($ProvedorPushLocal) {
         # O processo da API já nasceu com a cópia do par VAPID efêmero;
         # tira as variáveis do ambiente do runner antes de instalar/rodar o
@@ -619,8 +1530,9 @@ try {
     # 4. Web em produção: dependências e navegador do Playwright fixado,
     # build com API_URL já apontando para a API desta execução (é ele que o
     # rewrite de /api captura no manifest) e `next start` na porta dinâmica.
-    $playwrightCmd = Join-Path $webDir 'node_modules\.bin\playwright.cmd'
-    if (-not (Test-Path $playwrightCmd)) {
+    $playwrightBin = if ($env:OS -eq 'Windows_NT') { Join-Path $webDir 'node_modules/.bin/playwright.cmd' } else { Join-Path $webDir 'node_modules/.bin/playwright' }
+    $cliPlaywright = Join-Path $webDir 'node_modules/playwright/cli.js'
+    if (-not (Test-Path -PathType Leaf -Path $cliPlaywright) -and -not (Test-Path -PathType Leaf -Path $playwrightBin)) {
         # `npm ci` consome o lockfile fixado sem reescrevê-lo: se o lock estiver
         # dessincronizado do package.json, a instalação falha aqui em vez de o
         # runner alterar o lock durante a execução.
@@ -633,10 +1545,9 @@ try {
     # prazo: travado, ele é encerrado com a árvore de processos inteira.
     $env:PLAYWRIGHT_SKIP_BROWSER_GC = '1'
     $rodaHeadless = -not (@($ArgumentosRestantes) -contains '--headed' -or @($ArgumentosRestantes) -contains '--debug')
-    $comandoPlaywright = $playwrightCmd
+    $comandoPlaywright = $playwrightBin
     $argumentosBasePlaywright = @()
-    $cliPlaywright = Join-Path $webDir 'node_modules\playwright\cli.js'
-    if (Test-Path $cliPlaywright) {
+    if (Test-Path -PathType Leaf -Path $cliPlaywright) {
         $comandoPlaywright = (Get-Command node).Source
         $argumentosBasePlaywright = @("`"$cliPlaywright`"")
     }
@@ -648,13 +1559,19 @@ try {
     $env:API_URL = $urlApi
     Invoke-PassoE2e 'build de produção do web (next build)' $webDir (Join-Path $dirExecucao 'web-build.log') { & npm run build }
 
-    $binNext = Join-Path $webDir 'node_modules\next\dist\bin\next'
+    $binNext = Join-Path $webDir 'node_modules/next/dist/bin/next'
     $nodeExe = (Get-Command node).Source
     Escrever-Passo 'subindo o web em produção (next start) em segundo plano'
-    $procWeb = Start-Process -FilePath $nodeExe -WorkingDirectory $webDir -NoNewWindow -PassThru `
-        -ArgumentList "`"$binNext`" start -p $portaWeb -H 127.0.0.1" `
-        -RedirectStandardOutput (Join-Path $dirExecucao 'web-saida.log') `
-        -RedirectStandardError (Join-Path $dirExecucao 'web-erro.log')
+    $paramsWeb = @{
+        FilePath = $nodeExe
+        WorkingDirectory = $webDir
+        PassThru = $true
+        ArgumentList = "`"$binNext`" start -p $portaWeb -H 127.0.0.1"
+        RedirectStandardOutput = (Join-Path $dirExecucao 'web-saida.log')
+        RedirectStandardError = (Join-Path $dirExecucao 'web-erro.log')
+    }
+    if ($env:OS -eq 'Windows_NT') { $paramsWeb.NoNewWindow = $true }
+    $procWeb = Start-Process @paramsWeb
     Esperar-HttpOk 'web /login em produção' "$baseUrl/login" 120 $procWeb
     Esperar-HttpOk 'mesma origem: /api/healthz pelo Next' "$baseUrl/api/healthz" 60 $procWeb
     Esperar-HttpOk 'mesma origem: /api/readyz pelo Next' "$baseUrl/api/readyz" 60 $procWeb
@@ -690,6 +1607,9 @@ try {
     $env:SIENA_E2E_ADMIN_IDENTIFIER = $identificadorAdmin
     $env:SIENA_E2E_ADMIN_PASSWORD = $senhaAdmin
     $env:SIENA_E2E_OUTPUT_DIR = $saidaPlaywright
+    $arqRelatorioPlaywright = Join-Path $dirExecucao 'playwright-resultados.json'
+    Remove-Item -Path $arqRelatorioPlaywright -Force -ErrorAction SilentlyContinue
+    $env:SIENA_E2E_REPORT_FILE = $arqRelatorioPlaywright
     # Massa 1.2: a verificacao le a variante do PIX e consulta o S3 sem
     # credencial (endpoint/bucket desta execucao, ja definidos acima).
     $env:SIENA_E2E_SEED_COM_PIX = $(if ($SemPix) { 'nao' } else { 'sim' })
@@ -734,10 +1654,33 @@ try {
         # A identidade corrente do provedor é compartilhada entre os casos.
         $todosArgumentos += '--workers=1'
     }
-    Invoke-PassoE2e "executando o Playwright$rotuloOrdem" $webDir (Join-Path $dirExecucao 'playwright.log') { & $playwrightCmd @todosArgumentos }
+    $comandoExecucaoPlaywright = $playwrightBin
+    $argumentosExecucaoPlaywright = @()
+    if (Test-Path -PathType Leaf -Path $cliPlaywright) {
+        $comandoExecucaoPlaywright = (Get-Command node).Source
+        $argumentosExecucaoPlaywright = @($cliPlaywright)
+    }
+    $argumentosExecucaoPlaywright += $todosArgumentos
+    $etapaAtual = 'playwright'
+    $preparacaoOk = $true
+    Invoke-PassoE2e "executando o Playwright$rotuloOrdem" $webDir (Join-Path $dirExecucao 'playwright.log') { & $comandoExecucaoPlaywright @argumentosExecucaoPlaywright }
+    $casosExecutados = Obter-CasosPlaywrightDoArquivo $arqRelatorioPlaywright
+    if ($null -eq $casosExecutados) {
+        throw "relatório do Playwright não foi gerado em $arqRelatorioPlaywright"
+    }
+    $pulados = @($casosExecutados | Where-Object { [string]$_.resultado -eq 'skipped' }).Count
+    if ($pulados -gt 0) {
+        throw "a execução teve $pulados caso(s) pulado(s) (skipped); o gate não aceita skip"
+    }
+    $etapaAtual = 'concluida'
+    $destinoEvidencias = if ($diretorioEvidenciasResolvido) { $diretorioEvidenciasResolvido } else { Join-Path $dirExecucao 'evidencias' }
+    $evidenciasTentadas = $true
+    $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidencias -RaizRepo $raiz -Segredos $segredosExecucao -Etapa $etapaAtual -PreparacaoOk $true -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
+    Write-Host "==> [e2e] evidências sanitizadas: $destinoEvidencias (casos=$($resumoEvidencias.totais.casos), aprovados=$($resumoEvidencias.totais.aprovados), falhas=$($resumoEvidencias.totais.falhas), pulados=$($resumoEvidencias.totais.pulados), logs=$($resumoEvidencias.logs))" -ForegroundColor Green
 } catch {
+    $mensagemFalha = $_.Exception.Message
     $codigoSaida = 1
-    Write-Host "ERRO: [e2e] $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "ERRO: [e2e] $mensagemFalha" -ForegroundColor Red
     if ($dirExecucao) {
         # Diagnóstico da preparação antes da limpeza: logs dos serviços e a
         # cauda dos passos já executados (nenhum deles carrega segredo).
@@ -788,6 +1731,17 @@ try {
         Mostrar-Cauda (Join-Path $dirExecucao 'playwright-install.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'playwright-install-erro.log')
         Mostrar-Cauda (Join-Path $dirExecucao 'playwright.log') 40
+        if (-not $evidenciasTentadas) {
+            $evidenciasTentadas = $true
+            try {
+                $destinoEvidenciasFalha = if ($diretorioEvidenciasResolvido) { $diretorioEvidenciasResolvido } else { Join-Path $dirExecucao 'evidencias' }
+                $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidenciasFalha -RaizRepo $raiz -Segredos $segredosExecucao -Etapa $etapaAtual -MensagemFalha $mensagemFalha -PreparacaoOk $preparacaoOk -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
+                Write-Host "==> [e2e] evidências sanitizadas: $destinoEvidenciasFalha (casos=$($resumoEvidencias.totais.casos), aprovados=$($resumoEvidencias.totais.aprovados), falhas=$($resumoEvidencias.totais.falhas), pulados=$($resumoEvidencias.totais.pulados), logs=$($resumoEvidencias.logs), falhasExportadas=$($resumoEvidencias.falhas))" -ForegroundColor Yellow
+            } catch {
+                $falhaEvidencias = $true
+                Write-Host "ERRO: [e2e] falha ao gerar evidências sanitizadas: $($_.Exception.Message)" -ForegroundColor Red
+            }
+        }
     }
 } finally {
     # Limpeza sempre: processos desta execução, projeto Compose inteiro
@@ -868,8 +1822,10 @@ try {
     if ($dirExecucao) {
         Remove-Item (Join-Path $dirExecucao 'compose.env') -ErrorAction SilentlyContinue
         Remove-Item (Join-Path $dirExecucao 'siena-api-e2e.exe') -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $dirExecucao 'siena-api-e2e') -ErrorAction SilentlyContinue
         Remove-Item (Join-Path $dirExecucao 'hashes-semente.json') -ErrorAction SilentlyContinue
         Remove-Item (Join-Path $dirExecucao 'seed-resolvido.sql') -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $dirExecucao 'playwright-resultados.json') -ErrorAction SilentlyContinue
     }
     foreach ($nome in $nomesAmbiente) {
         $valor = $ambienteSalvo[$nome]
@@ -884,12 +1840,19 @@ try {
     }
 }
 
-if ($falhaLimpeza -and $codigoSaida -eq 0) {
+if (($falhaLimpeza -or $falhaEvidencias) -and $codigoSaida -eq 0) {
     $codigoSaida = 1
 }
 if ($codigoSaida -eq 0) {
-    Write-Host "OK: [e2e] stack descartável validada e removida. Logs em $dirExecucao" -ForegroundColor Green
+    $destinoFinal = if ($resumoEvidencias) { $resumoEvidencias.destino } else { '(não geradas)' }
+    Write-Host "OK: [e2e] stack descartável validada e removida. Evidências sanitizadas em $destinoFinal; logs em $dirExecucao" -ForegroundColor Green
 } else {
-    Write-Host "FALHOU: [e2e] a execução terminou com erro (código $codigoSaida). Logs em $dirExecucao" -ForegroundColor Red
+    if ($resumoEvidencias) {
+        Write-Host "FALHOU: [e2e] a execução terminou com erro (código $codigoSaida). Evidências sanitizadas em $($resumoEvidencias.destino); logs em $dirExecucao" -ForegroundColor Red
+    } elseif ($diagnosticoEvidenciasE2e) {
+        Write-Host "FALHOU: [e2e] a execução terminou com erro (código $codigoSaida). Pacote de evidências não publicado; diagnóstico seguro em $diagnosticoEvidenciasE2e; logs em $dirExecucao" -ForegroundColor Red
+    } else {
+        Write-Host "FALHOU: [e2e] a execução terminou com erro (código $codigoSaida). Evidências não publicadas; logs em $dirExecucao" -ForegroundColor Red
+    }
 }
 exit $codigoSaida

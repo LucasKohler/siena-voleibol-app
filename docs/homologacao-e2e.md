@@ -219,11 +219,13 @@ atualizará o registro e os vínculos `homologacao: true` correspondentes.
 ### Critérios de conclusão
 
 Para o aceite da tarefa 7.5 da mudança `cobertura-e2e-integral`, Lucas
-autorizou duas exceções: Google OAuth real e Web Push real. O Push real
-fica adiado por indisponibilidade dos dispositivos previstos. A 7.5 pode
-ser concluída com essas exceções quando seus demais critérios forem
-atendidos. Os dez roteiros reais permanecem `PENDENTE` e seguem os
-critérios abaixo para homologação futura.
+autorizou as duas exceções estruturadas na seção
+[Exceções de aceite 7.5 autorizadas](#5-exceções-de-aceite-75-autorizadas):
+Google OAuth real e Web Push real. O Push real fica adiado por
+indisponibilidade dos dispositivos previstos. A 7.5 pode ser concluída com
+essas exceções quando seus demais critérios forem atendidos. Os dez
+roteiros reais permanecem `PENDENTE` e seguem os critérios abaixo para
+homologação futura.
 
 1. Todas as linhas obrigatórias de Google e Push previstas para o aceite
    (incluindo Android com Chrome, iOS/iPadOS com PWA instalado e desktop
@@ -234,8 +236,30 @@ critérios abaixo para homologação futura.
    commit invalida a linha e exige nova execução.
 3. Conta ou dispositivo indisponível, falha real de entrega ou clique e
    ausência de evidência mantêm a homologação pendente. O efeito sobre
-   o aceite da 7.5 segue as exceções registradas acima. O contrato local
-   aprovado continua registrado como evidência local.
+   o aceite da 7.5 segue a tabela estruturada de exceções abaixo, somente
+   para a pendência real das linhas/cenários OAuth/Push autorizados. O
+   contrato local aprovado continua registrado como evidência sintética
+   local, sem promoção de resultado.
 4. Incorporar ao pacote de evidências o estado observado do registro,
    inclusive bloqueios. Gravar `homologacao: true` somente após a execução
    real aprovada e revisada na 7.5.
+
+## 5. Exceções de aceite 7.5 autorizadas
+
+A tabela abaixo é a única autorização estruturada lida por
+`scripts/e2e/relatorio.mjs`: somente os dois códigos exatos na primeira
+célula liberam exceção; texto livre ou outro código não liberam. Cada
+exceção dispensa apenas a pendência real de homologação no aceite da 7.5
+dos itens do código, sem concluir a homologação real, sem promover
+resultado local sintético e sem dispensar falha real, registro obsoleto,
+evidência inválida, vínculo ausente, cobertura parcial, lacuna ou decisão
+visual pendente.
+
+| Código | Exceção | Itens cobertos |
+| --- | --- | --- |
+| GOOGLE_OAUTH_REAL | Google OAuth real | Roteiros `GO-01`, `GO-02`, `GO-03`; entrada `verificacao-ponta-a-ponta-evidencia-de-integracoes-externas` |
+| WEB_PUSH_REAL | Web Push real | Roteiros `PUSH-01` a `PUSH-07`; entradas `onboarding-atleta-opt-in-para-aviso-de-aprovacao-em-a06`, `web-push-consentimento-e-inscricao-por-instalacao`, `web-push-ativacao-em-navegador-compativel`, `web-push-entrega-vapid-e-inscricoes-invalidas`, `web-push-recepcao-e-clique-no-service-worker`, `web-push-push-de-etapas-e-convocacoes`, `web-push-web-push-de-nova-cobranca` e `verificacao-ponta-a-ponta-evidencia-de-integracoes-externas` |
+
+Os dez roteiros reais permanecem `PENDENTE`; a homologação real não foi
+concluída e o resultado local de contrato OAuth/Push continua sintético,
+sem promoção de resultado.

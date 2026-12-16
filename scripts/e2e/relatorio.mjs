@@ -65,6 +65,96 @@ const EXT_PROIBIDAS = new Set(['.zip', '.webm', '.mp4', '.html', '.htm', '.trace
 
 const STATUS_FALHA = new Set(['failed', 'timedout', 'timedout', 'interrupted', 'error', 'errored']);
 
+// Exceções de aceite da tarefa 7.5: única autorização estruturada na tabela
+// da seção "Exceções de aceite 7.5 autorizadas" de docs/homologacao-e2e.md.
+// Só os dois códigos exatos na primeira célula liberam exceção; texto livre
+// não é considerado. Cada exceção dispensa somente a pendência real de
+// homologação dos itens indicados, sem promover resultado local nem dispensar
+// falha, registro obsoleto, evidência inválida, vínculo ausente, cobertura
+// parcial, lacuna ou decisão visual pendente.
+const EXCECOES_ACEITE_75 = {
+  GOOGLE_OAUTH_REAL: {
+    nome: 'Google OAuth real',
+    roteiros: ['GO-01', 'GO-02', 'GO-03'],
+    entradas: ['verificacao-ponta-a-ponta-evidencia-de-integracoes-externas'],
+  },
+  WEB_PUSH_REAL: {
+    nome: 'Web Push real',
+    roteiros: ['PUSH-01', 'PUSH-02', 'PUSH-03', 'PUSH-04', 'PUSH-05', 'PUSH-06', 'PUSH-07'],
+    entradas: [
+      'onboarding-atleta-opt-in-para-aviso-de-aprovacao-em-a06',
+      'web-push-consentimento-e-inscricao-por-instalacao',
+      'web-push-ativacao-em-navegador-compativel',
+      'web-push-entrega-vapid-e-inscricoes-invalidas',
+      'web-push-recepcao-e-clique-no-service-worker',
+      'web-push-push-de-etapas-e-convocacoes',
+      'web-push-web-push-de-nova-cobranca',
+      'verificacao-ponta-a-ponta-evidencia-de-integracoes-externas',
+    ],
+  },
+};
+
+// Os dez roteiros reais obrigatórios (GO-01…GO-03 e PUSH-01…PUSH-07) só
+// podem ser dispensados no gate quando todos estiverem presentes no registro.
+const ROTEIROS_EXCECOES_75 = Object.freeze(
+  Object.values(EXCECOES_ACEITE_75).flatMap((excecao) => excecao.roteiros),
+);
+
+function parseAutorizacoesExcecoes75(texto) {
+  const linhas = String(texto ?? '').split(/\r?\n/);
+  const inicio = linhas.findIndex((l) =>
+    /^#{2,4}\s+.*exce[cç][õo]es\s+de\s+aceite\s+7\.5\s+autorizadas/i.test(l.trim()),
+  );
+  if (inicio < 0) return { encontrada: false, codigos: [] };
+  const nivelCabecalho = /^#+/.exec(linhas[inicio].trim())?.[0].length ?? 2;
+  const codigos = [];
+  for (let i = inicio + 1; i < linhas.length; i += 1) {
+    const linha = linhas[i];
+    const cabecalho = /^(#{1,6})\s+/.exec(linha.trim());
+    if (cabecalho && cabecalho[1].length <= nivelCabecalho) break;
+    if (!/^\s*\|/.test(linha)) continue;
+    if (/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(linha)) continue;
+    const celulas = linha.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+    const codigo = (celulas[0] ?? '').replace(/^`+|`+$/g, '').trim();
+    if (Object.prototype.hasOwnProperty.call(EXCECOES_ACEITE_75, codigo) && !codigos.includes(codigo)) {
+      codigos.push(codigo);
+    }
+  }
+  return { encontrada: true, codigos };
+}
+
+function identificadorRoteiroHomologacao(cenario) {
+  const achado = /\b((?:GO|PUSH)-\d+)\b/i.exec(String(cenario ?? ''));
+  return achado ? achado[0].toUpperCase() : null;
+}
+
+function codigoExcecaoDaLinhaHomologacao(cenario) {
+  const id = identificadorRoteiroHomologacao(cenario);
+  if (!id) return null;
+  return Object.keys(EXCECOES_ACEITE_75).find((codigo) => EXCECOES_ACEITE_75[codigo].roteiros.includes(id)) ?? null;
+}
+
+function codigosExcecaoDaEntradaMatriz(entradaId) {
+  const id = String(entradaId ?? '');
+  return Object.keys(EXCECOES_ACEITE_75).filter((codigo) => EXCECOES_ACEITE_75[codigo].entradas.includes(id));
+}
+
+function resultadoExplicitamentePendenteOuBloqueado(resultado) {
+  return /^(?:PENDENTE|BLOQUEADO)(?![A-Za-z0-9_])/i.test(String(resultado ?? '').trim());
+}
+
+function celulaHomologacaoPendenteOuVazia(valor) {
+  const texto = String(valor ?? '').trim();
+  return !texto || /^(?:PENDENTE|BLOQUEADO)(?![A-Za-z0-9_])/i.test(texto);
+}
+
+function registroHomologacaoIndicaFalhaOuInvalidez(linha) {
+  const campos = ['plataforma', 'revisao', 'data', 'resultado', 'evidencias', 'aceite'];
+  const padrao =
+    /(?:^|\W)(?:FALHA|FALHOU|FALHAS|ERRO|ERROR|FAIL|FAILED|REPROVADO|REPROVADA|REJEITADO|REJEITADA|INV[AÁ]LID[OA]|INV[AÁ]LIDOS|INCONSISTENTE|OBSOLETO|DIVERGENTE)(?:\W|$)/i;
+  return campos.some((campo) => padrao.test(String(linha?.[campo] ?? '').trim()));
+}
+
 function normalizarArquivo(caminho) {
   return String(caminho ?? '').split('\\').join('/').replace(/^\.\//, '').replace(/^web\//, '');
 }
@@ -1498,7 +1588,7 @@ function montarModelo(opcoes) {
     }
   }
   const registroHomologacao = parseHomologacao(textoHomologacao, { revisaoCandidata });
-  const linhasHomologacao = Array.isArray(registroHomologacao?.linhas)
+  const linhasHomologacaoBase = Array.isArray(registroHomologacao?.linhas)
     ? registroHomologacao.linhas.map((l) => ({
         ...l,
         cenario: seguro(l.cenario),
@@ -1510,6 +1600,77 @@ function montarModelo(opcoes) {
         aceite: seguro(l.aceite),
       }))
     : [];
+  const autorizacaoExcecoes75 = parseAutorizacoesExcecoes75(textoHomologacao);
+  const codigosAutorizados = autorizacaoExcecoes75.codigos;
+  const linhaHomologacaoAprovada = (l) =>
+    l.status === 'APROVADO' &&
+    l.completo &&
+    l.evidenciasValidas &&
+    l.aceiteValido &&
+    l.revisaoValida &&
+    l.revisaoCompativel !== false &&
+    !l.divergenciaRevisao &&
+    !l.registroObsoleto;
+  const linhaHomologacaoDispensavel = (l, codigo) => {
+    if (!codigo || !codigosAutorizados.includes(codigo) || linhaHomologacaoAprovada(l)) return false;
+    if (l.status === 'REPROVADO' || l.divergenciaRevisao || l.registroObsoleto) return false;
+    if (/^APROVADO\b/i.test(l.resultado)) return false;
+    if (revisaoCandidata && l.revisaoValida && l.revisaoCompativel === false) return false;
+    // Só dispensa pendência real explicitamente declarada como PENDENTE ou
+    // BLOQUEADO no resultado; status desconhecido, incompleto ou ambíguo bloqueia.
+    if (l.status !== 'PENDENTE' && l.status !== 'BLOQUEADO') return false;
+    if (!resultadoExplicitamentePendenteOuBloqueado(l.resultado)) return false;
+    if (registroHomologacaoIndicaFalhaOuInvalidez(l)) return false;
+    // Célula preenchida com algo que não é marcador de pendência precisa ser
+    // um registro válido: evidência fora do pacote/inexistente ou revisão que
+    // não parece commit bloqueia em vez de virar dispensa.
+    if (!celulaHomologacaoPendenteOuVazia(l.evidencias) && !l.evidenciasValidas) return false;
+    if (!celulaHomologacaoPendenteOuVazia(l.revisao) && !l.revisaoValida) return false;
+    if (!celulaHomologacaoPendenteOuVazia(l.aceite) && !l.aceiteValido) return false;
+    return true;
+  };
+  const linhasHomologacao = linhasHomologacaoBase.map((l) => {
+    const roteiroId = identificadorRoteiroHomologacao(l.cenario);
+    const codigo = codigoExcecaoDaLinhaHomologacao(l.cenario);
+    const roteiroEsperado = roteiroId != null && ROTEIROS_EXCECOES_75.includes(roteiroId);
+    let situacao = null;
+    if (codigosAutorizados.length) {
+      if (linhaHomologacaoAprovada(l)) situacao = 'aprovada';
+      else if (linhaHomologacaoDispensavel(l, codigo)) situacao = 'dispensada';
+      else situacao = 'bloqueia';
+    }
+    return {
+      ...l,
+      roteiroId,
+      excecaoAceite75: situacao ? { codigo, roteiroId, roteiroEsperado, situacao } : null,
+    };
+  });
+  const linhasHomologacaoNaoAprovadas = linhasHomologacao.filter((l) => !linhaHomologacaoAprovada(l));
+  const linhasHomologacaoDispensadas = linhasHomologacaoNaoAprovadas.filter(
+    (l) => l.excecaoAceite75?.situacao === 'dispensada',
+  );
+  const linhasHomologacaoMantidas = linhasHomologacaoNaoAprovadas.filter(
+    (l) => l.excecaoAceite75?.situacao !== 'dispensada',
+  );
+  const roteirosPresentes = [
+    ...new Set(
+      linhasHomologacao
+        .map((l) => l.roteiroId)
+        .filter((id) => id != null && ROTEIROS_EXCECOES_75.includes(id)),
+    ),
+  ];
+  const roteirosFaltantes = ROTEIROS_EXCECOES_75.filter((id) => !roteirosPresentes.includes(id));
+  const linhasForaDosRoteiros = linhasHomologacao.filter(
+    (l) => l.roteiroId == null || !ROTEIROS_EXCECOES_75.includes(l.roteiroId),
+  );
+  const inventarioRoteirosCompleto =
+    roteirosFaltantes.length === 0 && linhasForaDosRoteiros.length === 0;
+  const homologacaoGateDispensada =
+    codigosAutorizados.length > 0 &&
+    inventarioRoteirosCompleto &&
+    linhasHomologacaoNaoAprovadas.length > 0 &&
+    linhasHomologacaoDispensadas.length > 0 &&
+    linhasHomologacaoMantidas.length === 0;
   const homologacao = {
     encontrado: textoHomologacao.length > 0,
     caminhoOriginal: seguro(relative(raiz, caminhoHomologacao).split(sep).join('/')),
@@ -1518,6 +1679,75 @@ function montarModelo(opcoes) {
     registro: { ...(registroHomologacao ?? {}), linhas: linhasHomologacao },
     textoSanitizado: sanitizarTexto(textoHomologacao, substituicoesBase),
   };
+  // Preserva a regra preexistente de homologação aprovada (inclusive quando
+  // não há tabela de exceções); o inventário obrigatório só condiciona a
+  // dispensa das pendências desta mudança.
+  const homologacaoTodosAprovados =
+    linhasHomologacao.length > 0 && linhasHomologacao.every(linhaHomologacaoAprovada);
+  const homologacaoLiberadaNoGate =
+    inventarioRoteirosCompleto && (homologacaoGateDispensada || homologacaoTodosAprovados);
+
+  // Anota somente os cenários da matriz com homologação pendente, sem alterar
+  // o aceite técnico: a exceção dispensa apenas a pendência real no gate
+  // quando todos os códigos do cenário estão autorizados, os dez roteiros
+  // estão presentes no registro e não há lacuna, cobertura parcial, falha,
+  // bloqueio, instabilidade ou conflito.
+  const cenariosDispensadosGate = [];
+  for (const c of cenarios) {
+    if (!c.homologacaoPendente || !codigosAutorizados.length) continue;
+    const codigos = codigosExcecaoDaEntradaMatriz(c.entradaId);
+    const coberto = codigos.length > 0 && codigos.every((codigo) => codigosAutorizados.includes(codigo));
+    const impedimentos = [];
+    if (!coberto) impedimentos.push('entrada fora das exceções autorizadas');
+    if (c.aceite !== 'homologacao_pendente') impedimentos.push(`aceite atual ${c.aceite}`);
+    if (c.parcial) impedimentos.push('cobertura parcial (vínculo com observação)');
+    if (c.conflito) impedimentos.push('histórico conflitante');
+    if (c.instavel) impedimentos.push('resultado instável');
+    if (c.links.length === 0) impedimentos.push('vínculo ausente');
+    if (!homologacaoLiberadaNoGate) {
+      if (linhasForaDosRoteiros.length) {
+        const fora = linhasForaDosRoteiros
+          .map((l) => l.roteiroId ?? l.cenario)
+          .join(', ');
+        impedimentos.push(`registro com roteiro fora dos dez obrigatórios: ${fora}`);
+      }
+      if (roteirosFaltantes.length) {
+        impedimentos.push(`roteiros ausentes no registro: ${roteirosFaltantes.join(', ')}`);
+      }
+      if (linhasHomologacaoMantidas.length) {
+        impedimentos.push('registro de homologação com linha não dispensada');
+      }
+      if (
+        !linhasForaDosRoteiros.length &&
+        !roteirosFaltantes.length &&
+        !linhasHomologacaoMantidas.length &&
+        !homologacaoTodosAprovados
+      ) {
+        impedimentos.push('homologação real pendente não comprovada no registro');
+      }
+    }
+    const dispensada =
+      homologacaoLiberadaNoGate && coberto && impedimentos.length === 0;
+    c.excecaoAceite75 = { codigos, dispensada, impedimentos: impedimentos.map(seguro) };
+    if (dispensada) {
+      cenariosDispensadosGate.push(c);
+      const nomes = codigos.map((codigo) => EXCECOES_ACEITE_75[codigo].nome).join(', ');
+      c.motivos.push(
+        seguro(
+          `Exceção 7.5 (${nomes}): pendência real de homologação dispensada no gate; homologação real segue PENDENTE e o resultado local não é promovido.`,
+        ),
+      );
+    } else {
+      c.motivos.push(
+        seguro(
+          `Exceção 7.5: pendência real não dispensada no gate (${impedimentos.join('; ')}); homologação real segue PENDENTE e o resultado local não é promovido.`,
+        ),
+      );
+    }
+  }
+  const cenariosHomologacaoPendente = cenarios.filter((c) => c.homologacaoPendente);
+  const cenariosMantidosGate = cenariosHomologacaoPendente.filter((c) => !c.excecaoAceite75?.dispensada);
+
   homologacao.resumo = {
     total: linhasHomologacao.length,
     aprovados: linhasHomologacao.filter((l) => l.status === 'APROVADO').length,
@@ -1526,17 +1756,7 @@ function montarModelo(opcoes) {
     reprovados: linhasHomologacao.filter((l) => l.status === 'REPROVADO').length,
     divergentes: linhasHomologacao.filter((l) => l.divergenciaRevisao).length,
     revisaoCandidata,
-    todosAprovados:
-      linhasHomologacao.length > 0 &&
-      linhasHomologacao.every(
-        (l) =>
-          l.status === 'APROVADO' &&
-          l.completo &&
-          l.evidenciasValidas &&
-          l.aceiteValido &&
-          l.revisaoValida &&
-          l.revisaoCompativel !== false,
-      ),
+    todosAprovados: homologacaoTodosAprovados,
   };
 
   // Prova visual/falhas por tela: usa o manifesto (campo tela) e o título.
@@ -1815,7 +2035,8 @@ function montarModelo(opcoes) {
   };
 
   const motivosGate = [];
-  const aceitePendenteGate = resumoPublico.totalCenarios - (resumoPublico.porAceite.aceito ?? 0);
+  const aceitePendenteGate =
+    resumoPublico.totalCenarios - (resumoPublico.porAceite.aceito ?? 0) - cenariosDispensadosGate.length;
   if (!execucoes.length) motivosGate.push('Nenhuma execução fornecida.');
   if (aceitePendenteGate > 0) motivosGate.push(`${aceitePendenteGate} cenário(s) sem aceite pleno.`);
   if (resumoPublico.falhasCasos > 0) motivosGate.push(`${resumoPublico.falhasCasos} caso(s) com falha.`);
@@ -1830,7 +2051,7 @@ function montarModelo(opcoes) {
   if (resumoPublico.telasComCobertura < resumoPublico.totalTelas) {
     motivosGate.push('Nem todas as telas da matriz têm cenário vinculado.');
   }
-  if (!homologacao.resumo.todosAprovados) {
+  if (!homologacao.resumo.todosAprovados && !homologacaoGateDispensada) {
     motivosGate.push('Homologação real não concluída com evidência, aceite e commit da candidata.');
   }
   if (revisaoCandidata == null) {
@@ -1840,6 +2061,24 @@ function montarModelo(opcoes) {
   const gate = { ok: motivosGate.length === 0, motivos: motivosGate };
   resumoPublico.gate = gate;
   resumoPublico.gateOk = gate.ok;
+  const excecoesAceite75 = {
+    codigosAutorizados: [...codigosAutorizados],
+    autorizacaoEncontrada: Boolean(autorizacaoExcecoes75.encontrada),
+    homologacaoDispensada: homologacaoGateDispensada,
+    homologacaoLiberada: homologacaoLiberadaNoGate,
+    roteirosEsperados: [...ROTEIROS_EXCECOES_75],
+    roteirosPresentes: [...roteirosPresentes],
+    roteirosFaltantes: [...roteirosFaltantes],
+    cenariosDispensadosGate: cenariosDispensadosGate.map((c) => c.id),
+    cenariosMantidosGate: cenariosMantidosGate.map((c) => c.id),
+    linhasDispensadasGate: linhasHomologacaoDispensadas.map(
+      (l) => identificadorRoteiroHomologacao(l.cenario) ?? l.cenario,
+    ),
+    linhasMantidasGate: linhasHomologacaoMantidas.map(
+      (l) => identificadorRoteiroHomologacao(l.cenario) ?? l.cenario,
+    ),
+  };
+  resumoPublico.excecoesAceite75 = excecoesAceite75;
 
   const entradasPublicas = entradas.map((entrada) => ({
     ...seguroDados(entrada),
@@ -1864,6 +2103,7 @@ function montarModelo(opcoes) {
     evidenciasAprovadas,
     revisaoCandidata: revisaoCandidata ? seguro(revisaoCandidata) : null,
     revisoesPacotes: revisoesPacotes.map((r) => seguro(r)),
+    excecoesAceite75,
     gate,
     matriz: {
       telas: telasMatrizPublicas,
@@ -2218,7 +2458,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
       if (entrada.observacao) h.push(`<p class="small"><strong>Observação da matriz:</strong> ${escapeHtml(entrada.observacao)}</p>`);
       for (const c of cs) {
         h.push(`<div class="cenario ${escapeHtml(c.aceite)}" id="${escapeHtml(c.ancora)}">`);
-        h.push(`<p><strong>${escapeHtml(c.titulo)}</strong> ${badge(c.execucao, rotuloExecucao(c.execucao))} ${badge(c.aceite, rotuloAceite(c.aceite))}${c.instavel && c.aceite !== 'instavel' ? ' ' + badge('instavel', 'instável (não conta como aceite)') : ''}${c.parcial ? ' ' + badge('parcial', 'vínculo parcial') : ''}${c.homologacaoPendente ? ' ' + badge('warn', 'homologação pendente') : ''}${c.conflito ? ' ' + badge('warn', 'histórico conflitante') : ''}</p>`);
+        h.push(`<p><strong>${escapeHtml(c.titulo)}</strong> ${badge(c.execucao, rotuloExecucao(c.execucao))} ${badge(c.aceite, rotuloAceite(c.aceite))}${c.instavel && c.aceite !== 'instavel' ? ' ' + badge('instavel', 'instável (não conta como aceite)') : ''}${c.parcial ? ' ' + badge('parcial', 'vínculo parcial') : ''}${c.homologacaoPendente ? ' ' + badge('warn', 'homologação pendente') : ''}${c.conflito ? ' ' + badge('warn', 'histórico conflitante') : ''}${c.excecaoAceite75 ? (c.excecaoAceite75.dispensada ? ' ' + badge('warn', 'exceção 7.5: pendência real dispensada no gate') : ' ' + badge('blocked', 'exceção 7.5: pendência real mantida no gate')) : ''}</p>`);
         h.push(`<p class="small"><strong>Referência:</strong> <code>${escapeHtml(c.spec)}</code> — ${escapeHtml(c.requisito)} · lote ${escapeHtml(c.lote)} · telas: ${c.telas.length ? c.telas.map((t) => `<a href="#tela-${escapeHtml(slug(t))}">${escapeHtml(t)}</a>`).join(', ') : 'transversal'}<br><strong>Dados sintéticos/papéis:</strong> ${escapeHtml(c.papel)} · categoria: ${escapeHtml(c.categoria)} · massa descartável da execução (ver <code>logs/seed-massa.log</code> nos pacotes)</p>`);
         h.push(`<p class="small"><strong>Roteiro (esperado das regras):</strong></p><ul class="small">${c.bullets.length ? c.bullets.map((b) => `<li><strong>${escapeHtml(b.rotulo)}</strong> ${escapeHtml(b.texto)}</li>`).join('') : `<li>${escapeHtml(c.roteiro.join(' '))} — esperado: ${escapeHtml(c.esperado.join(' '))}</li>`}</ul>`);
         if (c.links.length) {
@@ -2303,14 +2543,34 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);marg
   }
   h.push('<section id="homologacao"><h2>Registros de homologação real (Google OAuth e Web Push)</h2>');
   const hr = modelo.homologacao.resumo;
-  h.push(`<div class="panel ${hr.todosAprovados ? 'ok' : 'warn'}"><p>${badge(hr.todosAprovados ? 'APROVADO' : 'PENDENTE', hr.todosAprovados ? 'Homologação concluída' : 'Homologação pendente')} Registro em <code>${escapeHtml(modelo.homologacao.caminhoOriginal || 'docs/homologacao-e2e.md')}</code>: ${hr.total} linhas · aprovados=${hr.aprovados} · pendentes=${hr.pendentes} · bloqueados=${hr.bloqueados} · reprovados=${hr.reprovados} · divergentes=${hr.divergentes ?? 0}. Cópia sanitizada no pacote: ${link('homologacao-registro.md', 'homologacao-registro.md')}.</p><p class="small">Commit candidato: <code>${escapeHtml(modelo.homologacao.revisaoCandidata || 'não informado de forma inequívoca')}</code>. Resultado de contrato local (OAuth/Push sintéticos) é exibido como contrato na matriz e <strong>não</strong> substitui a linha real. Enquanto o registro estiver pendente, bloqueado ou obsoleto, o aceite permanece pendente.</p></div>`);
+  h.push(`<div class="panel ${hr.todosAprovados ? 'ok' : 'warn'}"><p>${badge(hr.todosAprovados ? 'APROVADO' : 'PENDENTE', hr.todosAprovados ? 'Homologação concluída' : 'Homologação pendente')} Registro em <code>${escapeHtml(modelo.homologacao.caminhoOriginal || 'docs/homologacao-e2e.md')}</code>: ${hr.total} linhas · aprovados=${hr.aprovados} · pendentes=${hr.pendentes} · bloqueados=${hr.bloqueados} · reprovados=${hr.reprovados} · divergentes=${hr.divergentes ?? 0}. Cópia sanitizada no pacote: ${link('homologacao-registro.md', 'homologacao-registro.md')}.</p><p class="small">Commit candidato: <code>${escapeHtml(modelo.homologacao.revisaoCandidata || 'não informado de forma inequívoca')}</code>. Resultado de contrato local (OAuth/Push sintéticos) é exibido como contrato na matriz e <strong>não</strong> substitui a linha real. Enquanto o registro estiver pendente, bloqueado ou obsoleto, o aceite permanece pendente, exceto na dispensa das exceções 7.5 autorizadas para pendência real; falha real, registro obsoleto, evidência inválida e IDs desconhecidos não são dispensados.</p></div>`);
+  const excecoes75 = modelo.excecoesAceite75;
+  const temExcecoes75 = Array.isArray(excecoes75?.codigosAutorizados) && excecoes75.codigosAutorizados.length > 0;
+  if (temExcecoes75) {
+    h.push('<h3 id="excecoes-aceite-7-5">Exceções de aceite 7.5 autorizadas</h3>');
+    const codigos = excecoes75.codigosAutorizados.map((codigo) => `<code>${escapeHtml(codigo)}</code>`).join(', ');
+    const impacto = excecoes75.homologacaoDispensada
+      ? badge('warn', 'pendência real dispensada no gate 7.5')
+      : badge('blocked', 'pendência real mantém o gate 7.5 bloqueado');
+    const listar = (itens) => (itens.length ? escapeHtml(itens.join(', ')) : 'nenhum');
+    h.push(`<div class="panel ${excecoes75.homologacaoDispensada ? 'ok' : 'warn'}"><p><strong>Códigos autorizados:</strong> ${codigos}. <strong>Impacto no gate 7.5:</strong> ${impacto} · cenários pendentes dispensados: ${excecoes75.cenariosDispensadosGate.length} · cenários pendentes mantidos: ${excecoes75.cenariosMantidosGate.length} · linhas reais dispensadas: ${excecoes75.linhasDispensadasGate.length} · linhas reais mantidas: ${excecoes75.linhasMantidasGate.length}. Homologação real continua PENDENTE (${hr.pendentes} PENDENTE, ${hr.bloqueados} BLOQUEADO, ${hr.reprovados} REPROVADO, ${hr.aprovados} APROVADO); resultados locais sintéticos não são promovidos. Falha real, registro obsoleto, evidência inválida, vínculo ausente, cobertura parcial, lacuna e decisão visual pendente não são dispensados.</p>${excecoes75.cenariosMantidosGate.length ? `<p class="small"><strong>Cenários mantidos no gate:</strong> ${listar(excecoes75.cenariosMantidosGate)}</p>` : ''}${excecoes75.linhasMantidasGate.length ? `<p class="small"><strong>Linhas reais mantidas no gate:</strong> ${listar(excecoes75.linhasMantidasGate)}</p>` : ''}</div>`);
+  }
   if (modelo.homologacao.registro.length) {
-    h.push('<table><thead><tr><th>Cenário</th><th>Plataforma real</th><th>Revisão</th><th>Data</th><th>Resultado</th><th>Evidências sanitizadas</th><th>Revisão/aceite</th><th>Status</th></tr></thead><tbody>');
+    const mostrarExcecao = temExcecoes75;
+    h.push(`<table><thead><tr><th>Cenário</th><th>Plataforma real</th><th>Revisão</th><th>Data</th><th>Resultado</th><th>Evidências sanitizadas</th><th>Revisão/aceite</th><th>Status</th>${mostrarExcecao ? '<th>Exceção 7.5</th>' : ''}</tr></thead><tbody>`);
     for (const l of modelo.homologacao.registro) {
       const statusBadge = l.divergenciaRevisao
         ? badge('REPROVADO', 'registro obsoleto')
         : badge(l.status, l.status);
-      h.push(`<tr><td>${escapeHtml(l.cenario)}</td><td>${escapeHtml(l.plataforma)}</td><td>${escapeHtml(l.revisao)}</td><td>${escapeHtml(l.data)}</td><td>${escapeHtml(l.resultado)}</td><td>${escapeHtml(l.evidencias)}</td><td>${escapeHtml(l.aceite)}</td><td>${statusBadge}${l.motivoStatus ? `<br><span class="small muted">${escapeHtml(l.motivoStatus)}</span>` : ''}</td></tr>`);
+      const exc = l.excecaoAceite75;
+      let celulaExcecao = '<span class="muted">não aplicável</span>';
+      if (exc?.situacao === 'aprovada') celulaExcecao = badge('aceito', 'homologação aprovada');
+      else if (exc?.situacao === 'dispensada') celulaExcecao = badge('warn', 'DISPENSADA NO GATE 7.5');
+      else if (exc?.situacao === 'bloqueia') {
+        const detalhe = exc.codigo ? escapeHtml(EXCECOES_ACEITE_75[exc.codigo]?.nome ?? exc.codigo) : 'ID fora das exceções 7.5';
+        celulaExcecao = `${badge('blocked', 'BLOQUEIA O GATE 7.5')}<br><span class="small muted">${detalhe}</span>`;
+      }
+      h.push(`<tr><td>${escapeHtml(l.cenario)}</td><td>${escapeHtml(l.plataforma)}</td><td>${escapeHtml(l.revisao)}</td><td>${escapeHtml(l.data)}</td><td>${escapeHtml(l.resultado)}</td><td>${escapeHtml(l.evidencias)}</td><td>${escapeHtml(l.aceite)}</td><td>${statusBadge}${l.motivoStatus ? `<br><span class="small muted">${escapeHtml(l.motivoStatus)}</span>` : ''}</td>${mostrarExcecao ? `<td>${celulaExcecao}</td>` : ''}</tr>`);
     }
     h.push('</tbody></table>');
   } else {
@@ -2951,6 +3211,7 @@ function gerar(opcoes) {
       _execucoesInternas: undefined,
       _homologacaoTexto: undefined,
       _evidenciasAprovadasInternas: undefined,
+      excecoesAceite75: modelo.excecoesAceite75,
       resumo: modelo.resumo,
       matriz: {
         ...modelo.matriz,
@@ -3056,6 +3317,7 @@ export {
   gerar,
   main,
   montarModelo,
+  parseAutorizacoesExcecoes75,
   parseHomologacao,
   sanitizarTexto,
   verificarPacote,

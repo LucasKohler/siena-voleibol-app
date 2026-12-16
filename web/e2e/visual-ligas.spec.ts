@@ -7,7 +7,17 @@ import { join } from 'node:path';
 
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { ETAPAS } from './fixtures/dados';
+import { CONTAS, ETAPAS } from './fixtures/dados';
+import {
+  cancelarSeAtiva,
+  corpoDeEtapa,
+  criarEtapa,
+  detalharEtapaDoAdmin,
+  editarEtapa,
+  publicarEtapa,
+  responderDisponibilidade,
+} from './fixtures/ligas';
+import { abrirSessao } from './fixtures/papeis';
 import { entrarComConta, esperarEstavel, lerRevisaoGit, medirSeVisivel, sha256 } from './visual/capturar';
 import { DIR_BASELINES, INSTANTE_VISUAL_FIXO, RAIZ_REPO, type CasoVisual } from './visual/casos';
 import { executarCasoVisual } from './visual/executar';
@@ -39,6 +49,127 @@ const CASO_A16: CasoVisual = {
   limiteReferencia: 0.001,
   limiteApp: 0.001,
 };
+
+// A16 fotografa uma etapa publicada cuja data/hora é fixa na baseline
+// revisada ("Ter, 22 dez · 14h11" em America/Sao_Paulo). A etapa 503 da
+// seed é relativa ao instante da execução; por isso o caso cria uma etapa
+// descartável em fem_comp pela API real, publica a mesma atleta convocada
+// (131, grupo oposto) e a cancela no finally. A massa da seed não é
+// alterada e a tela continua lendo detalhe e lista das APIs reais.
+const INSTANTE_A16_INICIO = '2026-12-22T17:11:00.000Z';
+const INSTANTE_A16_PRAZO = '2020-01-01T00:00:00.000Z';
+const INSTANTE_A16_PREVISAO = '2020-01-02T00:00:00.000Z';
+const TITULO_A16 = 'Etapa E2E Publicada Fem Comp';
+
+async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
+  etapaId: string;
+  liberar: () => Promise<void>;
+}> {
+  const admin = await abrirSessao(browser, 'adminPrincipal');
+  let atleta: Awaited<ReturnType<typeof abrirSessao>> | null = null;
+  let etapaId: string | null = null;
+  try {
+    const criada = await criarEtapa(
+      admin.pagina,
+      corpoDeEtapa('fem_comp', TITULO_A16, {
+        liga: 'Liga E2E',
+        local: 'Arena E2E',
+        vagas: {
+          setter: 1,
+          outside_hitter: 0,
+          middle_blocker: 0,
+          opposite: 1,
+          libero: 0,
+          unassigned: 0,
+        },
+      }),
+    );
+    etapaId = criada.id;
+    expect(criada.estado).toBe('open_availability');
+    expect(criada.revisao).toBe(1);
+
+    atleta = await abrirSessao(browser, 'femCompTitular');
+    const disponibilidade = await responderDisponibilidade(
+      atleta.pagina,
+      criada.id,
+      true,
+      0,
+    );
+    expect(
+      disponibilidade.status,
+      JSON.stringify(disponibilidade.corpo),
+    ).toBe(200);
+    await atleta.contexto.close();
+    atleta = null;
+
+    const atual = await detalharEtapaDoAdmin(admin.pagina, criada.id);
+    const ajustada = await editarEtapa(admin.pagina, atual, {
+      inicio: INSTANTE_A16_INICIO,
+      prazo_disponibilidade: INSTANTE_A16_PRAZO,
+      previsao_publicacao: INSTANTE_A16_PREVISAO,
+    });
+    expect(ajustada.revisao).toBe(2);
+
+    const convocados = [
+      { atleta_id: CONTAS.femCompTitular.id, grupo: 'opposite' as const },
+    ];
+    let publicacao = await publicarEtapa(
+      admin.pagina,
+      criada.id,
+      ajustada.revisao,
+      convocados,
+    );
+    // O ciclo periódico normal pode persistir closed_waiting_list entre a
+    // edição e a publicação, incrementando a revisão uma única vez. Nesse
+    // caso a fixture relê a transição real e publica com a revisão vigente,
+    // sem mascarar o conflito nem tocar no relógio oficial.
+    if (publicacao.status === 409) {
+      const vigente = await detalharEtapaDoAdmin(admin.pagina, criada.id);
+      expect(
+        vigente.estado,
+        JSON.stringify(publicacao.corpo),
+      ).toBe('closed_waiting_list');
+      expect(vigente.revisao).toBe(ajustada.revisao + 1);
+      publicacao = await publicarEtapa(
+        admin.pagina,
+        criada.id,
+        vigente.revisao,
+        convocados,
+      );
+    }
+    expect(publicacao.status, JSON.stringify(publicacao.corpo)).toBe(200);
+    expect(publicacao.corpo.etapa).toMatchObject({
+      id: criada.id,
+      estado: 'published',
+    });
+    expect(Date.parse(publicacao.corpo.etapa.inicio)).toBe(
+      Date.parse(INSTANTE_A16_INICIO),
+    );
+    expect(publicacao.corpo.convocados.map((item) => item.id)).toEqual([
+      CONTAS.femCompTitular.id,
+    ]);
+
+    return {
+      etapaId: criada.id,
+      async liberar() {
+        try {
+          await cancelarSeAtiva(admin.pagina, criada.id);
+        } finally {
+          await admin.contexto.close();
+        }
+      },
+    };
+  } catch (erro) {
+    if (atleta !== null) {
+      await atleta.contexto.close().catch(() => undefined);
+    }
+    if (etapaId !== null) {
+      await cancelarSeAtiva(admin.pagina, etapaId).catch(() => undefined);
+    }
+    await admin.contexto.close().catch(() => undefined);
+    throw erro;
+  }
+}
 
 const CASO_A17: CasoVisual = {
   id: 'a17-convocacoes-breve',
@@ -190,20 +321,78 @@ test('visual 4.2 A15: disponibilidade da etapa em 390x844 confere com as referê
 test('visual 4.2 A16: lista publicada de convocados em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
-  await executarCasoVisual(CASO_A16, browser, info, async (pagina, caso) => {
-    await prepararPagina(pagina, 'femCompTitular', caso.rotaApp);
-    await expect(
-      pagina.getByRole('heading', { name: 'Você foi convocado!' }),
-    ).toBeVisible();
-    const banner = pagina
-      .locator('section')
-      .filter({ has: pagina.getByRole('heading', { name: 'Você foi convocado!' }) })
-      .first();
-    return finalizarCaptura(pagina, [
-      [pagina.getByLabel('Etapas da sua categoria'), 'seletor de etapas'],
-      [banner, 'banner pessoal de convocação'],
-    ]);
-  });
+  const descartavel = await prepararEtapaDescartavelA16(browser);
+  try {
+    await executarCasoVisual(CASO_A16, browser, info, async (pagina) => {
+      await entrarComConta(pagina, 'femCompTitular');
+      await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+      const [respostaDetalhe, respostaLista] = await Promise.all([
+        pagina.waitForResponse((resposta) => {
+          const url = new URL(resposta.url());
+          return (
+            resposta.request().method() === 'GET' &&
+            url.pathname === `/api/atleta/etapas/${descartavel.etapaId}` &&
+            resposta.status() === 200
+          );
+        }),
+        pagina.waitForResponse((resposta) => {
+          const url = new URL(resposta.url());
+          return (
+            resposta.request().method() === 'GET' &&
+            url.pathname ===
+              `/api/atleta/etapas/${descartavel.etapaId}/lista` &&
+            resposta.status() === 200
+          );
+        }),
+        pagina.goto(`/convocacoes?etapa=${descartavel.etapaId}`),
+      ]);
+      const detalhe = (await respostaDetalhe.json()) as {
+        id?: string;
+        estado?: string;
+        inicio?: string;
+      };
+      expect(detalhe).toMatchObject({
+        id: descartavel.etapaId,
+        estado: 'published',
+      });
+      expect(Date.parse(detalhe.inicio ?? '')).toBe(
+        Date.parse(INSTANTE_A16_INICIO),
+      );
+      const lista = (await respostaLista.json()) as {
+        etapa?: { id?: string; estado?: string };
+        convocado?: boolean;
+      };
+      expect(lista.etapa).toMatchObject({
+        id: descartavel.etapaId,
+        estado: 'published',
+      });
+      expect(lista.convocado).toBe(true);
+
+      await expect(
+        pagina.getByRole('heading', { name: 'Você foi convocado!' }),
+      ).toBeVisible();
+      const banner = pagina
+        .locator('section')
+        .filter({ has: pagina.getByRole('heading', { name: 'Você foi convocado!' }) })
+        .first();
+      await expect(banner).toContainText('Ter, 22 dez · 14h11');
+      await expect(pagina.getByLabel('Etapa selecionada')).toContainText(
+        'Ter, 22 dez · 14h11',
+      );
+      await expect(pagina.getByLabel('Etapa selecionada')).toContainText(
+        'Prazo de disponibilidade encerrado',
+      );
+      await expect(
+        pagina.getByText('Sua resposta registrada: disponível'),
+      ).toBeVisible();
+      return finalizarCaptura(pagina, [
+        [pagina.getByLabel('Etapas da sua categoria'), 'seletor de etapas'],
+        [banner, 'banner pessoal de convocação'],
+      ]);
+    });
+  } finally {
+    await descartavel.liberar();
+  }
   registrarRevisaoSePedida(CASO_A16, browser);
 });
 

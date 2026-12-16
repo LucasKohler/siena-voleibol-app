@@ -260,9 +260,51 @@ test(TITULO_DA_JORNADA, async ({
     });
     expect(fechada.revisao).toBe(2);
 
-    await paginaAdmin.goto(
-      `/admin/convocacoes?category_id=fem_base&etapa=${encodeURIComponent(criada.id)}`,
-    );
+    // A edição deixou o prazo no passado. No binário padrão o ciclo
+    // periódico (1 min) chama EncerrarVencidas e persiste
+    // closed_waiting_list com revisão 3; abrir o formulário antes disso
+    // poderia capturar a revisão 2 e ver o clique Publicar ser invalidado
+    // quando o ciclo passasse. Sincroniza com a transição real pela API
+    // antes de abrir e preencher B05, sem repetir o clique nem mascarar o
+    // conflito.
+    await expect
+      .poll(
+        async () => {
+          const atual = await detalharEtapaDoAdmin(paginaAdmin, criada.id);
+          return { estado: atual.estado, revisao: atual.revisao };
+        },
+        {
+          message:
+            'a etapa deve ser encerrada pelo ciclo periódico normal antes de abrir B05',
+          timeout: 75_000,
+          intervals: [250, 500, 1000, 2000],
+        },
+      )
+      .toEqual({ estado: 'closed_waiting_list', revisao: 3 });
+    const encerrada = await detalharEtapaDoAdmin(paginaAdmin, criada.id);
+    expect(encerrada.estado).toBe('closed_waiting_list');
+    expect(encerrada.revisao).toBe(3);
+
+    const [respostaLista] = await Promise.all([
+      paginaAdmin.waitForResponse((resposta) => {
+        const url = new URL(resposta.url());
+        return (
+          resposta.request().method() === 'GET' &&
+          url.pathname === '/api/admin/etapas' &&
+          url.searchParams.get('categoria') === 'fem_base'
+        );
+      }),
+      paginaAdmin.goto(
+        `/admin/convocacoes?category_id=fem_base&etapa=${encodeURIComponent(criada.id)}`,
+      ),
+    ]);
+    expect(respostaLista.status()).toBe(200);
+    const listaCarregada = (await respostaLista.json()) as {
+      etapas?: Array<{ id?: string; estado?: string; revisao?: number }>;
+    };
+    expect(
+      listaCarregada.etapas?.find((etapa) => etapa.id === criada.id),
+    ).toMatchObject({ estado: 'closed_waiting_list', revisao: 3 });
     await expect(
       paginaAdmin.getByRole('heading', { name: 'Selecione os convocados' }),
     ).toBeVisible();

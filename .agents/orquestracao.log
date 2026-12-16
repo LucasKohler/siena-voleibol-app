@@ -400,3 +400,6 @@
 2026-12-16 | revisão API R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (scripts/validar.ps1 com PostgreSQL obrigatório e S3) | - | 2 | antigravity ctx_982d800e0072 | Codex
 2026-12-16 | cobertura-e2e-integral 8.4 CI e matriz | aceita | ok (auto-teste 15/15, contratos 6/6, recorte com falha reprovado, estrito com lacunas) | - | 1 | Pi ctx_4d9c14e34a1a | Codex
 2026-12-16 | revisão runner e CI R1: 11 achados, 11 corrigidos, 0 justificados | revisão | ok (scripts/testar-e2e.ps1 e matriz --auto-teste) | - | 1 | antigravity ctx_2b20daa13a2e | Codex
+2026-12-16 | cobertura-e2e-integral 9.2 Resultados da matriz | aceita | ok (verificar.mjs --auto-teste 21/21 e matriz real sem erros) | - | 1 | pi ctx_05a60003a535 | Codex
+2026-12-16 | cobertura-e2e-integral 9.3 Redação no runner | aceita | ok (ensaios sintéticos e -SimularFalhaDePreparacao com pacote válido e limpeza 0/0) | - | 1 | pi ctx_2748e8b9b466 | Codex
+2026-12-16 | 8.5 Isolamento e cobertura web, correção parcial | assumida | ok (Playwright 195/195 e validador completo 5/5 com banco obrigatório e S3) | 3ª falha | 3 | - | Codex

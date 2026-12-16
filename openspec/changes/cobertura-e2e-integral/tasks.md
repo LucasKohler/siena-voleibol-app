@@ -70,5 +70,5 @@ Paralelismo (revisto em 15/12/2026; ver a seção no design.md):
 ## 9. Correções da segunda revisão cruzada
 
 - [ ] 9.1 [worker] Corrigir redação, montagem e conferência dos artefatos de relatório. ALVOS `scripts/e2e/relatorio.mjs`. DEPENDE DE 8.1. VALIDADOR gerar, extrair e conferir evidências sem dados de sessão, com histórico, caminhos confinados e anexos faltantes.
-- [ ] 9.2 [worker] Reprovar resultado explícito inválido ou instável no verificador. ALVOS `web/e2e/matriz/verificar.mjs`. DEPENDE DE 8.4. VALIDADOR auto-teste e relatórios sintéticos com falha, retry, ausência e seleção parcial.
-- [ ] 9.3 [worker] Alinhar redação e pós-verificação de parâmetros de URLs no runner. ALVOS `scripts/testar-e2e.ps1`. DEPENDE DE 8.2. VALIDADOR ensaios sintéticos de query, fragmento e entidades HTML sem credenciais reais.
+- [x] 9.2 [worker] Reprovar resultado explícito inválido ou instável no verificador. ALVOS `web/e2e/matriz/verificar.mjs`. DEPENDE DE 8.4. VALIDADOR auto-teste e relatórios sintéticos com falha, retry, ausência e seleção parcial.
+- [x] 9.3 [worker] Alinhar redação e pós-verificação de parâmetros de URLs no runner. ALVOS `scripts/testar-e2e.ps1`. DEPENDE DE 8.2. VALIDADOR ensaios sintéticos de query, fragmento e entidades HTML sem credenciais reais.

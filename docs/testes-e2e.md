@@ -89,10 +89,17 @@ validação integral (estrutura, tipos, JSON, segredos e padrões sensíveis),
 inclusive quando a falha foi de preparação ou de teste. O destino padrão é
 `<temp>/siena-e2e-*/evidencias`; para publicar em outro lugar use
 `-DiretorioEvidencias <pasta>` (o CI usa `runner.temp`, fora do repositório),
-que é substituído a cada execução. Depois de publicar o pacote, o runner gera
-ao lado `<pasta>-relatorio/` (índice HTML navegável + dados + verificador) e
-`<pasta>-relatorio.zip` (ZIP portátil), como descrito na seção 7.4 abaixo —
-inclusive quando a falha foi de preparação ou de teste:
+que é substituído a cada execução. Reutilizar o destino limpa apenas a pasta
+do pacote e o diagnóstico reservado `<pasta>.falha.json`: nunca apaga nem
+reaproveita irmãos alheios, como relatórios antigos. Depois de publicar o
+pacote, o runner gera o índice HTML navegável (com dados e verificador) e o
+ZIP portátil dentro do diretório temporário desta execução,
+`<temp>/siena-e2e-*/relatorio/` e `<temp>/siena-e2e-*/relatorio.zip` (os
+caminhos são impressos no fim da corrida), fora do pacote validado e fora da
+pasta pai do destino; assim repetir a execução no mesmo destino nunca publica
+HTML/ZIP obsoletos e o upload do CI continua restrito à pasta validada. Isso
+vale também quando a falha foi de preparação ou de teste, como descrito na
+seção 7.4 abaixo:
 
 ```powershell
 powershell -NoProfile -File scripts/testar-e2e.ps1 -DiretorioEvidencias .agents/tmp/e2e-evidencias e2e/smoke.spec.ts
@@ -111,26 +118,36 @@ Um pacote validado contém:
   `config`, `stdout`/`stderr`, bytes inline/base64 de anexos, caminhos de
   anexo nem HTML bruto. `matriz-relatorio.json` é incluído quando o job passa
   `-RelatorioMatriz <arquivo>` (job padrão do CI), já sanitizado e validado
-  dentro do pacote.
+  dentro do pacote; se o arquivo recebido não for JSON válido, ele é omitido
+  do pacote e o motivo seguro fica em `logs/diagnostico-evidencias.log`.
 - `logs/`: somente os logs de diagnóstico da execução (compose, migrações,
-  seed, build, API, web, provedor de teste e Playwright), sanitizados.
-- `falhas/<n>-<caso>/`: nas falhas, `caso.json` com o erro e as listas de
-  anexos exportados/excluídos, mais imagens e JSON/TXT sanitizados permitidos.
-  Anexos só são lidos de `playwright-output` da própria execução, com o
-  caminho normalizado dentro dessa raiz e sem seguir links/reparse points para
-  fora; a lista segura aceita apenas imagens raster `png`/`jpg`/`jpeg`/`webp`
-  (com assinatura de arquivo conferida) e `json`/`txt` sanitizados. Traces
+  seed, build, API, web, provedor de teste e Playwright), sanitizados. Quando
+  um JSON inválido é omitido (por exemplo, o relatório bruto do Playwright),
+  `logs/diagnostico-evidencias.log` registra apenas a mensagem fixa segura,
+  sem o conteúdo descartado.
+- `falhas/<n>-<caso>/`: nas falhas e nos casos instáveis, `caso.json` com o
+  erro e as listas de anexos exportados/excluídos, mais imagens e JSON/TXT
+  sanitizados permitidos; o prefixo numérico aceita contadores de 100 ou mais
+  (`01`, `02`, ..., `100`). Anexos só são lidos de `playwright-output` da
+  própria execução, com o caminho normalizado dentro dessa raiz e sem seguir
+  links/reparse points para fora; a lista segura aceita apenas imagens raster
+  `png`/`jpg`/`jpeg`/`webp` (com assinatura de arquivo conferida) e
+  `json`/`txt` sanitizados. Anexo JSON inválido (ou que ficaria inválido após
+  a sanitização) é omitido e registrado com diagnóstico seguro em
+  `anexosExcluidos`, sem ecoar o conteúdo. Traces
   (`trace.zip`), vídeos (`webm`/`mp4`), HTML bruto, `log`/`md` de anexo e
   qualquer outra extensão são excluídos; casos com credenciais ou links
   (`identidade`, `identidade-oauth`, `push` e `zz-contrato-tempo`) não exportam
-  imagem bruta. Padrões de cookie, token, JWT, link de recuperação, URL
-  assinada, `Authorization` e os segredos literais da execução são redigidos e
-  conferidos na pós-verificação.
+  imagem bruta. Padrões de cookie (inclusive o cookie de sessão em JSON), token,
+  JWT, link de recuperação, credenciais em URL, URL assinada, `Authorization`
+  e os segredos literais da execução são redigidos e conferidos na
+  pós-verificação com os mesmos padrões.
 
 A pós-verificação percorre a pasta intermediária sem seguir links, exige os
-dois relatórios JSON válidos, reprova extensão/estrutura fora do pacote e
-procura segredo literal, cookie, link de recuperação, JWT, `Authorization`,
-token Bearer/Basic ou URL assinada nos arquivos de texto. Se algo falhar — na
+dois relatórios JSON válidos (e valida todo JSON presente no pacote), reprova
+extensão/estrutura fora do pacote e procura segredo literal, cookie (inclusive
+em JSON), link de recuperação, JWT, `Authorization`, token Bearer/Basic,
+credencial em URL ou URL assinada nos arquivos de texto. Se algo falhar — na
 sanitização, na escrita ou na própria pós-verificação — a pasta intermediária
 é removida, o destino público fica ausente (sem resíduo nem pacote parcial) e
 o gate termina não zero; um diagnóstico mínimo seguro é gravado **fora do
@@ -141,11 +158,14 @@ Assim o upload do CI (`if: always()`) nunca publica material reprovado.
 O gate é obrigatório e não mascara resultado: o runner sai diferente de zero
 em falha de preparação (e ainda assim grava o pacote validado com o relatório
 de falha, o erro e os logs disponíveis), em falha de asserção/regressão visual,
-em qualquer caso `skipped` (o runner recusa skip), em falha ao gerar/sanitizar
-evidências (pacote não publicado, só o diagnóstico externo mínimo) ou em falha
-de limpeza. Um caso instável ou um diff visual aparece em
-`relatorio-execucao.json` e em `falhas/` com o diagnóstico, sem alterar
-baseline nem esconder a falha. Para provar localmente que uma falha de
+em qualquer caso `skipped` (o runner recusa skip), em qualquer caso instável
+(`flaky`), em falha ao gerar/sanitizar evidências (pacote não publicado, só o
+ diagnóstico externo mínimo; JSON inválido do reporter também falha o gate com
+mensagem segura, sem copiar o conteúdo) ou em falha de limpeza. Um caso
+instável ou um diff visual aparece em `relatorio-execucao.json` e em `falhas/`
+com o diagnóstico; no instável, `caso.json` preserva o erro e os anexos da
+primeira tentativa que falhou (o retry aprovado não apaga esse diagnóstico),
+sem alterar baseline nem esconder a falha. Para provar localmente que uma falha de
 pós-verificação não publica nada, use
 `-SimularFalhaDePreparacao -SimularFalhaEvidencias -DiretorioEvidencias <pasta>`:
 o runner injeta um `zip` proibido na pasta intermediária, remove tudo e deixa
@@ -261,10 +281,11 @@ powershell -NoProfile -File scripts/testar-e2e.ps1 -RelatorioConferir <pasta-ext
 ```
 
 A execução normal do runner já chama o gerador automaticamente após publicar
-as evidências sanitizadas (`<destino>-relatorio/` e
-`<destino>-relatorio.zip`), inclusive no caminho de falha de preparação ou de
-teste; se a geração/verificação do índice falhar, o runner termina não zero e
-não expõe a pasta/ZIP parciais.
+as evidências sanitizadas, gravando o índice e o ZIP no diretório temporário
+da execução (`<temp>/siena-e2e-*/relatorio/` e
+`<temp>/siena-e2e-*/relatorio.zip`), inclusive no caminho de falha de
+preparação ou de teste; se a geração/verificação do índice falhar, o runner
+termina não zero e não expõe a pasta/ZIP parciais.
 
 ## Arquivos
 

@@ -66,31 +66,40 @@
 #
 # Relatório e evidências (tarefa 7.2): o runner grava o reporter json do
 # Playwright em SIENA_E2E_REPORT_FILE (dentro do diretório temporário da
-# execução), exige zero casos pulados e gera uma pasta de evidências
-# sanitizadas com relatorio-execucao.json (revisão, data, ambiente, seleção,
-# preparação, totais e casos por navegador), relatorio-playwright.json
-# (reduzido e derivado do reporter: apenas resultado/duração por caso, sem
-# config, stdout/stderr, bytes inline de anexos ou caminhos), logs dos
-# serviços e, nas falhas, screenshots/diffs/erro dos casos afetados.
+# execução), exige zero casos pulados e zero casos instáveis (flaky) e gera
+# uma pasta de evidências sanitizadas com relatorio-execucao.json (revisão,
+# data, ambiente, seleção, preparação, totais e casos por navegador),
+# relatorio-playwright.json (reduzido e derivado do reporter: apenas
+# resultado/duração por caso, sem config, stdout/stderr, bytes inline de
+# anexos ou caminhos), logs dos serviços e, nas falhas e nos casos instáveis,
+# screenshots/diffs/erro da tentativa que falhou (a inicial no caso flaky).
 # O pacote é montado numa pasta intermediária irmã e só é exposto no destino
 # público depois da validação integral; resíduo, segredo ou falha de
 # sanitização remove a pasta intermediária e mantém o destino ausente,
 # gravando um diagnóstico mínimo seguro em <destino>.falha.json (fora do
 # pacote). Anexos só são lidos de playwright-output da própria execução, sem
 # seguir links/reparse points; só saem imagens raster permitidas (png/jpg/
-# jpeg/webp com assinatura conferida) e json/txt sanitizados. Traces (.zip),
-# vídeos, HTML bruto, logs/markdown de anexo e tipos fora da lista nunca são
-# copiados; casos com credenciais ou links (identidade, identidade-oauth,
-# push e zz-contrato-tempo) não exportam imagem bruta; padrões de cookie,
-# token, JWT, link de recuperação, URL assinada e segredos literais da
-# execução são redigidos e conferidos antes de publicar.
+# jpeg/webp com assinatura conferida) e json/txt sanitizados. JSON de anexo
+# inválido é omitido e registrado com motivo seguro em anexosExcluidos; JSON
+# inválido do relatório da matriz é omitido do pacote com diagnóstico seguro.
+# Traces (.zip), vídeos, HTML bruto, logs/markdown de anexo e tipos fora da
+# lista nunca são copiados; casos com credenciais ou links (identidade,
+# identidade-oauth, push e zz-contrato-tempo) não exportam imagem bruta;
+# padrões de cookie (inclusive JSON de sessão), token, JWT, link de
+# recuperação, credenciais em URL, URL assinada e segredos literais da
+# execução são redigidos e conferidos com os mesmos padrões antes de publicar.
 # -RelatorioMatriz <arquivo> (usado pelo job padrão do CI) inclui cópia
 # sanitizada do relatório do verificador de lacunas no pacote validado.
 # -SimularFalhaEvidencias injeta um resíduo proibido na pasta intermediária
 # para provar localmente que a pós-verificação nunca expõe o pacote.
 # Sem -DiretorioEvidencias a pasta fica em <temp>\siena-e2e-*\evidencias;
 # com -DiretorioEvidencias <pasta> ela substitui o destino indicado (o CI usa
-# runner.temp, fora do repositório).
+# runner.temp, fora do repositório), limpando só a pasta do pacote e o
+# diagnóstico reservado <pasta>.falha.json — irmãos alheios nunca são
+# apagados. O índice HTML e o ZIP do relatório são gerados sempre dentro do
+# diretório temporário desta execução (<temp>\siena-e2e-*\relatorio e
+# relatorio.zip), fora do pacote validado e sem disputar nomes irmãos do
+# destino público.
 
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -368,15 +377,15 @@ function Sanitizar-TextoE2e {
         }
     }
     $r = [regex]::Replace($r, '(?i)(siena_sessao=)[^;\s"''<>]+', '$1[REDACTED]')
-    $r = [regex]::Replace($r, '(?i)("name"\s*:\s*"siena_sessao"\s*,\s*"value"\s*:\s*")[^"]*(")', '$1[REDACTED]$2')
+    $r = [regex]::Replace($r, '(?i)("name"\s*:\s*"siena_sessao"\s*,\s*"value"\s*:\s*")(?:[^"\\]|\\.)*(")', '$1[REDACTED]$2')
     $r = [regex]::Replace($r, '(?i)(Authorization\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}', '$1[REDACTED]')
     $r = [regex]::Replace($r, '(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}', '$1[REDACTED]')
-    $r = [regex]::Replace($r, '(?i)(Basic\s+)[A-Za-z0-9+/=]{6,}', '$1[REDACTED]')
+    $r = [regex]::Replace($r, '(?i)(Basic\s+)[A-Za-z0-9._~+/=-]{6,}', '$1[REDACTED]')
     $r = [regex]::Replace($r, 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}', '[REDACTED_JWT]')
     $r = [regex]::Replace($r, '(?i)(#acesso=)[^\s"''<>]+', '$1[REDACTED]')
     $r = [regex]::Replace($r, '(?i)(%23acesso=)[^\s"''<>]+', '$1[REDACTED]')
     $r = [regex]::Replace($r, '(?i)([?&](?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=)[^&\s"''<>]+', '$1[REDACTED]')
-    $r = [regex]::Replace($r, '(?i)([a-z][a-z0-9+.-]*://[^/\s:@]+:)[^@\s]+(@)', '$1[REDACTED]$2')
+    $r = [regex]::Replace($r, '(?i)([a-z][a-z0-9+.-]*://[^/\s:@]+:)[^@/\s]+(@)', '$1[REDACTED]$2')
     return $r
 }
 
@@ -408,17 +417,41 @@ function Coletar-CasosPlaywright {
                 $status = 'desconhecido'
                 if ($ultimo -and $ultimo.PSObject.Properties.Name -contains 'status') { $status = [string]$ultimo.status }
                 elseif ($teste.PSObject.Properties.Name -contains 'status') { $status = [string]$teste.status }
+                $instavel = $false
+                if ($teste.PSObject.Properties.Name -contains 'status') { $instavel = ([string]$teste.status -eq 'flaky') }
+                if (-not $instavel -and $resultados.Count -gt 1 -and $status -eq 'passed') {
+                    for ($indiceResultado = 0; $indiceResultado -lt ($resultados.Count - 1); $indiceResultado++) {
+                        $anterior = $resultados[$indiceResultado]
+                        $statusAnterior = ''
+                        if ($anterior -and $anterior.PSObject.Properties.Name -contains 'status') { $statusAnterior = [string]$anterior.status }
+                        if ($statusAnterior -and $statusAnterior -notin @('passed', 'skipped')) { $instavel = $true; break }
+                    }
+                }
+                # No caso instável (flaky), o último resultado é o retry que
+                # passou e não tem erro/anexos; preserva o diagnóstico da
+                # primeira tentativa que falhou para exportar na pasta de falhas.
+                $resultadoDiagnostico = $ultimo
+                if ($instavel) {
+                    foreach ($resultadoCandidato in $resultados) {
+                        $statusCandidato = ''
+                        if ($resultadoCandidato -and $resultadoCandidato.PSObject.Properties.Name -contains 'status') { $statusCandidato = [string]$resultadoCandidato.status }
+                        if ($statusCandidato -and $statusCandidato -notin @('passed', 'skipped')) {
+                            $resultadoDiagnostico = $resultadoCandidato
+                            break
+                        }
+                    }
+                }
                 $erro = ''
-                if ($ultimo) {
-                    if (($ultimo.PSObject.Properties.Name -contains 'errors') -and @($ultimo.errors).Count -gt 0) {
-                        $erro = (@($ultimo.errors | ForEach-Object { if ($_ -and $_.PSObject.Properties.Name -contains 'message') { [string]$_.message } }) | Where-Object { $_ }) -join "`n"
-                    } elseif (($ultimo.PSObject.Properties.Name -contains 'error') -and $ultimo.error) {
-                        $erro = [string]$ultimo.error.message
+                if ($resultadoDiagnostico) {
+                    if (($resultadoDiagnostico.PSObject.Properties.Name -contains 'errors') -and @($resultadoDiagnostico.errors).Count -gt 0) {
+                        $erro = (@($resultadoDiagnostico.errors | ForEach-Object { if ($_ -and $_.PSObject.Properties.Name -contains 'message') { [string]$_.message } }) | Where-Object { $_ }) -join "`n"
+                    } elseif (($resultadoDiagnostico.PSObject.Properties.Name -contains 'error') -and $resultadoDiagnostico.error) {
+                        $erro = [string]$resultadoDiagnostico.error.message
                     }
                 }
                 $anexos = @()
-                if ($ultimo -and ($ultimo.PSObject.Properties.Name -contains 'attachments')) {
-                    foreach ($a in @($ultimo.attachments)) {
+                if ($resultadoDiagnostico -and ($resultadoDiagnostico.PSObject.Properties.Name -contains 'attachments')) {
+                    foreach ($a in @($resultadoDiagnostico.attachments)) {
                         $anexos += [ordered]@{
                             nome = [string]$a.name
                             tipo = [string]$a.contentType
@@ -431,8 +464,6 @@ function Coletar-CasosPlaywright {
                 if ($arquivoNorm -and -not $arquivoNorm.StartsWith('e2e/')) { $arquivoNorm = "e2e/$arquivoNorm" }
                 $duracao = 0
                 if ($ultimo -and ($ultimo.PSObject.Properties.Name -contains 'duration')) { $duracao = [int64]$ultimo.duration }
-                $instavel = $false
-                if ($teste.PSObject.Properties.Name -contains 'status') { $instavel = ([string]$teste.status -eq 'flaky') }
                 $casos.Add([ordered]@{
                     arquivo = $arquivoNorm
                     titulo = [string]$spec.title
@@ -440,6 +471,7 @@ function Coletar-CasosPlaywright {
                     resultado = $status
                     duracaoMs = $duracao
                     instavel = $instavel
+                    tentativas = $resultados.Count
                     erro = $erro
                     anexos = $anexos
                 }) | Out-Null
@@ -451,12 +483,18 @@ function Coletar-CasosPlaywright {
     }
 }
 
+$script:diagnosticoRelatorioPlaywrightE2e = $null
+
 function Obter-CasosPlaywrightDoArquivo([string]$arquivo) {
+    $script:diagnosticoRelatorioPlaywrightE2e = $null
     if (-not (Test-Path -PathType Leaf -Path $arquivo)) { return $null }
     try {
         $bruto = [System.IO.File]::ReadAllText($arquivo, [System.Text.Encoding]::UTF8)
+        if ([string]::IsNullOrWhiteSpace($bruto)) { throw 'relatorio vazio' }
         $dados = $bruto | ConvertFrom-Json
+        if ($null -eq $dados) { throw 'relatorio sem objeto JSON' }
     } catch {
+        $script:diagnosticoRelatorioPlaywrightE2e = 'relatorio do Playwright invalido (JSON invalido); conteudo omitido'
         return $null
     }
     $casos = New-Object System.Collections.Generic.List[object]
@@ -843,6 +881,7 @@ function Gerar-EvidenciasE2e {
     $totais = [ordered]@{ casos = 0; aprovados = 0; falhas = 0; pulados = 0; instaveis = 0 }
     $logsCopiados = 0
     $falhasCopiadas = 0
+    $diagnosticosSeguros = New-Object System.Collections.Generic.List[string]
     try {
         $destinoFull = Limpar-PacoteEvidenciasE2e -Destino $Destino -RaizRepo $RaizRepo
         if (-not $destinoFull) { throw 'destino de evidencias vazio' }
@@ -871,6 +910,9 @@ function Gerar-EvidenciasE2e {
         $casos = $null
         if (Test-Path -PathType Leaf -Path $arqPlaywright) {
             $casos = Obter-CasosPlaywrightDoArquivo $arqPlaywright
+            if ($null -eq $casos -and $script:diagnosticoRelatorioPlaywrightE2e) {
+                $diagnosticosSeguros.Add([string]$script:diagnosticoRelatorioPlaywrightE2e) | Out-Null
+            }
         }
         $versaoNode = ''
         try { $versaoNode = ([string](& node --version 2>$null | Select-Object -First 1)).Trim() } catch { }
@@ -905,6 +947,7 @@ function Gerar-EvidenciasE2e {
                     navegador = $navegadorSan
                     resultado = $resultado
                     duracaoMs = [int64]$caso.duracaoMs
+                    instavel = [bool]$caso.instavel
                     erro = $erroSan
                     anexos = $anexosRel
                 }
@@ -916,7 +959,7 @@ function Gerar-EvidenciasE2e {
                     duracaoMs = [int64]$caso.duracaoMs
                     instavel = [bool]$caso.instavel
                 }
-                if ($resultado -in @('failed', 'timedOut', 'interrupted')) {
+                if (($resultado -in @('failed', 'timedOut', 'interrupted')) -or [bool]$caso.instavel) {
                     $indiceFalha++
                     $arquivoNorm = [string]$caso.arquivo
                     $sensivel = $arquivoNorm -match '(^|/)(identidade|identidade-oauth|push|zz-contrato-tempo)\.spec\.(ts|mts)$'
@@ -971,6 +1014,14 @@ function Gerar-EvidenciasE2e {
                             if ($ext -in @('.json', '.txt')) {
                                 $conteudo = Ler-TextoEvidenciaE2e $caminhoAnexo
                                 $conteudo = Sanitizar-TextoE2e -texto $conteudo -segredos $Segredos -substituicoes $substituicoes
+                                if ($ext -eq '.json') {
+                                    $jsonValido = $true
+                                    try { $null = $conteudo | ConvertFrom-Json } catch { $jsonValido = $false }
+                                    if (-not $jsonValido) {
+                                        $anexosExcluidos += "${nomeCru}: JSON invalido no anexo (conteudo omitido)"
+                                        continue
+                                    }
+                                }
                                 Escrever-TextoEvidenciaE2e $destinoAnexo $conteudo
                             } else {
                                 Copiar-ArquivoEvidenciaE2e -Origem $caminhoAnexo -Destino $destinoAnexo
@@ -983,12 +1034,16 @@ function Gerar-EvidenciasE2e {
                         $contadorAnexo = $proximoContador
                         $anexosSanitizados += $nomeDestino
                     }
+                    $tentativasCaso = 1
+                    if ($null -ne $caso.tentativas) { $tentativasCaso = [int]$caso.tentativas }
                     $detalheFalha = [ordered]@{
                         revisao = $revisao
                         arquivo = $arquivoSan
                         titulo = $tituloSan
                         navegador = $navegadorSan
                         resultado = $resultado
+                        instavel = [bool]$caso.instavel
+                        tentativas = $tentativasCaso
                         duracaoMs = [int64]$caso.duracaoMs
                         erro = $erroSan
                         anexosSanitizados = $anexosSanitizados
@@ -1007,10 +1062,20 @@ function Gerar-EvidenciasE2e {
         }
         [System.IO.File]::WriteAllText((Join-Path $staging 'relatorio-playwright.json'), (($relatorioPlaywright | ConvertTo-Json -Depth 8) + "`n"), $utf8)
         if ($RelatorioMatriz -and (Test-Path -PathType Leaf -Path $RelatorioMatriz)) {
-            $textoMatriz = Ler-TextoCompartilhado $RelatorioMatriz
-            $textoMatriz = Sanitizar-TextoE2e -texto $textoMatriz -segredos $Segredos -substituicoes $substituicoes
-            try { $null = $textoMatriz | ConvertFrom-Json } catch { throw 'relatorio da matriz recebido nao e JSON valido' }
-            [System.IO.File]::WriteAllText((Join-Path $staging 'matriz-relatorio.json'), $textoMatriz, $utf8)
+            try {
+                $textoMatriz = Ler-TextoCompartilhado $RelatorioMatriz
+                $textoMatriz = Sanitizar-TextoE2e -texto $textoMatriz -segredos $Segredos -substituicoes $substituicoes
+                if ([string]::IsNullOrWhiteSpace($textoMatriz)) { throw 'relatorio vazio' }
+                $null = $textoMatriz | ConvertFrom-Json
+                [System.IO.File]::WriteAllText((Join-Path $staging 'matriz-relatorio.json'), $textoMatriz, $utf8)
+            } catch {
+                $diagnosticosSeguros.Add('relatorio da matriz recebido nao e JSON valido; arquivo omitido do pacote') | Out-Null
+            }
+        }
+        if ($diagnosticosSeguros.Count -gt 0) {
+            $linhasDiagnostico = @($diagnosticosSeguros | Select-Object -Unique | ForEach-Object { Sanitizar-TextoE2e -texto ([string]$_) -segredos $Segredos -substituicoes $substituicoes })
+            [System.IO.File]::WriteAllText((Join-Path $dirLogs 'diagnostico-evidencias.log'), (($linhasDiagnostico -join "`n") + "`n"), $utf8)
+            $logsCopiados++
         }
         $osDescricao = if ($PSVersionTable.PSVersion.Major -ge 6 -and $PSVersionTable.OS) { [string]$PSVersionTable.OS } else { [System.Environment]::OSVersion.VersionString.Trim() }
         $relatorio = [ordered]@{
@@ -1065,7 +1130,7 @@ function Gerar-EvidenciasE2e {
         }
         $permitidosTopo = @('relatorio-execucao.json', 'relatorio-playwright.json', 'matriz-relatorio.json')
         $regexLog = '^logs/[A-Za-z0-9._-]+\.log$'
-        $regexFalha = '^falhas/[0-9]{2}-[A-Za-z0-9-]+/(caso\.json|[0-9]{2}-[A-Za-z0-9-]+\.(png|jpg|jpeg|webp|json|txt))$'
+        $regexFalha = '^falhas/[0-9]{2,}-[A-Za-z0-9-]+/(caso\.json|[0-9]{2,}-[A-Za-z0-9-]+\.(png|jpg|jpeg|webp|json|txt))$'
         foreach ($arq in $arquivosPacote) {
             $rel = ($arq.Substring($stagingFull.Length) -replace '^[\\/]+', '') -replace '\\', '/'
             if ($rel.StartsWith('falhas/') -and -not $declaradosFalha.ContainsKey($rel)) {
@@ -1088,22 +1153,21 @@ function Gerar-EvidenciasE2e {
                     }
                 }
                 if ([regex]::IsMatch($conteudo, '(?i)siena_sessao=(?!\[REDACTED\])[^;\s"''<>]+')) { $violacoes.Add("cookie de sessao em $rel") }
+                if ([regex]::IsMatch($conteudo, '(?i)("name"\s*:\s*"siena_sessao"\s*,\s*"value"\s*:\s*")(?!\[REDACTED\])(?:[^"\\]|\\.)*"')) { $violacoes.Add("cookie de sessao em JSON em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)(#|%23)acesso=(?!\[REDACTED\])[^\s"''<>]+')) { $violacoes.Add("link de recuperacao em $rel") }
                 if ([regex]::IsMatch($conteudo, 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}')) { $violacoes.Add("JWT em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)(Authorization\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?[A-Za-z0-9._~+/=-]{6,}')) { $violacoes.Add("cabecalho Authorization em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}')) { $violacoes.Add("token Bearer/Basic em $rel") }
                 if ([regex]::IsMatch($conteudo, '(?i)[?&](?:code|state|token|access_token|refresh_token|id_token|session|sig|signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token)=(?!\[REDACTED\])[^&\s"''<>]+')) { $violacoes.Add("token ou URL assinada em $rel") }
+                if ([regex]::IsMatch($conteudo, '(?i)[a-z][a-z0-9+.-]*://[^/\s:@]+:(?!\[REDACTED\]@)[^@/\s]+@')) { $violacoes.Add("credencial em URL em $rel") }
+                if ($ext -eq '.json' -and -not ($rel -match '/caso\.json$')) {
+                    try { $null = $conteudo | ConvertFrom-Json } catch { $violacoes.Add("JSON invalido no pacote: $rel") }
+                }
             }
         }
         foreach ($obrigatorio in @('relatorio-execucao.json', 'relatorio-playwright.json')) {
             if (-not (Test-Path -LiteralPath (Join-Path $staging $obrigatorio) -PathType Leaf)) {
                 $violacoes.Add("relatorio obrigatorio ausente: $obrigatorio")
-            }
-        }
-        foreach ($relJson in @('relatorio-execucao.json', 'relatorio-playwright.json', 'matriz-relatorio.json')) {
-            $caminhoJson = Join-Path $staging $relJson
-            if (Test-Path -LiteralPath $caminhoJson -PathType Leaf) {
-                try { $null = [System.IO.File]::ReadAllText($caminhoJson, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $violacoes.Add("JSON invalido no pacote: $relJson") }
             }
         }
         if ($violacoes.Count -gt 0) {
@@ -1129,12 +1193,16 @@ function Gerar-EvidenciasE2e {
 function Gerar-RelatorioEvidenciasE2e {
     param([string]$Pacote, [string]$RaizRepo, [string]$DirOrigem)
     if ([string]::IsNullOrWhiteSpace($Pacote) -or -not (Test-Path -LiteralPath $Pacote -PathType Container)) { return $null }
+    if ([string]::IsNullOrWhiteSpace($DirOrigem)) { throw 'diretório temporário da execução ausente para gerar o relatório' }
     $scriptRelatorio = Join-Path $RaizRepo 'scripts/e2e/relatorio.mjs'
     if (-not (Test-Path -LiteralPath $scriptRelatorio -PathType Leaf)) {
         throw "gerador do relatório ausente: $scriptRelatorio"
     }
-    $destinoRelatorio = "$Pacote-relatorio"
-    $zipRelatorio = "$Pacote-relatorio.zip"
+    # O índice HTML/ZIP fica no diretório temporário desta execução, nunca ao
+    # lado do destino público: reutilizar -DiretorioEvidencias não encontra
+    # HTML/ZIP obsoletos nem precisa apagar irmãos alheios na pasta pai.
+    $destinoRelatorio = Join-Path $DirOrigem 'relatorio'
+    $zipRelatorio = Join-Path $DirOrigem 'relatorio.zip'
     $logRelatorio = Join-Path $DirOrigem 'gerar-relatorio.log'
     Remove-Item -LiteralPath $logRelatorio -Force -ErrorAction SilentlyContinue
     $preferenciaAnterior = $ErrorActionPreference
@@ -1742,11 +1810,18 @@ try {
     Invoke-PassoE2e "executando o Playwright$rotuloOrdem" $webDir (Join-Path $dirExecucao 'playwright.log') { & $comandoExecucaoPlaywright @argumentosExecucaoPlaywright }
     $casosExecutados = Obter-CasosPlaywrightDoArquivo $arqRelatorioPlaywright
     if ($null -eq $casosExecutados) {
+        if ($script:diagnosticoRelatorioPlaywrightE2e) {
+            throw "relatório do Playwright inválido (JSON inválido) em $arqRelatorioPlaywright; conteúdo omitido"
+        }
         throw "relatório do Playwright não foi gerado em $arqRelatorioPlaywright"
     }
     $pulados = @($casosExecutados | Where-Object { [string]$_.resultado -eq 'skipped' }).Count
     if ($pulados -gt 0) {
         throw "a execução teve $pulados caso(s) pulado(s) (skipped); o gate não aceita skip"
+    }
+    $instaveis = @($casosExecutados | Where-Object { [bool]$_.instavel }).Count
+    if ($instaveis -gt 0) {
+        throw "a execução teve $instaveis caso(s) instável(is) (flaky); o gate não aceita instabilidade"
     }
     $etapaAtual = 'concluida'
     $destinoEvidencias = if ($diretorioEvidenciasResolvido) { $diretorioEvidenciasResolvido } else { Join-Path $dirExecucao 'evidencias' }

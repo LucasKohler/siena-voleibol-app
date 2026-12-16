@@ -89,7 +89,10 @@ validação integral (estrutura, tipos, JSON, segredos e padrões sensíveis),
 inclusive quando a falha foi de preparação ou de teste. O destino padrão é
 `<temp>/siena-e2e-*/evidencias`; para publicar em outro lugar use
 `-DiretorioEvidencias <pasta>` (o CI usa `runner.temp`, fora do repositório),
-que é substituído a cada execução:
+que é substituído a cada execução. Depois de publicar o pacote, o runner gera
+ao lado `<pasta>-relatorio/` (índice HTML navegável + dados + verificador) e
+`<pasta>-relatorio.zip` (ZIP portátil), como descrito na seção 7.4 abaixo —
+inclusive quando a falha foi de preparação ou de teste:
 
 ```powershell
 powershell -NoProfile -File scripts/testar-e2e.ps1 -DiretorioEvidencias .agents/tmp/e2e-evidencias e2e/smoke.spec.ts
@@ -185,9 +188,89 @@ irmão fora do pacote aparece no resumo). O gate hospedado em si só ocorre em
 `push`, `pull_request` ou `workflow_dispatch` (não é disparado por commit local
 sem push; os comandos desta seção reproduzem o gate localmente).
 
+## Índice HTML e ZIP de evidências (7.4)
+
+O gerador isolado `scripts/e2e/relatorio.mjs` consome um ou mais pacotes
+sanitizados da 7.2 (o mesmo formato de `relatorio-execucao.json`, reduzido
+`relatorio-playwright.json`, `matriz-relatorio.json` quando presente, `logs/`
+e `falhas/`), a matriz atual (`web/e2e/matriz/cobertura`), o relatório do
+verificador (`--json`) e `docs/homologacao-e2e.md`. Ele produz, sem subir
+stack, uma pasta navegável fora do pacote e um ZIP portátil:
+
+- `index.html`: resumo, execuções/origem/commit/seleção/plataforma, histórico
+de resultados conflitantes, **30 telas**, **jornadas/lotes e todos os 251
+cenários** (`indice-dados.json` traz os mesmos dados), lacunas, bloqueios,
+não executados, homologação pendente, provas visuais e divergências
+observadas;
+- `indice-dados.json`: dados completos para 7.5/7.6 consumirem;
+- `verificacao.json`: checagens de links relativos, âncoras, contagens
+(30/30 telas, 251 cenários), JSON válidos e ausência de caminhos absolutos,
+links absolutos ou saídas brutas (traces, vídeo, HTML bruto, zip);
+- `homologacao-registro.md` e `evidencias/execucoes/<execução>/`: cópias
+sanitizadas dos relatórios, logs e falhas/imagens da origem.
+
+Critérios de leitura: resultado `skipped`/bloqueado nunca vira aceite; cenário
+com vínculo de `observacao` fica **parcial**; cenário de entrada
+`+homologacao` sem vínculo `homologacao: true` fica **homologação pendente**,
+mesmo com contrato local aprovado; lacuna `SEM_TESTE` fica explícita; se o
+mesmo teste tiver resultados distintos entre execuções/navegadores, ambos os
+lados são preservados e prevalece o pior (falha > bloqueado > não executado).
+A16 aparece como divergência observada quando há falha visual/funcional nos
+pacotes, e falha da jornada 7.1 registra a intermitência de publicação
+observada. A comparação entre o `matriz-relatorio.json` histórico de cada
+pacote e a matriz atual mostra diferenças de revisão sem esconder o
+histórico; não transforma vínculo parcial nem contrato local em aceite.
+
+Agregação manual (por exemplo, os pacotes dos jobs `padrao`, `oauth`, `push`,
+`relogio-tempo` e `relogio-integridade`, preservando os dois specs congelados
+em stacks distintas):
+
+```powershell
+# a partir da raiz do repositório; repita --execucao para cada pacote
+node scripts/e2e/relatorio.mjs `
+  --execucao <pacote-padrao> --execucao <pacote-oauth> --execucao <pacote-push> `
+  --execucao <pacote-relogio-tempo> --execucao <pacote-relogio-integridade> `
+  --run-orca <id-da-run> `
+  --saida <pasta-relatorio> --zip <arquivo.zip>
+
+# o runner também expõe a entrada de agregação sem subir a stack
+# (aceita separar os pacotes por vírgula ou ponto e vírgula)
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelatorioPacotes <p1>,<p2> -RelatorioSaida <pasta> -RelatorioZip <arquivo.zip>
+```
+
+Use `--pendencia` para cada bloqueio de aceite observado. Use
+`--evidencia-aprovada <manifesto.json>` para incluir uma prova de sucesso.
+O manifesto informa `id`, `proveniencia`, `revisao`, `data`, `resultado`,
+`arquivo` e `titulo` iguais aos do vínculo na matriz, além de `arquivos`
+com caminhos relativos ao manifesto. O campo `decisao` registra o estado da
+revisão visual, quando aplicável.
+
+O gerador grava primeiro numa pasta intermediária irmã, roda a
+`verificação` antes de publicar e recusa destino que contenha o repositório ou
+que seja a raiz do volume; o ZIP é gravado fora da pasta do pacote e inclui
+todos os arquivos gerados com caminhos relativos. Use destinos novos ou pastas
+vazias para geração e extração. Para conferir fora do
+diretório da run, extraia o ZIP em pasta separada e rode:
+
+```powershell
+node scripts/e2e/relatorio.mjs --extrair <arquivo.zip> <pasta-extraida>
+node scripts/e2e/relatorio.mjs --conferir <pasta-extraida>
+# atalhos equivalentes pelo runner, sem subir stack:
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelatorioExtrairZip <arquivo.zip> -RelatorioDestino <pasta-extraida>
+powershell -NoProfile -File scripts/testar-e2e.ps1 -RelatorioConferir <pasta-extraida>
+```
+
+A execução normal do runner já chama o gerador automaticamente após publicar
+as evidências sanitizadas (`<destino>-relatorio/` e
+`<destino>-relatorio.zip`), inclusive no caminho de falha de preparação ou de
+teste; se a geração/verificação do índice falhar, o runner termina não zero e
+não expõe a pasta/ZIP parciais.
+
 ## Arquivos
 
 | Arquivo | Papel |
+| --- | --- |
+| `scripts/e2e/relatorio.mjs` | Gerador isolado do índice HTML/ZIP sanitizado da 7.4: consome pacotes da 7.2, a matriz e o registro de homologação; valida links/âncoras/contagens e exporta `indice-dados.json` para 7.5/7.6. |
 | --- | --- |
 | `web/e2e/matriz/cobertura/` | A matriz, versionada e legível por máquina: `telas.json` (30 telas com rota, exportação do Stitch e estados significativos) e um `<lote>.json` por tarefa dona (uma entrada por Requirement vigente). Cada lote edita só o seu arquivo, para os lotes andarem em paralelo. |
 | `web/e2e/matriz/gerar.mjs` | (Re)gera a matriz a partir de `openspec/specs/*/spec.md` (incluindo Agenda), da spec da change e de `screens/`. Preserva os vínculos de teste já preenchidos. |
@@ -510,9 +593,9 @@ node e2e/matriz/verificar.mjs   # deve apontar TELA_SEM_MATRIZ para A99
 Fora da 1.5, por desenho: comparações visuais das demais telas com o Stitch
 (2.2 e lotes de tela; os pilotos A01/A14 da 2.1 estão na seção acima), os
 casos em si, homologação de Google/Push (7.3/7.5), CI (7.2) e o
-índice/ZIP de evidências (7.4) — este documento e o `--json` do verificador são
-os insumos deles. A execução local/CI e as evidências sanitizadas da 7.2
-estão na seção própria acima; o índice HTML/ZIP continua na 7.4. A spec
+o pacote HTML/ZIP de evidências da 7.4, que consome o `--json` do verificador
+e o formato da 7.2 e está documentado na seção própria acima. A execução
+local/CI e as evidências sanitizadas da 7.2 estão na seção própria acima. A spec
 também registra o limite da varredura estática:
 skip condicional em tempo de execução só aparece via `--resultados`, e título
 montado por expressão (não literal) só é conferível pela descoberta real.

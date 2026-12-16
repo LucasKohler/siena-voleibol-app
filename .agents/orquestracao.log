@@ -392,3 +392,4 @@
 2026-12-16 | 7.2 | rejeitada | falhou | gate de diff: pacote pode ser publicado após reprovação da sanitização e lacunas não reprovam o CI | 1 | pi ctx_cafb0f77399f | Codex
 2026-12-16 | 7.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | pi ctx_4db986ab798e | Codex
 2026-12-16 | 7.7 | aceita | ok (node web/e2e/matriz/verificar.mjs) | - | 1 | pi ctx_48b85ec13bef | Codex
+2026-12-16 | 7.4 Relatório HTML e ZIP | assumida | ok (node scripts/e2e/relatorio.mjs --conferir) | 3ª falha | 3 | - | codex

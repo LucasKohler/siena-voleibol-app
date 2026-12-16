@@ -103,6 +103,14 @@ param(
     [switch]$SimularFalhaEvidencias,
     [string]$DiretorioEvidencias,
     [string]$RelatorioMatriz,
+    [string[]]$RelatorioPacotes = @(),
+    [string]$RelatorioSaida,
+    [string]$RelatorioZip,
+    [string]$RelatorioRunOrca,
+    [string[]]$RelatorioEvidenciasAprovadas = @(),
+    [string]$RelatorioConferir,
+    [string]$RelatorioExtrairZip,
+    [string]$RelatorioDestino,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgumentosRestantes
 )
 
@@ -114,6 +122,39 @@ $arqCompose = Join-Path $raiz 'docker-compose.e2e.yml'
 $diretorioEvidenciasResolvido = $null
 if ($DiretorioEvidencias) {
     $diretorioEvidenciasResolvido = [System.IO.Path]::GetFullPath($DiretorioEvidencias)
+}
+
+# Entrada direta do gerador da 7.4 (agregação/verificação sem subir a stack):
+# -RelatorioPacotes <pacote...> -RelatorioSaida <pasta> [-RelatorioZip <arquivo>]
+# -RelatorioConferir <pasta-extraida> | -RelatorioExtrairZip <zip> -RelatorioDestino <pasta>.
+if ($RelatorioPacotes.Count -gt 0 -or $RelatorioConferir -or $RelatorioExtrairZip) {
+    $scriptRelatorio = Join-Path $PSScriptRoot 'e2e/relatorio.mjs'
+    if (-not (Test-Path -PathType Leaf -Path $scriptRelatorio)) {
+        throw "gerador de relatório não encontrado: $scriptRelatorio"
+    }
+    $argumentosRelatorio = @($scriptRelatorio)
+    if ($RelatorioExtrairZip) {
+        if (-not $RelatorioDestino) { throw 'use -RelatorioExtrairZip <arquivo.zip> -RelatorioDestino <pasta>' }
+        $argumentosRelatorio += @('--extrair', $RelatorioExtrairZip, $RelatorioDestino)
+    } elseif ($RelatorioConferir) {
+        $argumentosRelatorio += @('--conferir', $RelatorioConferir)
+    } else {
+        if (-not $RelatorioSaida) { throw 'use -RelatorioPacotes <pacote...> -RelatorioSaida <pasta>' }
+        $pacotesRelatorio = @()
+        foreach ($itemPacote in @($RelatorioPacotes)) {
+            foreach ($partePacote in ($itemPacote -split '[,;]')) {
+                if ($partePacote.Trim()) { $pacotesRelatorio += $partePacote.Trim() }
+            }
+        }
+        if ($pacotesRelatorio.Count -eq 0) { throw 'informe ao menos um pacote em -RelatorioPacotes' }
+        foreach ($pacote in $pacotesRelatorio) { $argumentosRelatorio += @('--execucao', $pacote) }
+        $argumentosRelatorio += @('--saida', $RelatorioSaida, '--raiz', $raiz)
+        if ($RelatorioZip) { $argumentosRelatorio += @('--zip', $RelatorioZip) }
+        if ($RelatorioRunOrca) { $argumentosRelatorio += @('--run-orca', $RelatorioRunOrca) }
+        foreach ($manifesto in $RelatorioEvidenciasAprovadas) { $argumentosRelatorio += @('--evidencia-aprovada', $manifesto) }
+    }
+    & node $argumentosRelatorio
+    exit $LASTEXITCODE
 }
 
 function Escrever-Passo([string]$rotulo) {
@@ -1092,6 +1133,39 @@ function Gerar-EvidenciasE2e {
     }
 }
 
+function Gerar-RelatorioEvidenciasE2e {
+    param([string]$Pacote, [string]$RaizRepo, [string]$DirOrigem)
+    if ([string]::IsNullOrWhiteSpace($Pacote) -or -not (Test-Path -LiteralPath $Pacote -PathType Container)) { return $null }
+    $scriptRelatorio = Join-Path $RaizRepo 'scripts/e2e/relatorio.mjs'
+    if (-not (Test-Path -LiteralPath $scriptRelatorio -PathType Leaf)) {
+        throw "gerador do relatório ausente: $scriptRelatorio"
+    }
+    $destinoRelatorio = "$Pacote-relatorio"
+    $zipRelatorio = "$Pacote-relatorio.zip"
+    $logRelatorio = Join-Path $DirOrigem 'gerar-relatorio.log'
+    Remove-Item -LiteralPath $logRelatorio -Force -ErrorAction SilentlyContinue
+    $preferenciaAnterior = $ErrorActionPreference
+    $codigoRelatorio = $null
+    try {
+        $ErrorActionPreference = 'Continue'
+        & node $scriptRelatorio --execucao $Pacote --saida $destinoRelatorio --zip $zipRelatorio --raiz $RaizRepo *> $logRelatorio
+        $codigoRelatorio = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $preferenciaAnterior
+    }
+    if (Test-Path -LiteralPath $logRelatorio -PathType Leaf) { Mostrar-Log $logRelatorio }
+    if ($null -eq $codigoRelatorio -or $codigoRelatorio -ne 0) {
+        throw "geração do relatório HTML/ZIP falhou (código nativo $codigoRelatorio; log: $logRelatorio)"
+    }
+    if (-not (Test-Path -LiteralPath $destinoRelatorio -PathType Container)) {
+        throw "pasta do relatório não foi criada: $destinoRelatorio"
+    }
+    if (-not (Test-Path -LiteralPath $zipRelatorio -PathType Leaf)) {
+        throw "ZIP do relatório não foi criado: $zipRelatorio"
+    }
+    return [ordered]@{ pacote = $destinoRelatorio; zip = $zipRelatorio; log = $logRelatorio }
+}
+
 function Novo-SegredoSintetico {
     return ([Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')).Substring(0, 32)
 }
@@ -1203,6 +1277,7 @@ $preparacaoOk = $false
 $mensagemFalha = ''
 $segredosExecucao = @()
 $resumoEvidencias = $null
+$resumoRelatorioEvidencias = $null
 $diagnosticoEvidenciasE2e = $null
 $evidenciasTentadas = $false
 $partesSelecao = @()
@@ -1677,6 +1752,10 @@ try {
     $evidenciasTentadas = $true
     $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidencias -RaizRepo $raiz -Segredos $segredosExecucao -Etapa $etapaAtual -PreparacaoOk $true -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
     Write-Host "==> [e2e] evidências sanitizadas: $destinoEvidencias (casos=$($resumoEvidencias.totais.casos), aprovados=$($resumoEvidencias.totais.aprovados), falhas=$($resumoEvidencias.totais.falhas), pulados=$($resumoEvidencias.totais.pulados), logs=$($resumoEvidencias.logs))" -ForegroundColor Green
+    $resumoRelatorioEvidencias = Gerar-RelatorioEvidenciasE2e -Pacote $destinoEvidencias -RaizRepo $raiz -DirOrigem $dirExecucao
+    if ($resumoRelatorioEvidencias) {
+        Write-Host "==> [e2e] relatório navegável: $($resumoRelatorioEvidencias.pacote) (ZIP: $($resumoRelatorioEvidencias.zip))" -ForegroundColor Green
+    }
 } catch {
     $mensagemFalha = $_.Exception.Message
     $codigoSaida = 1
@@ -1737,6 +1816,10 @@ try {
                 $destinoEvidenciasFalha = if ($diretorioEvidenciasResolvido) { $diretorioEvidenciasResolvido } else { Join-Path $dirExecucao 'evidencias' }
                 $resumoEvidencias = Gerar-EvidenciasE2e -DirOrigem $dirExecucao -Destino $destinoEvidenciasFalha -RaizRepo $raiz -Segredos $segredosExecucao -Etapa $etapaAtual -MensagemFalha $mensagemFalha -PreparacaoOk $preparacaoOk -Selecao $selecaoTexto -RelatorioMatriz $RelatorioMatriz -SimularFalha $SimularFalhaEvidencias
                 Write-Host "==> [e2e] evidências sanitizadas: $destinoEvidenciasFalha (casos=$($resumoEvidencias.totais.casos), aprovados=$($resumoEvidencias.totais.aprovados), falhas=$($resumoEvidencias.totais.falhas), pulados=$($resumoEvidencias.totais.pulados), logs=$($resumoEvidencias.logs), falhasExportadas=$($resumoEvidencias.falhas))" -ForegroundColor Yellow
+                $resumoRelatorioEvidencias = Gerar-RelatorioEvidenciasE2e -Pacote $destinoEvidenciasFalha -RaizRepo $raiz -DirOrigem $dirExecucao
+                if ($resumoRelatorioEvidencias) {
+                    Write-Host "==> [e2e] relatório navegável: $($resumoRelatorioEvidencias.pacote) (ZIP: $($resumoRelatorioEvidencias.zip))" -ForegroundColor Yellow
+                }
             } catch {
                 $falhaEvidencias = $true
                 Write-Host "ERRO: [e2e] falha ao gerar evidências sanitizadas: $($_.Exception.Message)" -ForegroundColor Red

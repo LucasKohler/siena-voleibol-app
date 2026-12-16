@@ -16,6 +16,7 @@
         "Entrega com prova do fluxo aprovado",
         "Encerramento com cenário sem comprovação"
       ],
+      "observacao": "Entrega HTML/ZIP validada pelo gerador scripts/e2e/relatorio.mjs e pela integração no runner (sem caso Playwright próprio nesta tarefa); os dois cenários permanecem lacunas SEM_TESTE.",
       "testes": []
     }
   ]

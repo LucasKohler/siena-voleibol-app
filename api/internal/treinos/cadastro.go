@@ -156,6 +156,12 @@ FROM training_sessions
 WHERE id = $1::uuid
 FOR UPDATE`, treinoID).Scan(&categoriaAtual, &revisaoAtual)
 	if errors.Is(err, pgx.ErrNoRows) {
+		// Mesmo sem a linha alvo, a conta é revalidada depois da tentativa
+		// de lock do treino: sessão revogada continua respondendo 401 e a
+		// ordem treino→conta permanece preservada.
+		if err := validarAdminComBloqueio(ctx, transacao, adminID, versaoDaSessao); err != nil {
+			return Sessao{}, err
+		}
 		return Sessao{}, ErrNaoEncontrado
 	}
 	if err != nil {

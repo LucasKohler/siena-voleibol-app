@@ -82,7 +82,7 @@ func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, 
 		return relogio().UTC()
 	}
 	servicoDeLigas := ligas.NovoServicoComRelogio(pool, instanteDaEtapa)
-	servicoFinanceiro := financeiro.NovoServicoComArmazenamento(pool, nil, dependencias.armazenamento)
+	servicoFinanceiro := financeiro.NovoServicoComRelogio(pool, nil, dependencias.armazenamento, instanteDaEtapa)
 	executor := treinos.NovoExecutorDeLembretes(pool, dependencias.servicoDePush)
 
 	// O encerramento das etapas vencidas aproveita o mesmo ciclo
@@ -140,6 +140,9 @@ func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, 
 	ctxGuarda, cancelarGuarda := context.WithTimeout(ctx, prazoDaGuardaNoCiclo)
 	removidos, errGuarda := servicoFinanceiro.ProcessarGuardaDeComprovantes(ctxGuarda, instanteDaEtapa())
 	cancelarGuarda()
+	// O contador parcial da guarda é preservado mesmo quando o estágio falha
+	// ou o contexto é encerrado, pois os objetos já removidos não voltam.
+	resumo.ComprovantesRemovidos = removidos
 	if ctx.Err() != nil {
 		return resumo, ctx.Err()
 	}
@@ -150,14 +153,11 @@ func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, 
 			"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
 		)
 		falhas = append(falhas, errGuarda)
-	} else {
-		resumo.ComprovantesRemovidos = removidos
-		if removidos > 0 {
-			log.Info("guarda de comprovantes",
-				"comprovantes_removidos", removidos,
-				"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
-			)
-		}
+	} else if removidos > 0 {
+		log.Info("guarda de comprovantes",
+			"comprovantes_removidos", removidos,
+			"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
+		)
 	}
 
 	inicio := time.Now()

@@ -410,3 +410,4 @@
 2026-12-16 | cobertura-e2e-integral 7.6 Entrega de evidências verificadas | aceita | ok (HTML e ZIP, 771 hashes, 816 links, 163 imagens e 251 cenários) | - | 1 | - | Codex
 2026-12-16 | 7.5 exceções estruturadas, primeiro candidato | rejeitada | não rodou (gate de diff) | O diff rotula roteiros reais aprovados como bloqueantes, duplica o estado e admite outra fonte de autorização. Correção solicitada em ctx_f3ea9e153795. | 1 | pi ctx_98de52120d9d | Codex
 2026-12-16 | 8.5 Ligas A15/A16 e teclado B05 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_ead054ffd2d0 | Codex
+2026-12-16 | 8.5-agenda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | pi/deepseek-v4.1-flash | Codex

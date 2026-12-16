@@ -403,3 +403,8 @@
 2026-12-16 | cobertura-e2e-integral 9.2 Resultados da matriz | aceita | ok (verificar.mjs --auto-teste 21/21 e matriz real sem erros) | - | 1 | pi ctx_05a60003a535 | Codex
 2026-12-16 | cobertura-e2e-integral 9.3 Redação no runner | aceita | ok (ensaios sintéticos e -SimularFalhaDePreparacao com pacote válido e limpeza 0/0) | - | 1 | pi ctx_2748e8b9b466 | Codex
 2026-12-16 | 8.5 Isolamento e cobertura web, correção parcial | assumida | ok (Playwright 195/195 e validador completo 5/5 com banco obrigatório e S3) | 3ª falha | 3 | - | Codex
+2026-12-16 | revisão web R1: 11 achados, 4 corrigidos, 3 parciais e 4 abertos | revisão | ok (Playwright padrão 195/195 e integração 5/5 com banco e S3) | - | 1 | antigravity ctx_56871a422f08 | Codex
+2026-12-16 | revisão web R2: 2 achados, 2 corrigidos, 0 justificados | revisão | ok (Ligas e jornada com relógio controlado 5/5 e limpeza 0/0) | - | 2 | antigravity ctx_317278aa4dd9 | Codex
+2026-12-16 | cobertura-e2e-integral 9.1 Evidências válidas e confinadas | aceita | ok (geração, extração, 771 hashes, 816 links e ensaios de resíduos e junction) | - | 1 | pi ctx_30fa51c33892 | Codex
+2026-12-16 | revisão runner, relatório e matriz R2: 9 achados, 9 corrigidos, 0 justificados | revisão | ok (auto-teste da matriz 21/21, pacote real e ensaios sintéticos) | - | 2 | antigravity ctx_ff6c2c5be855 | Codex
+2026-12-16 | cobertura-e2e-integral 7.6 Entrega de evidências verificadas | aceita | ok (HTML e ZIP, 771 hashes, 816 links, 163 imagens e 251 cenários) | - | 1 | - | Codex

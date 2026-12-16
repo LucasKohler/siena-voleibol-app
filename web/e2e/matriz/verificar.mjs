@@ -13,7 +13,7 @@
 //   node e2e/matriz/verificar.mjs                  relatório; sai 1 se houver erro estrutural
 //   node e2e/matriz/verificar.mjs --estrito        idem + sai 1 com qualquer lacuna SEM_TESTE/órfão/homologação pendente
 //   node e2e/matriz/verificar.mjs --json relatorio.json
-//   node e2e/matriz/verificar.mjs --auto-teste     demonstra as 4 lacunas clássicas em cópias em memória
+//   node e2e/matriz/verificar.mjs --auto-teste     demonstra lacunas e ingestão em cópias em memória
 //   node e2e/matriz/verificar.mjs --sem-descoberta            (só varredura estática)
 //   node e2e/matriz/verificar.mjs --resultados run.json       (JSON do reporter json de uma execução real)
 //   node e2e/matriz/verificar.mjs --resultados run.json --selecao-parcial|--selecao-integral
@@ -30,7 +30,8 @@
 //   e COLETA_FALHOU (o `playwright test --list` falhou: a lista é inconclusiva,
 //   então nenhum REFERENCIA_* é emitido — falha de coleta não se confunde com
 //   título renomeado). Com --resultados, TESTE_FALHOU registra resultado
-//   falho/timedOut/interrompido; TESTE_NAO_EXECUTADO só é emitido quando a
+//   falho/timedOut/interrompido, instável (inclusive passed com instabilidade),
+//   flaky, unexpected e status desconhecido explícito; TESTE_NAO_EXECUTADO só é emitido quando a
 //   própria seleção do resultado é integral (suíte completa sem filtro) — em
 //   seleção parcial/desconhecida a ausência de um teste não selecionado não
 //   vira falha.
@@ -70,10 +71,11 @@ const ARQUIVOS_VERIFICADOR = new Set(['e2e/matriz.spec.ts', 'e2e/matriz.spec.mts
 const normalizarCaminho = (caminho) => caminho.split('\\').join('/').replace(/^\.\//, '');
 const caminhoDoPlaywright = (caminho) => `e2e/${normalizarCaminho(caminho)}`;
 
-const STATUS_APROVADO = new Set(['passed', 'pass', 'aprovado', 'aprovada', 'ok']);
+const STATUS_APROVADO = new Set(['passed', 'pass', 'aprovado', 'aprovada', 'ok', 'expected']);
 const STATUS_PULADO = new Set(['skipped', 'skip', 'pulado', 'pulada', 'bloqueado', 'bloqueada']);
 const STATUS_FALHA = new Set([
   'failed', 'fail', 'timedout', 'timed-out', 'interrupted', 'error', 'errored', 'reprovado', 'reprovada',
+  'flaky', 'unexpected',
 ]);
 
 function classificarStatusResultado(status) {
@@ -83,6 +85,57 @@ function classificarStatusResultado(status) {
   if (STATUS_PULADO.has(s)) return 'pulado';
   if (STATUS_FALHA.has(s)) return 'falha';
   return 'desconhecido';
+}
+
+function valorInstavel(valor) {
+  if (valor === true || valor === 1) return true;
+  if (typeof valor === 'string') return /^(?:true|1|sim|yes)$/i.test(valor.trim());
+  return false;
+}
+
+function resultadoInstavel(resultado) {
+  if (!resultado || typeof resultado !== 'object') return false;
+  return (
+    valorInstavel(resultado.instavel) ||
+    valorInstavel(resultado['instável']) ||
+    valorInstavel(resultado.flaky)
+  );
+}
+
+function itensDasSuitesPlaywright(suites) {
+  const saida = [];
+  const andar = (suite, arquivoHerdado = '') => {
+    if (!suite || typeof suite !== 'object') return;
+    const arquivoGuia = suite.file ?? arquivoHerdado;
+    for (const spec of suite.specs ?? []) {
+      const arquivo = caminhoDoPlaywright(spec.file ?? arquivoGuia ?? '');
+      for (const teste of spec.tests ?? []) {
+        const titulo = spec.title ?? teste.title ?? '';
+        const statusTeste = String(teste.status ?? '').trim();
+        const normalizado = statusTeste.toLowerCase();
+        const instavelDoTeste = normalizado === 'flaky';
+        const adicionar = (status) => {
+          const registro = { arquivo, titulo, status };
+          if (instavelDoTeste) registro.instavel = true;
+          saida.push(registro);
+        };
+        // Todas as tentativas entram: a agregação na análise é quem decide
+        // (skip/falha/instabilidade grudento entre navegadores/execuções),
+        // não a última tentativa isolada. O status do teste também entra
+        // quando é flaky/unexpected, mesmo que as tentativas não o repitam.
+        const tentativas = Array.isArray(teste.results) ? teste.results : [];
+        if (tentativas.length) {
+          for (const tentativa of tentativas) adicionar(tentativa?.status ?? teste.status ?? '');
+          if (normalizado === 'flaky' || normalizado === 'unexpected') adicionar(statusTeste);
+        } else {
+          adicionar(statusTeste);
+        }
+      }
+    }
+    for (const filha of suite.suites ?? []) andar(filha, arquivoGuia);
+  };
+  for (const suite of suites ?? []) andar(suite);
+  return saida;
 }
 
 function normalizarResultados(resultados) {
@@ -96,6 +149,7 @@ function normalizarResultados(resultados) {
     if (Array.isArray(resultados.itens)) itens = resultados.itens;
     else if (Array.isArray(resultados.testes)) itens = resultados.testes;
     else if (Array.isArray(resultados.casos)) itens = resultados.casos;
+    else if (Array.isArray(resultados.suites)) itens = itensDasSuitesPlaywright(resultados.suites);
     if (typeof resultados.selecao === 'string') selecao = resultados.selecao;
     if (resultados.escopo === 'parcial' || resultados.escopo === 'integral') escopo = resultados.escopo;
     else if (typeof resultados.integral === 'boolean') escopo = resultados.integral ? 'integral' : 'parcial';
@@ -293,12 +347,17 @@ export function analisarMatriz(entrada) {
       if (arquivo === undefined || titulo === undefined) continue;
       const chave = chaveDeTeste(normalizarCaminho(String(arquivo)), String(titulo));
       const classe = classificarStatusResultado(r?.status ?? r?.resultado);
-      if (!classe) continue;
-      // Conjunto de classes por teste: skip e falha são grudentos (um
-      // `skipped`/`failed` de qualquer navegador/execução não é apagado pelo
-      // `passed` de outra), e os dois lados podem coexistir.
-      if (!resultadosPorChave.has(chave)) resultadosPorChave.set(chave, new Set());
-      resultadosPorChave.get(chave).add(classe);
+      const instavel = resultadoInstavel(r);
+      if (!classe && !instavel) continue;
+      const statusBruto = String(r?.status ?? r?.resultado ?? '').trim();
+      // Conjunto de classes por teste: skip, falha, instabilidade e status
+      // desconhecido são grudentos (um `passed`/`skipped`/`failed` de outro
+      // navegador/execução não apaga o pior lado), e os lados coexistem.
+      const registro = resultadosPorChave.get(chave) ?? { classes: new Set(), statusos: new Set() };
+      if (classe) registro.classes.add(classe);
+      if (instavel) registro.classes.add('instavel');
+      if (statusBruto) registro.statusos.add(statusBruto);
+      resultadosPorChave.set(chave, registro);
     }
   }
   const errosDeResultadoEmitidos = new Set();
@@ -337,12 +396,34 @@ export function analisarMatriz(entrada) {
       }
     }
     const chave = chaveDeTeste(vinculo.arquivo, vinculo.titulo);
-    const statusos = resultadosPorChave.get(chave);
+    const resultadoDoTeste = resultadosPorChave.get(chave);
+    const statusos = resultadoDoTeste?.classes;
+    const statusosBrutos = [...(resultadoDoTeste?.statusos ?? [])];
     if (statusos?.has('pulado')) {
       erroDeResultado('TESTE_SKIP', chave, `${onde}: teste "${vinculo.titulo}" foi PULADO na execução (status skipped)`);
     }
+    const motivosDeFalha = [];
     if (statusos?.has('falha')) {
-      erroDeResultado('TESTE_FALHOU', chave, `${onde}: teste "${vinculo.titulo}" FALHOU na execução (status de falha)`);
+      const statusosDeFalha = statusosBrutos.filter((s) => STATUS_FALHA.has(s.toLowerCase()));
+      motivosDeFalha.push(statusosDeFalha.length ? `status de falha (${statusosDeFalha.join(', ')})` : 'status de falha');
+    }
+    if (statusos?.has('instavel')) {
+      const statusosAprovados = statusosBrutos.filter((s) => STATUS_APROVADO.has(s.toLowerCase()));
+      motivosDeFalha.push(
+        statusosAprovados.length
+          ? `resultado instável (status ${statusosAprovados.join(', ')} com instabilidade marcada)`
+          : 'resultado instável (instabilidade marcada sem retry aprovado)',
+      );
+    }
+    if (statusos?.has('desconhecido')) {
+      const desconhecidos = statusosBrutos.filter((s) => {
+        const normalizado = s.toLowerCase();
+        return !STATUS_APROVADO.has(normalizado) && !STATUS_PULADO.has(normalizado) && !STATUS_FALHA.has(normalizado);
+      });
+      motivosDeFalha.push(`status desconhecido (${desconhecidos.map((s) => `"${s}"`).join(', ') || 'sem classificação'})`);
+    }
+    if (motivosDeFalha.length) {
+      erroDeResultado('TESTE_FALHOU', chave, `${onde}: teste "${vinculo.titulo}" FALHOU na execução (${motivosDeFalha.join('; ')})`);
     }
     if (resultadosNorm && resultadosNorm.escopo === 'integral' && !statusos?.size && !selecaoEspecialDoVinculo(vinculo)) {
       erroDeResultado(
@@ -597,19 +678,22 @@ function descobrirTestes(webDir) {
 // Resultados de execução (reporter json do Playwright ou lista simplificada)
 // ---------------------------------------------------------------------------
 
-function lerResultados(caminho) {
-  const dados = JSON.parse(readFileSync(caminho, 'utf8'));
+function lerResultadosDeDados(dados) {
   const saida = [];
   const simplificado = (item) => {
     if (!item || typeof item !== 'object') return;
     const arquivo = item.arquivo ?? item.file;
     const titulo = item.titulo ?? item.title;
     if (arquivo === undefined || titulo === undefined) return;
-    saida.push({
+    const registro = {
       arquivo: normalizarCaminho(String(arquivo)),
       titulo: String(titulo),
       status: String(item.status ?? item.resultado ?? ''),
-    });
+    };
+    // relatorio-playwright/relatorio-execucao trazem a instabilidade à
+    // parte: retry aprovado (status passed) com instavel=true não é aprovação.
+    if (resultadoInstavel(item)) registro.instavel = true;
+    saida.push(registro);
   };
   let selecao = null;
   let escopo = null;
@@ -621,47 +705,28 @@ function lerResultados(caminho) {
   }
   if (Array.isArray(dados)) {
     for (const item of dados) simplificado(item);
+  } else if (Array.isArray(dados?.itens)) {
+    for (const item of dados.itens) simplificado(item);
   } else if (Array.isArray(dados?.testes)) {
     for (const item of dados.testes) simplificado(item);
   } else if (Array.isArray(dados?.casos)) {
     for (const item of dados.casos) simplificado(item);
   } else {
-    const andar = (suite) => {
-      for (const spec of suite.specs ?? []) {
-        for (const teste of spec.tests ?? []) {
-          // Todas as tentativas entram: a agregação na análise é quem decide
-          // (skip/falha grudento entre navegadores/execuções), não a última
-          // tentativa isolada.
-          const tentativas = teste.results ?? [];
-          if (tentativas.length) {
-            for (const tentativa of tentativas) {
-              saida.push({
-                arquivo: caminhoDoPlaywright(spec.file ?? suite.file ?? ''),
-                titulo: spec.title ?? teste.title ?? '',
-                status: tentativa?.status ?? teste.status ?? '',
-              });
-            }
-          } else {
-            saida.push({
-              arquivo: caminhoDoPlaywright(spec.file ?? suite.file ?? ''),
-              titulo: spec.title ?? teste.title ?? '',
-              status: teste.status ?? '',
-            });
-          }
-        }
-      }
-      for (const filha of suite.suites ?? []) andar(filha);
-    };
-    for (const suite of dados?.suites ?? []) andar(suite);
+    saida.push(...itensDasSuitesPlaywright(dados?.suites ?? []));
   }
   return { itens: saida, selecao, escopo };
+}
+
+function lerResultados(caminho) {
+  return lerResultadosDeDados(JSON.parse(readFileSync(caminho, 'utf8')));
 }
 
 // ---------------------------------------------------------------------------
 // Auto-teste: as quatro lacunas clássicas (cenário ausente, título renomeado,
 // skip, tela nova), mais skip/falha grudento, resultados aprovados/falhos/
 // ausentes em seleção parcial x integral, cobertura só parcial, vínculos
-// repetidos, falha de coleta e varredura estática sem fingir descoberta real.
+// repetidos, falha de coleta, ingestão de instável/flaky/unexpected/status
+// desconhecido e varredura estática sem fingir descoberta real.
 // ---------------------------------------------------------------------------
 
 function autoTeste(entradaBase) {
@@ -738,6 +803,73 @@ function autoTeste(entradaBase) {
   );
   const rFalha = analisarMatriz({ ...entradaBase, resultados: [{ ...smoke, status: 'failed' }] });
   conferir('resultado falho', [...rFalha.erros].find((e) => e.tipo === 'TESTE_FALHOU'), 'login sintético');
+
+  const rPassouInstavel = analisarMatriz({
+    ...entradaBase,
+    resultados: [{ ...smoke, status: 'passed', instavel: true }],
+  });
+  conferir(
+    'passed instável reprova a verificação',
+    [...rPassouInstavel.erros].find((e) => e.tipo === 'TESTE_FALHOU' && e.detalhe.includes('instável')),
+    'login sintético',
+  );
+
+  const rFlaky = analisarMatriz({ ...entradaBase, resultados: [{ ...smoke, status: 'flaky' }] });
+  conferir('status flaky reprova', [...rFlaky.erros].find((e) => e.tipo === 'TESTE_FALHOU'), 'login sintético');
+
+  const rUnexpected = analisarMatriz({ ...entradaBase, resultados: [{ ...smoke, status: 'unexpected' }] });
+  conferir('status unexpected reprova', [...rUnexpected.erros].find((e) => e.tipo === 'TESTE_FALHOU'), 'login sintético');
+
+  const rDesconhecido = analisarMatriz({
+    ...entradaBase,
+    resultados: {
+      selecao: 'seleção parcial sintética e2e/smoke.spec.ts',
+      testes: [{ ...smoke, status: 'status-inesperado' }],
+    },
+  });
+  conferir(
+    'status desconhecido explícito reprova preservando seleção parcial',
+    [...rDesconhecido.erros].find((e) => e.tipo === 'TESTE_FALHOU' && e.detalhe.includes('desconhecido')),
+    'login sintético',
+    rDesconhecido.resumo.resultados?.escopo === 'parcial' &&
+      !rDesconhecido.erros.some((e) => e.tipo === 'TESTE_NAO_EXECUTADO'),
+  );
+
+  const relatorioReduzido = lerResultadosDeDados({
+    selecao: 'e2e/smoke.spec.ts',
+    testes: [{ ...smoke, status: 'passed', instavel: true }],
+  });
+  const rRelatorioReduzido = analisarMatriz({ ...entradaBase, resultados: relatorioReduzido });
+  conferir(
+    'ingestão de relatorio-playwright preserva instável em passed',
+    [...rRelatorioReduzido.erros].find((e) => e.tipo === 'TESTE_FALHOU' && e.detalhe.includes('instável')),
+    'login sintético',
+  );
+
+  const reporterBruto = lerResultadosDeDados({
+    suites: [
+      {
+        specs: [
+          {
+            file: 'smoke.spec.ts',
+            title: smoke.titulo,
+            tests: [
+              {
+                status: 'flaky',
+                results: [{ status: 'failed' }, { status: 'passed' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const rReporterBruto = analisarMatriz({ ...entradaBase, resultados: reporterBruto });
+  conferir(
+    'ingestão do reporter Playwright reprova flaky com retry aprovado',
+    [...rReporterBruto.erros].find((e) => e.tipo === 'TESTE_FALHOU'),
+    'login sintético',
+  );
 
   // Seleção parcial: ausência de um teste não selecionado não é falha; as
   // lacunas planejadas continuam exatamente as mesmas e o escopo fica dito.

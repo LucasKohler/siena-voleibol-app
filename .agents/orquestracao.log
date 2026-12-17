@@ -412,3 +412,5 @@
 2026-12-16 | 8.5 Ligas A15/A16 e teclado B05 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_ead054ffd2d0 | Codex
 2026-12-16 | 8.5-agenda | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | pi/deepseek-v4.1-flash | Codex
 2026-12-16 | 7.5 exceções explícitas para Google OAuth real e Web Push real | aceita | ok (seis cenários sintéticos com geração e conferência do ZIP) | - | 2 | pi | codex
+2026-12-16 | 8.5 Jornada e Treinos visuais: isolamento e teclado A14 | aceita | ok (ordem alternativa 22/22, Push local 12/12, validar.ps1 5/5 com banco obrigatório) | - | 1 | pi | codex
+2026-12-16 | 8.5 estabilização A09 e B08 após navegação | aceita | ok (Agenda focada 21/21 e padrão principal 195/195) | - | 1 | pi | codex

@@ -1,0 +1,27 @@
+# Lido pelo eng-fluxo (classificar_risco e provar_falha), sempre da branch base.
+risco:
+  autenticação e permissões:
+    - api/internal/autenticacao/**
+    - api/internal/httpapi/login*
+    - api/internal/httpapi/google*
+    - api/internal/httpapi/recuperacao*
+    - api/internal/httpapi/sessao*
+    - api/internal/httpapi/middleware*
+    - api/internal/httpapi/acesso_*
+    - web/lib/sessao*
+    - web/components/sessao/**
+  dinheiro:
+    - api/internal/financeiro/**
+    - api/internal/httpapi/cobrancas*
+    - api/internal/httpapi/consultas_financeiras*
+    - api/internal/httpapi/pix*
+    - api/internal/httpapi/comprovante*
+    - api/internal/httpapi/revisao_comprovante*
+    - web/components/financeiro/**
+  dados pessoais:
+    - api/internal/cadastro/**
+    - api/internal/perfil/**
+provas:
+  web/: npx vitest run {arquivos}
+  web/e2e/: nenhuma
+  api/: go test -count=1 {pacotes}

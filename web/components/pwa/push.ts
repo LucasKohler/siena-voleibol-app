@@ -556,3 +556,5 @@ export async function reconciliarInscricao(entrada: {
     ? 'reconciliado'
     : 'falha-de-remocao';
 }
+
+// medição do CI, descartar

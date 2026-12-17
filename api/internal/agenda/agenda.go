@@ -336,3 +336,4 @@ func categoriaNoCatalogo(ctx context.Context, leitor leitorSQL, categoria string
 }
 
 // medição do CI, descartar
+// segunda

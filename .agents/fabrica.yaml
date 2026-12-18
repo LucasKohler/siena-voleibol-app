@@ -24,4 +24,4 @@ risco:
 provas:
   web/: npx vitest run {arquivos}
   web/e2e/: nenhuma
-  api/: go test -count=1 {pacotes}
+  api/: powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/provar-api.ps1 {testes} {pacotes}

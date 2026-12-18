@@ -1,0 +1,41 @@
+# Lido pelo eng-fluxo (classificar_risco e provar_falha), sempre da branch base.
+risco:
+  autenticação e permissões:
+    - api/internal/autenticacao/**
+    - api/internal/httpapi/login*
+    - api/internal/httpapi/google*
+    - api/internal/httpapi/recuperacao*
+    - api/internal/httpapi/sessao*
+    - api/internal/httpapi/middleware*
+    - api/internal/httpapi/acesso_*
+    - web/lib/sessao*
+    - web/components/sessao/**
+    - api/internal/httpapi/admin.go
+    - api/internal/httpapi/analise.go
+    - api/internal/httpapi/push.go
+    - api/internal/httpapi/roteador.go
+    - web/proxy.ts
+    - web/lib/guarda-atleta.ts
+    - web/lib/senha.ts
+  dinheiro:
+    - api/internal/financeiro/**
+    - api/internal/httpapi/cobrancas*
+    - api/internal/httpapi/consultas_financeiras*
+    - api/internal/httpapi/pix*
+    - api/internal/httpapi/comprovante*
+    - api/internal/httpapi/revisao_comprovante*
+    - api/internal/httpapi/cancelamento*
+    - web/components/financeiro/**
+  dados pessoais:
+    - api/internal/cadastro/**
+    - api/internal/perfil/**
+    - api/internal/clube/**
+    - api/internal/httpapi/clube.go
+    - api/internal/httpapi/perfil.go
+    - api/internal/httpapi/cadastro.go
+    - api/internal/httpapi/admin_cadastros.go
+    - api/internal/httpapi/admin_decisoes.go
+provas:
+  web/: npx vitest run {arquivos}
+  web/e2e/: nenhuma
+  api/: powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/provar-api.ps1 {testes} {pacotes}

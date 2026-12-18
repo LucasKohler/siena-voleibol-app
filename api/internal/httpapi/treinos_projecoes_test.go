@@ -36,7 +36,7 @@ func TestTreinosContratoProximoTreinoNoEmpate(t *testing.T) {
 	inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
 		ID:        idDoTreinoPassado,
 		Categoria: "fem_base",
-		Inicio:    inicio.AddDate(0, 0, -21),
+		Inicio:    inicio.AddDate(0, 0, -28),
 		Local:     "Quadra Passada",
 	})
 	inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{

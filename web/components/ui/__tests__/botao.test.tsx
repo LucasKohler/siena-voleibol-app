@@ -8,11 +8,29 @@ function classes(elemento: HTMLElement): string[] {
 }
 
 describe('Botão', () => {
-  it('variante primária', () => {
+  it('variante primária usa formato bloco por padrão', () => {
     render(<Botao variante="primario">Eu vou</Botao>);
 
     const botao = screen.getByRole('button', { name: 'Eu vou' });
 
+    expect(classes(botao)).toEqual(
+      expect.arrayContaining(['bg-carmim-600', 'text-on-primary', 'min-h-[44px]', 'siena-press']),
+    );
+    expect(classes(botao)).toContain('rounded-md');
+    expect(classes(botao)).not.toContain('rounded-full');
+  });
+
+  it('formato pílula usa rounded-full', () => {
+    render(
+      <Botao variante="primario" formato="pilula">
+        Eu vou
+      </Botao>,
+    );
+
+    const botao = screen.getByRole('button', { name: 'Eu vou' });
+
+    expect(classes(botao)).toContain('rounded-full');
+    expect(classes(botao)).not.toContain('rounded-md');
     expect(classes(botao)).toEqual(
       expect.arrayContaining(['bg-carmim-600', 'text-on-primary', 'min-h-[44px]', 'siena-press']),
     );
@@ -60,7 +78,7 @@ describe('Botão', () => {
 
     const secundario = screen.getByRole('button', { name: 'Vou treinar' });
     expect(classes(secundario)).toEqual(
-      expect.arrayContaining(['bg-surface-container', 'border', 'border-outline']),
+      expect.arrayContaining(['bg-surface-container', 'border', 'border-outline', 'rounded-md']),
     );
     expect(screen.getByText('check')).toHaveClass('material-symbols-outlined');
 
@@ -68,6 +86,7 @@ describe('Botão', () => {
 
     const fantasma = screen.getByRole('button', { name: 'Não vou' });
     expect(classes(fantasma)).toContain('siena-press');
+    expect(classes(fantasma)).toContain('rounded-md');
     expect(classes(fantasma).some((classe) => classe.startsWith('bg-'))).toBe(false);
   });
 });

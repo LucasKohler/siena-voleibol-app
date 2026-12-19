@@ -35,10 +35,18 @@ describe('Catálogo de componentes', () => {
 
     expect(screen.getByRole('heading', { name: 'Catálogo de componentes' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Normal' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Pílula' })).toHaveLength(3);
     expect(screen.getByText('Próximo treino')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pagar com PIX' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Disparar toast' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cobranças, com pendência' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Financeiro, com pendência' })).toBeInTheDocument();
+
+    const data = screen.getByLabelText('Data');
+    expect(data).toHaveAttribute('type', 'text');
+    expect(data).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+    const hora = screen.getByLabelText('Hora');
+    expect(hora).toHaveAttribute('type', 'text');
+    expect(hora).toHaveAttribute('placeholder', 'HHhMM');
   });
 });

@@ -20,13 +20,14 @@ import (
 // "competicao" para a etapa de liga e "treino" para a sessão de treino.
 // O destino interno é resolvido no servidor a partir do UUID.
 type ItemDaAgenda struct {
-	Origem  string    `json:"origem"`
-	ID      string    `json:"id"`
-	Tipo    string    `json:"tipo"`
-	Titulo  string    `json:"titulo"`
-	Inicio  time.Time `json:"inicio"`
-	Local   string    `json:"local"`
-	Destino string    `json:"destino"`
+	Origem           string    `json:"origem"`
+	ID               string    `json:"id"`
+	Tipo             string    `json:"tipo"`
+	Titulo           string    `json:"titulo"`
+	Inicio           time.Time `json:"inicio"`
+	Local            string    `json:"local"`
+	Destino          string    `json:"destino"`
+	ConvocacaoAberta bool      `json:"convocacao_aberta,omitempty"`
 }
 
 // ItemProximoDaAgenda é um item no contrato do card Agenda da Home:
@@ -129,7 +130,8 @@ func janelaDoMes(mes string, agora time.Time) (string, time.Time, time.Time, err
 // reclassificação concorrente não mistura categorias na resposta e a
 // falha de qualquer fonte devolve erro sem lista parcial.
 func (s *Servico) ItensDoMes(ctx context.Context, usuarioID string, versaoDaSessao int, mes string) (ItensDoMes, error) {
-	texto, inicio, fim, err := janelaDoMes(mes, s.agora())
+	agora := s.agora()
+	texto, inicio, fim, err := janelaDoMes(mes, agora)
 	if err != nil {
 		return ItensDoMes{}, err
 	}
@@ -145,7 +147,7 @@ func (s *Servico) ItensDoMes(ctx context.Context, usuarioID string, versaoDaSess
 		if err != nil {
 			return err
 		}
-		etapas, err := ligas.ProjetarEtapasDaAgenda(ctx, leitor, categoria, inicio, fim)
+		etapas, err := ligas.ProjetarEtapasDaAgenda(ctx, leitor, categoria, inicio, fim, agora)
 		if err != nil {
 			return err
 		}
@@ -179,7 +181,7 @@ func (s *Servico) ProximosItens(ctx context.Context, usuarioID string, versaoDaS
 		if err != nil {
 			return err
 		}
-		etapas, err := ligas.ProjetarProximasEtapasDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem)
+		etapas, err := ligas.ProjetarProximasEtapasDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem, agora)
 		if err != nil {
 			return err
 		}
@@ -387,13 +389,14 @@ func combinarItens(eventos []ItemDaAgenda, etapas []ligas.EtapaDaAgenda, sessoes
 	itens = append(itens, eventos...)
 	for _, etapa := range etapas {
 		itens = append(itens, ItemDaAgenda{
-			Origem:  "liga",
-			ID:      etapa.ID,
-			Tipo:    "competicao",
-			Titulo:  etapa.Titulo,
-			Inicio:  etapa.Inicio.UTC(),
-			Local:   etapa.Local,
-			Destino: "/convocacoes?etapa=" + etapa.ID,
+			Origem:           "liga",
+			ID:               etapa.ID,
+			Tipo:             "competicao",
+			Titulo:           etapa.Titulo,
+			Inicio:           etapa.Inicio.UTC(),
+			Local:            etapa.Local,
+			Destino:          "/convocacoes?etapa=" + etapa.ID,
+			ConvocacaoAberta: etapa.ConvocacaoAberta,
 		})
 	}
 	for _, sessao := range sessoes {

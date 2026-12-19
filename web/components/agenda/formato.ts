@@ -23,7 +23,7 @@ const NOMES_DOS_MESES = [
   'dezembro',
 ] as const;
 
-const ROTULOS_DA_SEMANA = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'] as const;
+const ROTULOS_DA_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 
 const diaDaSemanaCurto = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'short',
@@ -35,7 +35,7 @@ export type DiaDoCalendario = {
   data: string;
   /** Dia do mês, sem zero à esquerda. */
   dia: number;
-  /** Deslocamento de segunda (0) a domingo (6), na grade SEG..DOM. */
+  /** Deslocamento de domingo (0) a sábado (6), na grade D..S. */
   deslocamento: number;
 };
 
@@ -104,10 +104,10 @@ export function nomeDoMes(numero: number): string {
 }
 
 /**
- * Dias do mês civil na grade de segunda a domingo: o deslocamento do
- * primeiro dia fixa as células em branco antes dele, e o calendário civil
- * corre em UTC sobre o texto AAAA-MM — fevereiro tem 28 ou 29 dias conforme
- * o ano, sem atalho de 30 dias.
+ * Dias do mês civil na grade de domingo a sábado (D S T Q Q S S): o
+ * deslocamento do primeiro dia fixa as células em branco antes dele, e o
+ * calendário civil corre em UTC sobre o texto AAAA-MM — fevereiro tem 28
+ * ou 29 dias conforme o ano, sem atalho de 30 dias.
  */
 export function diasDoMes(mes: string): DiaDoCalendario[] {
   const partes = partesDoMes(mes);
@@ -115,7 +115,7 @@ export function diasDoMes(mes: string): DiaDoCalendario[] {
     return [];
   }
   const primeiro = new Date(Date.UTC(partes.ano, partes.mesIndice, 1));
-  const deslocamentoInicial = (primeiro.getUTCDay() + 6) % 7;
+  const deslocamentoInicial = primeiro.getUTCDay();
   const diasNoMes = new Date(
     Date.UTC(partes.ano, partes.mesIndice + 1, 0),
   ).getUTCDate();
@@ -131,7 +131,7 @@ export function diasDoMes(mes: string): DiaDoCalendario[] {
   return dias;
 }
 
-/** Rótulos SEG..DOM da grade, na ordem das colunas. */
+/** Rótulos D..S da grade, na ordem das colunas a partir de domingo. */
 export function rotulosDaSemana(): readonly string[] {
   return ROTULOS_DA_SEMANA;
 }

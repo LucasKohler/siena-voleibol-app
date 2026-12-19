@@ -11,7 +11,7 @@ import { cx } from '@/lib/cx';
 export type AbaDaAgenda = 'calendario' | 'aniversarios';
 
 const ABAS: { valor: AbaDaAgenda; rotulo: string; rota: string }[] = [
-  { valor: 'calendario', rotulo: 'Calendário', rota: '/agenda' },
+  { valor: 'calendario', rotulo: 'Competições', rota: '/agenda' },
   { valor: 'aniversarios', rotulo: 'Aniversários', rota: '/agenda/aniversarios' },
 ];
 

@@ -740,7 +740,7 @@ func TestAgendaAtleta31ProximosLimiteRecorteEAtualizacao(t *testing.T) {
 	pedido := inserirPedidoAgenda31(t, a.pool, admin.ID, "proximos")
 
 	fem := a.criarAtletaDoTreino(t, "agenda31.proximos.fem@siena.invalid",
-		"Atleta dos Próximos", "fem_base", "active", posicaoPadraoDoAtleta)
+		"Atleta dos Próximos", "fem_comp", "active", posicaoPadraoDoAtleta)
 	cookie := a.abrirSessao(t, fem)
 
 	// Sem nenhuma atividade elegível: sucesso com lista vazia própria,
@@ -757,31 +757,31 @@ func TestAgendaAtleta31ProximosLimiteRecorteEAtualizacao(t *testing.T) {
 	dia := 24 * time.Hour
 
 	treino1 := inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
-		Categoria: "fem_base", Titulo: "Treino Próximo Um",
+		Categoria: "fem_comp", Titulo: "Treino Próximo Um",
 		Inicio: base.Add(dia), Local: "Quadra Um",
 	})
 	evento1 := inserirEventoAgenda31(t, a.pool, pedido, fixtureEventoAgenda31{
-		Categoria: "fem_base", Tipo: "friendly", Titulo: "Amistoso Próximo",
+		Categoria: "fem_comp", Tipo: "friendly", Titulo: "Amistoso Próximo",
 		Inicio: base.Add(2 * dia), Local: "Ginásio Próximo",
 	})
-	etapa1 := etapaAgenda31(t, a.pool, "fem_base", "Etapa Próxima",
+	etapa1 := etapaAgenda31(t, a.pool, "fem_comp", "Etapa Próxima",
 		base.Add(3*dia), false)
 	eventoGeral := inserirEventoAgenda31(t, a.pool, pedido, fixtureEventoAgenda31{
 		Categoria: "", Tipo: "social", Titulo: "Confraternização Próxima",
 		Inicio: base.Add(4 * dia), Local: "Sede Próxima",
 	})
 	treino2 := inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
-		Categoria: "fem_base", Titulo: "Treino Próximo Dois",
+		Categoria: "fem_comp", Titulo: "Treino Próximo Dois",
 		Inicio: base.Add(5 * dia), Local: "Quadra Dois",
 	})
 	// Fora do card: passado, cancelado e de outra categoria.
 	inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
-		Categoria: "fem_base", Titulo: "Treino Passado dos Próximos",
+		Categoria: "fem_comp", Titulo: "Treino Passado dos Próximos",
 		Inicio: base.Add(-2 * time.Hour), Local: "Quadra Passada",
 	})
 	canceladoEm := base
 	inserirEventoAgenda31(t, a.pool, pedido, fixtureEventoAgenda31{
-		Categoria: "fem_base", Tipo: "game", Titulo: "Jogo Cancelado dos Próximos",
+		Categoria: "fem_comp", Tipo: "game", Titulo: "Jogo Cancelado dos Próximos",
 		Inicio: base.Add(12 * time.Hour), Local: "Ginásio Cancelado", CanceladoEm: &canceladoEm,
 	})
 	inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{

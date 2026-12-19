@@ -134,12 +134,16 @@ export function formatarTituloDaAgendaNoSiena(instantes: string[]): string {
   return formatarMesNoSiena(primeiro) ?? 'Próximos no Siena';
 }
 
+const TRES_HORAS_EM_MS = 3 * 60 * 60 * 1000;
+
 /**
- * Prazo explícito informado pela API. Sem `prazo_resposta`, a Home não inventa
- * um relógio local: o servidor continua sendo quem recusa o envio atrasado
- * (403), pois `/api/atleta/treinos/proximo` não devolve o prazo.
+ * Prazo efetivo de resposta: o `prazo_resposta` explícito quando vier válido;
+ * sem ele, a mesma regra da API e de A13, início menos três horas. Assim como
+ * no detalhe do treino, o relógio local bloqueia a ação um pouco antes de o
+ * servidor recusar o envio atrasado.
  */
 export function prazoDaRespostaDoTreino(treino: {
+  inicio?: string;
   prazoResposta?: string | null;
 }): string | null {
   if (
@@ -148,11 +152,19 @@ export function prazoDaRespostaDoTreino(treino: {
   ) {
     return treino.prazoResposta;
   }
-  return null;
+  if (typeof treino.inicio !== 'string') {
+    return null;
+  }
+  const inicio = Date.parse(treino.inicio);
+  if (Number.isNaN(inicio)) {
+    return null;
+  }
+  return new Date(inicio - TRES_HORAS_EM_MS).toISOString();
 }
 
 export function respostaDoTreinoEstaAberta(
   treino: {
+    inicio?: string;
     prazoResposta?: string | null;
     respostaAberta?: boolean;
   },

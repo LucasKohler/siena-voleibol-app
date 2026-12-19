@@ -245,6 +245,7 @@ export function PaginaInicio() {
   const [ausenciaAberta, setAusenciaAberta] = useState(false);
   const [treinoDaFolha, setTreinoDaFolha] =
     useState<ProximoTreinoDoInicio | null>(null);
+  const [agoraDaFolha, setAgoraDaFolha] = useState(() => new Date());
   const naoLidas = useContagemDeNaoLidas();
   // As posições 2, 3 e 4 consultam as próprias fontes; a posição 1 vem no
   // resumo financeiro do payload da Home. A etapa aberta só consulta depois
@@ -267,6 +268,25 @@ export function PaginaInicio() {
     const temporizador = window.setTimeout(() => setAviso(null), 2400);
     return () => window.clearTimeout(temporizador);
   }, [aviso]);
+
+  useEffect(() => {
+    if (!ausenciaAberta || treinoDaFolha === null) {
+      return;
+    }
+    const prazo = prazoDaRespostaDoTreino(treinoDaFolha);
+    if (prazo === null) {
+      return;
+    }
+    const restante = Date.parse(prazo) - agoraDaFolha.getTime();
+    if (!Number.isFinite(restante) || restante <= 0) {
+      return;
+    }
+    const temporizador = window.setTimeout(
+      () => setAgoraDaFolha(new Date()),
+      Math.min(restante, 2_147_483_647),
+    );
+    return () => window.clearTimeout(temporizador);
+  }, [ausenciaAberta, treinoDaFolha, agoraDaFolha]);
 
   useEffect(() => {
     let ativo = true;
@@ -363,10 +383,12 @@ export function PaginaInicio() {
       return;
     }
     const dados = proximoTreino.estado.dados;
-    if (!respostaDoTreinoEstaAberta(dados, new Date())) {
+    const agora = new Date();
+    if (!respostaDoTreinoEstaAberta(dados, agora)) {
       return;
     }
     setErroDaResposta(null);
+    setAgoraDaFolha(agora);
     setTreinoDaFolha({
       ...dados,
       revisao: dados.revisao ?? 0,
@@ -529,7 +551,7 @@ export function PaginaInicio() {
           treino={comotreinoParaAusencia(resumo, treinoDaFolha)}
           podeResponder={respostaDoTreinoEstaAberta(
             treinoDaFolha,
-            new Date(),
+            agoraDaFolha,
           )}
           aoFechar={fecharAusencia}
           aoEnviar={(motivo, observacao) =>

@@ -239,13 +239,18 @@ describe('Cards da Home', () => {
       <CardDoProximoTreino
         estado={{
           estado: 'disponivel',
-          dados: { ...TREINO, resposta: 'pending' as const },
+          dados: {
+            ...TREINO,
+            inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+            fim: null,
+            resposta: 'pending' as const,
+          },
         }}
       />,
     );
     expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Não vou' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeEnabled();
     expect(
       screen.getByRole('link', { name: 'Próximo treino' }),
     ).toHaveAttribute('href', `/treino?treino=${TREINO.id}`);
@@ -256,6 +261,13 @@ describe('Cards da Home', () => {
       caso: 'prazo_resposta vencido',
       dados: {
         prazoResposta: new Date(Date.now() - 60 * 1000).toISOString(),
+      },
+    },
+    {
+      caso: 'prazo derivado de início − 3h vencido sem prazo_resposta',
+      dados: {
+        prazoResposta: undefined,
+        inicio: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
       },
     },
     { caso: 'resposta_aberta false', dados: { respostaAberta: false } },

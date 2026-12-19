@@ -74,7 +74,7 @@ export function CardDoProximoTreino({
       ? `/treino?treino=${encodeURIComponent(estado.dados.id)}`
       : undefined;
   const salvandoResposta = salvando !== null;
-  const [, setVersaoDoRelogio] = useState(0);
+  const [versaoDoRelogio, setVersaoDoRelogio] = useState(0);
   const prazoAberto =
     estado.estado === 'disponivel'
       ? respostaDoTreinoEstaAberta(estado.dados, new Date())
@@ -89,15 +89,15 @@ export function CardDoProximoTreino({
       return;
     }
     const restante = Date.parse(prazo) - Date.now();
-    if (restante <= 0) {
+    if (!Number.isFinite(restante) || restante <= 0) {
       return;
     }
     const temporizador = window.setTimeout(
       () => setVersaoDoRelogio((valor) => valor + 1),
-      Math.min(restante + 1, 2_147_483_647),
+      Math.min(restante, 2_147_483_647),
     );
     return () => window.clearTimeout(temporizador);
-  }, [estado]);
+  }, [estado, versaoDoRelogio]);
 
   return (
     <CardBase

@@ -141,6 +141,7 @@ const TREINO_DA_HOME = {
   fim: '2026-11-19T00:30:00Z',
   local: 'Ginásio Siena · Quadra 1',
   resposta: 'pending' as const,
+  prazo_resposta: '2099-11-18T19:30:00Z',
 };
 
 const ITEM_TREINO_DA_AGENDA = {
@@ -239,6 +240,7 @@ const cenario = vi.hoisted(() => ({
   proximoResposta: null as unknown,
   proximoAdiado: false,
   respostaStatus: 200,
+  respostaAdiada: false,
   respostaCorpo: undefined as unknown,
   agendaStatus: 200,
   agendaResposta: undefined as unknown,
@@ -252,6 +254,7 @@ const cenario = vi.hoisted(() => ({
 }));
 
 let liberarProximoAdiado: (() => void) | null = null;
+let liberarRespostaAdiada: (() => void) | null = null;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -302,6 +305,7 @@ beforeEach(() => {
   cenario.proximoResposta = null;
   cenario.proximoAdiado = false;
   cenario.respostaStatus = 200;
+  cenario.respostaAdiada = false;
   cenario.respostaCorpo = undefined;
   cenario.agendaStatus = 200;
   cenario.agendaResposta = { itens: [] };
@@ -313,6 +317,7 @@ beforeEach(() => {
   cenario.disponibilidadeFechadaNoDetalhe = {};
   cenario.chamadas.length = 0;
   liberarProximoAdiado = null;
+  liberarRespostaAdiada = null;
 
   vi.stubGlobal(
     'fetch',
@@ -373,20 +378,28 @@ beforeEach(() => {
           motivo?: string;
           observacao?: string;
         };
-        return new Response(
-          JSON.stringify(
-            cenario.respostaCorpo ?? {
-              estado: corpo.estado,
-              revisao: 1,
-              motivo: corpo.motivo ?? null,
-              observacao: corpo.observacao ?? null,
+        const montarResposta = () =>
+          new Response(
+            JSON.stringify(
+              cenario.respostaCorpo ?? {
+                estado: corpo.estado,
+                revisao: 1,
+                motivo: corpo.motivo ?? null,
+                observacao: corpo.observacao ?? null,
+              },
+            ),
+            {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
             },
-          ),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        );
+          );
+        if (cenario.respostaAdiada) {
+          cenario.respostaAdiada = false;
+          return new Promise<Response>((resolve) => {
+            liberarRespostaAdiada = () => resolve(montarResposta());
+          });
+        }
+        return montarResposta();
       }
 
       if (url.pathname === '/api/atleta/agenda/proximos' && metodo === 'GET') {
@@ -852,6 +865,48 @@ describe('A07/A08 · Início', () => {
     });
   });
 
+  it('Próximo treino: revalidação durante o PUT não troca o card por indisponível', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    cenario.respostaAdiada = true;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Eu vou' }),
+    );
+    await waitFor(() => {
+      expect(liberarRespostaAdiada).not.toBeNull();
+    });
+    const consultasAntes = chamadasPara('/api/atleta/treinos/proximo').length;
+
+    // A revalidação por foco acontece durante o PUT e o GET responderia 503
+    // antes da gravação terminar; ela precisa ser ignorada.
+    cenario.proximoStatus = 503;
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(
+      consultasAntes,
+    );
+    expect(
+      screen.queryByText('Não foi possível carregar este card agora.'),
+    ).toBeNull();
+
+    await act(async () => {
+      liberarRespostaAdiada?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
+    expect(
+      screen.queryByText('Não foi possível carregar este card agora.'),
+    ).toBeNull();
+  });
+
   it('Próximo treino: GET anterior ao "Eu vou" não sobrescreve a resposta confirmada', async () => {
     cenario.proximoResposta = TREINO_DA_HOME;
     const usuario = userEvent.setup();
@@ -907,6 +962,87 @@ describe('A07/A08 · Início', () => {
     expect(
       chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
     ).toHaveLength(0);
+  });
+
+  it('Próximo treino: sem prazo_resposta, início em menos de 3h encerra o prazo e bloqueia ações', async () => {
+    cenario.proximoResposta = {
+      id: TREINO_DA_HOME.id,
+      inicio: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      fim: null,
+      local: TREINO_DA_HOME.local,
+      resposta: 'pending' as const,
+    };
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Prazo encerrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+    await usuario.click(screen.getByRole('button', { name: 'Não vou' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+    ).toHaveLength(0);
+  });
+
+  it('Próximo treino: resposta_aberta false encerra o prazo mesmo com início futuro', async () => {
+    cenario.proximoResposta = {
+      id: TREINO_DA_HOME.id,
+      inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+      fim: null,
+      local: TREINO_DA_HOME.local,
+      resposta: 'pending' as const,
+      resposta_aberta: false,
+    };
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Prazo encerrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+  });
+
+  it('Próximo treino: prazo que vence com a folha aberta desabilita Enviar justificativa', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-11-10T15:00:00.000Z'));
+      cenario.proximoResposta = {
+        ...TREINO_DA_HOME,
+        inicio: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+        fim: null,
+        prazo_resposta: new Date(Date.now() + 30 * 1000).toISOString(),
+      };
+      const usuario = userEvent.setup();
+      render(<PaginaInicio />);
+
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Não vou' }),
+      );
+      const folha = await screen.findByRole('dialog', {
+        name: 'Justificar ausência',
+      });
+      await usuario.click(
+        within(folha).getByRole('button', { name: 'Saúde' }),
+      );
+      expect(
+        within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+      ).toBeEnabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      expect(
+        within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+      ).toBeDisabled();
+      expect(
+        within(folha).getByText('O prazo para responder terminou.'),
+      ).toBeInTheDocument();
+      expect(
+        chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+      ).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(CATEGORIAS.filter(({ variante }) => variante === 'base'))(

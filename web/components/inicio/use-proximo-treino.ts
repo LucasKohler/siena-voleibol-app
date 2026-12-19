@@ -220,6 +220,12 @@ export function useProximoTreino(): ControlesDoProximoTreino {
     let pedido = 0;
 
     async function carregar() {
+      // Revalidações disparadas durante uma mutação (ex.: foco da janela)
+      // são ignoradas: um GET/503 concorrente não pode derrubar o card antes
+      // de o PUT confirmar a resposta.
+      if (mutacaoEmAndamento.current) {
+        return;
+      }
       const atual = pedido + 1;
       pedido = atual;
       abortarConsultaEmVoo();
@@ -235,6 +241,7 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         });
         if (
           !ativo ||
+          mutacaoEmAndamento.current ||
           atual !== pedido ||
           geracaoDaConsulta !== geracao.current ||
           controlador.signal.aborted
@@ -252,6 +259,7 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         const dados: unknown = await resposta.json().catch(() => undefined);
         if (
           !ativo ||
+          mutacaoEmAndamento.current ||
           atual !== pedido ||
           geracaoDaConsulta !== geracao.current ||
           controlador.signal.aborted
@@ -279,6 +287,7 @@ export function useProximoTreino(): ControlesDoProximoTreino {
       } catch {
         if (
           ativo &&
+          !mutacaoEmAndamento.current &&
           atual === pedido &&
           geracaoDaConsulta === geracao.current &&
           !controlador.signal.aborted
@@ -345,6 +354,10 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         return 'erro';
       }
 
+      const treinoAlvo =
+        atual.estado === 'disponivel' && atual.dados.id === id
+          ? atual.dados
+          : null;
       const pedido: PedidoDeResposta = {
         estado: novoEstado,
         revisao:
@@ -372,13 +385,18 @@ export function useProximoTreino(): ControlesDoProximoTreino {
       mutacaoEmAndamento.current = true;
       setSalvando(novoEstado);
 
+      const revalidarDepoisDaMutacao = () => {
+        mutacaoEmAndamento.current = false;
+        carregarAtual.current?.();
+      };
+
       try {
         let resposta = await enviarPedido(id, pedido);
 
         if (resposta.status === 409) {
           const detalhe = await buscarDetalheAtual(id);
           if (detalhe === null || detalhe.resposta.estado !== 'pending') {
-            carregarAtual.current?.();
+            revalidarDepoisDaMutacao();
             return 'conflito';
           }
           pedido.revisao = detalhe.resposta.revisao;
@@ -389,15 +407,15 @@ export function useProximoTreino(): ControlesDoProximoTreino {
           return 'sessao';
         }
         if (resposta.status === 403) {
-          carregarAtual.current?.();
+          revalidarDepoisDaMutacao();
           return 'prazo';
         }
         if (resposta.status === 409) {
-          carregarAtual.current?.();
+          revalidarDepoisDaMutacao();
           return 'conflito';
         }
         if (!resposta.ok) {
-          carregarAtual.current?.();
+          revalidarDepoisDaMutacao();
           return 'erro';
         }
 
@@ -406,28 +424,42 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         try {
           atualizada = lerRespostaDoTreino(dados);
         } catch {
-          carregarAtual.current?.();
+          revalidarDepoisDaMutacao();
           return 'erro';
         }
 
         geracao.current += 1;
         abortarConsultaEmVoo();
         revisaoAtual.current = { id, revisao: atualizada.revisao };
-        setEstado((anterior) =>
-          anterior.estado === 'disponivel' && anterior.dados.id === id
-            ? {
-                estado: 'disponivel',
-                dados: {
-                  ...anterior.dados,
-                  resposta: atualizada.estado,
-                  revisao: atualizada.revisao,
-                },
-              }
-            : anterior,
-        );
+        setEstado((anterior) => {
+          if (anterior.estado === 'disponivel') {
+            if (anterior.dados.id !== id) {
+              return anterior;
+            }
+            return {
+              estado: 'disponivel',
+              dados: {
+                ...anterior.dados,
+                resposta: atualizada.estado,
+                revisao: atualizada.revisao,
+              },
+            };
+          }
+          if (treinoAlvo !== null) {
+            return {
+              estado: 'disponivel',
+              dados: {
+                ...treinoAlvo,
+                resposta: atualizada.estado,
+                revisao: atualizada.revisao,
+              },
+            };
+          }
+          return anterior;
+        });
         return 'ok';
       } catch {
-        carregarAtual.current?.();
+        revalidarDepoisDaMutacao();
         return 'erro';
       } finally {
         mutacaoEmAndamento.current = false;

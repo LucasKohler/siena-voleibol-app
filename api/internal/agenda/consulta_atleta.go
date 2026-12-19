@@ -165,11 +165,13 @@ func (s *Servico) ItensDoMes(ctx context.Context, usuarioID string, versaoDaSess
 // ProximosItens projeta até três atividades com início estritamente
 // futuro em relação ao relógio da API, no mesmo recorte da sessão do
 // calendário. O limite de três é aplicado em cada origem antes da
-// combinação; categoria e fontes leem o mesmo instantâneo.
+// combinação; categoria e fontes leem o mesmo instantâneo. Em A08 (Base)
+// o bloco de liga não existe: as etapas não são projetadas antes do
+// limite, para não esconderem treinos e eventos seguintes.
 func (s *Servico) ProximosItens(ctx context.Context, usuarioID string, versaoDaSessao int) ([]ItemProximoDaAgenda, error) {
 	var proximos []ItemProximoDaAgenda
 	err := s.numaVisaoLida(ctx, func(leitor leitorSQL) error {
-		categoria, err := categoriaDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
+		categoria, nivel, err := categoriaENivelDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
 		if err != nil {
 			return err
 		}
@@ -179,9 +181,12 @@ func (s *Servico) ProximosItens(ctx context.Context, usuarioID string, versaoDaS
 		if err != nil {
 			return err
 		}
-		etapas, err := ligas.ProjetarProximasEtapasDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem)
-		if err != nil {
-			return err
+		var etapas []ligas.EtapaDaAgenda
+		if !strings.EqualFold(nivel, "base") {
+			etapas, err = ligas.ProjetarProximasEtapasDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem)
+			if err != nil {
+				return err
+			}
 		}
 		sessoes, err := treinos.ProjetarProximasSessoesDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem)
 		if err != nil {
@@ -424,21 +429,29 @@ func combinarItens(eventos []ItemDaAgenda, etapas []ligas.EtapaDaAgenda, sessoes
 // papel, ao status e à versão de sessão confirmados na autorização, na
 // visão corrente do chamador.
 func categoriaDoAtleta(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) (string, error) {
+	categoria, _, err := categoriaENivelDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
+	return categoria, err
+}
+
+// categoriaENivelDoAtleta devolve também o nível do catálogo para que as
+// leituras da Home apliquem o recorte de A08 (Base) sem depender do cliente.
+func categoriaENivelDoAtleta(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) (string, string, error) {
 	if err := validarAtletaAtivo(ctx, leitor, usuarioID, versaoDaSessao); err != nil {
-		return "", err
+		return "", "", err
 	}
-	var categoria string
+	var categoria, nivel string
 	err := leitor.QueryRow(ctx, `
-SELECT category_id
-FROM athlete_profiles
-WHERE user_id = $1::uuid`, usuarioID).Scan(&categoria)
+SELECT p.category_id, c.level
+FROM athlete_profiles p
+JOIN categories c ON c.id = p.category_id
+WHERE p.user_id = $1::uuid`, usuarioID).Scan(&categoria, &nivel)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrFichaAusente
+		return "", "", ErrFichaAusente
 	}
 	if err != nil {
-		return "", fmt.Errorf("consultar a categoria do atleta: %w", err)
+		return "", "", fmt.Errorf("consultar a categoria do atleta: %w", err)
 	}
-	return categoria, nil
+	return categoria, nivel, nil
 }
 
 // validarAtletaAtivo revalida a conta de atleta ativo e a versão da

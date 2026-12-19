@@ -2,6 +2,7 @@ const FORMATO_DATA_BR = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const FORMATO_ISO_DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FORMATO_HORA_BR = /^(\d{2})h(\d{2})$/;
 const FORMATO_ISO_HORA = /^(\d{2}):(\d{2})$/;
+const FORMATO_HORA_12H = /^\s*(\d{1,2})(?::|h)?(\d{0,2})\s*([ap])\.?m\.?\s*$/i;
 
 function ehBissexto(ano: number): boolean {
   return (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
@@ -106,6 +107,17 @@ export function ehHoraBRValida(horaBR: string): boolean {
 
 /** Aplica a máscara progressiva `HHhMM` sobre os dígitos digitados. */
 export function aplicarMascaraHoraBR(valor: string): string {
+  const hora12 = FORMATO_HORA_12H.exec(valor);
+  if (hora12) {
+    const hora = Number(hora12[1]);
+    const minuto = Number(hora12[2] || '0');
+    if (hora >= 1 && hora <= 12 && minuto >= 0 && minuto < 60) {
+      const periodo = hora12[3].toUpperCase();
+      const hora24 = (hora % 12) + (periodo === 'P' ? 12 : 0);
+      return `${String(hora24).padStart(2, '0')}h${String(minuto).padStart(2, '0')}`;
+    }
+  }
+
   const digitos = valor.replace(/\D/g, '').slice(0, 4);
   if (digitos.length <= 2) return digitos;
   return `${digitos.slice(0, 2)}h${digitos.slice(2)}`;

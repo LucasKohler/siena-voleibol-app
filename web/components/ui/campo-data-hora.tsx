@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChangeEvent, InputHTMLAttributes } from 'react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../../lib/cx';
 import {
   aplicarMascaraDataBR,
@@ -36,6 +36,7 @@ type PropsCampoMascarado = PropsCampoBase & {
   converterParaIso: (mascarado: string) => string;
   ehValido: (mascarado: string) => boolean;
   placeholderPadrao: string;
+  mensagemInvalida: string;
 };
 
 function CampoMascarado({
@@ -55,35 +56,54 @@ function CampoMascarado({
   converterParaIso,
   ehValido,
   placeholderPadrao,
+  mensagemInvalida,
   ...resto
 }: PropsCampoMascarado) {
   const idGerado = useId();
   const idCampo = id ?? idGerado;
   const idErro = `${idCampo}-erro`;
+  const inputRef = useRef<HTMLInputElement>(null);
   const [valorAnterior, setValorAnterior] = useState(valor);
+  const [ultimoEmitido, setUltimoEmitido] = useState<string | null>(null);
   const [texto, setTexto] = useState(() => formatarValor(valor));
 
   if (valor !== valorAnterior) {
     setValorAnterior(valor);
-    setTexto(formatarValor(valor));
+    if (valor !== ultimoEmitido) {
+      setTexto(formatarValor(valor));
+    }
+    setUltimoEmitido(null);
   }
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const invalido = texto !== '' && !ehValido(texto);
+    input.setCustomValidity(invalido ? mensagemInvalida : '');
+  }, [texto, ehValido, mensagemInvalida]);
 
   function aoDigitar(evento: ChangeEvent<HTMLInputElement>) {
     const mascarado = aplicarMascara(evento.target.value);
     setTexto(mascarado);
+    const isoAtual = ultimoEmitido ?? valor;
 
-    if (mascarado === '') {
-      if (valor !== '') aoMudar('');
+    if (mascarado === '' || !ehValido(mascarado)) {
+      if (isoAtual !== '') {
+        setUltimoEmitido('');
+        aoMudar('');
+      }
       return;
     }
 
-    if (ehValido(mascarado)) {
-      const iso = converterParaIso(mascarado);
-      if (iso !== valor) aoMudar(iso);
+    const iso = converterParaIso(mascarado);
+    if (iso !== isoAtual) {
+      setUltimoEmitido(iso);
+      aoMudar(iso);
     }
   }
 
   const descricao = [ariaDescritoPor, erro ? idErro : undefined].filter(Boolean).join(' ');
+  const textoInvalido = texto !== '' && !ehValido(texto);
 
   return (
     <div className="flex flex-col gap-space-1">
@@ -94,6 +114,7 @@ function CampoMascarado({
       ) : null}
       <input
         {...resto}
+        ref={inputRef}
         id={idCampo}
         name={name}
         type="text"
@@ -104,7 +125,7 @@ function CampoMascarado({
         required={required}
         disabled={disabled}
         aria-describedby={descricao || undefined}
-        aria-invalid={erro ? true : undefined}
+        aria-invalid={erro || textoInvalido ? true : undefined}
         className={cx(CLASSES_INPUT, className)}
       />
       {erro ? (
@@ -125,6 +146,7 @@ export function CampoDataBR(props: PropsCampoDataBR) {
       converterParaIso={dataBRParaIso}
       ehValido={ehDataBRValida}
       placeholderPadrao="dd/mm/aaaa"
+      mensagemInvalida="Informe uma data válida no formato dd/mm/aaaa"
     />
   );
 }
@@ -138,6 +160,7 @@ export function CampoHoraBR(props: PropsCampoHoraBR) {
       converterParaIso={horaBRParaIso}
       ehValido={ehHoraBRValida}
       placeholderPadrao="HHhMM"
+      mensagemInvalida="Informe um horário válido no formato HHhMM"
     />
   );
 }

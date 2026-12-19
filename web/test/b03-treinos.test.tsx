@@ -156,6 +156,7 @@ describe('B03 · treinos da administração', () => {
 
     const sino = screen.getByRole('link', { name: 'Notificações' });
     expect(within(sino).queryByText(/^\d+$/)).not.toBeInTheDocument();
+    expect(within(sino).queryByTestId('ponto-de-nao-lidas')).toBeNull();
   });
 
   it('preserva a categoria compartilhada e consulta somente o recorte escolhido', async () => {

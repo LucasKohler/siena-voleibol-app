@@ -1130,6 +1130,7 @@ describe('A07/A08 · Início', () => {
     const sino = await screen.findByRole('link', { name: 'Notificações' });
     expect(sino).toHaveAttribute('href', '/notificacoes');
     expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+    expect(within(sino).queryByTestId('ponto-de-nao-lidas')).toBeNull();
   });
 
   it('sessão recusada volta ao login sem renderizar a Home', async () => {

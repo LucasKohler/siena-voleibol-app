@@ -423,6 +423,50 @@ describe('A09 · calendário mensal do atleta', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('mostra busca sem resultados com ação para limpar quando o mês tem itens', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    const busca = screen.getByRole('searchbox', { name: /buscar/i });
+    await usuario.type(busca, 'partida inexistente');
+
+    expect(screen.queryByText('Nenhum item neste mês')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Nenhum evento encontrado para essa busca'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('list', { name: 'Itens do mês' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Treino da categoria')).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
+
+    await screen.findByText('Amistoso contra o rival');
+    expect(busca).toHaveValue('');
+    expect(
+      screen.queryByText('Nenhum evento encontrado para essa busca'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('não emite aviso de chaves duplicadas ao renderizar o calendário', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    try {
+      render(<PaginaAgenda />);
+      await screen.findByText('Amistoso contra o rival');
+      const avisos = consoleError.mock.calls.map((chamada) =>
+        chamada.map((valor) => String(valor)).join(' '),
+      );
+      expect(
+        avisos.filter((aviso) => /same key|chave duplicada/i.test(aviso)),
+      ).toEqual([]);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it('destaca Convocação aberta somente na etapa de liga aberta, preservando origens e destinos', async () => {
     const etapaFechada: ItemBruto = {
       ...itemEtapa(),

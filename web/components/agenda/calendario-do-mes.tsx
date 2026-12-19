@@ -60,9 +60,9 @@ export function CalendarioDoMes({
       className="flex flex-col gap-space-2 rounded-lg border border-outline bg-surface-container p-space-3"
     >
       <div aria-hidden="true" className="grid grid-cols-7">
-        {rotulosDaSemana().map((rotulo) => (
+        {rotulosDaSemana().map((rotulo, indice) => (
           <span
-            key={rotulo}
+            key={`rotulo-${indice}`}
             className="flex items-center justify-center py-space-1 font-label text-[11px] font-bold tracking-wide text-on-surface-variant"
           >
             {rotulo}

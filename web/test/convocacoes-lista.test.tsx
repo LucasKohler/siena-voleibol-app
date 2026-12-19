@@ -51,6 +51,9 @@ type EtapaBruta = {
   revisao: number;
   vagas: Record<string, number>;
   taxa_centavos?: string;
+  horario_apresentacao?: string;
+  horario_inicio?: string;
+  publicada_em?: string;
 };
 
 type ConvocadoBruto = { id: string; nome: string; grupo: string };
@@ -453,7 +456,7 @@ describe('A16 · Convocações — lista publicada', () => {
     expect(chamadasDeLista(PUB_B)).toHaveLength(0);
   });
 
-  it('mostra apresentação em HHhMM, taxa da etapa, publicação dd/mm/aaaa e nomes completos sem truncar', async () => {
+  it('mostra início em HHhMM, taxa, previsão dd/mm/aaaa e nomes completos sem truncar quando só há início e previsão', async () => {
     const etapaA = cenario.etapas.find((item) => item.id === PUB_A);
     expect(etapaA).toBeDefined();
     if (etapaA === undefined) {
@@ -477,20 +480,22 @@ describe('A16 · Convocações — lista publicada', () => {
     expect(
       await screen.findByRole('heading', { name: 'Você foi convocado!' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Apresentação')).toBeInTheDocument();
+    expect(screen.getByText('Início')).toBeInTheDocument();
+    expect(screen.queryByText('Apresentação')).toBeNull();
     expect(screen.getByText('16h00')).toBeInTheDocument();
     expect(screen.getByText('Taxa')).toBeInTheDocument();
     expect(screen.getByText(/R\$\s*50,00/)).toBeInTheDocument();
 
-    const dataDaPublicacao = new Intl.DateTimeFormat('pt-BR', {
+    const dataDaPrevisao = new Intl.DateTimeFormat('pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
       timeZone: 'America/Sao_Paulo',
     }).format(new Date(etapaA.previsao_publicacao));
     expect(
-      screen.getByText(`Publicada em ${dataDaPublicacao}`),
+      screen.getByText(`Previsão ${dataDaPrevisao}`),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Publicada em/)).toBeNull();
 
     const nome = screen.getByText(nomeCompleto);
     expect(nome.textContent).toBe(nomeCompleto);
@@ -498,6 +503,74 @@ describe('A16 · Convocações — lista publicada', () => {
     expect(nome.closest('li')?.className ?? '').not.toMatch(
       /truncate|text-ellipsis/,
     );
+  });
+
+  it('usa Apresentação e Publicada em somente quando o DTO traz horario_apresentacao e publicada_em', async () => {
+    const etapaA = cenario.etapas.find((item) => item.id === PUB_A);
+    expect(etapaA).toBeDefined();
+    if (etapaA === undefined) {
+      return;
+    }
+    etapaA.horario_apresentacao = '15:30';
+    etapaA.publicada_em = instanteDaDataCivil('2026-11-17', '09:00');
+    abrirEtapa(PUB_A);
+    montar();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Apresentação')).toBeInTheDocument();
+    expect(screen.getByText('15h30')).toBeInTheDocument();
+    expect(screen.queryByText('Início')).toBeNull();
+    expect(screen.getByText('Publicada em 17/11/2026')).toBeInTheDocument();
+    expect(screen.queryByText(/^Previsão /)).toBeNull();
+  });
+
+  it('alternar para Disponibilidade mantém a etapa publicada e mostra o resumo da resposta sem a lista', async () => {
+    abrirEtapa(PUB_A);
+    const usuario = userEvent.setup();
+    montar();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'Convocados' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(new URLSearchParams(window.location.search).get('etapa')).toBe(
+      PUB_A,
+    );
+
+    await usuario.click(
+      screen.getByRole('tab', { name: 'Disponibilidade' }),
+    );
+    expect(
+      screen.getByRole('tab', { name: 'Disponibilidade' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByRole('heading', { name: 'Etapa Publicada A' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Disponibilidade encerrada' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Sua resposta registrada: disponível'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Carla Dias')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeNull();
+    expect(new URLSearchParams(window.location.search).get('etapa')).toBe(
+      PUB_A,
+    );
+
+    await usuario.click(
+      screen.getByRole('tab', { name: 'Convocados' }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Carla Dias')).toBeInTheDocument();
   });
 
   it('não convocado da mesma categoria vê a mesma lista, sem inferir da disponibilidade', async () => {

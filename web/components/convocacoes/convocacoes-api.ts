@@ -39,13 +39,15 @@ export type DisponibilidadeDoAtleta = {
 
 // Campos visuais de A16 que a API de etapas ainda não expõe no DTO fechado.
 // Quando presentes no JSON (taxa_centavos, horario_apresentacao/apresentacao,
-// publicado_em/publicada_em) são aproveitados sem inventar dado; na ausência,
-// a lista deriva o horário do início da etapa e a data da previsão, e o
-// cartão de taxa leva para Cobranças em vez de preencher um valor fictício.
+// horario_inicio, publicada_em/publicado_em) são aproveitados sem inventar
+// dado; na ausência, a lista usa o início como "Início" e a previsão como
+// "Previsão", nunca rotulando um como o outro, e o cartão de taxa leva para
+// Cobranças em vez de preencher um valor fictício.
 export type DadosVisuaisDaEtapa = {
   taxaCentavos?: string;
   horarioApresentacao?: string;
-  publicadoEm?: string;
+  horarioInicio?: string;
+  publicadaEm?: string;
 };
 
 export type EtapaDaConvocacao = EtapaDoAdmin & DadosVisuaisDaEtapa;
@@ -100,16 +102,28 @@ function lerDadosVisuaisDaEtapa(valor: unknown): DadosVisuaisDaEtapa {
     dados.taxaCentavos = taxa;
   }
   const apresentacao = textoNaoVazio(
-    valor.horario_apresentacao ?? valor.apresentacao,
+    valor.horario_apresentacao ??
+      valor.horarioApresentacao ??
+      valor.apresentacao,
   );
   if (apresentacao !== null) {
     dados.horarioApresentacao = apresentacao;
   }
+  const horarioInicio = textoNaoVazio(
+    valor.horario_inicio ?? valor.horarioInicio,
+  );
+  if (horarioInicio !== null) {
+    dados.horarioInicio = horarioInicio;
+  }
   const publicacao = textoNaoVazio(
-    valor.publicado_em ?? valor.publicada_em ?? valor.data_publicacao,
+    valor.publicada_em ??
+      valor.publicado_em ??
+      valor.publicadaEm ??
+      valor.publicadoEm ??
+      valor.data_publicacao,
   );
   if (publicacao !== null) {
-    dados.publicadoEm = publicacao;
+    dados.publicadaEm = publicacao;
   }
   return dados;
 }
@@ -130,8 +144,18 @@ function lerDisponibilidade(valor: unknown): DisponibilidadeDoAtleta {
 }
 
 /** Lista das etapas elegíveis da própria categoria: { etapas: [...] }. */
-export function lerListaDeEtapasDoAtleta(valor: unknown): EtapaDoAdmin[] {
-  return lerListaDeEtapas(valor);
+export function lerListaDeEtapasDoAtleta(
+  valor: unknown,
+): EtapaDaConvocacao[] {
+  const etapas = lerListaDeEtapas(valor);
+  if (!ehRegistro(valor) || !Array.isArray(valor.etapas)) {
+    throw new ContratoInvalido();
+  }
+  const etapasBrutas = valor.etapas;
+  return etapas.map((etapa, indice) => ({
+    ...etapa,
+    ...lerDadosVisuaisDaEtapa(etapasBrutas[indice]),
+  }));
 }
 
 /**

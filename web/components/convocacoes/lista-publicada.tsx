@@ -20,10 +20,12 @@ import {
 // A16 · lista publicada (screens/a16-convocacoes-lista, decisão 4): o
 // banner pessoal sai somente do `convocado` devolvido pela API 3.2 — a
 // disponibilidade registrada é só histórico exibido ao lado, nunca prova
-// de convocação. Abaixo, o par de informações da etapa (apresentação em
-// HHhMM e taxa com atalho para Cobranças), a data de publicação em
-// dd/mm/aaaa e a mesma lista oficial para toda a categoria, agrupada pelo
-// grupo congelado de cada convocado, na ordem do catálogo. Sem lista lida,
+// de convocação. Abaixo, o par de informações da etapa (horário como
+// "Apresentação" só quando explícito, senão "Início" em HHhMM, e taxa com
+// atalho para Cobranças), a data como "Publicada em" só quando explícita,
+// senão "Previsão" em dd/mm/aaaa, e a mesma lista oficial para toda a
+// categoria, agrupada pelo grupo congelado de cada convocado, na ordem do
+// catálogo. Sem lista lida,
 // carregamento ou erro recuperável com nova tentativa: nenhum nome aparece
 // por dedução.
 
@@ -97,12 +99,22 @@ export function ListaPublicada({
   const apresentacao = lista.etapa.horarioApresentacao !== undefined
     ? formatarHorarioDaApresentacao(lista.etapa.horarioApresentacao)
     : null;
-  const horarioDeApresentacao =
-    apresentacao ?? formatarHora(lista.etapa.inicio);
-  const dataDePublicacao =
-    (lista.etapa.publicadoEm !== undefined
-      ? formatarDataCompleta(lista.etapa.publicadoEm)
-      : null) ?? formatarDataCompleta(lista.etapa.previsaoPublicacao);
+  const horarioInicio =
+    (lista.etapa.horarioInicio !== undefined
+      ? formatarHorarioDaApresentacao(lista.etapa.horarioInicio)
+      : null) ?? formatarHora(lista.etapa.inicio);
+  const rotuloDoHorario = apresentacao !== null ? 'Apresentação' : 'Início';
+  const horarioExibido = apresentacao ?? horarioInicio;
+  const dataPublicada = lista.etapa.publicadaEm !== undefined
+    ? formatarDataCompleta(lista.etapa.publicadaEm)
+    : null;
+  const dataPrevisao = formatarDataCompleta(lista.etapa.previsaoPublicacao);
+  const textoDaPublicacao =
+    dataPublicada !== null
+      ? `Publicada em ${dataPublicada}`
+      : dataPrevisao !== null
+        ? `Previsão ${dataPrevisao}`
+        : null;
   const taxa = lista.etapa.taxaCentavos !== undefined
     ? formatarMoedaEmCentavos(lista.etapa.taxaCentavos)
     : null;
@@ -197,10 +209,10 @@ export function ListaPublicada({
         <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-outline bg-surface-container-low p-space-3">
           <span className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
             <Icone nome="schedule" className="text-[16px]" />
-            Apresentação
+            {rotuloDoHorario}
           </span>
           <span className="font-title text-title-lg text-on-surface tabular-nums">
-            {horarioDeApresentacao ?? 'A confirmar'}
+            {horarioExibido ?? 'A confirmar'}
           </span>
         </div>
         <Link
@@ -222,9 +234,9 @@ export function ListaPublicada({
           <h2 className="font-title text-title-lg text-on-surface tabular-nums">
             {total === 1 ? '1 convocado' : `${total} convocados`}
           </h2>
-          {dataDePublicacao !== null && (
+          {textoDaPublicacao !== null && (
             <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-              Publicada em {dataDePublicacao}
+              {textoDaPublicacao}
             </span>
           )}
         </div>

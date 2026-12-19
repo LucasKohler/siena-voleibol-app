@@ -32,11 +32,12 @@ export function EstadoEmBreve({
 }: Props) {
   const [lembreteAtivado, setLembreteAtivado] = useState(false);
   const previsao = formatarDataEHora(etapa.previsaoPublicacao);
+  const diaDaPrevisao = formatarDiaMes(etapa.previsaoPublicacao);
   const diaDoPrazo = formatarDiaMes(etapa.prazoDisponibilidade);
   const disponivel = disponibilidade?.disponivel ?? null;
   const textoDoLembrete = lembreteAtivado
-    ? diaDoPrazo !== null
-      ? `Lembrete ativado para ${diaDoPrazo}`
+    ? diaDaPrevisao !== null
+      ? `Lembrete ativado para ${diaDaPrevisao}`
       : 'Lembrete ativado'
     : 'Lembrar quando publicar';
 
@@ -51,7 +52,10 @@ export function EstadoEmBreve({
 
   let textoDoPrazo: string;
   if (podeAlterar && diaDoPrazo !== null) {
-    textoDoPrazo = `Pode alterar até ${diaDoPrazo}`;
+    textoDoPrazo =
+      disponivel === null
+        ? `Responda até ${diaDoPrazo}`
+        : `Pode alterar até ${diaDoPrazo}`;
   } else if (disponivel === null) {
     textoDoPrazo = 'O prazo para responder encerrou.';
   } else {
@@ -150,8 +154,8 @@ export function EstadoEmBreve({
       </Botao>
       <span role="status" className="sr-only">
         {lembreteAtivado
-          ? diaDoPrazo !== null
-            ? `Lembrete local ativado para ${diaDoPrazo}.`
+          ? diaDaPrevisao !== null
+            ? `Lembrete local ativado para ${diaDaPrevisao}.`
             : 'Lembrete local ativado.'
           : ''}
       </span>

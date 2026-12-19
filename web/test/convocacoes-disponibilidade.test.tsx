@@ -47,12 +47,14 @@ import { ToastProvider } from '../components/ui/toast';
 // Fidelidade visual (Stitch 2.3) e regras preservadas frente aos
 // protótipos: o seletor de etapas da categoria substitui a etapa fixa dos
 // protótipos; as abas "Disponibilidade/Convocados" ficam no topo e
-// alternam entre a disponibilidade e a lista publicada da categoria (A16
-// entra na 5.4); as opções de A15 ganham confirmação explícita com a
-// revisão, em vez de só trocar o destaque; "Etapas anteriores" (histórico
-// navegável) continua fora; "Lembrar quando publicar" em A17 dá feedback
-// local acessível sem criar assinatura no servidor; a barra inferior vem
-// do layout do atleta, sem este arquivo habilitá-la.
+// alternam as visões da mesma etapa (Disponibilidade com formulário/resumo
+// e Convocados com A16 publicada ou A17 em breve), sem trocar a seleção e
+// com setas do teclado; as opções de A15 ganham confirmação explícita com
+// a revisão, em vez de só trocar o destaque; "Etapas anteriores"
+// (histórico navegável) continua fora; "Lembrar quando publicar" em A17
+// dá feedback local acessível usando a data prevista de publicação, sem
+// criar assinatura no servidor; a barra inferior vem do layout do atleta,
+// sem este arquivo habilitá-la.
 //
 // As respostas abaixo são sintéticas; a API não é chamada de verdade.
 
@@ -151,6 +153,14 @@ function emDias(dias: number, hora = '12:00'): string {
     Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate() + dias),
   );
   return instanteDaDataCivil(base.toISOString().slice(0, 10), hora);
+}
+
+function diaMesNoClube(instante: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date(instante));
 }
 
 const VAGAS = {
@@ -1416,7 +1426,7 @@ describe('A15/A17 · Convocações', () => {
     expect(chamadasDePut()).toHaveLength(0);
   });
 
-  it('abas Disponibilidade e Convocados ficam no topo e alternam entre A15 e A16', async () => {
+  it('abas Disponibilidade e Convocados ficam no topo e alternam sem trocar a etapa selecionada', async () => {
     const usuario = userEvent.setup();
     montar();
 
@@ -1438,31 +1448,85 @@ describe('A15/A17 · Convocações', () => {
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByRole('main')).toHaveClass('max-w-[390px]');
+    expect(new URLSearchParams(window.location.search).get('etapa')).toBe(A);
 
     await usuario.click(convocados);
     expect(
-      await screen.findByRole('heading', { name: 'Você não foi convocado' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Etapa Final · São Leopoldo' }),
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole('tab', { name: 'Convocados' }),
     ).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Lista em breve')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Você estará disponível para esta etapa?'),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Você não foi convocado' }),
+    ).toBeNull();
+    expect(new URLSearchParams(window.location.search).get('etapa')).toBe(A);
+    expect(chamadasDeDetalhe(PUBLICADA)).toHaveLength(0);
 
     await usuario.click(
       screen.getByRole('tab', { name: 'Disponibilidade' }),
     );
     expect(
-      await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' }),
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole('tab', { name: 'Disponibilidade' }),
     ).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByText('Você estará disponível para esta etapa?'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+  });
+
+  it('abas respondem a ArrowRight e ArrowLeft movendo o foco para a aba ativada', async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' });
+
+    const disponibilidade = screen.getByRole('tab', {
+      name: 'Disponibilidade',
+    });
+    disponibilidade.focus();
+    expect(disponibilidade).toHaveFocus();
+
+    await usuario.keyboard('{ArrowRight}');
+    const convocados = screen.getByRole('tab', { name: 'Convocados' });
+    expect(convocados).toHaveAttribute('aria-selected', 'true');
+    expect(convocados).toHaveFocus();
+    expect(
+      screen.getByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+
+    await usuario.keyboard('{ArrowLeft}');
+    const disponibilidadeDepois = screen.getByRole('tab', {
+      name: 'Disponibilidade',
+    });
+    expect(disponibilidadeDepois).toHaveAttribute('aria-selected', 'true');
+    expect(disponibilidadeDepois).toHaveFocus();
+    expect(
+      screen.getByText('Você estará disponível para esta etapa?'),
+    ).toBeInTheDocument();
   });
 
   it('A17 mostra Lista em breve e o botão Lembrar quando publicar com feedback acessível', async () => {
     cenario.disponibilidades[A] = { disponivel: true, revisao: 1 };
+    const etapaA = cenario.etapas.find((item) => item.id === A);
+    expect(etapaA).toBeDefined();
+    if (etapaA === undefined) {
+      return;
+    }
+    const diaDaPrevisao = diaMesNoClube(etapaA.previsao_publicacao);
+    const diaDoPrazo = diaMesNoClube(etapaA.prazo_disponibilidade);
+    expect(diaDaPrevisao).not.toBe(diaDoPrazo);
     const usuario = userEvent.setup();
     montar();
 
@@ -1470,6 +1534,9 @@ describe('A15/A17 · Convocações', () => {
       await screen.findByRole('heading', { name: 'Lista ainda não publicada' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Lista em breve')).toBeInTheDocument();
+    expect(
+      screen.getByText(`Pode alterar até ${diaDoPrazo}`),
+    ).toBeInTheDocument();
 
     const lembrar = screen.getByRole('button', {
       name: 'Lembrar quando publicar',
@@ -1478,15 +1545,17 @@ describe('A15/A17 · Convocações', () => {
 
     await usuario.click(lembrar);
     const ativado = screen.getByRole('button', {
-      name: /Lembrete ativado para \d{2}\/\d{2}/,
+      name: `Lembrete ativado para ${diaDaPrevisao}`,
     });
     expect(ativado).toHaveAttribute('aria-pressed', 'true');
     expect(ativado.className).toContain('bg-sucesso-suave');
     expect(
-      screen.getByText(/Lembrete ativado para \d{2}\/\d{2}/),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {
+        name: `Lembrete ativado para ${diaDoPrazo}`,
+      }),
+    ).toBeNull();
     expect(
-      screen.getByText(/Lembrete local ativado para \d{2}\/\d{2}/),
+      screen.getByText(`Lembrete local ativado para ${diaDaPrevisao}.`),
     ).toBeInTheDocument();
 
     await usuario.click(ativado);

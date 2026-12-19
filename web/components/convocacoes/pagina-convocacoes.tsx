@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import escudo from '../../../assets/images/escudo_ae_siena.png';
 import { cx } from '@/lib/cx';
@@ -46,6 +46,17 @@ function lerEtapaDaUrl(): string | null {
 const TEXTO_DA_RESPOSTA_INCERTA =
   'Não foi possível salvar sua disponibilidade. Confirme de novo somente depois que a leitura dos dados atuais voltar com sucesso.';
 
+function textoDaRespostaRegistrada(
+  disponibilidade: DisponibilidadeDoAtleta | null,
+): string {
+  if (disponibilidade === null) {
+    return 'Você não registrou resposta para esta etapa.';
+  }
+  return disponibilidade.disponivel
+    ? 'Sua resposta registrada: disponível'
+    : 'Sua resposta registrada: indisponível';
+}
+
 // /convocacoes?etapa=<uuid> (decisão 4): a categoria, a elegibilidade e o
 // estado efetivo vêm da sessão na API — a lista e o detalhe são lidos dela
 // e a tela só decide A15/A17/publicada/cancelada a partir do que voltou,
@@ -82,6 +93,7 @@ export function PaginaConvocacoes() {
     etapaDaUrl,
   );
   const [idIndisponivel, setIdIndisponivel] = useState<string | null>(null);
+  const [abaManual, setAbaManual] = useState<AbaDeConvocacoes | null>(null);
   const [detalhe, setDetalhe] = useState<DetalheDaEtapaDoAtleta | null>(null);
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [erroDoDetalhe, setErroDoDetalhe] = useState<string | null>(null);
@@ -106,6 +118,8 @@ export function PaginaConvocacoes() {
   const [confirmacaoPendente, setConfirmacaoPendente] = useState(false);
 
   const idSelecionadoRef = useRef<string | null>(idSelecionado);
+  const abaDisponibilidadeRef = useRef<HTMLButtonElement>(null);
+  const abaConvocadosRef = useRef<HTMLButtonElement>(null);
   const idIndisponivelRef = useRef<string | null>(null);
   const etapasRef = useRef<EtapaDoAdmin[] | null>(null);
   // Último valor da query já aplicado à seleção: voltar/avançar e a
@@ -180,6 +194,7 @@ export function PaginaConvocacoes() {
 
   function selecionarEtapa(id: string) {
     atualizarUrlDaEtapa(id);
+    setAbaManual(null);
     if (
       idSelecionadoRef.current === id &&
       idIndisponivelRef.current === null
@@ -217,6 +232,7 @@ export function PaginaConvocacoes() {
       return;
     }
     definirIndisponivel(null);
+    setAbaManual(null);
     setErroDoDetalhe(null);
     setErroDaAcao(null);
     setDetalhe(null);
@@ -241,6 +257,7 @@ export function PaginaConvocacoes() {
 
   function verEtapasDaCategoria() {
     definirIndisponivel(null);
+    setAbaManual(null);
     setErroDoDetalhe(null);
     setErroDaAcao(null);
     setDetalhe(null);
@@ -653,39 +670,30 @@ export function PaginaConvocacoes() {
   const aberta =
     detalhe !== null && disponibilidadeEstaAberta(detalhe, agora);
   const telaEtapa = detalhe !== null ? telaDaEtapa(detalhe, agora) : null;
-  const abaAtiva: AbaDeConvocacoes =
+  const abaPadrao: AbaDeConvocacoes =
     telaEtapa === 'publicada' ? 'convocados' : 'disponibilidade';
+  const abaAtiva: AbaDeConvocacoes = abaManual ?? abaPadrao;
 
-  // As abas do protótipo alternam entre as duas telas da categoria usando
-  // as etapas já carregadas: "Convocados" abre a lista publicada mais
-  // recente e "Disponibilidade" volta para a etapa não publicada que a
-  // regra de seleção inicial escolheria. Sem etapa correspondente, a aba
-  // corrente permanece, sem inventar estado nem dados.
+  // As abas são visões da mesma etapa selecionada: alternar entre
+  // Disponibilidade e Convocados nunca troca a etapa. Em Convocados, uma
+  // etapa publicada mostra A16 e uma etapa ainda não publicada mostra A17.
   function selecionarAba(aba: AbaDeConvocacoes) {
-    if (etapas === null) {
+    setAbaManual(aba);
+  }
+
+  function aoTeclarNaAba(evento: KeyboardEvent<HTMLButtonElement>) {
+    if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') {
       return;
     }
-    if (aba === 'convocados') {
-      if (telaEtapa === 'publicada') {
-        return;
-      }
-      const publicadas = etapas.filter((item) => item.estado === 'published');
-      const alvo = publicadas[publicadas.length - 1];
-      if (alvo !== undefined) {
-        selecionarEtapa(alvo.id);
-      }
-      return;
-    }
-    if (telaEtapa !== 'publicada') {
-      return;
-    }
-    const naoPublicadas = etapas.filter(
-      (item) => item.estado !== 'published',
-    );
-    const alvo = escolherEtapaInicial(naoPublicadas, new Date());
-    if (alvo !== null) {
-      selecionarEtapa(alvo.id);
-    }
+    evento.preventDefault();
+    const proxima: AbaDeConvocacoes =
+      abaAtiva === 'disponibilidade' ? 'convocados' : 'disponibilidade';
+    setAbaManual(proxima);
+    const alvo =
+      proxima === 'convocados'
+        ? abaConvocadosRef.current
+        : abaDisponibilidadeRef.current;
+    alvo?.focus();
   }
 
   async function enviarDisponibilidade() {
@@ -843,6 +851,7 @@ export function PaginaConvocacoes() {
       return;
     }
     setErroDaAcao(null);
+    setAbaManual('disponibilidade');
     setEscolha(detalhe.disponibilidade.disponivel);
     setAlterando(true);
   }
@@ -959,12 +968,14 @@ export function PaginaConvocacoes() {
           )}
         />
         <button
+          ref={abaDisponibilidadeRef}
           type="button"
           role="tab"
           id="aba-disponibilidade"
           aria-selected={abaAtiva === 'disponibilidade'}
           aria-controls="conteudo-convocacoes"
           onClick={() => selecionarAba('disponibilidade')}
+          onKeyDown={aoTeclarNaAba}
           className={cx(
             'siena-press relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors duration-padrao',
             abaAtiva === 'disponibilidade'
@@ -975,12 +986,14 @@ export function PaginaConvocacoes() {
           Disponibilidade
         </button>
         <button
+          ref={abaConvocadosRef}
           type="button"
           role="tab"
           id="aba-convocados"
           aria-selected={abaAtiva === 'convocados'}
           aria-controls="conteudo-convocacoes"
           onClick={() => selecionarAba('convocados')}
+          onKeyDown={aoTeclarNaAba}
           className={cx(
             'siena-press relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors duration-padrao',
             abaAtiva === 'convocados'
@@ -1041,7 +1054,7 @@ export function PaginaConvocacoes() {
               telaEtapa === 'disponibilidade' || telaEtapa === 'em_breve'
             }
           />
-          {telaEtapa === 'publicada' && (
+          {abaAtiva === 'convocados' && telaEtapa === 'publicada' && (
             <ListaPublicada
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
@@ -1057,15 +1070,40 @@ export function PaginaConvocacoes() {
               aoTentarNovamente={tentarListaPublicadaNovamente}
             />
           )}
+          {abaAtiva === 'disponibilidade' && telaEtapa === 'publicada' && (
+            <Card className="flex flex-col gap-space-3">
+              <div className="flex items-center gap-space-2 text-on-surface">
+                <Icone
+                  nome="event_available"
+                  className="text-[22px] text-carmim-600"
+                />
+                <h2 className="font-title text-title-lg">
+                  Disponibilidade encerrada
+                </h2>
+              </div>
+              <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+                A disponibilidade de {detalhe.etapa.titulo} já foi encerrada.
+                A lista oficial está na aba Convocados.
+              </p>
+              <p
+                role="status"
+                className="font-body text-body-sm text-on-surface-variant"
+              >
+                {textoDaRespostaRegistrada(detalhe.disponibilidade)}
+              </p>
+            </Card>
+          )}
           {telaEtapa === 'cancelada' && (
             <EstadoCancelado
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
             />
           )}
-          {telaEtapa === 'em_breve' && (!alterando || !aberta) && (
+          {abaAtiva === 'disponibilidade' &&
+            telaEtapa === 'em_breve' &&
+            (!alterando || !aberta) && (
             <EstadoEmBreve
-              key={detalhe.etapa.id}
+              key={`${detalhe.etapa.id}-disponibilidade`}
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
               podeAlterar={aberta}
@@ -1073,7 +1111,20 @@ export function PaginaConvocacoes() {
               aoAlterar={abrirAlteracao}
             />
           )}
-          {aberta &&
+          {abaAtiva === 'convocados' &&
+            telaEtapa !== 'publicada' &&
+            telaEtapa !== 'cancelada' && (
+            <EstadoEmBreve
+              key={`${detalhe.etapa.id}-convocados`}
+              etapa={detalhe.etapa}
+              disponibilidade={detalhe.disponibilidade}
+              podeAlterar={aberta}
+              erro={erroDaAcao}
+              aoAlterar={abrirAlteracao}
+            />
+          )}
+          {abaAtiva === 'disponibilidade' &&
+            aberta &&
             (telaEtapa === 'disponibilidade' ||
               (telaEtapa === 'em_breve' && alterando)) && (
             <FormularioDeDisponibilidade

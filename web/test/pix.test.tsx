@@ -59,7 +59,7 @@ import { ToastProvider } from '../components/ui/toast';
 //	                              // clube ainda sem PIX configurado
 //	  Com codigoPix não nulo: renderiza QRCodeSVG (qrcode.react) com
 //	  value === codigoPix (a string inteira, sem truncar nem prefixar),
-//	  size={128}, level="M", includeMargin={false}, fgColor="#000000"
+//	  size={192}, level="H", includeMargin={false}, fgColor="#000000"
 //	  e bgColor="#FFFFFF", exposto com aria-label="QR Code PIX", e um
 //	  botão "Copiar código PIX" com ícone material content_copy que, só
 //	  depois de writeText(codigoPix) resolver, dispara o toast pelo
@@ -82,7 +82,7 @@ type PropriedadesDoPix = {
 type PropriedadesDoQrDeReferencia = {
   value: string;
   size: number;
-  level: 'M';
+  level: 'H';
   includeMargin: boolean;
   fgColor: string;
   bgColor: string;
@@ -191,8 +191,8 @@ function caminhosDaReferencia(codigoPix: string): (string | null)[] {
   const referencia = render(
     <QRCodeSVGDeReferencia
       value={codigoPix}
-      size={128}
-      level="M"
+      size={192}
+      level="H"
       includeMargin={false}
       fgColor="#000000"
       bgColor="#FFFFFF"

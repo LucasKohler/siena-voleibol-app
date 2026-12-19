@@ -13,11 +13,13 @@ import { Icone } from '../ui/icone';
 import {
   centavosTextoParaBigInt,
   cobrancaAceitaEnvio,
+  consultarCobrancaDoAtleta,
   consultarCodigoPixDoAtleta,
   ErroDaConsultaDoAtleta,
   formatarVencimentoCivil,
   listarCobrancasDoAtleta,
   type CobrancaDoAtleta,
+  type DetalheDaCobrancaDoAtleta,
   type EnvioAceito,
 } from './cobrancas-do-atleta-api';
 import { EnviarComprovante } from './enviar-comprovante';
@@ -36,9 +38,17 @@ import { SeloDaCobranca } from './selo-da-cobranca';
 // com retentativa, sessão expirada (401 → login) e acesso restrito (403)
 // são estados próprios da lista; nenhum valor inventado preenche item
 // ou total — a soma "em aberto" da Home não se repete aqui.
+//
+// A folha A12 sempre revalida, em paralelo, o detalhe da cobrança e o
+// código PIX do clube ao abrir ou trocar de cobrança: o status pode ter
+// mudado desde a leitura de A11 e o admin pode ter trocado a chave. Só
+// a resposta da cobrança ainda ativa vale; fechar a folha ou trocar de
+// cobrança descarta o que chegar depois.
 
 type Tela = 'carregando' | 'pronto' | 'sessao' | 'restrito' | 'erro';
 type EstadoDoPix = 'carregando' | 'pronto' | 'erro';
+type EstadoDaFolha = 'carregando' | 'pronto' | 'erro';
+type FolhaAberta = { cobranca: CobrancaDoAtleta; emLote: boolean };
 
 export type PropriedadesDaListaDeCobrancas = {
   // A rota /cobrancas monta a A11 completa (escudo, resumo, chave PIX e
@@ -58,6 +68,32 @@ function linhaDoVencimento(cobranca: CobrancaDoAtleta): string {
   return `Vencimento em ${vencimento}`;
 }
 
+function tituloDoEstadoAtual(status: string): string {
+  if (status === 'paid') {
+    return 'Pagamento confirmado';
+  }
+  if (status === 'receipt_under_review') {
+    return 'Comprovante em análise';
+  }
+  if (status === 'cancelled') {
+    return 'Cobrança cancelada';
+  }
+  return 'Pagamento indisponível';
+}
+
+function explicacaoDoEstadoAtual(status: string): string {
+  if (status === 'paid') {
+    return 'O clube confirmou o PIX desta cobrança.';
+  }
+  if (status === 'receipt_under_review') {
+    return 'O comprovante já está em análise pelo clube. Assim que houver uma decisão, esta cobrança é atualizada.';
+  }
+  if (status === 'cancelled') {
+    return 'Esta cobrança foi cancelada e não aceita pagamento pelo aplicativo.';
+  }
+  return 'Esta cobrança não aceita mais pagamento pelo aplicativo.';
+}
+
 export function TelaDeCobrancasDoAtleta() {
   return <ListaDeCobrancas modoA11 />;
 }
@@ -71,9 +107,17 @@ export function ListaDeCobrancas({
   const [tentativa, setTentativa] = useState(0);
   const [estadoDoPix, setEstadoDoPix] = useState<EstadoDoPix>('carregando');
   const [codigoPix, setCodigoPix] = useState<string | null>(null);
-  const [tentativaDoPix, setTentativaDoPix] = useState(0);
-  const [cobrancaNaFolha, setCobrancaNaFolha] = useState<CobrancaDoAtleta | null>(null);
+  const [folhaAberta, setFolhaAberta] = useState<FolhaAberta | null>(null);
+  const [estadoDaFolha, setEstadoDaFolha] = useState<EstadoDaFolha>('carregando');
+  const [detalheDaFolha, setDetalheDaFolha] = useState<DetalheDaCobrancaDoAtleta | null>(null);
+  const [codigoPixDaFolha, setCodigoPixDaFolha] = useState<string | null>(null);
+  const [erroDaFolha, setErroDaFolha] = useState<string | null>(null);
+  const [tentativaDaFolha, setTentativaDaFolha] = useState(0);
   const [chaveCopiada, setChaveCopiada] = useState(false);
+
+  const cobrancaNaFolha = folhaAberta?.cobranca ?? null;
+  const folhaEmLote = folhaAberta?.emLote ?? false;
+  const idDaFolha = cobrancaNaFolha?.id ?? null;
 
   useEffect(() => {
     let ativo = true;
@@ -140,7 +184,77 @@ export function ListaDeCobrancas({
     return () => {
       ativo = false;
     };
-  }, [modoA11, router, tentativaDoPix]);
+  }, [modoA11, router]);
+
+  useEffect(() => {
+    if (!modoA11 || idDaFolha === null) {
+      return;
+    }
+    let ativo = true;
+
+    async function revalidarFolha() {
+      const id = idDaFolha as string;
+      const [respostaDetalhe, respostaPix] = await Promise.allSettled([
+        consultarCobrancaDoAtleta(id),
+        consultarCodigoPixDoAtleta(),
+      ]);
+      if (!ativo) {
+        return;
+      }
+
+      const erroDetalhe =
+        respostaDetalhe.status === 'rejected' ? respostaDetalhe.reason : null;
+      const erroPix =
+        respostaPix.status === 'rejected' ? respostaPix.reason : null;
+      if (
+        (erroDetalhe instanceof ErroDaConsultaDoAtleta && erroDetalhe.status === 401) ||
+        (erroPix instanceof ErroDaConsultaDoAtleta && erroPix.status === 401)
+      ) {
+        setTela('sessao');
+        router.replace('/login');
+        return;
+      }
+      if (respostaDetalhe.status === 'rejected') {
+        setErroDaFolha(
+          'Não foi possível carregar a cobrança. Tente novamente em instantes.',
+        );
+        setEstadoDaFolha('erro');
+        return;
+      }
+
+      const detalhe = respostaDetalhe.value;
+      setDetalheDaFolha(detalhe);
+      setCobrancas((atuais) =>
+        atuais.map((item) =>
+          item.id === detalhe.id
+            ? {
+                id: item.id,
+                categoria: detalhe.categoria,
+                titulo: detalhe.titulo,
+                valorCentavos: detalhe.valorCentavos,
+                vencimento: detalhe.vencimento,
+                status: detalhe.status,
+              }
+            : item,
+        ),
+      );
+
+      if (respostaPix.status === 'rejected') {
+        setErroDaFolha(
+          'Não foi possível carregar o código PIX. Tente novamente em instantes.',
+        );
+        setEstadoDaFolha('erro');
+        return;
+      }
+      setCodigoPixDaFolha(respostaPix.value);
+      setEstadoDaFolha('pronto');
+    }
+
+    void revalidarFolha();
+    return () => {
+      ativo = false;
+    };
+  }, [modoA11, idDaFolha, tentativaDaFolha, router]);
 
   useEffect(() => {
     if (!chaveCopiada) {
@@ -162,6 +276,28 @@ export function ListaDeCobrancas({
     }
   }
 
+  function fecharFolha() {
+    setFolhaAberta(null);
+  }
+
+  function abrirFolha(cobranca: CobrancaDoAtleta, emLote: boolean) {
+    setEstadoDaFolha('carregando');
+    setDetalheDaFolha(null);
+    setCodigoPixDaFolha(null);
+    setErroDaFolha(null);
+    setFolhaAberta({ cobranca, emLote });
+  }
+
+  function trocarCobrancaDaFolha(cobranca: CobrancaDoAtleta) {
+    setEstadoDaFolha('carregando');
+    setDetalheDaFolha(null);
+    setCodigoPixDaFolha(null);
+    setErroDaFolha(null);
+    setFolhaAberta((atual) =>
+      atual === null ? null : { ...atual, cobranca },
+    );
+  }
+
   function abrirCobrancaNaFolha(
     evento: MouseEvent<HTMLAnchorElement>,
     cobranca: CobrancaDoAtleta,
@@ -179,21 +315,33 @@ export function ListaDeCobrancas({
       return;
     }
     evento.preventDefault();
-    setCobrancaNaFolha(cobranca);
+    abrirFolha(cobranca, false);
   }
 
-  function aoEnviarComprovante(envio: EnvioAceito) {
+  function abrirPagarTudo(cobrancasEmAberto: CobrancaDoAtleta[]) {
+    const primeira = cobrancasEmAberto[0];
+    if (primeira === undefined) {
+      return;
+    }
+    abrirFolha(primeira, cobrancasEmAberto.length >= 2);
+  }
+
+  function aoEnviarComprovante(cobrancaId: string, envio: EnvioAceito) {
     setCobrancas((atuais) =>
       atuais.map((item) =>
         item.id === envio.cobrancaId ? { ...item, status: envio.estado } : item,
       ),
     );
-    setCobrancaNaFolha(null);
+    setFolhaAberta((atual) =>
+      atual !== null && atual.cobranca.id === cobrancaId ? null : atual,
+    );
     setTentativa((valor) => valor + 1);
   }
 
-  function aoConflitoNoEnvio() {
-    setCobrancaNaFolha(null);
+  function aoConflitoNoEnvio(cobrancaId: string) {
+    setFolhaAberta((atual) =>
+      atual !== null && atual.cobranca.id === cobrancaId ? null : atual,
+    );
     setTentativa((valor) => valor + 1);
   }
 
@@ -317,6 +465,16 @@ export function ListaDeCobrancas({
     cobrancaNaFolha === null
       ? null
       : centavosTextoParaBigInt(cobrancaNaFolha.valorCentavos);
+  const valorDaCobrancaAtiva =
+    detalheDaFolha !== null
+      ? centavosTextoParaBigInt(detalheDaFolha.valorCentavos) ?? valorDaFolha
+      : valorDaFolha;
+  const indiceDaAtiva =
+    cobrancaNaFolha === null
+      ? -1
+      : cobrancasEmAberto.findIndex((item) => item.id === cobrancaNaFolha.id);
+  const mostrarSeletor =
+    modoA11 && folhaEmLote && cobrancasEmAberto.length > 1;
 
   return (
     <>
@@ -344,7 +502,7 @@ export function ListaDeCobrancas({
               {primeiraEmAberto !== undefined && (
                 <button
                   type="button"
-                  onClick={() => setCobrancaNaFolha(primeiraEmAberto)}
+                  onClick={() => abrirPagarTudo(cobrancasEmAberto)}
                   className="siena-press flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-surface-container px-space-4 font-label text-label-lg text-carmim-800"
                 >
                   <Icone nome="qr_code_2" className="text-[18px]" />
@@ -466,11 +624,52 @@ export function ListaDeCobrancas({
         <BottomSheet
           aberto={cobrancaNaFolha !== null}
           titulo="Pagar com PIX"
-          aoFechar={() => setCobrancaNaFolha(null)}
+          aoFechar={fecharFolha}
         >
           {cobrancaNaFolha !== null && (
             <div className="flex flex-col gap-space-4">
-              {estadoDoPix === 'carregando' ? (
+              {mostrarSeletor && (
+                <div className="flex flex-col gap-space-2 rounded-lg border border-outline bg-surface-container-low p-space-3">
+                  <p
+                    role="status"
+                    className="font-body text-body-sm text-on-surface-variant"
+                  >
+                    Cada cobrança exige um comprovante individual.
+                  </p>
+                  <span className="font-label text-label-lg text-on-surface tabular-nums">
+                    {indiceDaAtiva >= 0 ? indiceDaAtiva + 1 : 1} de{' '}
+                    {cobrancasEmAberto.length}
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Cobranças em aberto"
+                    className="flex flex-wrap gap-space-2"
+                  >
+                    {cobrancasEmAberto.map((item, indice) => {
+                      const ativa = item.id === cobrancaNaFolha.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={ativa}
+                          aria-label={`Selecionar ${item.titulo}`}
+                          onClick={() => trocarCobrancaDaFolha(item)}
+                          className={`siena-press flex min-h-[44px] items-center rounded-full px-space-3 font-label text-label-lg ${
+                            ativa
+                              ? 'bg-carmim-600 text-on-primary'
+                              : 'border border-outline bg-surface-container text-on-surface'
+                          }`}
+                        >
+                          <span className="tabular-nums">{indice + 1}</span>
+                          <span className="ml-1.5">{item.titulo}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {estadoDaFolha === 'carregando' ? (
                 <>
                   <div className="flex flex-col gap-space-1">
                     <span className="font-body text-body-sm text-on-surface-variant">
@@ -486,10 +685,10 @@ export function ListaDeCobrancas({
                     role="status"
                     className="font-body text-body-lg text-on-surface-variant"
                   >
-                    Carregando o código PIX…
+                    Carregando a cobrança e o código PIX…
                   </p>
                 </>
-              ) : estadoDoPix === 'erro' ? (
+              ) : estadoDaFolha === 'erro' ? (
                 <>
                   <div className="flex flex-col gap-space-1">
                     <span className="font-body text-body-sm text-on-surface-variant">
@@ -505,33 +704,67 @@ export function ListaDeCobrancas({
                     role="alert"
                     className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
                   >
-                    Não foi possível carregar o código PIX. Tente novamente em
-                    instantes.
+                    {erroDaFolha ??
+                      'Não foi possível carregar a cobrança. Tente novamente em instantes.'}
                   </p>
                   <Botao
                     variante="secundario"
                     type="button"
                     onClick={() => {
-                      setEstadoDoPix('carregando');
-                      setTentativaDoPix((valor) => valor + 1);
+                      setEstadoDaFolha('carregando');
+                      setDetalheDaFolha(null);
+                      setCodigoPixDaFolha(null);
+                      setErroDaFolha(null);
+                      setTentativaDaFolha((valor) => valor + 1);
                     }}
                     className="rounded"
                   >
                     Tentar novamente
                   </Botao>
                 </>
+              ) : detalheDaFolha !== null &&
+                !cobrancaAceitaEnvio(detalheDaFolha.status) ? (
+                <div className="flex flex-col gap-space-3">
+                  <div className="flex flex-col gap-space-1">
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      {detalheDaFolha.titulo}
+                    </span>
+                    <span className="font-display text-display-lg-mobile text-on-surface tabular-nums">
+                      {valorDaCobrancaAtiva === null
+                        ? detalheDaFolha.valorCentavos
+                        : formatarMoeda(valorDaCobrancaAtiva)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-space-2">
+                    <SeloDaCobranca status={detalheDaFolha.status} />
+                  </div>
+                  <Card className="flex flex-col gap-space-2">
+                    <h3 className="font-title text-title-lg text-on-surface">
+                      {tituloDoEstadoAtual(detalheDaFolha.status)}
+                    </h3>
+                    <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+                      {explicacaoDoEstadoAtual(detalheDaFolha.status)}
+                    </p>
+                  </Card>
+                </div>
               ) : (
-                <PagarComPix
-                  titulo={cobrancaNaFolha.titulo}
-                  valorCentavos={valorDaFolha ?? BigInt(0)}
-                  codigoPix={codigoPix}
-                />
+                <>
+                  <PagarComPix
+                    key={`pagar-${cobrancaNaFolha.id}`}
+                    titulo={detalheDaFolha?.titulo ?? cobrancaNaFolha.titulo}
+                    valorCentavos={valorDaCobrancaAtiva ?? BigInt(0)}
+                    codigoPix={codigoPixDaFolha}
+                  />
+                  <EnviarComprovante
+                    key={`enviar-${cobrancaNaFolha.id}`}
+                    cobrancaId={cobrancaNaFolha.id}
+                    aoSucesso={(envio) =>
+                      aoEnviarComprovante(cobrancaNaFolha.id, envio)
+                    }
+                    aoConflito={() => aoConflitoNoEnvio(cobrancaNaFolha.id)}
+                  />
+                </>
               )}
-              <EnviarComprovante
-                cobrancaId={cobrancaNaFolha.id}
-                aoSucesso={aoEnviarComprovante}
-                aoConflito={aoConflitoNoEnvio}
-              />
             </div>
           )}
         </BottomSheet>

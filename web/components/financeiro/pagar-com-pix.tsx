@@ -74,8 +74,8 @@ export function PagarComPix({
   // transferência (level e includeMargin mudam os módulos do desenho).
   const propriedadesDoQr = {
     value: codigoPix ?? '',
-    size: 128,
-    level: 'M' as const,
+    size: 192,
+    level: 'H' as const,
     includeMargin: false,
     fgColor: '#000000',
     bgColor: '#FFFFFF',
@@ -105,7 +105,7 @@ export function PagarComPix({
           <div className="relative mx-auto flex w-fit items-center justify-center rounded-lg border border-outline bg-surface-container p-space-4">
             <QRCodeSVG {...propriedadesDoQr} />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-outline bg-surface-container p-0.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-outline bg-surface-container p-0.5">
                 <Image
                   src={escudo}
                   alt=""

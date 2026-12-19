@@ -47,9 +47,9 @@ type ListaDeCobrancasConsultadas struct {
 // administrativo: valores em centavos, sem formatação nem ponto flutuante,
 // e a quantidade de cobranças aguardando revisão de comprovante.
 type ResumoMensal struct {
-	RecebidoCentavos            int64 `json:"recebido_centavos"`
-	EmAbertoCentavos            int64 `json:"em_aberto_centavos"`
-	PendentesRevisaoQuantidade  int   `json:"pendentes_revisao_quantidade"`
+	RecebidoCentavos           int64 `json:"recebido_centavos"`
+	EmAbertoCentavos           int64 `json:"em_aberto_centavos"`
+	PendentesRevisaoQuantidade int   `json:"pendentes_revisao_quantidade"`
 }
 
 // CobrancaDoAdmin é um item da listagem financeira administrativa por
@@ -224,10 +224,12 @@ ORDER BY c.due_date, c.id`, atletaID)
 }
 
 // ListarCobrancasDoAdmin lista as cobranças de uma categoria para o
-// recorte administrativo e devolve junto o resumo mensal opcional. A
-// categoria em branco é ErrValidacao e fora do catálogo é
-// ErrCategoriaInvalida; a conta é revalidada dentro da transação pela
-// mesma guarda financeira de B06/B07.
+// recorte administrativo e devolve junto o resumo mensal opcional. Lista e
+// resumo são lidos na mesma transação repetível e somente leitura, para que
+// uma alteração concorrente não faça os dois blocos retratarem estados
+// diferentes. A categoria em branco é ErrValidacao e fora do catálogo é
+// ErrCategoriaInvalida; a conta é revalidada dentro da transação pela mesma
+// guarda financeira de B06/B07, sem travar linha na visão de leitura.
 func (s *Servico) ListarCobrancasDoAdmin(
 	ctx context.Context,
 	adminID string,
@@ -239,13 +241,16 @@ func (s *Servico) ListarCobrancasDoAdmin(
 		return ListaDeCobrancasDoAdmin{}, ErrValidacao
 	}
 
-	transacao, err := s.pool.Begin(ctx)
+	transacao, err := s.pool.BeginTx(ctx, pgx.TxOptions{
+		IsoLevel:   pgx.RepeatableRead,
+		AccessMode: pgx.ReadOnly,
+	})
 	if err != nil {
 		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("abrir a transação das cobranças administrativas: %w", err)
 	}
 	defer func() { _ = transacao.Rollback(ctx) }()
 
-	if err := validarAdminFinanceiro(ctx, transacao, adminID, versaoDaSessao, categoria); err != nil {
+	if err := validarAdminFinanceiroDaLeitura(ctx, transacao, adminID, versaoDaSessao, categoria); err != nil {
 		return ListaDeCobrancasDoAdmin{}, err
 	}
 
@@ -282,13 +287,31 @@ ORDER BY c.due_date, c.id`, categoria)
 	}
 	linhas.Close()
 
+	// Recebido considera somente cobranças pagas cuja confirmação de envio
+	// (review_outcome = 'confirmed', com reviewed_at) caiu no mês civil
+	// corrente de America/Sao_Paulo. O recorte mensal é feito pelo EXISTS
+	// para nunca multiplicar o valor se houver mais de uma linha revisada.
+	// LEAST protege os casts bigint contra somas extremas.
 	var resumo ResumoMensal
 	err = transacao.QueryRow(ctx, `
-SELECT COALESCE(sum(amount_cents) FILTER (WHERE status = 'paid'), 0)::bigint,
-       COALESCE(sum(amount_cents) FILTER (WHERE status IN ('open', 'overdue')), 0)::bigint,
-       count(*) FILTER (WHERE status = 'receipt_under_review')::int
-FROM charges
-WHERE category_id = $1`, categoria).Scan(
+SELECT LEAST(COALESCE(sum(c.amount_cents) FILTER (
+               WHERE c.status = 'paid'
+                 AND EXISTS (
+                   SELECT 1
+                   FROM charge_receipts r
+                   WHERE r.charge_id = c.id
+                     AND r.review_outcome = 'confirmed'
+                     AND (r.reviewed_at AT TIME ZONE 'America/Sao_Paulo')
+                         >= date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')
+                     AND (r.reviewed_at AT TIME ZONE 'America/Sao_Paulo')
+                         < date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') + interval '1 month'
+                 )
+             ), 0), 9223372036854775807)::bigint,
+       LEAST(COALESCE(sum(c.amount_cents) FILTER (WHERE c.status IN ('open', 'overdue')), 0),
+             9223372036854775807)::bigint,
+       count(*) FILTER (WHERE c.status = 'receipt_under_review')::int
+FROM charges c
+WHERE c.category_id = $1`, categoria).Scan(
 		&resumo.RecebidoCentavos,
 		&resumo.EmAbertoCentavos,
 		&resumo.PendentesRevisaoQuantidade,
@@ -301,6 +324,66 @@ WHERE category_id = $1`, categoria).Scan(
 		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("confirmar a leitura das cobranças administrativas: %w", err)
 	}
 	return ListaDeCobrancasDoAdmin{Cobrancas: cobrancas, ResumoMensal: &resumo}, nil
+}
+
+// validarAdminFinanceiroDaLeitura revalida a conta e o escopo financeiro
+// dentro da transação repetível e somente leitura da listagem
+// administrativa. Diferente da guarda de escrita, não toma FOR SHARE: o
+// instantâneo da transação já mantém a visão consistente entre a validação,
+// a lista e o resumo, e o bloqueio de linha não é permitido na leitura pura.
+func validarAdminFinanceiroDaLeitura(
+	ctx context.Context,
+	transacao pgx.Tx,
+	adminID string,
+	versaoDaSessao int,
+	categoria string,
+) error {
+	if strings.TrimSpace(adminID) == "" || versaoDaSessao <= 0 {
+		return ErrSessaoRevogada
+	}
+
+	var (
+		papel             string
+		status            string
+		versaoAtual       int
+		todasAsCategorias bool
+		categorias        []string
+	)
+	err := transacao.QueryRow(ctx, `
+SELECT role, status, session_version, finance_category_ids IS NULL,
+       COALESCE(finance_category_ids, ARRAY[]::text[])
+FROM users
+WHERE id = $1::uuid`, adminID).Scan(&papel, &status, &versaoAtual, &todasAsCategorias, &categorias)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrSessaoRevogada
+	}
+	if err != nil {
+		return fmt.Errorf("consultar a conta do admin: %w", err)
+	}
+	if versaoAtual != versaoDaSessao {
+		return ErrSessaoRevogada
+	}
+	if papel != "admin" || status != "active" {
+		return ErrPapelNaoAutorizado
+	}
+
+	var existe bool
+	if err := transacao.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM categories WHERE id = $1)`, categoria).Scan(&existe); err != nil {
+		return fmt.Errorf("consultar a categoria: %w", err)
+	}
+	if !existe {
+		return ErrCategoriaInvalida
+	}
+
+	if !todasAsCategorias {
+		for _, autorizada := range categorias {
+			if autorizada == categoria {
+				return nil
+			}
+		}
+		return ErrPapelNaoAutorizado
+	}
+	return nil
 }
 
 // ConsultarCobrancaDoAtleta devolve a cobrança do próprio atleta com o

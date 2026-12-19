@@ -403,14 +403,22 @@ func TestInicioFichaSemCamposOpcionais(t *testing.T) {
 }
 
 // TestInicioFrequenciaDeTreinos confere o percentual inteiro de presenças
-// confirmadas do atleta nos treinos já encerrados da categoria aprovada:
-// apenas o próprio atleta participa do numerador, treinos futuros e de
-// outras categorias ficam fora, e sem confirmação o percentual é zero.
+// confirmadas do atleta nos treinos já encerrados da categoria aprovada e
+// realizados depois da entrada da conta: apenas o próprio atleta participa
+// do numerador, treinos futuros, de outras categorias e anteriores à
+// entrada ficam fora, e sem confirmação o percentual é zero. Quem entrou
+// depois de todos os treinos encerrados recebe null, não 0.
 func TestInicioFrequenciaDeTreinos(t *testing.T) {
 	a := novoAmbienteDeInicio(t)
 
 	conta := criarAtletaDaHome(t, a.pool,
 		"inicio.frequencia@siena.invalid", "Atleta da Frequência", "fem_base", "active", nil, nil)
+	if _, err := a.pool.Exec(t.Context(), `
+UPDATE users
+SET created_at = now() - interval '10 days'
+WHERE id = $1::uuid`, conta.ID); err != nil {
+		t.Fatalf("retroagir a entrada da atleta da frequência: %v", err)
+	}
 	cookie := a.abrirSessao(t, conta)
 
 	criarSessao := func(categoria, titulo string, diasAtras int) string {
@@ -462,6 +470,12 @@ VALUES ($1::uuid, $2::uuid, $3, now() - make_interval(days => $4::int))`,
 	zerado := criarAtletaDaHome(t, a.pool,
 		"inicio.frequencia.zero@siena.invalid", "Atleta Sem Presença", "masc_base", "active", nil, nil)
 	if _, err := a.pool.Exec(t.Context(), `
+UPDATE users
+SET created_at = now() - interval '2 days'
+WHERE id = $1::uuid`, zerado.ID); err != nil {
+		t.Fatalf("retroagir a entrada da atleta sem presença: %v", err)
+	}
+	if _, err := a.pool.Exec(t.Context(), `
 INSERT INTO training_sessions (category_id, title, starts_at, ends_at, location)
 VALUES ('masc_base', 'Treino sem confirmação', now() - interval '1 day', now() - interval '23 hours', 'Quadra da Frequência')`); err != nil {
 		t.Fatalf("criar o treino sem confirmação: %v", err)
@@ -470,6 +484,26 @@ VALUES ('masc_base', 'Treino sem confirmação', now() - interval '1 day', now()
 	if resumoZero.FrequenciaTreinosPercentual == nil || *resumoZero.FrequenciaTreinosPercentual != 0 {
 		t.Fatalf("frequencia_treinos_percentual sem presença = %v, quer 0: %s",
 			resumoZero.FrequenciaTreinosPercentual, corpoZero)
+	}
+
+	// Uma novata que entrou depois de todos os treinos encerrados não herda
+	// os treinos antigos da categoria (mesmo com resposta pendente neles):
+	// sem treino elegível o percentual é null, não 0.
+	novata := criarAtletaDaHome(t, a.pool,
+		"inicio.frequencia.novata@siena.invalid", "Atleta Novata", "fem_base", "active", nil, nil)
+	if _, err := a.pool.Exec(t.Context(), `
+INSERT INTO training_attendance (training_id, athlete_id, status)
+VALUES ($1::uuid, $2::uuid, 'pending')`, participado, novata.ID); err != nil {
+		t.Fatalf("gravar a pendência da novata no treino antigo: %v", err)
+	}
+	resumoNovata, corpoNovata := exigirResumoDaHome(t,
+		buscar(t, a.servidor, caminhoDoInicio, a.abrirSessao(t, novata)), http.StatusOK)
+	if resumoNovata.FrequenciaTreinosPercentual != nil {
+		t.Fatalf("frequencia_treinos_percentual da novata = %d, quer null sem treino após a entrada: %s",
+			*resumoNovata.FrequenciaTreinosPercentual, corpoNovata)
+	}
+	if !bytes.Contains(corpoNovata, []byte(`"frequencia_treinos_percentual":null`)) {
+		t.Errorf("a Home da novata não trouxe frequencia_treinos_percentual null: %s", corpoNovata)
 	}
 }
 

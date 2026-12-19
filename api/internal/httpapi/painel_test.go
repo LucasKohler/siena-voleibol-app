@@ -76,10 +76,11 @@ type linhaDoPainel struct {
 
 // proximoCompromissoDoPainel é um item da agenda resumida de B01.
 type proximoCompromissoDoPainel struct {
-	Tipo   string `json:"tipo"`
-	Titulo string `json:"titulo"`
-	Inicio string `json:"inicio"`
-	Local  string `json:"local"`
+	Tipo        string `json:"tipo"`
+	Titulo      string `json:"titulo"`
+	Inicio      string `json:"inicio"`
+	Local       string `json:"local"`
+	CategoriaID string `json:"categoria_id"`
 }
 
 // respostaDoPainel é o corpo de GET /api/admin/painel.

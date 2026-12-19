@@ -207,7 +207,8 @@ SELECT p.user_id::text,
                  ON a.training_id = t.id
                 AND a.athlete_id = p.user_id
          WHERE t.category_id = p.category_id
-           AND COALESCE(t.ends_at, t.starts_at) < now()),
+           AND COALESCE(t.ends_at, t.starts_at) < now()
+           AND COALESCE(t.ends_at, t.starts_at) >= u.created_at),
        (SELECT count(*)::int
           FROM call_ups cu
           JOIN league_stages ls ON ls.id = cu.stage_id
@@ -471,9 +472,12 @@ ORDER BY p.name, p.user_id`, categoriaID)
 }
 
 // totalDeMembrosDoClube conta os membros ativos do clube inteiro: atletas
-// ativos com ficha mais os vínculos de comissão de todas as categorias.
-// Contas sem ficha e papéis que não são de atleta ficam fora, como no
-// diretório.
+// ativos com ficha mais as pessoas distintas da comissão de todas as
+// categorias. Contas sem ficha e papéis que não são de atleta ficam fora,
+// como no diretório. category_staff não tem conta de usuário (o vínculo é só
+// nome/função); por isso o mesmo profissional vinculado a mais de uma
+// categoria ou função é desempatado pelo display_name normalizado, sem
+// duplicar a pessoa na contagem.
 func totalDeMembrosDoClube(ctx context.Context, leitor leitorSQL) (int, error) {
 	var total int
 	err := leitor.QueryRow(ctx, `
@@ -482,7 +486,7 @@ SELECT ((SELECT count(*)
            JOIN users u ON u.id = p.user_id
           WHERE u.role = 'athlete'
             AND u.status = 'active')
-      + (SELECT count(*) FROM category_staff))::int`).Scan(&total)
+      + (SELECT count(DISTINCT lower(btrim(display_name))) FROM category_staff))::int`).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("contar os membros do Clube: %w", err)
 	}

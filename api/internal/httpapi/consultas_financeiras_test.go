@@ -226,6 +226,15 @@ RETURNING id::text`, cobrancaID, remetenteID, chaveDoObjeto, enviadoEm,
 	return id
 }
 
+// inicioDoMesDasConsultasFinanceiras devolve o primeiro instante do mês
+// corrente no fuso do clube (America/Sao_Paulo, UTC-3), usado para ancorar
+// as confirmações do resumo mensal sem depender do fuso da máquina.
+func inicioDoMesDasConsultasFinanceiras() time.Time {
+	local := time.FixedZone("America/Sao_Paulo", -3*60*60)
+	agora := time.Now().In(local)
+	return time.Date(agora.Year(), agora.Month(), 1, 0, 0, 0, 0, local)
+}
+
 // resultadoDaConsulta aponta o resultado de um envio já decidido da
 // fixture; sem decisão, o envio nasce com resultado nil (null na API).
 func resultadoDaConsulta(resultado string) *string {
@@ -1073,6 +1082,16 @@ func TestConsultasCobrancasDoAdminContratoListaCategoriaComResumoMensal(t *testi
 
 	paga := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
 		"Mensalidade paga", "2590", "2026-01-10", "paid")
+	inserirComprovanteDaConsulta(t, a.pool, paga, ana.ID,
+		"cobrancas/"+paga+"/paga-no-mes.pdf",
+		inicioDoMesDasConsultasFinanceiras().Add(12*time.Hour),
+		resultadoDaConsulta("confirmed"), admin.ID)
+	pagaMesAnterior := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
+		"Mensalidade paga no mês anterior", "4444", "2025-10-10", "paid")
+	inserirComprovanteDaConsulta(t, a.pool, pagaMesAnterior, ana.ID,
+		"cobrancas/"+pagaMesAnterior+"/paga-no-mes-anterior.pdf",
+		inicioDoMesDasConsultasFinanceiras().Add(-2*time.Hour),
+		resultadoDaConsulta("confirmed"), admin.ID)
 	aberta := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
 		"Mensalidade aberta", "1000", "2026-02-10", "open")
 	vencida := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
@@ -1089,6 +1108,11 @@ func TestConsultasCobrancasDoAdminContratoListaCategoriaComResumoMensal(t *testi
 			ID: paga, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
 			Categoria: "fem_base", Titulo: "Mensalidade paga",
 			ValorCentavos: "2590", Vencimento: "2026-01-10", Status: "paid",
+		},
+		pagaMesAnterior: {
+			ID: pagaMesAnterior, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
+			Categoria: "fem_base", Titulo: "Mensalidade paga no mês anterior",
+			ValorCentavos: "4444", Vencimento: "2025-10-10", Status: "paid",
 		},
 		aberta: {
 			ID: aberta, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
@@ -1163,13 +1187,13 @@ func TestConsultasCobrancasDoAdminContratoListaCategoriaComResumoMensal(t *testi
 		t.Errorf("o valor da cobrança não viajou como string decimal: %s", corpo)
 	}
 
-	for _, proibido := range []string{outraCategoria, "Titulo secreto de masc_comp", `"recebido_centavos":7777`, a.hash} {
+	for _, proibido := range []string{outraCategoria, "Titulo secreto de masc_comp", `"recebido_centavos":7777`, `"recebido_centavos":4444`, a.hash} {
 		if bytes.Contains(corpo, []byte(proibido)) {
-			t.Errorf("a listagem de fem_base vazou %q de outra categoria: %s", proibido, corpo)
+			t.Errorf("a listagem de fem_base vazou %q de outra categoria ou de outro mês: %s", proibido, corpo)
 		}
 	}
-	if total := contarCobrancas(t, a.pool); total != 6 {
-		t.Fatalf("a listagem alterou o total de cobranças para %d, quer 6", total)
+	if total := contarCobrancas(t, a.pool); total != 7 {
+		t.Fatalf("a listagem alterou o total de cobranças para %d, quer 7", total)
 	}
 }
 

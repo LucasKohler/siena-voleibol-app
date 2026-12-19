@@ -26,9 +26,10 @@ type respostaDoInicio struct {
 
 // consultarFrequenciaDeTreinos calcula o percentual inteiro de presenças
 // confirmadas (status going) do atleta nos treinos já encerrados da sua
-// categoria. Sem treinos encerrados não há denominador e o resultado é nil,
-// sem divisão por zero; com treinos encerrados e nenhuma confirmação o
-// resultado é 0.
+// categoria e realizados depois que a conta entrou no clube (users.created_at),
+// para não penalizar quem chegou depois das sessões antigas. Sem treinos
+// elegíveis não há denominador e o resultado é nil, sem divisão por zero;
+// com treinos encerrados e nenhuma confirmação o resultado é 0.
 func consultarFrequenciaDeTreinos(ctx context.Context, pool *pgxpool.Pool, usuarioID, categoriaID string) (*int, error) {
 	var frequencia sql.NullInt32
 	err := pool.QueryRow(ctx, `
@@ -36,12 +37,15 @@ SELECT CASE
          WHEN count(*) = 0 THEN NULL
          ELSE round(100.0 * count(*) FILTER (WHERE a.status = 'going') / count(*))::int
        END
-FROM training_sessions t
+FROM users u
+JOIN training_sessions t
+  ON t.category_id = $1
+ AND COALESCE(t.ends_at, t.starts_at) < now()
+ AND COALESCE(t.ends_at, t.starts_at) >= u.created_at
 LEFT JOIN training_attendance a
        ON a.training_id = t.id
-      AND a.athlete_id = $2::uuid
-WHERE t.category_id = $1
-  AND COALESCE(t.ends_at, t.starts_at) < now()`, categoriaID, usuarioID).Scan(&frequencia)
+      AND a.athlete_id = u.id
+WHERE u.id = $2::uuid`, categoriaID, usuarioID).Scan(&frequencia)
 	if err != nil {
 		return nil, fmt.Errorf("consultar a frequência de treinos: %w", err)
 	}

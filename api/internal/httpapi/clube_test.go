@@ -450,6 +450,9 @@ func TestClubeConsultaListaEComissaoDaCategoria(t *testing.T) {
 	tecnica2 := criarVinculoDoClube(t, a.pool, "00000000-0000-0000-0000-000000000102", "masc_comp", "Ana Técnica", "Auxiliar técnica")
 	auxiliar := criarVinculoDoClube(t, a.pool, "00000000-0000-0000-0000-000000000103", "masc_comp", "Bruno Auxiliar", "Auxiliar técnico")
 	criarVinculoDoClube(t, a.pool, "00000000-0000-0000-0000-000000000104", "fem_comp", "Técnica de Fora", "Técnica")
+	// O mesmo profissional também está vinculado a outra categoria: a
+	// contagem global de pessoas precisa continuar somando uma única vez.
+	criarVinculoDoClube(t, a.pool, "00000000-0000-0000-0000-000000000105", "fem_comp", "Ana Técnica", "Técnica")
 
 	cookie := a.abrirSessao(t, visitante)
 	resp := buscar(t, a.servidor, caminhoDosMembrosDoClube, cookie)
@@ -462,8 +465,10 @@ func TestClubeConsultaListaEComissaoDaCategoria(t *testing.T) {
 	if lista.Categoria.ID != "masc_comp" || lista.Categoria.Nome != "Masculino Competição" {
 		t.Errorf("category = %+v, quer masc_comp/Masculino Competição", lista.Categoria)
 	}
-	if lista.TotalMembrosClube != 10 || lista.Cidade != "Porto Alegre" || lista.AnoFundacao != 2000 {
-		t.Errorf("dados institucionais = total %d cidade %q fundação %d, quer 10/Porto Alegre/2000",
+	// 6 atletas ativos com ficha + 3 pessoas distintas na comissão (Ana
+	// Técnica tem vínculos em duas categorias e conta uma vez) = 9.
+	if lista.TotalMembrosClube != 9 || lista.Cidade != "Porto Alegre" || lista.AnoFundacao != 2000 {
+		t.Errorf("dados institucionais = total %d cidade %q fundação %d, quer 9/Porto Alegre/2000",
 			lista.TotalMembrosClube, lista.Cidade, lista.AnoFundacao)
 	}
 
@@ -663,6 +668,76 @@ func TestClubeFichaDoAtletaComCamposLimitados(t *testing.T) {
 		}
 	}
 	exigirSemVazamento(t, corpo, "2000", "2000-02-29", "birth_date", "birth_year", "presenca", "historico")
+}
+
+// TestClubeFrequenciaIgnoraTreinosAntesDaEntrada confere que a frequência
+// da ficha conta apenas treinos encerrados realizados depois que o atleta
+// entrou no clube: o atleta antigo tem 100% no treino passado, enquanto o
+// novato com resposta pendente no mesmo treino recebe null, não 0.
+func TestClubeFrequenciaIgnoraTreinosAntesDaEntrada(t *testing.T) {
+	a := novoAmbienteDoClube(t)
+
+	alvo := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		ID:        "00000000-0000-0000-0000-000000000901",
+		Email:     "clube.frequencia.alvo@siena.invalid",
+		Nome:      "Atleta Antigo",
+		Categoria: "masc_comp",
+	})
+	novato := criarAtletaDoClube(t, a.pool, opcoesDoAtleta{
+		ID:        "00000000-0000-0000-0000-000000000902",
+		Email:     "clube.frequencia.novato@siena.invalid",
+		Nome:      "Atleta Novato",
+		Categoria: "masc_comp",
+	})
+	if _, err := a.pool.Exec(t.Context(), `
+UPDATE users
+SET created_at = now() - interval '10 days'
+WHERE id = $1::uuid`, alvo.ID); err != nil {
+		t.Fatalf("retroagir a entrada do atleta antigo: %v", err)
+	}
+
+	var treino string
+	if err := a.pool.QueryRow(t.Context(), `
+INSERT INTO training_sessions (category_id, title, starts_at, ends_at, location)
+VALUES ('masc_comp', 'Treino antes da entrada do novato', now() - interval '3 days',
+        now() - interval '3 days' + interval '1 hour', 'Quadra do Clube')
+RETURNING id::text`).Scan(&treino); err != nil {
+		t.Fatalf("criar o treino encerrado do clube: %v", err)
+	}
+	for _, presenca := range []struct {
+		atleta string
+		status string
+	}{
+		{alvo.ID, "going"},
+		{novato.ID, "pending"},
+	} {
+		if _, err := a.pool.Exec(t.Context(), `
+INSERT INTO training_attendance (training_id, athlete_id, status)
+VALUES ($1::uuid, $2::uuid, $3)`, treino, presenca.atleta, presenca.status); err != nil {
+			t.Fatalf("registrar a presença de fixture: %v", err)
+		}
+	}
+
+	cookie := a.abrirSessao(t, alvo)
+	resp := buscar(t, a.servidor, caminhoDoMembro("atleta", alvo.ID), cookie)
+	exigirStatus(t, resp, http.StatusOK)
+	fichaAlvo := decodificarCorpo[fichaDoAtleta](t,
+		decodificarCorpo[fichaCrua](t, corpoDaResposta(t, resp)).Membro)
+	if fichaAlvo.FrequenciaTreinosPercentual == nil || *fichaAlvo.FrequenciaTreinosPercentual != 100 {
+		t.Fatalf("frequencia_treinos_percentual do atleta antigo = %v, quer 100", fichaAlvo.FrequenciaTreinosPercentual)
+	}
+
+	resp = buscar(t, a.servidor, caminhoDoMembro("atleta", novato.ID), cookie)
+	exigirStatus(t, resp, http.StatusOK)
+	corpoNovato := corpoDaResposta(t, resp)
+	fichaNovato := decodificarCorpo[fichaDoAtleta](t, decodificarCorpo[fichaCrua](t, corpoNovato).Membro)
+	if fichaNovato.FrequenciaTreinosPercentual != nil {
+		t.Fatalf("frequencia_treinos_percentual do novato = %d, quer null sem treino após a entrada: %s",
+			*fichaNovato.FrequenciaTreinosPercentual, corpoNovato)
+	}
+	if !bytes.Contains(corpoNovato, []byte(`"frequencia_treinos_percentual":null`)) {
+		t.Errorf("a ficha do novato não trouxe frequencia_treinos_percentual null: %s", corpoNovato)
+	}
 }
 
 // camposDoClubeJSON decodifica o objeto bruto preservado em fichaCrua.

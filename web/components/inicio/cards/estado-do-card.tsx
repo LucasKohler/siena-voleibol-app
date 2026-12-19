@@ -30,11 +30,7 @@ export function CardIndisponivel({
         Não foi possível carregar este card agora.
       </p>
       {aoTentarNovamente ? (
-        <Botao
-          variante="secundario"
-          onClick={aoTentarNovamente}
-          className="rounded"
-        >
+        <Botao variante="secundario" onClick={aoTentarNovamente}>
           Tentar novamente
         </Botao>
       ) : null}

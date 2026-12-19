@@ -3,6 +3,7 @@ export {
   CardDoProximoTreino,
   type ProximoTreinoDoInicio,
   type RespostaDoAtletaNoTreino,
+  type SalvamentoDaResposta,
 } from './card-do-proximo-treino';
 export {
   CardDaEtapaAberta,

@@ -43,6 +43,12 @@ const cenario = {
   agendaResposta: { itens: [] as ItemDaAgendaBruto[] } as unknown,
   agendaAdiada: false,
   treinoResposta: null as unknown,
+  categoria: {
+    id: 'masc_comp',
+    name: 'Masculino Competição',
+    gender: 'male',
+    level: 'competition',
+  },
   chamadas: [] as Chamada[],
 };
 
@@ -134,6 +140,12 @@ beforeEach(() => {
   cenario.agendaResposta = { itens: [] };
   cenario.agendaAdiada = false;
   cenario.treinoResposta = null;
+  cenario.categoria = {
+    id: 'masc_comp',
+    name: 'Masculino Competição',
+    gender: 'male',
+    level: 'competition',
+  };
   cenario.chamadas.length = 0;
   liberarConsultaAdiada = null;
 
@@ -152,12 +164,7 @@ beforeEach(() => {
             secondary_position: 'Central',
             jersey_number: 7,
           },
-          category: {
-            id: 'masc_comp',
-            name: 'Masculino Competição',
-            gender: 'male',
-            level: 'competition',
-          },
+          category: cenario.categoria,
         });
       }
 
@@ -298,6 +305,108 @@ describe('Home · card Agenda (4.2)', () => {
     expect(within(agenda).getByText(/Competição · Quadra da Liga/)).toBeInTheDocument();
   });
 
+  it('seção mensal: mostra o mês de referência e as datas dd/mm/aaaa alinhadas ao Stitch', async () => {
+    cenario.agendaResposta = {
+      itens: [TREINO_DA_AGENDA, EVENTO_DA_AGENDA, ETAPA_DA_AGENDA],
+    };
+    const { container } = render(<PaginaInicio />);
+    const agenda = await secaoDaAgenda(container);
+
+    expect(
+      await within(agenda).findByRole('heading', {
+        name: 'Novembro no Siena',
+      }),
+    ).toBeInTheDocument();
+    expect(within(agenda).getByText('18/11/2026')).toBeInTheDocument();
+    expect(within(agenda).getByText('20/11/2026')).toBeInTheDocument();
+    expect(within(agenda).getByText('22/11/2026')).toBeInTheDocument();
+    expect(
+      within(agenda).getByRole('link', { name: 'Ver agenda' }),
+    ).toHaveAttribute('href', '/agenda');
+  });
+
+  it('seção mensal: itens em meses diferentes usam "Próximos no Siena"', async () => {
+    cenario.agendaResposta = {
+      itens: [
+        { ...TREINO_DA_AGENDA, inicio: '2026-11-30T22:30:00Z' },
+        { ...EVENTO_DA_AGENDA, inicio: '2026-12-02T12:00:00Z' },
+      ],
+    };
+    const { container } = render(<PaginaInicio />);
+    const agenda = await secaoDaAgenda(container);
+
+    expect(
+      await within(agenda).findByRole('heading', {
+        name: 'Próximos no Siena',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(agenda).queryByRole('heading', { name: 'Novembro no Siena' }),
+    ).toBeNull();
+    expect(within(agenda).getByText('30/11/2026')).toBeInTheDocument();
+    expect(within(agenda).getByText('02/12/2026')).toBeInTheDocument();
+  });
+
+  it('Base (A08): a seção mensal omite etapas de liga', async () => {
+    cenario.categoria = {
+      id: 'masc_base',
+      name: 'Masculino Base',
+      gender: 'male',
+      level: 'base',
+    };
+    cenario.agendaResposta = {
+      itens: [TREINO_DA_AGENDA, ETAPA_DA_AGENDA, EVENTO_DA_AGENDA],
+    };
+    const { container } = render(<PaginaInicio />);
+    const agenda = await secaoDaAgenda(container);
+
+    expect(
+      await within(agenda).findByText('Treino da categoria'),
+    ).toBeInTheDocument();
+    expect(
+      within(agenda).getByText('Amistoso contra o rival'),
+    ).toBeInTheDocument();
+    expect(
+      within(agenda).queryByText('Etapa classificatória'),
+    ).toBeNull();
+    expect(chamadasPara('/api/atleta/etapas')).toHaveLength(0);
+  });
+
+  it('Base (A08): a seção mensal omite destinos de convocações', async () => {
+    cenario.categoria = {
+      id: 'masc_base',
+      name: 'Masculino Base',
+      gender: 'male',
+      level: 'base',
+    };
+    cenario.agendaResposta = {
+      itens: [
+        TREINO_DA_AGENDA,
+        {
+          ...EVENTO_DA_AGENDA,
+          id: ID_QUARTO_ITEM,
+          titulo: 'Evento com destino de convocação',
+          destino: '/convocacoes?etapa=etapa-escondida',
+        },
+        EVENTO_DA_AGENDA,
+      ],
+    };
+    const { container } = render(<PaginaInicio />);
+    const agenda = await secaoDaAgenda(container);
+
+    expect(
+      await within(agenda).findByText('Treino da categoria'),
+    ).toBeInTheDocument();
+    expect(
+      within(agenda).getByText('Amistoso contra o rival'),
+    ).toBeInTheDocument();
+    expect(
+      within(agenda).queryByText('Evento com destino de convocação'),
+    ).toBeNull();
+    expect(agenda.querySelector('a[href^="/convocacoes"]')).toBeNull();
+    expect(chamadasPara('/api/atleta/etapas')).toHaveLength(0);
+  });
+
   it('erro isolado: a falha da Agenda oferece nova tentativa sem derrubar identidade nem os demais cards', async () => {
     cenario.agendaStatus = 500;
     cenario.treinoResposta = PROXIMO_TREINO;
@@ -321,7 +430,7 @@ describe('Home · card Agenda (4.2)', () => {
     expect(
       screen.getByText('Cobranças ainda indisponíveis.'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Próximo treino' }),
     ).toHaveAttribute('href', `/treino?treino=${ID_TREINO_DO_PROXIMO_CARD}`);

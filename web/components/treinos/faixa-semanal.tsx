@@ -55,7 +55,7 @@ export function FaixaSemanal({
   return (
     <section
       aria-label="Semana do treino"
-      className="flex flex-col gap-space-2"
+      className="flex min-w-0 flex-col gap-space-2"
     >
       <div className="flex items-center justify-between gap-space-2">
         <button
@@ -85,7 +85,7 @@ export function FaixaSemanal({
       <div
         role="group"
         aria-label="Dias da semana"
-        className="grid grid-cols-7 gap-1"
+        className="grid w-full min-w-0 grid-cols-7 gap-1"
       >
         {semana.dias.map((dia) => {
           const temTreino = diasComTreino.has(dia.data);
@@ -103,7 +103,7 @@ export function FaixaSemanal({
               disabled={bloqueada}
               onClick={() => aoSelecionarDia(dia.data)}
               className={cx(
-                'siena-press flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg border py-space-2 disabled:cursor-not-allowed disabled:opacity-60',
+                'siena-press flex min-h-[44px] min-w-0 w-full flex-col items-center justify-center gap-0.5 rounded-lg border px-0 py-space-2 disabled:cursor-not-allowed disabled:opacity-60',
                 ativo
                   ? 'border-noite bg-noite text-on-secondary'
                   : 'border-outline bg-surface-container text-on-surface',

@@ -143,10 +143,10 @@ export function FolhaDeAusencia({
                       setErro(null);
                     }}
                     className={cx(
-                      'siena-press min-h-[40px] rounded-full border px-space-4 font-label text-label-lg',
+                      'siena-press min-h-[40px] rounded-full px-space-4 font-label text-label-lg',
                       ativo
-                        ? 'border-carmim-600 bg-carmim-100 text-carmim-600'
-                        : 'border-outline bg-surface-container text-on-surface',
+                        ? 'border-2 border-carmim-600 bg-carmim-100 text-carmim-600'
+                        : 'border border-outline bg-surface-container text-on-surface',
                     )}
                   >
                     {item.rotulo}
@@ -199,11 +199,12 @@ export function FolhaDeAusencia({
 
           <Botao
             variante="primario"
+            formato="bloco"
             type="submit"
             icone="send"
             carregando={enviando}
             disabled={!podeResponder}
-            className="min-h-[52px] w-full rounded"
+            className="min-h-[52px] w-full px-space-5"
           >
             {enviando ? 'Enviando…' : 'Enviar justificativa'}
           </Botao>

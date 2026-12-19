@@ -37,8 +37,23 @@ export type DisponibilidadeDoAtleta = {
   revisao: number;
 };
 
+// Campos visuais de A16 que a API de etapas ainda não expõe no DTO fechado.
+// Quando presentes no JSON (taxa_centavos, horario_apresentacao/apresentacao,
+// horario_inicio, publicada_em/publicado_em) são aproveitados sem inventar
+// dado; na ausência, a lista usa o início como "Início" e a previsão como
+// "Previsão", nunca rotulando um como o outro, e o cartão de taxa leva para
+// Cobranças em vez de preencher um valor fictício.
+export type DadosVisuaisDaEtapa = {
+  taxaCentavos?: string;
+  horarioApresentacao?: string;
+  horarioInicio?: string;
+  publicadaEm?: string;
+};
+
+export type EtapaDaConvocacao = EtapaDoAdmin & DadosVisuaisDaEtapa;
+
 export type DetalheDaEtapaDoAtleta = {
-  etapa: EtapaDoAdmin;
+  etapa: EtapaDaConvocacao;
   disponibilidadeAberta: boolean;
   disponibilidade: DisponibilidadeDoAtleta | null;
 };
@@ -65,6 +80,58 @@ function inteiroPeloMenosUm(valor: unknown): number | null {
     : null;
 }
 
+function lerCentavosOpcionais(valor: unknown): string | null {
+  if (typeof valor === 'string' && /^\d+$/.test(valor.trim())) {
+    return valor.trim();
+  }
+  if (typeof valor === 'number' && Number.isSafeInteger(valor) && valor >= 0) {
+    return String(valor);
+  }
+  return null;
+}
+
+function lerDadosVisuaisDaEtapa(valor: unknown): DadosVisuaisDaEtapa {
+  if (!ehRegistro(valor)) {
+    return {};
+  }
+  const dados: DadosVisuaisDaEtapa = {};
+  const taxa = lerCentavosOpcionais(
+    valor.taxa_centavos ?? valor.valor_centavos ?? valor.taxa ?? valor.valor,
+  );
+  if (taxa !== null) {
+    dados.taxaCentavos = taxa;
+  }
+  const apresentacao = textoNaoVazio(
+    valor.horario_apresentacao ??
+      valor.horarioApresentacao ??
+      valor.apresentacao,
+  );
+  if (apresentacao !== null) {
+    dados.horarioApresentacao = apresentacao;
+  }
+  const horarioInicio = textoNaoVazio(
+    valor.horario_inicio ?? valor.horarioInicio,
+  );
+  if (horarioInicio !== null) {
+    dados.horarioInicio = horarioInicio;
+  }
+  const publicacao = textoNaoVazio(
+    valor.publicada_em ??
+      valor.publicado_em ??
+      valor.publicadaEm ??
+      valor.publicadoEm ??
+      valor.data_publicacao,
+  );
+  if (publicacao !== null) {
+    dados.publicadaEm = publicacao;
+  }
+  return dados;
+}
+
+function lerEtapaDaConvocacao(valor: unknown): EtapaDaConvocacao {
+  return { ...lerEtapa(valor), ...lerDadosVisuaisDaEtapa(valor) };
+}
+
 function lerDisponibilidade(valor: unknown): DisponibilidadeDoAtleta {
   if (!ehRegistro(valor) || typeof valor.disponivel !== 'boolean') {
     throw new ContratoInvalido();
@@ -77,8 +144,18 @@ function lerDisponibilidade(valor: unknown): DisponibilidadeDoAtleta {
 }
 
 /** Lista das etapas elegíveis da própria categoria: { etapas: [...] }. */
-export function lerListaDeEtapasDoAtleta(valor: unknown): EtapaDoAdmin[] {
-  return lerListaDeEtapas(valor);
+export function lerListaDeEtapasDoAtleta(
+  valor: unknown,
+): EtapaDaConvocacao[] {
+  const etapas = lerListaDeEtapas(valor);
+  if (!ehRegistro(valor) || !Array.isArray(valor.etapas)) {
+    throw new ContratoInvalido();
+  }
+  const etapasBrutas = valor.etapas;
+  return etapas.map((etapa, indice) => ({
+    ...etapa,
+    ...lerDadosVisuaisDaEtapa(etapasBrutas[indice]),
+  }));
 }
 
 /**
@@ -92,7 +169,7 @@ export function lerDetalheDoAtleta(
   if (!ehRegistro(valor)) {
     throw new ContratoInvalido();
   }
-  const etapa = lerEtapa(valor);
+  const etapa = lerEtapaDaConvocacao(valor);
   if (typeof valor.disponibilidade_aberta !== 'boolean') {
     throw new ContratoInvalido();
   }
@@ -134,7 +211,7 @@ export type ConvocadoDaLista = {
 // somente do titular — e é a única fonte da identidade exibida em A16: a
 // disponibilidade registrada não implica convocação em nenhuma direção.
 export type ListaPublicadaDoAtleta = {
-  etapa: EtapaDoAdmin;
+  etapa: EtapaDaConvocacao;
   convocado: boolean;
   convocados: ConvocadoDaLista[];
 };
@@ -180,7 +257,7 @@ export function lerListaPublicadaDoAtleta(
   if (!ehRegistro(valor) || !Array.isArray(valor.convocados)) {
     throw new ContratoInvalido();
   }
-  const etapa = lerEtapa(valor.etapa);
+  const etapa = lerEtapaDaConvocacao(valor.etapa);
   if (etapa.estado !== 'published' || typeof valor.convocado !== 'boolean') {
     throw new ContratoInvalido();
   }

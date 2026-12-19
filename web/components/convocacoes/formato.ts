@@ -28,6 +28,13 @@ const hora = new Intl.DateTimeFormat('pt-BR', {
   timeZone: FUSO_DO_CLUBE,
 });
 
+const moedaInteira = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
 function comoData(instante: string | Date): Date | null {
   const data = typeof instante === 'string' ? new Date(instante) : instante;
   return Number.isNaN(data.getTime()) ? null : data;
@@ -95,6 +102,64 @@ export function formatarDiaSemanaDiaMes(instante: string): string | null {
 export function formatarHora(instante: string): string | null {
   const data = comoData(instante);
   return data === null ? null : hora.format(data).replace(':', 'h');
+}
+
+/**
+ * Horário de apresentação em HHhMM. Aceita um instante RFC3339 (o início
+ * da etapa, enquanto a API não expõe o horário próprio) ou um relógio já
+ * formatado como "06:45"/"06h45".
+ */
+export function formatarHorarioDaApresentacao(valor: string): string | null {
+  const texto = valor.trim();
+  const relogio = /^(\d{1,2})(?::|h)(\d{2})$/.exec(texto);
+  if (relogio !== null) {
+    const horas = Number(relogio[1]);
+    const minutos = Number(relogio[2]);
+    if (horas > 23 || minutos > 59) {
+      return null;
+    }
+    return `${String(horas).padStart(2, '0')}h${relogio[2]}`;
+  }
+  return formatarHora(texto);
+}
+
+/** Data completa no fuso do clube, como "17/11/2026". */
+export function formatarDataCompleta(instante: string): string | null {
+  const texto = instante.trim();
+  const dataCivil = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
+  if (dataCivil !== null) {
+    return `${dataCivil[3]}/${dataCivil[2]}/${dataCivil[1]}`;
+  }
+  const civil = dataCivilDe(texto);
+  if (civil === null) {
+    return null;
+  }
+  const partes = civil.split('-');
+  return partes.length === 3
+    ? `${partes[2]}/${partes[1]}/${partes[0]}`
+    : null;
+}
+
+/** Valor em centavos exibido como moeda brasileira, sem perder centavos. */
+export function formatarMoedaEmCentavos(valor: string | number): string | null {
+  let total: bigint;
+  if (typeof valor === 'number') {
+    if (!Number.isSafeInteger(valor)) {
+      return null;
+    }
+    total = BigInt(valor);
+  } else {
+    const texto = valor.trim();
+    if (!/^-?\d+$/.test(texto)) {
+      return null;
+    }
+    total = BigInt(texto);
+  }
+  const negativo = total < BigInt(0);
+  const absoluto = negativo ? -total : total;
+  const reais = absoluto / BigInt(100);
+  const resto = absoluto % BigInt(100);
+  return `${negativo ? '-' : ''}${moedaInteira.format(reais)},${String(resto).padStart(2, '0')}`;
 }
 
 /** "sex, 16/11 · 12h00": dia e hora para prazo e previsão. */

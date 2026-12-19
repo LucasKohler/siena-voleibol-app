@@ -1082,22 +1082,23 @@ describe('A07/A08 · Início', () => {
   });
 
   it.each([
-    { naoLidas: 0, rotulo: 'Notificações', badge: null },
-    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', badge: '1' },
-    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', badge: '3' },
+    { naoLidas: 0, rotulo: 'Notificações', ponto: false },
+    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', ponto: true },
+    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', ponto: true },
   ])(
     'o sino reflete $naoLidas não lidas sem simular pendência',
-    async ({ naoLidas, rotulo, badge }) => {
+    async ({ naoLidas, rotulo, ponto }) => {
       cenario.naoLidas = naoLidas;
       render(<PaginaInicio />);
       await screen.findByText('Rafael Moura');
 
       const sino = await screen.findByRole('link', { name: rotulo });
       expect(sino).toHaveAttribute('href', '/notificacoes');
-      if (badge === null) {
-        expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      if (ponto) {
+        expect(within(sino).getByTestId('ponto-de-nao-lidas')).toBeInTheDocument();
       } else {
-        expect(within(sino).getByText(badge)).toBeInTheDocument();
+        expect(within(sino).queryByTestId('ponto-de-nao-lidas')).toBeNull();
       }
     },
   );

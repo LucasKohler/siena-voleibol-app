@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BarraInferior } from '@/components/ui/barra-inferior';
 import { Botao, type VarianteBotao } from '@/components/ui/botao';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { CampoDataBR, CampoHoraBR } from '@/components/ui/campo-data-hora';
 import { Card } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
 
@@ -28,6 +29,8 @@ const ROTAS_DO_ADMIN = [
 export function CatalogoCliente() {
   const { mostrar } = useToast();
   const [sheetAberto, setSheetAberto] = useState(false);
+  const [data, setData] = useState('');
+  const [hora, setHora] = useState('');
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -41,6 +44,9 @@ export function CatalogoCliente() {
               <p className="font-label text-label-sm uppercase text-on-surface-variant">{variante}</p>
               <div className="flex flex-wrap gap-space-2">
                 <Botao variante={variante}>Normal</Botao>
+                <Botao variante={variante} formato="pilula">
+                  Pílula
+                </Botao>
                 <Botao variante={variante} disabled>
                   Desabilitado
                 </Botao>
@@ -50,6 +56,22 @@ export function CatalogoCliente() {
               </div>
             </div>
           ))}
+        </section>
+
+        <section className="flex flex-col gap-space-3">
+          <h2 className="font-headline text-headline-md text-on-surface">Campos de data e hora</h2>
+          <CampoDataBR
+            id="catalogo-data"
+            label="Data"
+            valor={data}
+            aoMudar={setData}
+          />
+          <CampoHoraBR
+            id="catalogo-hora"
+            label="Hora"
+            valor={hora}
+            aoMudar={setHora}
+          />
         </section>
 
         <section className="flex flex-col gap-space-3">

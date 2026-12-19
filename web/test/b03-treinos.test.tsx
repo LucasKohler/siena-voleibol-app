@@ -126,7 +126,8 @@ describe('B03 · treinos da administração', () => {
     const sino = await screen.findByRole('link', {
       name: 'Notificações, 3 não lidas',
     });
-    expect(within(sino).getByText('3')).toBeInTheDocument();
+    expect(within(sino).getByTestId('ponto-de-nao-lidas')).toBeInTheDocument();
+    expect(within(sino).queryByText(/^\d+$/)).toBeNull();
     expect(
       cenario.chamadas.some((chamada) => {
         const url = urlDaChamada(chamada);

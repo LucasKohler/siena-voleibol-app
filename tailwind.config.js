@@ -47,11 +47,11 @@ globalThis.tailwind.config = {
         'outline-variant': '#D9CFC9',
       },
       borderRadius: {
-        'sm': '12px',
-        'DEFAULT': '14px',
-        'md': '14px',
-        'lg': '18px',
-        'xl': '24px',
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
         'full': '9999px',
       },
       spacing: {

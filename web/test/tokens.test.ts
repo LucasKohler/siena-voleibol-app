@@ -42,7 +42,16 @@ let cssGerado = '';
 beforeAll(async () => {
   const globals = readFileSync(caminhoGlobals, 'utf8');
   // Ainda não há componente usando essas classes: o teste as declara na fonte.
-  const comClassesDoTeste = `${globals}\n@source inline("bg-carmim-600");\n@source inline("rounded-xl");\n@source inline("text-[18px]");\n`;
+  const comClassesDoTeste = `${globals}
+@source inline("bg-carmim-600");
+@source inline("rounded");
+@source inline("rounded-sm");
+@source inline("rounded-md");
+@source inline("rounded-lg");
+@source inline("rounded-xl");
+@source inline("rounded-full");
+@source inline("text-[18px]");
+`;
   const resultado = await postcss([tailwindcss()]).process(comClassesDoTeste, {
     from: caminhoGlobals,
   });
@@ -54,7 +63,18 @@ describe('Fonte única de tokens e motion', () => {
     expect(valorDaUtilidade(cssGerado, 'bg-carmim-600', 'background-color')?.toLowerCase()).toBe(
       '#b3122e',
     );
-    expect(valorDaUtilidade(cssGerado, 'rounded-xl', 'border-radius')?.toLowerCase()).toBe('24px');
+    expect(valorDaUtilidade(cssGerado, 'rounded-xl', 'border-radius')?.toLowerCase()).toBe('18px');
+  });
+
+  it('raios de borda seguem a escala reta do Stitch', () => {
+    expect(valorDaUtilidade(cssGerado, 'rounded-sm', 'border-radius')?.toLowerCase()).toBe('8px');
+    expect(valorDaUtilidade(cssGerado, 'rounded', 'border-radius')?.toLowerCase()).toBe('10px');
+    expect(valorDaUtilidade(cssGerado, 'rounded-md', 'border-radius')?.toLowerCase()).toBe('10px');
+    expect(valorDaUtilidade(cssGerado, 'rounded-lg', 'border-radius')?.toLowerCase()).toBe('14px');
+    expect(valorDaUtilidade(cssGerado, 'rounded-xl', 'border-radius')?.toLowerCase()).toBe('18px');
+    expect(valorDaUtilidade(cssGerado, 'rounded-full', 'border-radius')?.toLowerCase()).toBe(
+      '9999px',
+    );
   });
 
   it('classes de motion disponíveis', () => {

@@ -7,7 +7,7 @@ function classes(elemento: HTMLElement): string[] {
 }
 
 describe('Card', () => {
-  it('card padrão', () => {
+  it('card padrão usa raio Stitch, superfície e borda', () => {
     render(<Card>Próximo treino</Card>);
 
     const card = screen.getByText('Próximo treino');
@@ -15,6 +15,7 @@ describe('Card', () => {
     expect(classes(card)).toEqual(
       expect.arrayContaining(['bg-surface-container', 'border', 'border-outline', 'rounded-lg']),
     );
+    expect(classes(card)).not.toContain('rounded-full');
     expect(classes(card).some((classe) => classe.startsWith('shadow'))).toBe(false);
   });
 
@@ -23,7 +24,9 @@ describe('Card', () => {
 
     const card = screen.getByText('Próximo treino');
 
-    expect(classes(card)).toEqual(expect.arrayContaining(['bg-noite', 'text-on-secondary']));
+    expect(classes(card)).toEqual(
+      expect.arrayContaining(['bg-noite', 'text-on-secondary', 'rounded-lg']),
+    );
   });
 
   it('renderiza com o elemento pedido', () => {

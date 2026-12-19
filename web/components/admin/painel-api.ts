@@ -7,9 +7,11 @@
 //
 // Os indicadores do clube (presença média, valor em aberto e próximos
 // compromissos) são opcionais para manter compatibilidade com respostas
-// anteriores: quando omitidos, presença fica nula, o valor em aberto fica em
-// zero e a agenda do painel fica vazia. Quando presentes, precisam ter o tipo
-// declarado, senão o payload inteiro é recusado como antes.
+// anteriores: quando omitidos ou nulos (slices nil em Go serializam como
+// null), presença fica nula, o valor em aberto fica em zero e a agenda do
+// painel fica vazia. Quando presentes com outro tipo, o payload inteiro é
+// recusado como antes. As categorias continuam sendo validadas de forma
+// independente por lerLinhasDoPainel, para não quebrar B02/B03.
 export type LinhaDoPainel = {
   id: string;
   nome: string;
@@ -145,7 +147,7 @@ export function lerPainelDoAdmin(dados: unknown): PainelDoAdmin | null {
   let presencaMediaPercentual: number | null = null;
   if ('presenca_media_percentual' in corpo) {
     const presenca = corpo.presenca_media_percentual;
-    if (presenca === null) {
+    if (presenca === null || presenca === undefined) {
       presencaMediaPercentual = null;
     } else if (typeof presenca === 'number' && Number.isFinite(presenca)) {
       presencaMediaPercentual = presenca;
@@ -157,19 +159,27 @@ export function lerPainelDoAdmin(dados: unknown): PainelDoAdmin | null {
   let valorEmAbertoCentavos = 0;
   if ('valor_em_aberto_centavos' in corpo) {
     const valor = corpo.valor_em_aberto_centavos;
-    if (typeof valor !== 'number' || !Number.isFinite(valor)) {
+    if (valor === null || valor === undefined) {
+      valorEmAbertoCentavos = 0;
+    } else if (typeof valor !== 'number' || !Number.isFinite(valor)) {
       return null;
+    } else {
+      valorEmAbertoCentavos = valor;
     }
-    valorEmAbertoCentavos = valor;
   }
 
   let proximosCompromissos: CompromissoDoPainel[] = [];
   if ('proximos_compromissos' in corpo) {
-    const compromissos = lerCompromissos(corpo.proximos_compromissos);
-    if (compromissos === null) {
-      return null;
+    const brutos = corpo.proximos_compromissos;
+    if (brutos === null || brutos === undefined) {
+      proximosCompromissos = [];
+    } else {
+      const compromissos = lerCompromissos(brutos);
+      if (compromissos === null) {
+        return null;
+      }
+      proximosCompromissos = compromissos;
     }
-    proximosCompromissos = compromissos;
   }
 
   return {
@@ -181,5 +191,8 @@ export function lerPainelDoAdmin(dados: unknown): PainelDoAdmin | null {
 }
 
 export function lerLinhasDoPainel(dados: unknown): LinhaDoPainel[] | null {
-  return lerPainelDoAdmin(dados)?.categorias ?? null;
+  if (typeof dados !== 'object' || dados === null) {
+    return null;
+  }
+  return lerCategorias((dados as Record<string, unknown>).categories);
 }

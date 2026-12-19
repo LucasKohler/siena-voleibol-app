@@ -220,11 +220,13 @@ export function PaginaAdminPainel() {
     if (idSelecionada === null) {
       return COMPROMISSOS_VAZIOS;
     }
-    return proximosCompromissos.filter(
-      (compromisso) =>
-        compromisso.categoriaId === idSelecionada ||
-        compromisso.categoriaId === 'all',
-    );
+    return proximosCompromissos
+      .filter(
+        (compromisso) =>
+          compromisso.categoriaId === idSelecionada ||
+          compromisso.categoriaId === 'all',
+      )
+      .slice(0, 3);
   }, [idSelecionada, proximosCompromissos]);
 
   function tentarNovamente() {
@@ -431,6 +433,7 @@ export function PaginaAdminPainel() {
                     Presença média
                   </span>
                   <span className="font-body text-[12px] text-on-surface-variant">
+                    Geral do clube ·{' '}
                     {presencaMediaPercentual === null
                       ? 'sem treinos encerrados'
                       : 'treinos encerrados'}
@@ -453,7 +456,7 @@ export function PaginaAdminPainel() {
                     Em aberto
                   </span>
                   <span className="font-body text-[12px] text-on-surface-variant">
-                    Valor em aberto
+                    Geral do clube · Valor em aberto
                   </span>
                 </div>
               </Card>

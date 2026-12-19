@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaAdminCadastros from '../app/admin/cadastros/page';
 import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
 import { PaginaAdminPainel } from '../components/admin/pagina-admin-painel';
+import {
+  lerLinhasDoPainel,
+  lerPainelDoAdmin,
+} from '../components/admin/painel-api';
 
 // Fidelidade visual de B01 e B02 ao protótipo Google Stitch
 // (screens/b01-admin-painel e screens/b02-admin-cadastros), preservando as
@@ -251,6 +255,49 @@ function renderizarCadastros() {
   return render(<PaginaAdminCadastros />);
 }
 
+describe('painel-api · campos opcionais nulos', () => {
+  it('aceita valor em aberto e próximos compromissos nulos com fallback seguro', () => {
+    const painel = lerPainelDoAdmin({
+      categories: CATEGORIAS,
+      presenca_media_percentual: 84,
+      valor_em_aberto_centavos: null,
+      proximos_compromissos: null,
+    });
+    expect(painel).not.toBeNull();
+    expect(painel?.valorEmAbertoCentavos).toBe(0);
+    expect(painel?.proximosCompromissos).toEqual([]);
+
+    const comUndefined = lerPainelDoAdmin({
+      categories: CATEGORIAS,
+      valor_em_aberto_centavos: undefined,
+      proximos_compromissos: undefined,
+    });
+    expect(comUndefined).not.toBeNull();
+    expect(comUndefined?.valorEmAbertoCentavos).toBe(0);
+    expect(comUndefined?.proximosCompromissos).toEqual([]);
+  });
+
+  it('lerLinhasDoPainel lê as categorias sem depender dos campos opcionais de B01', () => {
+    expect(
+      lerLinhasDoPainel({
+        categories: CATEGORIAS,
+        valor_em_aberto_centavos: null,
+        proximos_compromissos: null,
+      }),
+    ).toHaveLength(CATEGORIAS.length);
+
+    const linhas = lerLinhasDoPainel({
+      categories: CATEGORIAS,
+      presenca_media_percentual: 'inválida',
+      valor_em_aberto_centavos: 'inválido',
+      proximos_compromissos: 'não é lista',
+    });
+    expect(linhas?.map((linha) => linha.id)).toEqual(
+      CATEGORIAS.map((linha) => linha.category_id),
+    );
+  });
+});
+
 describe('B01 · fidelidade visual ao Stitch', () => {
   it('mantém o seletor de categorias em linha única rolável sem quebrar rótulos', async () => {
     renderizarPainel();
@@ -283,6 +330,21 @@ describe('B01 · fidelidade visual ao Stitch', () => {
     expect(within(resumo).getByText('84%')).toBeInTheDocument();
     expect(within(resumo).getByText(/Valor em aberto/i)).toBeInTheDocument();
     expect(within(resumo).getByText(/R\$\s*420,00/)).toBeInTheDocument();
+  });
+
+  it('indica que presença média e valor em aberto são indicadores gerais do clube', async () => {
+    renderizarPainel();
+
+    const resumo = await screen.findByLabelText(
+      'Resumo de Masculino Competição',
+    );
+    expect(within(resumo).getAllByText(/Geral do clube/i)).toHaveLength(2);
+    expect(
+      within(resumo).getByText(/Geral do clube.*treinos encerrados/i),
+    ).toBeInTheDocument();
+    expect(
+      within(resumo).getByText(/Geral do clube.*Valor em aberto/i),
+    ).toBeInTheDocument();
   });
 
   it('usa fallback seguro quando a presença é null e os campos novos são omitidos', async () => {
@@ -385,6 +447,47 @@ describe('B01 · fidelidade visual ao Stitch', () => {
       screen.getByText(/nenhum compromisso próximo/i),
     ).toBeInTheDocument();
     expect(screen.queryByText('Etapa de outra categoria')).toBeNull();
+  });
+
+  it('limita o bloco Próximos a no máximo 3 compromissos após filtrar', async () => {
+    cenario.compromissos = [
+      {
+        tipo: 'treino',
+        titulo: 'Compromisso 1',
+        inicio: '2026-12-10T22:30:00Z',
+        categoria_id: 'masc_comp',
+      },
+      {
+        tipo: 'evento',
+        titulo: 'Compromisso 2',
+        inicio: '2026-12-11T22:30:00Z',
+        categoria_id: 'all',
+      },
+      {
+        tipo: 'etapa',
+        titulo: 'Compromisso 3',
+        inicio: '2026-12-12T22:30:00Z',
+        categoria_id: 'masc_comp',
+      },
+      {
+        tipo: 'treino',
+        titulo: 'Compromisso 4',
+        inicio: '2026-12-13T22:30:00Z',
+        categoria_id: 'masc_comp',
+      },
+    ];
+    renderizarPainel();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Próximos da Masculino Competição',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Compromisso 1')).toBeInTheDocument();
+    expect(screen.getByText('Compromisso 2')).toBeInTheDocument();
+    expect(screen.getByText('Compromisso 3')).toBeInTheDocument();
+    expect(screen.queryByText('Compromisso 4')).toBeNull();
   });
 });
 

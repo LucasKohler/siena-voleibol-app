@@ -96,9 +96,10 @@ type categoriaDaHome struct {
 
 // resumoDaHome é o corpo de GET /api/atleta/inicio.
 type resumoDaHome struct {
-	Atleta    identidadeDaHome `json:"athlete"`
-	Categoria categoriaDaHome  `json:"category"`
-	Cobrancas cobrancasDaHome  `json:"charges"`
+	Atleta                      identidadeDaHome `json:"athlete"`
+	Categoria                   categoriaDaHome  `json:"category"`
+	Cobrancas                   cobrancasDaHome  `json:"charges"`
+	FrequenciaTreinosPercentual *int             `json:"frequencia_treinos_percentual"`
 }
 
 // estadoFinanceiroDaHome é a contagem e a soma em centavos de um estado
@@ -246,7 +247,7 @@ func exigirCobrancasDaHome(
 ) cobrancasDaHome {
 	t.Helper()
 
-	exigirCampos(t, corpo, "athlete", "category", "charges")
+	exigirCampos(t, corpo, "athlete", "category", "charges", "frequencia_treinos_percentual")
 
 	var topo map[string]json.RawMessage
 	if err := json.Unmarshal(corpo, &topo); err != nil {
@@ -391,10 +392,84 @@ func TestInicioFichaSemCamposOpcionais(t *testing.T) {
 	if resumo.Atleta.NumeroDaCamisa != nil {
 		t.Errorf("jersey_number = %v, quer null", resumo.Atleta.NumeroDaCamisa)
 	}
-	for _, campo := range []string{`"secondary_position":null`, `"jersey_number":null`} {
+	if resumo.FrequenciaTreinosPercentual != nil {
+		t.Errorf("frequencia_treinos_percentual = %v, quer null sem treinos encerrados", *resumo.FrequenciaTreinosPercentual)
+	}
+	for _, campo := range []string{`"secondary_position":null`, `"jersey_number":null`, `"frequencia_treinos_percentual":null`} {
 		if !bytes.Contains(corpo, []byte(campo)) {
 			t.Errorf("o corpo não trouxe %s: %s", campo, corpo)
 		}
+	}
+}
+
+// TestInicioFrequenciaDeTreinos confere o percentual inteiro de presenças
+// confirmadas do atleta nos treinos já encerrados da categoria aprovada:
+// apenas o próprio atleta participa do numerador, treinos futuros e de
+// outras categorias ficam fora, e sem confirmação o percentual é zero.
+func TestInicioFrequenciaDeTreinos(t *testing.T) {
+	a := novoAmbienteDeInicio(t)
+
+	conta := criarAtletaDaHome(t, a.pool,
+		"inicio.frequencia@siena.invalid", "Atleta da Frequência", "fem_base", "active", nil, nil)
+	cookie := a.abrirSessao(t, conta)
+
+	criarSessao := func(categoria, titulo string, diasAtras int) string {
+		t.Helper()
+		var id string
+		err := a.pool.QueryRow(t.Context(), `
+INSERT INTO training_sessions (category_id, title, starts_at, ends_at, location)
+VALUES ($1, $2, now() - make_interval(days => $3::int),
+        now() - make_interval(days => $3::int) + interval '1 hour', 'Quadra da Frequência')
+RETURNING id::text`, categoria, titulo, diasAtras).Scan(&id)
+		if err != nil {
+			t.Fatalf("criar o treino sintético %q: %v", titulo, err)
+		}
+		return id
+	}
+
+	participado := criarSessao("fem_base", "Treino com presença", 3)
+	pendente := criarSessao("fem_base", "Treino sem resposta", 2)
+	_ = criarSessao("fem_base", "Treino sem registro", 1)
+	futuro := criarSessao("fem_base", "Treino futuro", -1)
+	outraCategoria := criarSessao("masc_comp", "Treino de outra categoria", 4)
+	_ = pendente
+
+	for _, item := range []struct {
+		treino string
+		status string
+		dias    int
+	}{
+		{participado, "going", 3},
+		{futuro, "going", -1},
+		{outraCategoria, "going", 4},
+	} {
+		if _, err := a.pool.Exec(t.Context(), `
+INSERT INTO training_attendance (training_id, athlete_id, status, updated_at)
+VALUES ($1::uuid, $2::uuid, $3, now() - make_interval(days => $4::int))`,
+			item.treino, conta.ID, item.status, item.dias); err != nil {
+			t.Fatalf("gravar a presença sintética: %v", err)
+		}
+	}
+
+	resumo, corpo := exigirResumoDaHome(t, buscar(t, a.servidor, caminhoDoInicio, cookie), http.StatusOK)
+	if resumo.FrequenciaTreinosPercentual == nil || *resumo.FrequenciaTreinosPercentual != 33 {
+		t.Fatalf("frequencia_treinos_percentual = %v, quer 33 (1 de 3 treinos encerrados): %s",
+			resumo.FrequenciaTreinosPercentual, corpo)
+	}
+
+	// Um treino encerrado sem nenhuma confirmação do atleta resulta em 0,
+	// não em nil: há denominador, só não há presença confirmada.
+	zerado := criarAtletaDaHome(t, a.pool,
+		"inicio.frequencia.zero@siena.invalid", "Atleta Sem Presença", "masc_base", "active", nil, nil)
+	if _, err := a.pool.Exec(t.Context(), `
+INSERT INTO training_sessions (category_id, title, starts_at, ends_at, location)
+VALUES ('masc_base', 'Treino sem confirmação', now() - interval '1 day', now() - interval '23 hours', 'Quadra da Frequência')`); err != nil {
+		t.Fatalf("criar o treino sem confirmação: %v", err)
+	}
+	resumoZero, corpoZero := exigirResumoDaHome(t, buscar(t, a.servidor, caminhoDoInicio, a.abrirSessao(t, zerado)), http.StatusOK)
+	if resumoZero.FrequenciaTreinosPercentual == nil || *resumoZero.FrequenciaTreinosPercentual != 0 {
+		t.Fatalf("frequencia_treinos_percentual sem presença = %v, quer 0: %s",
+			resumoZero.FrequenciaTreinosPercentual, corpoZero)
 	}
 }
 

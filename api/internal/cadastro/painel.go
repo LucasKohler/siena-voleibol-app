@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -25,9 +26,23 @@ type LinhaDoPainel struct {
 	TotalPendente         int    `json:"pending_total"`
 }
 
-// PainelDoAdmin é o corpo de GET /api/admin/painel.
+// ProximoCompromisso é um dos até três próximos itens da agenda
+// exibidos no painel: treino, evento do clube ou etapa de liga.
+type ProximoCompromisso struct {
+	Tipo   string    `json:"tipo"`
+	Titulo string    `json:"titulo"`
+	Inicio time.Time `json:"inicio"`
+	Local  string    `json:"local,omitempty"`
+}
+
+// PainelDoAdmin é o corpo de GET /api/admin/painel: as quatro linhas de
+// categorias e os indicadores opcionais do clube (presença média, valor
+// em aberto e próximos compromissos).
 type PainelDoAdmin struct {
-	Categorias []LinhaDoPainel `json:"categories"`
+	Categorias              []LinhaDoPainel      `json:"categories"`
+	PresencaMediaPercentual *int                 `json:"presenca_media_percentual"`
+	ValorEmAbertoCentavos   int64                `json:"valor_em_aberto_centavos"`
+	ProximosCompromissos    []ProximoCompromisso `json:"proximos_compromissos"`
 }
 
 // leitorDaVisaoDoPainel é o subconjunto comum entre o pool e a transação de
@@ -159,5 +174,122 @@ ORDER BY c.sort_order`)
 	if err := linhas.Err(); err != nil {
 		return PainelDoAdmin{}, fmt.Errorf("ler o painel administrativo: %w", err)
 	}
+
+	presenca, err := consultarPresencaMediaDoPainel(ctx, leitor)
+	if err != nil {
+		return PainelDoAdmin{}, err
+	}
+	painel.PresencaMediaPercentual = presenca
+
+	if err := leitor.QueryRow(ctx, `
+SELECT COALESCE(sum(amount_cents), 0)::bigint
+FROM charges
+WHERE status IN ('open', 'overdue')`).Scan(&painel.ValorEmAbertoCentavos); err != nil {
+		return PainelDoAdmin{}, fmt.Errorf("somar o valor em aberto do painel: %w", err)
+	}
+
+	compromissos, err := consultarProximosCompromissosDoPainel(ctx, leitor)
+	if err != nil {
+		return PainelDoAdmin{}, err
+	}
+	painel.ProximosCompromissos = compromissos
 	return painel, nil
+}
+
+// consultarPresencaMediaDoPainel calcula o percentual inteiro de presenças
+// confirmadas sobre o total esperado (atletas ativos da categoria de cada
+// treino) nos treinos já encerrados. Sem treinos encerrados ou sem atletas
+// esperados devolve nil, sem divisão por zero.
+func consultarPresencaMediaDoPainel(ctx context.Context, leitor leitorDaVisaoDoPainel) (*int, error) {
+	var presenca pgtype.Int4
+	err := leitor.QueryRow(ctx, `
+WITH encerrados AS (
+    SELECT t.id, t.category_id
+    FROM training_sessions t
+    WHERE COALESCE(t.ends_at, t.starts_at) < now()
+), quadro AS (
+    SELECT e.id,
+           count(u.id) AS ativos,
+           count(a.athlete_id) FILTER (WHERE a.status = 'going') AS presentes
+    FROM encerrados e
+    JOIN athlete_profiles p ON p.category_id = e.category_id
+    JOIN users u ON u.id = p.user_id AND u.role = 'athlete' AND u.status = 'active'
+    LEFT JOIN training_attendance a
+           ON a.training_id = e.id
+          AND a.athlete_id = p.user_id
+    GROUP BY e.id
+)
+SELECT CASE
+         WHEN count(*) = 0 OR COALESCE(sum(quadro.ativos), 0) = 0 THEN NULL
+         ELSE round(100.0 * sum(quadro.presentes) / sum(quadro.ativos))::int
+       END
+FROM quadro`).Scan(&presenca)
+	if err != nil {
+		return nil, fmt.Errorf("calcular a presença média do painel: %w", err)
+	}
+	if !presenca.Valid {
+		return nil, nil
+	}
+	valor := int(presenca.Int32)
+	return &valor, nil
+}
+
+// consultarProximosCompromissosDoPainel projeta até três itens futuros entre
+// treinos, eventos não cancelados e etapas não canceladas, ordenados por
+// início e UUID.
+func consultarProximosCompromissosDoPainel(ctx context.Context, leitor leitorDaVisaoDoPainel) ([]ProximoCompromisso, error) {
+	linhas, err := leitor.Query(ctx, `
+SELECT tipo, titulo, inicio, local, desempate
+FROM (
+    SELECT 'treino' AS tipo,
+           t.title AS titulo,
+           t.starts_at AS inicio,
+           t.location AS local,
+           t.id::text AS desempate
+    FROM training_sessions t
+    WHERE t.starts_at > now()
+    UNION ALL
+    SELECT 'evento',
+           e.title,
+           e.starts_at,
+           e.location,
+           e.id::text
+    FROM club_events e
+    WHERE e.cancelled_at IS NULL
+      AND e.starts_at > now()
+    UNION ALL
+    SELECT 'etapa',
+           l.title,
+           l.starts_at,
+           l.location,
+           l.id::text
+    FROM league_stages l
+    WHERE l.status <> 'cancelled'
+      AND l.starts_at > now()
+) proximos
+ORDER BY inicio, desempate
+LIMIT 3`)
+	if err != nil {
+		return nil, fmt.Errorf("consultar os próximos compromissos do painel: %w", err)
+	}
+	defer linhas.Close()
+
+	compromissos := make([]ProximoCompromisso, 0, 3)
+	for linhas.Next() {
+		var (
+			item       ProximoCompromisso
+			local      string
+			desempate  string
+		)
+		if err := linhas.Scan(&item.Tipo, &item.Titulo, &item.Inicio, &local, &desempate); err != nil {
+			return nil, fmt.Errorf("ler o próximo compromisso do painel: %w", err)
+		}
+		item.Inicio = item.Inicio.UTC()
+		item.Local = local
+		compromissos = append(compromissos, item)
+	}
+	if err := linhas.Err(); err != nil {
+		return nil, fmt.Errorf("percorrer os próximos compromissos do painel: %w", err)
+	}
+	return compromissos, nil
 }

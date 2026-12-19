@@ -999,3 +999,254 @@ WHERE id = $1::uuid`, titular.ID); err != nil {
 		buscar(t, a.servidor, caminhoDaCobrancaConsultadaDoAtleta(cobrancaID), cookie),
 		http.StatusUnauthorized, "unauthorized")
 }
+
+// caminhoDasCobrancasFinanceirasDoAdmin é a listagem administrativa por
+// categoria consumida pelo B06, com o resumo mensal do recorte.
+const caminhoDasCobrancasFinanceirasDoAdmin = "/api/admin/financeiro/cobrancas"
+
+// resumoMensalDaConsulta é o bloco de indicadores do recorte. Valores em
+// centavos viajam como números JSON exatos, sem formatação.
+type resumoMensalDaConsulta struct {
+	RecebidoCentavos           int64 `json:"recebido_centavos"`
+	EmAbertoCentavos           int64 `json:"em_aberto_centavos"`
+	PendentesRevisaoQuantidade int   `json:"pendentes_revisao_quantidade"`
+}
+
+// cobrancaAdministrativaDaConsulta é um item da listagem administrativa
+// por categoria: inclui o atleta da cobrança e mantém valor_centavos
+// como string decimal exata.
+type cobrancaAdministrativaDaConsulta struct {
+	ID            string `json:"id"`
+	AtletaID      string `json:"atleta_id"`
+	AtletaNome    string `json:"atleta_nome"`
+	Categoria     string `json:"categoria"`
+	Titulo        string `json:"titulo"`
+	ValorCentavos string `json:"valor_centavos"`
+	Vencimento    string `json:"vencimento"`
+	Status        string `json:"status"`
+}
+
+// listaDeCobrancasAdministrativasDaConsulta é o envelope da listagem:
+// cobranças da categoria e resumo mensal sempre presentes no sucesso.
+type listaDeCobrancasAdministrativasDaConsulta struct {
+	Cobrancas    []cobrancaAdministrativaDaConsulta `json:"cobrancas"`
+	ResumoMensal *resumoMensalDaConsulta            `json:"resumo_mensal"`
+}
+
+// caminhoDasCobrancasFinanceirasDaConsulta monta a listagem administrativa
+// com a categoria na query, como o filtro do B06 a pede.
+func caminhoDasCobrancasFinanceirasDaConsulta(categoria string) string {
+	return caminhoDasCobrancasFinanceirasDoAdmin + "?categoria=" + url.QueryEscape(categoria)
+}
+
+// exigirListaDeCobrancasAdministrativasDaConsulta aceita só o sucesso da
+// listagem: 200 sem cache, cobrancas não nula e resumo_mensal presente.
+func exigirListaDeCobrancasAdministrativasDaConsulta(t *testing.T, resp *http.Response) (listaDeCobrancasAdministrativasDaConsulta, []byte) {
+	t.Helper()
+
+	exigirStatus(t, resp, http.StatusOK)
+	exigirSemCache(t, resp)
+	corpo := corpoDaResposta(t, resp)
+	lista := decodificarCorpo[listaDeCobrancasAdministrativasDaConsulta](t, corpo)
+	if lista.Cobrancas == nil {
+		t.Fatalf("cobrancas veio null; quer lista: %s", corpo)
+	}
+	if lista.ResumoMensal == nil {
+		t.Fatalf("resumo_mensal veio ausente ou null: %s", corpo)
+	}
+	return lista, corpo
+}
+
+// TestConsultasCobrancasDoAdminContratoListaCategoriaComResumoMensal
+// cobre o sucesso da listagem administrativa de B06: as cobranças da
+// categoria pedida, em todos os estados, e o resumo mensal calculado só
+// sobre essa categoria — sem vazar cobranças de outra categoria.
+func TestConsultasCobrancasDoAdminContratoListaCategoriaComResumoMensal(t *testing.T) {
+	a := novoAmbienteDeCobrancas(t)
+
+	admin := a.criarContaDeCobranca(t, "consulta.admin.lista.global@siena.invalid", "admin", "active")
+	definirCategoriasFinanceiras(t, a.pool, admin.ID, nil)
+	cookie := a.abrirSessao(t, admin)
+
+	ana := a.criarAtletaDeCobranca(t, "consulta.admin.lista.ana@siena.invalid", "Ana Da Lista", "fem_base", "active")
+	bruno := a.criarAtletaDeCobranca(t, "consulta.admin.lista.bruno@siena.invalid", "Bruno De Outra Categoria", "masc_comp", "active")
+
+	paga := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
+		"Mensalidade paga", "2590", "2026-01-10", "paid")
+	aberta := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
+		"Mensalidade aberta", "1000", "2026-02-10", "open")
+	vencida := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
+		"Mensalidade vencida", "500", "2025-12-10", "overdue")
+	analise := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
+		"Mensalidade em analise", "300", "2026-03-10", "receipt_under_review")
+	cancelada := inserirCobrancaDaConsulta(t, a.pool, ana.ID, "fem_base",
+		"Mensalidade cancelada", "999", "2025-11-10", "cancelled")
+	outraCategoria := inserirCobrancaDaConsulta(t, a.pool, bruno.ID, "masc_comp",
+		"Titulo secreto de masc_comp", "7777", "2026-04-10", "paid")
+
+	esperadas := map[string]cobrancaAdministrativaDaConsulta{
+		paga: {
+			ID: paga, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
+			Categoria: "fem_base", Titulo: "Mensalidade paga",
+			ValorCentavos: "2590", Vencimento: "2026-01-10", Status: "paid",
+		},
+		aberta: {
+			ID: aberta, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
+			Categoria: "fem_base", Titulo: "Mensalidade aberta",
+			ValorCentavos: "1000", Vencimento: "2026-02-10", Status: "open",
+		},
+		vencida: {
+			ID: vencida, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
+			Categoria: "fem_base", Titulo: "Mensalidade vencida",
+			ValorCentavos: "500", Vencimento: "2025-12-10", Status: "overdue",
+		},
+		analise: {
+			ID: analise, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
+			Categoria: "fem_base", Titulo: "Mensalidade em analise",
+			ValorCentavos: "300", Vencimento: "2026-03-10", Status: "receipt_under_review",
+		},
+		cancelada: {
+			ID: cancelada, AtletaID: ana.ID, AtletaNome: "Ana Da Lista",
+			Categoria: "fem_base", Titulo: "Mensalidade cancelada",
+			ValorCentavos: "999", Vencimento: "2025-11-10", Status: "cancelled",
+		},
+	}
+
+	lista, corpo := exigirListaDeCobrancasAdministrativasDaConsulta(t,
+		buscar(t, a.servidor, caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookie))
+	exigirCampos(t, corpo, "cobrancas", "resumo_mensal")
+	if len(lista.Cobrancas) != len(esperadas) {
+		t.Fatalf("a listagem de fem_base = %+v, quer %d cobranças: %s", lista.Cobrancas, len(esperadas), corpo)
+	}
+	for _, obtida := range lista.Cobrancas {
+		esperada, ok := esperadas[obtida.ID]
+		if !ok {
+			t.Errorf("cobrança inesperada na listagem de fem_base: %+v: %s", obtida, corpo)
+			continue
+		}
+		if obtida != esperada {
+			t.Errorf("cobrança[%s] = %+v, quer %+v", obtida.ID, obtida, esperada)
+		}
+		delete(esperadas, obtida.ID)
+	}
+	if len(esperadas) != 0 {
+		t.Errorf("faltaram cobranças na listagem: %+v", esperadas)
+	}
+
+	resumoEsperado := resumoMensalDaConsulta{
+		RecebidoCentavos:           2590,
+		EmAbertoCentavos:           1500,
+		PendentesRevisaoQuantidade: 1,
+	}
+	if *lista.ResumoMensal != resumoEsperado {
+		t.Errorf("resumo_mensal = %+v, quer %+v", *lista.ResumoMensal, resumoEsperado)
+	}
+
+	var cru map[string]json.RawMessage
+	if err := json.Unmarshal(corpo, &cru); err != nil {
+		t.Fatalf("decodificar o envelope cru da listagem: %v", err)
+	}
+	var itensCrus []map[string]json.RawMessage
+	if err := json.Unmarshal(cru["cobrancas"], &itensCrus); err != nil {
+		t.Fatalf("decodificar as cobranças cruas da listagem: %v", err)
+	}
+	for _, item := range itensCrus {
+		exigirCamposDoObjeto(t, item, "id", "atleta_id", "atleta_nome", "categoria",
+			"titulo", "valor_centavos", "vencimento", "status")
+	}
+	var resumoCru map[string]json.RawMessage
+	if err := json.Unmarshal(cru["resumo_mensal"], &resumoCru); err != nil {
+		t.Fatalf("decodificar o resumo_mensal cru da listagem: %v", err)
+	}
+	exigirCamposDoObjeto(t, resumoCru, "recebido_centavos", "em_aberto_centavos", "pendentes_revisao_quantidade")
+	if !bytes.Contains(corpo, []byte(`"valor_centavos":"2590"`)) {
+		t.Errorf("o valor da cobrança não viajou como string decimal: %s", corpo)
+	}
+
+	for _, proibido := range []string{outraCategoria, "Titulo secreto de masc_comp", `"recebido_centavos":7777`, a.hash} {
+		if bytes.Contains(corpo, []byte(proibido)) {
+			t.Errorf("a listagem de fem_base vazou %q de outra categoria: %s", proibido, corpo)
+		}
+	}
+	if total := contarCobrancas(t, a.pool); total != 6 {
+		t.Fatalf("a listagem alterou o total de cobranças para %d, quer 6", total)
+	}
+}
+
+// TestConsultasCobrancasDoAdminContratoAutorizacaoECategoriaObrigatoria
+// cobre as guardas da listagem administrativa: sem sessão 401; atleta,
+// coach, admin pendente, admin sem escopo e admin restrito fora do escopo
+// 403; categoria ausente, vazia ou só com espaços 400; desconhecida 422.
+// A sessão também é revalidada a cada pedido.
+func TestConsultasCobrancasDoAdminContratoAutorizacaoECategoriaObrigatoria(t *testing.T) {
+	a := novoAmbienteDeCobrancas(t)
+
+	adminGlobal := a.criarContaDeCobranca(t, "consulta.admin.guardas.global@siena.invalid", "admin", "active")
+	definirCategoriasFinanceiras(t, a.pool, adminGlobal.ID, nil)
+	adminRestrito := a.criarContaDeCobranca(t, "consulta.admin.guardas.restrito@siena.invalid", "admin", "active")
+	definirCategoriasFinanceiras(t, a.pool, adminRestrito.ID, []string{"fem_base"})
+	adminSemEscopo := a.criarContaDeCobranca(t, "consulta.admin.guardas.vazio@siena.invalid", "admin", "active")
+	definirCategoriasFinanceiras(t, a.pool, adminSemEscopo.ID, []string{})
+	adminPendente := a.criarContaDeCobranca(t, "consulta.admin.guardas.pendente@siena.invalid", "admin", "pending_approval")
+	coach := a.criarContaDeCobranca(t, "consulta.admin.guardas.coach@siena.invalid", "coach", "active")
+	atleta := a.criarAtletaDeCobranca(t, "consulta.admin.guardas.atleta@siena.invalid", "Atleta Da Guarda", "fem_base", "active")
+
+	cookieGlobal := a.abrirSessao(t, adminGlobal)
+	cookieRestrito := a.abrirSessao(t, adminRestrito)
+	cookieSemEscopo := a.abrirSessao(t, adminSemEscopo)
+	cookiePendente := a.abrirSessao(t, adminPendente)
+	cookieCoach := a.abrirSessao(t, coach)
+	cookieAtleta := a.abrirSessao(t, atleta)
+
+	cobrancaID := inserirCobrancaDaConsulta(t, a.pool, atleta.ID, "fem_base",
+		"Cobranca da guarda", "1234", "2026-05-10", "open")
+
+	// Baseline primeiro: o admin restrito à categoria recebe a cobrança.
+	baseline, corpoBaseline := exigirListaDeCobrancasAdministrativasDaConsulta(t,
+		buscar(t, a.servidor, caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookieRestrito))
+	if len(baseline.Cobrancas) != 1 || baseline.Cobrancas[0].ID != cobrancaID {
+		t.Fatalf("a baseline = %+v, quer a cobrança %q: %s", baseline.Cobrancas, cobrancaID, corpoBaseline)
+	}
+
+	casos := []struct {
+		nome    string
+		caminho string
+		cookie  *http.Cookie
+		status  int
+		codigo  string
+	}{
+		{"sem sessão", caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), nil, http.StatusUnauthorized, "unauthorized"},
+		{"atleta ativa", caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookieAtleta, http.StatusForbidden, "forbidden"},
+		{"coach", caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookieCoach, http.StatusForbidden, "forbidden"},
+		{"admin pendente", caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookiePendente, http.StatusForbidden, "forbidden"},
+		{"admin sem escopo", caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookieSemEscopo, http.StatusForbidden, "forbidden"},
+		{"admin restrito fora do escopo", caminhoDasCobrancasFinanceirasDaConsulta("masc_comp"), cookieRestrito, http.StatusForbidden, "forbidden"},
+		{"categoria ausente", caminhoDasCobrancasFinanceirasDoAdmin, cookieGlobal, http.StatusBadRequest, "invalid_request"},
+		{"categoria vazia", caminhoDasCobrancasFinanceirasDaConsulta(""), cookieGlobal, http.StatusBadRequest, "invalid_request"},
+		{"categoria só com espaços", caminhoDasCobrancasFinanceirasDaConsulta("   "), cookieGlobal, http.StatusBadRequest, "invalid_request"},
+		{"categoria desconhecida", caminhoDasCobrancasFinanceirasDaConsulta("fem_master"), cookieGlobal, http.StatusUnprocessableEntity, "invalid_category"},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nome, func(t *testing.T) {
+			exigirErroDaConsulta(t, buscar(t, a.servidor, caso.caminho, caso.cookie), caso.status, caso.codigo)
+		})
+	}
+
+	if total := contarCobrancas(t, a.pool); total != 1 {
+		t.Fatalf("as negativas gravaram cobranças: total = %d, quer 1", total)
+	}
+	depois, corpoDepois := exigirListaDeCobrancasAdministrativasDaConsulta(t,
+		buscar(t, a.servidor, caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookieRestrito))
+	if len(depois.Cobrancas) != 1 || depois.Cobrancas[0].ID != cobrancaID {
+		t.Fatalf("a baseline depois das negativas = %+v, quer a cobrança %q: %s", depois.Cobrancas, cobrancaID, corpoDepois)
+	}
+
+	if _, err := a.pool.Exec(t.Context(), `
+UPDATE users SET session_version = session_version + 1, updated_at = now()
+WHERE id = $1::uuid`, adminRestrito.ID); err != nil {
+		t.Fatalf("revogar a sessão sintética do admin restrito: %v", err)
+	}
+	exigirErroDaConsulta(t,
+		buscar(t, a.servidor, caminhoDasCobrancasFinanceirasDaConsulta("fem_base"), cookieRestrito),
+		http.StatusUnauthorized, "unauthorized")
+}

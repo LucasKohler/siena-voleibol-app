@@ -1,8 +1,13 @@
 package httpapi
 
 import (
+	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/perfil"
@@ -11,9 +16,46 @@ import (
 // caminhoDoInicio é a Home da categoria aprovada, apresentada em A07/A08.
 const caminhoDoInicio = "/api/atleta/inicio"
 
+// respostaDoInicio é o corpo de GET /api/atleta/inicio: o resumo de perfil
+// (athlete, category e charges) acrescido da frequência percentual opcional
+// do atleta nos treinos encerrados da categoria aprovada.
+type respostaDoInicio struct {
+	perfil.ResumoDaHome
+	FrequenciaTreinosPercentual *int `json:"frequencia_treinos_percentual"`
+}
+
+// consultarFrequenciaDeTreinos calcula o percentual inteiro de presenças
+// confirmadas (status going) do atleta nos treinos já encerrados da sua
+// categoria. Sem treinos encerrados não há denominador e o resultado é nil,
+// sem divisão por zero; com treinos encerrados e nenhuma confirmação o
+// resultado é 0.
+func consultarFrequenciaDeTreinos(ctx context.Context, pool *pgxpool.Pool, usuarioID, categoriaID string) (*int, error) {
+	var frequencia sql.NullInt32
+	err := pool.QueryRow(ctx, `
+SELECT CASE
+         WHEN count(*) = 0 THEN NULL
+         ELSE round(100.0 * count(*) FILTER (WHERE a.status = 'going') / count(*))::int
+       END
+FROM training_sessions t
+LEFT JOIN training_attendance a
+       ON a.training_id = t.id
+      AND a.athlete_id = $2::uuid
+WHERE t.category_id = $1
+  AND COALESCE(t.ends_at, t.starts_at) < now()`, categoriaID, usuarioID).Scan(&frequencia)
+	if err != nil {
+		return nil, fmt.Errorf("consultar a frequência de treinos: %w", err)
+	}
+	if !frequencia.Valid {
+		return nil, nil
+	}
+	valor := int(frequencia.Int32)
+	return &valor, nil
+}
+
 // consultarInicio devolve a identidade de apresentação, a categoria da
 // própria sessão e o resumo financeiro do titular na categoria aprovada
-// (charges.open/overdue, sempre presentes inclusive zerados). A rota é
+// (charges.open/overdue, sempre presentes inclusive zerados), além da
+// frequência percentual opcional nos treinos encerrados da categoria. A rota é
 // protegida por ExigirAtletaAtivo; a consulta revalida papel, status e versão
 // de sessão e lê a categoria da ficha no mesmo instantâneo, então categoria
 // enviada pelo cliente na URL ou no corpo é ignorada. Sem sessão válida a
@@ -41,6 +83,15 @@ func consultarInicio(sessoes *autenticacao.Sessoes, consulta *perfil.Consulta) h
 			return
 		}
 
-		escreverJSON(w, http.StatusOK, resumo)
+		frequencia, err := consultarFrequenciaDeTreinos(r.Context(), sessoes.Pool(), usuarioID, resumo.Categoria.ID)
+		if err != nil {
+			EscreverErro(w, http.StatusInternalServerError, "internal", "consultar o resumo da Home")
+			return
+		}
+
+		escreverJSON(w, http.StatusOK, respostaDoInicio{
+			ResumoDaHome:                resumo,
+			FrequenciaTreinosPercentual: frequencia,
+		})
 	})
 }

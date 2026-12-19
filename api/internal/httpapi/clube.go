@@ -24,8 +24,10 @@ type respostaDoMembro struct {
 }
 
 // listarMembrosDoClube devolve o elenco ativo e a comissão da categoria
-// aprovada na ficha da sessão. A categoria enviada pelo cliente na URL é
-// ignorada; seções vazias chegam como [].
+// aprovada na ficha da sessão com os dados institucionais do clube. A
+// categoria enviada pelo cliente na URL é ignorada; seções vazias chegam
+// como []. As fichas incluem indicadores opcionais sem expor nascimento
+// completo nem contato.
 func listarMembrosDoClube(sessoes *autenticacao.Sessoes, consulta *clube.Consulta) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		usuarioID, versaoDaSessao, autenticado := sessoes.IdentidadeDaSessao(r.Context())

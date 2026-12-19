@@ -24,10 +24,11 @@ package httpapi_test
 //     na listagem.
 //   - a ficha de atleta devolve {"member":{"id","name",
 //     "category":{"id","name"},"primary_position","secondary_position",
-//     "jersey_number","birth_day","birth_month","has_whatsapp_contact"}}. Só o
-//     dia e o mês do nascimento saem na carga; ano, idade, e-mail, telefone e
-//     indicadores de presença/histórico não saem. A ficha de comissão devolve
-//     {"member":{"id","name","category":{"id","name"},"function_label"}}.
+//     "jersey_number","birth_day","birth_month","has_whatsapp_contact",
+//     "frequencia_treinos_percentual","total_convocacoes","ano_entrada"}}. Só o
+//     dia e o mês do nascimento saem na carga; ano de nascimento, idade,
+//     e-mail e telefone não saem. A ficha de comissão devolve
+//     {"member":{"id","name","category":{"id","name"},"function_label","ano_entrada"}}.
 //   - membro inexistente, de outra categoria, pendente, recusado ou de tipo
 //     inválido responde o mesmo 404 uniforme, com o mesmo corpo, para não
 //     revelar a existência do membro fora do recorte.
@@ -100,9 +101,12 @@ type comissaoDaLista struct {
 
 // listaDoClube é o corpo de GET /api/atleta/clube/membros.
 type listaDoClube struct {
-	Categoria categoriaDoClube  `json:"category"`
-	Atletas   []atletaDaLista   `json:"athletes"`
-	Comissao  []comissaoDaLista `json:"staff"`
+	Categoria         categoriaDoClube  `json:"category"`
+	Atletas           []atletaDaLista   `json:"athletes"`
+	Comissao          []comissaoDaLista `json:"staff"`
+	TotalMembrosClube int               `json:"total_membros_clube"`
+	Cidade            string            `json:"cidade"`
+	AnoFundacao       int               `json:"ano_fundacao"`
 }
 
 // fichaCrua preserva o objeto do membro para conferir o conjunto exato de
@@ -120,17 +124,21 @@ type fichaDoAtleta struct {
 	PosicaoPrincipal  string           `json:"primary_position"`
 	PosicaoSecundaria *string          `json:"secondary_position"`
 	NumeroDaCamisa    *int             `json:"jersey_number"`
-	DiaDoNascimento   int              `json:"birth_day"`
-	MesDoNascimento   int              `json:"birth_month"`
-	TemWhatsapp       bool             `json:"has_whatsapp_contact"`
+	DiaDoNascimento              int              `json:"birth_day"`
+	MesDoNascimento              int              `json:"birth_month"`
+	TemWhatsapp                  bool             `json:"has_whatsapp_contact"`
+	FrequenciaTreinosPercentual *int             `json:"frequencia_treinos_percentual"`
+	TotalConvocacoes           int              `json:"total_convocacoes"`
+	AnoEntrada                 *int             `json:"ano_entrada"`
 }
 
 // fichaDaComissao é a projeção de A19 para comissão.
 type fichaDaComissao struct {
-	ID        string           `json:"id"`
-	Nome      string           `json:"name"`
-	Categoria categoriaDoClube `json:"category"`
-	Funcao    string           `json:"function_label"`
+	ID         string           `json:"id"`
+	Nome       string           `json:"name"`
+	Categoria  categoriaDoClube `json:"category"`
+	Funcao     string           `json:"function_label"`
+	AnoEntrada *int             `json:"ano_entrada"`
 }
 
 // ambienteDoClube reúne o roteador real com sessão e o banco descartável.
@@ -449,10 +457,14 @@ func TestClubeConsultaListaEComissaoDaCategoria(t *testing.T) {
 	exigirSemCache(t, resp)
 	corpo := corpoDaResposta(t, resp)
 
-	exigirCampos(t, corpo, "category", "athletes", "staff")
+	exigirCampos(t, corpo, "category", "athletes", "staff", "total_membros_clube", "cidade", "ano_fundacao")
 	lista := decodificarCorpo[listaDoClube](t, corpo)
 	if lista.Categoria.ID != "masc_comp" || lista.Categoria.Nome != "Masculino Competição" {
 		t.Errorf("category = %+v, quer masc_comp/Masculino Competição", lista.Categoria)
+	}
+	if lista.TotalMembrosClube != 10 || lista.Cidade != "Porto Alegre" || lista.AnoFundacao != 2000 {
+		t.Errorf("dados institucionais = total %d cidade %q fundação %d, quer 10/Porto Alegre/2000",
+			lista.TotalMembrosClube, lista.Cidade, lista.AnoFundacao)
 	}
 
 	esperados := []string{ana1.ID, "00000000-0000-0000-0000-000000000002", bruno.ID, visitante.ID}
@@ -585,7 +597,8 @@ func TestClubeFichaDoAtletaComCamposLimitados(t *testing.T) {
 	crua := decodificarCorpo[fichaCrua](t, corpo)
 	exigirCamposDoObjeto(t, camposDoClubeJSON(t, crua.Membro),
 		"id", "name", "category", "primary_position", "secondary_position",
-		"jersey_number", "birth_day", "birth_month", "has_whatsapp_contact")
+		"jersey_number", "birth_day", "birth_month", "has_whatsapp_contact",
+		"frequencia_treinos_percentual", "total_convocacoes", "ano_entrada")
 
 	ficha := decodificarCorpo[fichaDoAtleta](t, crua.Membro)
 	if ficha.ID != alvo.ID || ficha.Nome != "Atleta da Ficha" {
@@ -605,6 +618,15 @@ func TestClubeFichaDoAtletaComCamposLimitados(t *testing.T) {
 	}
 	if !ficha.TemWhatsapp {
 		t.Error("has_whatsapp_contact = false, quer true com contato cadastrado na ficha")
+	}
+	if ficha.FrequenciaTreinosPercentual != nil {
+		t.Errorf("frequencia_treinos_percentual = %v, quer null sem treinos encerrados", *ficha.FrequenciaTreinosPercentual)
+	}
+	if ficha.TotalConvocacoes != 0 {
+		t.Errorf("total_convocacoes = %d, quer 0 sem convocações", ficha.TotalConvocacoes)
+	}
+	if ficha.AnoEntrada == nil || *ficha.AnoEntrada < 2000 {
+		t.Errorf("ano_entrada = %v, quer o ano de entrada da ficha", ficha.AnoEntrada)
 	}
 
 	exigirSemVazamento(t, corpo,
@@ -640,7 +662,7 @@ func TestClubeFichaDoAtletaComCamposLimitados(t *testing.T) {
 			t.Errorf("a ficha não trouxe %s: %s", campo, corpo)
 		}
 	}
-	exigirSemVazamento(t, corpo, "2000", "birth_date", "birth_year", "presenca", "historico")
+	exigirSemVazamento(t, corpo, "2000", "2000-02-29", "birth_date", "birth_year", "presenca", "historico")
 }
 
 // camposDoClubeJSON decodifica o objeto bruto preservado em fichaCrua.
@@ -675,7 +697,7 @@ func TestClubeFichaDaComissaoComCamposLimitados(t *testing.T) {
 
 	exigirCampos(t, corpo, "member")
 	crua := decodificarCorpo[fichaCrua](t, corpo)
-	exigirCamposDoObjeto(t, camposDoClubeJSON(t, crua.Membro), "id", "name", "category", "function_label")
+	exigirCamposDoObjeto(t, camposDoClubeJSON(t, crua.Membro), "id", "name", "category", "function_label", "ano_entrada")
 
 	ficha := decodificarCorpo[fichaDaComissao](t, crua.Membro)
 	if ficha.ID != vinculo || ficha.Nome != "Camila Técnica" || ficha.Funcao != "Técnica" {
@@ -683,6 +705,9 @@ func TestClubeFichaDaComissaoComCamposLimitados(t *testing.T) {
 	}
 	if ficha.Categoria.ID != "fem_comp" || ficha.Categoria.Nome != "Feminino Competição" {
 		t.Errorf("category = %+v, quer fem_comp/Feminino Competição", ficha.Categoria)
+	}
+	if ficha.AnoEntrada == nil || *ficha.AnoEntrada < 2000 {
+		t.Errorf("ano_entrada = %v, quer o ano de entrada do vínculo", ficha.AnoEntrada)
 	}
 
 	exigirSemVazamento(t, corpo,

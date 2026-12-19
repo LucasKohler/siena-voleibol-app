@@ -99,8 +99,9 @@ func consultarEventoDaAgendaDoAtleta(sessoes *autenticacao.Sessoes, servico *age
 }
 
 // listarAniversariosDaAgendaDoAtleta devolve o mês e o dia correntes em
-// America/Sao_Paulo e os aniversariantes ativos do mês em todo o clube,
-// cada um só com nome, dia e mês.
+// America/Sao_Paulo, os aniversariantes ativos do mês e do mês seguinte em
+// todo o clube, com nome, dia, mês, categoria e posição principal, sem ano
+// de nascimento nem contato.
 func listarAniversariosDaAgendaDoAtleta(sessoes *autenticacao.Sessoes, servico *agenda.Servico) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		usuarioID, versaoDaSessao, autenticado := sessoes.IdentidadeDaSessao(r.Context())
@@ -116,6 +117,9 @@ func listarAniversariosDaAgendaDoAtleta(sessoes *autenticacao.Sessoes, servico *
 		}
 		if aniversarios.Aniversariantes == nil {
 			aniversarios.Aniversariantes = make([]agenda.Aniversariante, 0)
+		}
+		if aniversarios.MesSeguinte == nil {
+			aniversarios.MesSeguinte = make([]agenda.Aniversariante, 0)
 		}
 		escreverJSON(w, http.StatusOK, aniversarios)
 	})

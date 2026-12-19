@@ -43,6 +43,36 @@ type ListaDeCobrancasConsultadas struct {
 	Cobrancas []CobrancaConsultada `json:"cobrancas"`
 }
 
+// ResumoMensal é o bloco opcional de indicadores financeiros do recorte
+// administrativo: valores em centavos, sem formatação nem ponto flutuante,
+// e a quantidade de cobranças aguardando revisão de comprovante.
+type ResumoMensal struct {
+	RecebidoCentavos            int64 `json:"recebido_centavos"`
+	EmAbertoCentavos            int64 `json:"em_aberto_centavos"`
+	PendentesRevisaoQuantidade  int   `json:"pendentes_revisao_quantidade"`
+}
+
+// CobrancaDoAdmin é um item da listagem financeira administrativa por
+// categoria. O valor continua como string decimal exata em centavos, como
+// nas consultas do atleta.
+type CobrancaDoAdmin struct {
+	ID            string `json:"id"`
+	AtletaID      string `json:"atleta_id"`
+	AtletaNome    string `json:"atleta_nome"`
+	Categoria     string `json:"categoria"`
+	Titulo        string `json:"titulo"`
+	ValorCentavos string `json:"valor_centavos"`
+	Vencimento    string `json:"vencimento"`
+	Status        string `json:"status"`
+}
+
+// ListaDeCobrancasDoAdmin é o envelope administrativo por categoria,
+// acrescido do resumo mensal opcional.
+type ListaDeCobrancasDoAdmin struct {
+	Cobrancas    []CobrancaDoAdmin `json:"cobrancas"`
+	ResumoMensal *ResumoMensal     `json:"resumo_mensal,omitempty"`
+}
+
 // ComprovanteConsultado é um envio no histórico de A12: somente metadados
 // de leitura — id, instante do envio e resultado da revisão gravado na
 // coluna (null enquanto o envio está pendente de decisão). Nenhuma chave
@@ -191,6 +221,86 @@ ORDER BY c.due_date, c.id`, atletaID)
 		return ListaDeCobrancasConsultadas{}, fmt.Errorf("confirmar a leitura das cobranças do atleta: %w", err)
 	}
 	return ListaDeCobrancasConsultadas{Cobrancas: cobrancas}, nil
+}
+
+// ListarCobrancasDoAdmin lista as cobranças de uma categoria para o
+// recorte administrativo e devolve junto o resumo mensal opcional. A
+// categoria em branco é ErrValidacao e fora do catálogo é
+// ErrCategoriaInvalida; a conta é revalidada dentro da transação pela
+// mesma guarda financeira de B06/B07.
+func (s *Servico) ListarCobrancasDoAdmin(
+	ctx context.Context,
+	adminID string,
+	versaoDaSessao int,
+	categoriaBruta string,
+) (ListaDeCobrancasDoAdmin, error) {
+	categoria := strings.TrimSpace(categoriaBruta)
+	if categoria == "" {
+		return ListaDeCobrancasDoAdmin{}, ErrValidacao
+	}
+
+	transacao, err := s.pool.Begin(ctx)
+	if err != nil {
+		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("abrir a transação das cobranças administrativas: %w", err)
+	}
+	defer func() { _ = transacao.Rollback(ctx) }()
+
+	if err := validarAdminFinanceiro(ctx, transacao, adminID, versaoDaSessao, categoria); err != nil {
+		return ListaDeCobrancasDoAdmin{}, err
+	}
+
+	linhas, err := transacao.Query(ctx, `
+SELECT c.id::text,
+       c.athlete_id::text,
+       p.name,
+       c.category_id,
+       c.title,
+       c.amount_cents::text,
+       c.due_date::text,
+       c.status
+FROM charges c
+JOIN athlete_profiles p ON p.user_id = c.athlete_id
+WHERE c.category_id = $1
+ORDER BY c.due_date, c.id`, categoria)
+	if err != nil {
+		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("listar as cobranças administrativas: %w", err)
+	}
+
+	cobrancas := make([]CobrancaDoAdmin, 0)
+	for linhas.Next() {
+		var item CobrancaDoAdmin
+		if err := linhas.Scan(
+			&item.ID, &item.AtletaID, &item.AtletaNome, &item.Categoria,
+			&item.Titulo, &item.ValorCentavos, &item.Vencimento, &item.Status,
+		); err != nil {
+			return ListaDeCobrancasDoAdmin{}, fmt.Errorf("ler a cobrança administrativa: %w", err)
+		}
+		cobrancas = append(cobrancas, item)
+	}
+	if err := linhas.Err(); err != nil {
+		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("percorrer as cobranças administrativas: %w", err)
+	}
+	linhas.Close()
+
+	var resumo ResumoMensal
+	err = transacao.QueryRow(ctx, `
+SELECT COALESCE(sum(amount_cents) FILTER (WHERE status = 'paid'), 0)::bigint,
+       COALESCE(sum(amount_cents) FILTER (WHERE status IN ('open', 'overdue')), 0)::bigint,
+       count(*) FILTER (WHERE status = 'receipt_under_review')::int
+FROM charges
+WHERE category_id = $1`, categoria).Scan(
+		&resumo.RecebidoCentavos,
+		&resumo.EmAbertoCentavos,
+		&resumo.PendentesRevisaoQuantidade,
+	)
+	if err != nil {
+		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("resumir as cobranças administrativas: %w", err)
+	}
+
+	if err := transacao.Commit(ctx); err != nil {
+		return ListaDeCobrancasDoAdmin{}, fmt.Errorf("confirmar a leitura das cobranças administrativas: %w", err)
+	}
+	return ListaDeCobrancasDoAdmin{Cobrancas: cobrancas, ResumoMensal: &resumo}, nil
 }
 
 // ConsultarCobrancaDoAtleta devolve a cobrança do próprio atleta com o

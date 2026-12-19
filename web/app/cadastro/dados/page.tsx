@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Botao } from '@/components/ui/botao';
+import { CampoDataBR } from '@/components/ui/campo-data-hora';
 import { Icone } from '@/components/ui/icone';
 
 // A04 · Conte quem é você, conforme screens/a04-cadastro-dados/CadastroDados.html
@@ -299,7 +300,7 @@ export default function PaginaCadastroDados() {
   }
 
   return (
-    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface siena-fade-slide">
       <div className="flex flex-col gap-space-5">
         <header className="flex flex-col gap-space-4">
           <Link
@@ -348,20 +349,17 @@ export default function PaginaCadastroDados() {
           </div>
 
           <div className="flex flex-col gap-space-2">
-            <label
-              htmlFor="nascimento"
-              className="font-label text-label-lg text-on-surface"
-            >
-              Data de nascimento
-            </label>
-            <input
+            <CampoDataBR
               id="nascimento"
               name="birth_date"
-              type="date"
-              value={nascimento}
-              onChange={(evento) => setNascimento(evento.target.value)}
-              className="min-h-[52px] px-space-4 rounded bg-surface-container border border-outline font-body text-body-lg font-semibold text-on-surface focus:border-carmim-600 focus:outline-none"
+              label="Data de nascimento"
+              valor={nascimento}
+              aoMudar={setNascimento}
+              className="min-h-[52px] tabular-nums"
             />
+            <span className="font-body text-body-sm text-on-surface-variant">
+              Usada para avisar o time no seu aniversário.
+            </span>
           </div>
 
           <div className="flex flex-col gap-space-2">

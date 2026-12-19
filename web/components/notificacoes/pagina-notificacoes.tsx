@@ -514,7 +514,7 @@ export function PaginaNotificacoes({
 
   return (
     <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
-      <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+      <main className="siena-stagger flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
         <header className="flex items-center justify-between gap-space-2">
           <div className="flex min-w-0 items-center gap-space-3">
             <Link
@@ -654,39 +654,41 @@ export function PaginaNotificacoes({
                 </section>
               ))}
 
-              {erroDeMais !== null ? (
+              <footer className="flex flex-col gap-space-3 pt-space-1 text-center">
+                {erroDeMais !== null ? (
+                  <p
+                    role="alert"
+                    className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  >
+                    {erroDeMais}
+                  </p>
+                ) : null}
+
+                {pagina.proximoCursor !== null ? (
+                  <Botao
+                    variante="secundario"
+                    type="button"
+                    onClick={() => void carregarMais()}
+                    carregando={carregandoMais || carregandoPrimeiraPagina}
+                    className="w-full rounded"
+                  >
+                    Carregar mais avisos
+                  </Botao>
+                ) : null}
+
                 <p
-                  role="alert"
-                  className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+                  ref={statusDaContagem}
+                  tabIndex={-1}
+                  aria-live="polite"
+                  className="text-center font-body text-body-sm text-on-surface-variant tabular-nums focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600"
                 >
-                  {erroDeMais}
+                  {pagina.naoLidas === 0
+                    ? 'Tudo lido por aqui.'
+                    : pagina.naoLidas === 1
+                      ? '1 aviso não lido.'
+                      : `${pagina.naoLidas} avisos não lidos.`}
                 </p>
-              ) : null}
-
-              {pagina.proximoCursor !== null ? (
-                <Botao
-                  variante="secundario"
-                  type="button"
-                  onClick={() => void carregarMais()}
-                  carregando={carregandoMais || carregandoPrimeiraPagina}
-                  className="w-full rounded"
-                >
-                  Carregar mais avisos
-                </Botao>
-              ) : null}
-
-              <p
-                ref={statusDaContagem}
-                tabIndex={-1}
-                aria-live="polite"
-                className="text-center font-body text-body-sm text-on-surface-variant focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600"
-              >
-                {pagina.naoLidas === 0
-                  ? 'Tudo lido por aqui.'
-                  : pagina.naoLidas === 1
-                    ? '1 aviso não lido.'
-                    : `${pagina.naoLidas} avisos não lidos.`}
-              </p>
+              </footer>
             </>
           )
         ) : null}

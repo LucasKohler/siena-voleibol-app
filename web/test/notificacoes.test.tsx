@@ -289,6 +289,72 @@ describe('A21 · central de notificações', () => {
     ).toBeInTheDocument();
   });
 
+  it('usa cartões por grupo e rodapé de contagem depois das seções', async () => {
+    cenario.resposta = paginaDaApi(
+      [
+        aviso({
+          id: 'a',
+          title: 'Treino hoje',
+          created_at: instanteEmSaoPaulo(0, 13),
+        }),
+        aviso({
+          id: 'b',
+          title: 'Convocação da semana',
+          created_at: instanteEmSaoPaulo(2),
+        }),
+        aviso({
+          id: 'c',
+          title: 'Aviso antigo',
+          created_at: instanteEmSaoPaulo(10),
+        }),
+      ],
+      3,
+    );
+
+    const { container } = render(
+      <PaginaNotificacoes contexto="atleta" />,
+    );
+    await screen.findByText('Treino hoje');
+
+    const main = container.querySelector('main');
+    if (main === null) throw new Error('Conteúdo da central ausente');
+    expect(main).toHaveClass('siena-stagger');
+
+    const secoes = Array.from(main.querySelectorAll('section'));
+    expect(
+      secoes.map((secao) => secao.getAttribute('aria-label')),
+    ).toEqual(['Hoje', 'Esta semana', 'Anteriores']);
+
+    for (const secao of secoes) {
+      const titulo = secao.querySelector('h2');
+      expect(titulo).toHaveClass(
+        'font-label',
+        'text-label-sm',
+        'uppercase',
+        'text-on-surface-variant',
+      );
+      const lista = secao.querySelector('ul');
+      expect(lista).toHaveClass(
+        'divide-y',
+        'divide-outline',
+        'rounded-lg',
+        'border',
+        'border-outline',
+        'bg-surface-container',
+      );
+    }
+
+    const rodape = main.querySelector('footer');
+    if (rodape === null) throw new Error('Rodapé da central ausente');
+    expect(rodape).toHaveTextContent('3 avisos não lidos.');
+    expect(rodape.querySelector('p')).toHaveClass('text-center', 'tabular-nums');
+    const ultimaSecao = secoes[secoes.length - 1];
+    expect(
+      ultimaSecao.compareDocumentPosition(rodape) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('marca a lista até o aviso mais recente e atualiza a contagem', async () => {
     cenario.resposta = paginaDaApi(
       [

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
@@ -8,7 +9,11 @@ import {
   CarregandoCard,
   type EstadoDoCard,
 } from './estado-do-card';
-import { formatarPeriodo } from '../formato';
+import {
+  formatarPeriodo,
+  prazoDaRespostaDoTreino,
+  respostaDoTreinoEstaAberta,
+} from '../formato';
 
 // Posição 2 da Home (D2): primeiro treino futuro elegível da categoria. O
 // módulo de treinos preenche `disponivel` com data/horário em UTC, local e a
@@ -29,6 +34,12 @@ export type ProximoTreinoDoInicio = {
   fim: string | null;
   local: string;
   resposta: RespostaDoAtletaNoTreino;
+  /** Revisão conhecida da resposta, quando a API informar. */
+  revisao?: number;
+  /** Prazo efetivo de resposta em UTC, quando a API informar. */
+  prazoResposta?: string | null;
+  /** Estado do prazo confirmado pela API, quando informado. */
+  respostaAberta?: boolean;
 };
 
 const ROTULOS_DA_RESPOSTA: Record<RespostaDoAtletaNoTreino, string> = {
@@ -63,6 +74,30 @@ export function CardDoProximoTreino({
       ? `/treino?treino=${encodeURIComponent(estado.dados.id)}`
       : undefined;
   const salvandoResposta = salvando !== null;
+  const [, setVersaoDoRelogio] = useState(0);
+  const prazoAberto =
+    estado.estado === 'disponivel'
+      ? respostaDoTreinoEstaAberta(estado.dados, new Date())
+      : true;
+
+  useEffect(() => {
+    if (estado.estado !== 'disponivel') {
+      return;
+    }
+    const prazo = prazoDaRespostaDoTreino(estado.dados);
+    if (prazo === null) {
+      return;
+    }
+    const restante = Date.parse(prazo) - Date.now();
+    if (restante <= 0) {
+      return;
+    }
+    const temporizador = window.setTimeout(
+      () => setVersaoDoRelogio((valor) => valor + 1),
+      Math.min(restante + 1, 2_147_483_647),
+    );
+    return () => window.clearTimeout(temporizador);
+  }, [estado]);
 
   return (
     <CardBase
@@ -116,22 +151,30 @@ export function CardDoProximoTreino({
           </div>
 
           {estado.dados.resposta === 'pending' ? (
-            <div className="grid grid-cols-2 gap-space-2">
-              <Botao
-                variante="primario"
-                onClick={aoConfirmarPresenca}
-                carregando={salvando === 'going'}
-                disabled={salvandoResposta}
-              >
-                {salvando === 'going' ? 'Confirmando…' : 'Eu vou'}
-              </Botao>
-              <Botao
-                variante="secundario"
-                onClick={aoAbrirAusencia}
-                disabled={salvandoResposta}
-              >
-                Não vou
-              </Botao>
+            <div className="flex flex-col gap-space-2">
+              {!prazoAberto ? (
+                <p className="flex items-center gap-space-2 font-label text-label-lg text-on-surface-variant">
+                  <Icone nome="schedule" className="text-[18px]" />
+                  Prazo encerrado
+                </p>
+              ) : null}
+              <div className="grid grid-cols-2 gap-space-2">
+                <Botao
+                  variante="primario"
+                  onClick={aoConfirmarPresenca}
+                  carregando={salvando === 'going'}
+                  disabled={salvandoResposta || !prazoAberto}
+                >
+                  {salvando === 'going' ? 'Confirmando…' : 'Eu vou'}
+                </Botao>
+                <Botao
+                  variante="secundario"
+                  onClick={aoAbrirAusencia}
+                  disabled={salvandoResposta || !prazoAberto}
+                >
+                  Não vou
+                </Botao>
+              </div>
             </div>
           ) : null}
 

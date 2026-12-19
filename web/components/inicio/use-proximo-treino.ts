@@ -74,12 +74,46 @@ function comoProximoTreino(
     return undefined;
   }
 
+  let revisao: number | undefined;
+  if ('revisao' in dados && dados.revisao !== undefined) {
+    if (
+      typeof dados.revisao !== 'number' ||
+      !Number.isInteger(dados.revisao) ||
+      dados.revisao < 0
+    ) {
+      return undefined;
+    }
+    revisao = dados.revisao;
+  }
+
+  let prazoResposta: string | null | undefined;
+  if ('prazo_resposta' in dados && dados.prazo_resposta !== undefined) {
+    if (dados.prazo_resposta === null) {
+      prazoResposta = null;
+    } else if (instante(dados.prazo_resposta)) {
+      prazoResposta = dados.prazo_resposta;
+    } else {
+      return undefined;
+    }
+  }
+
+  let respostaAberta: boolean | undefined;
+  if ('resposta_aberta' in dados && dados.resposta_aberta !== undefined) {
+    if (typeof dados.resposta_aberta !== 'boolean') {
+      return undefined;
+    }
+    respostaAberta = dados.resposta_aberta;
+  }
+
   return {
     id,
     inicio,
     fim: fimDoTreino,
     local,
     resposta,
+    ...(revisao !== undefined ? { revisao } : {}),
+    ...(prazoResposta !== undefined ? { prazoResposta } : {}),
+    ...(respostaAberta !== undefined ? { respostaAberta } : {}),
   };
 }
 
@@ -125,6 +159,11 @@ export type ResultadoDaAcaoDoTreino =
   | 'sessao'
   | 'erro';
 
+export type AlvoDaResposta = {
+  id: string;
+  revisao?: number;
+};
+
 export type ControlesDoProximoTreino = {
   estado: EstadoDoProximoTreino;
   salvando: SalvamentoDaResposta;
@@ -132,6 +171,7 @@ export type ControlesDoProximoTreino = {
   aoEnviarAusencia: (
     motivo: MotivoDaAusencia,
     observacao: string | null,
+    alvo?: AlvoDaResposta,
   ) => Promise<ResultadoDaAcaoDoTreino>;
   aoDesfazerPresenca: () => Promise<ResultadoDaAcaoDoTreino>;
 };
@@ -158,6 +198,13 @@ export function useProximoTreino(): ControlesDoProximoTreino {
   const carregarAtual = useRef<(() => void) | null>(null);
   const revisaoAtual = useRef<{ id: string; revisao: number } | null>(null);
   const mutacaoEmAndamento = useRef(false);
+  const geracao = useRef(0);
+  const consultaEmVoo = useRef<AbortController | null>(null);
+  const abortarConsultaEmVoo = useCallback(() => {
+    const controlador = consultaEmVoo.current;
+    consultaEmVoo.current = null;
+    controlador?.abort();
+  }, []);
 
   useEffect(() => {
     estadoRef.current = estado;
@@ -175,13 +222,23 @@ export function useProximoTreino(): ControlesDoProximoTreino {
     async function carregar() {
       const atual = pedido + 1;
       pedido = atual;
+      abortarConsultaEmVoo();
+      const controlador = new AbortController();
+      consultaEmVoo.current = controlador;
+      const geracaoDaConsulta = geracao.current;
 
       try {
         const resposta = await fetch(CAMINHO_DO_PROXIMO_TREINO, {
           cache: 'no-store',
           credentials: 'same-origin',
+          signal: controlador.signal,
         });
-        if (!ativo || atual !== pedido) {
+        if (
+          !ativo ||
+          atual !== pedido ||
+          geracaoDaConsulta !== geracao.current ||
+          controlador.signal.aborted
+        ) {
           return;
         }
         if (!resposta.ok) {
@@ -193,7 +250,12 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         }
 
         const dados: unknown = await resposta.json().catch(() => undefined);
-        if (!ativo || atual !== pedido) {
+        if (
+          !ativo ||
+          atual !== pedido ||
+          geracaoDaConsulta !== geracao.current ||
+          controlador.signal.aborted
+        ) {
           return;
         }
 
@@ -215,11 +277,20 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         }
         setEstado({ estado: 'disponivel', dados: treino });
       } catch {
-        if (ativo && atual === pedido) {
+        if (
+          ativo &&
+          atual === pedido &&
+          geracaoDaConsulta === geracao.current &&
+          !controlador.signal.aborted
+        ) {
           setEstado({
             estado: 'indisponivel',
             aoTentarNovamente: tentarNovamente,
           });
+        }
+      } finally {
+        if (consultaEmVoo.current === controlador) {
+          consultaEmVoo.current = null;
         }
       }
     }
@@ -244,31 +315,45 @@ export function useProximoTreino(): ControlesDoProximoTreino {
     return () => {
       carregarAtual.current = null;
       ativo = false;
+      abortarConsultaEmVoo();
       window.removeEventListener('focus', revalidar);
       window.removeEventListener('pageshow', revalidar);
       window.removeEventListener('popstate', revalidar);
       document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
-  }, [tentarNovamente]);
+  }, [tentarNovamente, abortarConsultaEmVoo]);
 
   const executarAcao = useCallback(
     async (
       novoEstado: RespostaDoAtletaNoTreino,
       motivo?: MotivoDaAusencia,
       observacao?: string | null,
+      alvo?: AlvoDaResposta,
     ): Promise<ResultadoDaAcaoDoTreino> => {
       const atual = estadoRef.current;
-      if (atual.estado !== 'disponivel' || mutacaoEmAndamento.current) {
+      if (mutacaoEmAndamento.current) {
+        return 'erro';
+      }
+      if (alvo === undefined && atual.estado !== 'disponivel') {
         return 'erro';
       }
 
-      const id = atual.dados.id;
+      const id =
+        alvo?.id ??
+        (atual.estado === 'disponivel' ? atual.dados.id : null);
+      if (id === null) {
+        return 'erro';
+      }
+
       const pedido: PedidoDeResposta = {
         estado: novoEstado,
         revisao:
           revisaoAtual.current?.id === id
             ? revisaoAtual.current.revisao
-            : 0,
+            : alvo?.revisao ??
+              (atual.estado === 'disponivel' && atual.dados.id === id
+                ? (atual.dados.revisao ?? 0)
+                : 0),
       };
       if (motivo !== undefined) {
         pedido.motivo = motivo;
@@ -280,6 +365,10 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         }
       }
 
+      // Qualquer GET em voo foi iniciado antes desta mutação: aborta e avança
+      // a geração para que uma resposta atrasada não sobrescreva a gravação.
+      geracao.current += 1;
+      abortarConsultaEmVoo();
       mutacaoEmAndamento.current = true;
       setSalvando(novoEstado);
 
@@ -321,6 +410,8 @@ export function useProximoTreino(): ControlesDoProximoTreino {
           return 'erro';
         }
 
+        geracao.current += 1;
+        abortarConsultaEmVoo();
         revisaoAtual.current = { id, revisao: atualizada.revisao };
         setEstado((anterior) =>
           anterior.estado === 'disponivel' && anterior.dados.id === id
@@ -329,6 +420,7 @@ export function useProximoTreino(): ControlesDoProximoTreino {
                 dados: {
                   ...anterior.dados,
                   resposta: atualizada.estado,
+                  revisao: atualizada.revisao,
                 },
               }
             : anterior,
@@ -342,7 +434,7 @@ export function useProximoTreino(): ControlesDoProximoTreino {
         setSalvando(null);
       }
     },
-    [],
+    [abortarConsultaEmVoo],
   );
 
   const aoConfirmarPresenca = useCallback(
@@ -350,8 +442,11 @@ export function useProximoTreino(): ControlesDoProximoTreino {
     [executarAcao],
   );
   const aoEnviarAusencia = useCallback(
-    (motivo: MotivoDaAusencia, observacao: string | null) =>
-      executarAcao('absent', motivo, observacao),
+    (
+      motivo: MotivoDaAusencia,
+      observacao: string | null,
+      alvo?: AlvoDaResposta,
+    ) => executarAcao('absent', motivo, observacao, alvo),
     [executarAcao],
   );
   const aoDesfazerPresenca = useCallback(

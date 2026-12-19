@@ -251,6 +251,39 @@ describe('Cards da Home', () => {
     ).toHaveAttribute('href', `/treino?treino=${TREINO.id}`);
   });
 
+  it.each([
+    {
+      caso: 'prazo_resposta vencido',
+      dados: {
+        prazoResposta: new Date(Date.now() - 60 * 1000).toISOString(),
+      },
+    },
+    { caso: 'resposta_aberta false', dados: { respostaAberta: false } },
+  ])(
+    'Próximo treino: $caso mostra Prazo encerrado e desabilita as ações rápidas',
+    ({ dados }) => {
+      render(
+        <CardDoProximoTreino
+          estado={{
+            estado: 'disponivel',
+            dados: {
+              ...TREINO,
+              inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+              fim: null,
+              resposta: 'pending' as const,
+              ...dados,
+            },
+          }}
+          aoConfirmarPresenca={vi.fn()}
+          aoAbrirAusencia={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('Prazo encerrado')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+    },
+  );
+
   it('Etapa aberta: vazio, disponível com fixture e indisponível', async () => {
     const { rerender } = render(
       <CardDaEtapaAberta estado={{ estado: 'vazio' }} />,
@@ -363,6 +396,34 @@ describe('Cards da Home', () => {
     );
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Agenda: itens em meses diferentes usam o título Próximos no Siena', () => {
+    render(
+      <CardDaAgenda
+        estado={{
+          estado: 'disponivel',
+          dados: {
+            itens: [
+              {
+                ...AGENDA.itens[0],
+                inicio: '2026-11-30T22:30:00Z',
+              },
+              {
+                ...AGENDA.itens[1],
+                inicio: '2026-12-02T12:00:00Z',
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Próximos no Siena' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Novembro no Siena' }),
+    ).toBeNull();
   });
 
   it('Agenda: lista limitada aos três primeiros itens, com Ver agenda', () => {

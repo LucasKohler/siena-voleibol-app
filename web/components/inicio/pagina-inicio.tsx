@@ -13,9 +13,16 @@ import type {
   SessaoDeTreino,
 } from '../treinos/treino-api';
 import { CabecalhoDaHome } from './cabecalho-da-home';
+import {
+  prazoDaRespostaDoTreino,
+  respostaDoTreinoEstaAberta,
+} from './formato';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
 import { useEtapaAberta } from './use-etapa-aberta';
-import { useProximosItensDaAgenda } from './use-proximos-itens-da-agenda';
+import {
+  useProximosItensDaAgenda,
+  type EstadoDosProximosItensDaAgenda,
+} from './use-proximos-itens-da-agenda';
 import { useProximoTreino } from './use-proximo-treino';
 import {
   CardDaAgenda,
@@ -23,6 +30,7 @@ import {
   CardDeCobrancas,
   CardDoProximoTreino,
   type EstadoDoCard,
+  type ItemDaAgendaDoInicio,
   type ProximoTreinoDoInicio,
   type ResumoDeCobrancas,
 } from './cards';
@@ -195,8 +203,36 @@ function comotreinoParaAusencia(
     fim: treino.fim,
     local: treino.local,
     observacoes: null,
-    revisao: 0,
+    revisao: treino.revisao ?? 0,
   };
+}
+
+function ehItemDeLigaOuConvocacao(item: ItemDaAgendaDoInicio): boolean {
+  return (
+    item.tipo === 'competicao' || item.destino.startsWith('/convocacoes')
+  );
+}
+
+// Em A08 (Base) o bloco de liga não existe; itens de etapa que ainda cheguem
+// pela fonte da Agenda são omitidos, inclusive os que só apontam para
+// /convocacoes.
+function estadoDaAgendaParaExibir(
+  estado: EstadoDosProximosItensDaAgenda,
+  ehBase: boolean,
+): EstadoDosProximosItensDaAgenda {
+  if (!ehBase || estado.estado !== 'disponivel') {
+    return estado;
+  }
+  const itens = estado.dados.itens.filter(
+    (item) => !ehItemDeLigaOuConvocacao(item),
+  );
+  if (itens.length === estado.dados.itens.length) {
+    return estado;
+  }
+  if (itens.length === 0) {
+    return { estado: 'vazio' };
+  }
+  return { estado: 'disponivel', dados: { itens } };
 }
 
 export function PaginaInicio() {
@@ -207,6 +243,8 @@ export function PaginaInicio() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [erroDaResposta, setErroDaResposta] = useState<string | null>(null);
   const [ausenciaAberta, setAusenciaAberta] = useState(false);
+  const [treinoDaFolha, setTreinoDaFolha] =
+    useState<ProximoTreinoDoInicio | null>(null);
   const naoLidas = useContagemDeNaoLidas();
   // As posições 2, 3 e 4 consultam as próprias fontes; a posição 1 vem no
   // resumo financeiro do payload da Home. A etapa aberta só consulta depois
@@ -320,16 +358,42 @@ export function PaginaInicio() {
     setErroDaResposta('Não foi possível salvar sua resposta. Tente novamente.');
   }
 
+  function abrirAusencia() {
+    if (proximoTreino.estado.estado !== 'disponivel') {
+      return;
+    }
+    const dados = proximoTreino.estado.dados;
+    if (!respostaDoTreinoEstaAberta(dados, new Date())) {
+      return;
+    }
+    setErroDaResposta(null);
+    setTreinoDaFolha({
+      ...dados,
+      revisao: dados.revisao ?? 0,
+      prazoResposta:
+        dados.prazoResposta ?? prazoDaRespostaDoTreino(dados) ?? null,
+    });
+    setAusenciaAberta(true);
+  }
+
+  function fecharAusencia() {
+    setAusenciaAberta(false);
+    setTreinoDaFolha(null);
+  }
+
   async function enviarAusencia(
+    treino: ProximoTreinoDoInicio,
     motivo: MotivoDaAusencia,
     observacao: string | null,
   ) {
     const resultado = await proximoTreino.aoEnviarAusencia(
       motivo,
       observacao,
+      { id: treino.id, revisao: treino.revisao },
     );
     if (resultado === 'ok') {
       setAusenciaAberta(false);
+      setTreinoDaFolha(null);
       setErroDaResposta(null);
       setAviso('Ausência justificada');
     } else if (resultado === 'sessao') {
@@ -423,10 +487,10 @@ export function PaginaInicio() {
     );
   }
 
-  const treinoParaFolha =
-    proximoTreino.estado.estado === 'disponivel'
-      ? comotreinoParaAusencia(resumo, proximoTreino.estado.dados)
-      : null;
+  const agendaDaHome = estadoDaAgendaParaExibir(
+    proximosItensDaAgenda,
+    resumo.category.level === 'base',
+  );
 
   return (
     <main className="siena-stagger flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
@@ -449,25 +513,28 @@ export function PaginaInicio() {
           estado={proximoTreino.estado}
           salvando={proximoTreino.salvando}
           aoConfirmarPresenca={confirmarPresenca}
-          aoAbrirAusencia={() => {
-            setErroDaResposta(null);
-            setAusenciaAberta(true);
-          }}
+          aoAbrirAusencia={abrirAusencia}
           erro={erroDaResposta}
         />
         {resumo.category.level !== 'base' ? (
           <CardDaEtapaAberta estado={etapaAberta} />
         ) : null}
-        <CardDaAgenda estado={proximosItensDaAgenda} />
+        <CardDaAgenda estado={agendaDaHome} />
       </section>
 
-      {ausenciaAberta && treinoParaFolha !== null ? (
+      {ausenciaAberta && treinoDaFolha !== null ? (
         <FolhaDeAusencia
+          key={treinoDaFolha.id}
           aberta={ausenciaAberta}
-          treino={treinoParaFolha}
-          podeResponder
-          aoFechar={() => setAusenciaAberta(false)}
-          aoEnviar={enviarAusencia}
+          treino={comotreinoParaAusencia(resumo, treinoDaFolha)}
+          podeResponder={respostaDoTreinoEstaAberta(
+            treinoDaFolha,
+            new Date(),
+          )}
+          aoFechar={fecharAusencia}
+          aoEnviar={(motivo, observacao) =>
+            enviarAusencia(treinoDaFolha, motivo, observacao)
+          }
         />
       ) : null}
 

@@ -3,6 +3,8 @@
 // horários usam HHhMM. Nome, nível e naipe viram os rótulos de A07/A08 sem
 // repetir a regra em cada card.
 
+import { respostaEstaAberta } from '../treinos/formato';
+
 const FUSO_DO_CLUBE = 'America/Sao_Paulo';
 
 const dia = new Intl.DateTimeFormat('pt-BR', {
@@ -94,6 +96,76 @@ export function formatarMesNoSiena(instante: string): string | null {
   }
   const nome = mesLongo.format(data);
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} no Siena`;
+}
+
+function chaveDoMesNoClube(instante: string): string | null {
+  const data = comoData(instante);
+  if (data === null) {
+    return null;
+  }
+  const partes = dia.formatToParts(data);
+  const ano = partes.find((parte) => parte.type === 'year')?.value;
+  const mes = partes.find((parte) => parte.type === 'month')?.value;
+  if (ano === undefined || mes === undefined) {
+    return null;
+  }
+  return `${ano}-${mes}`;
+}
+
+/**
+ * "Novembro no Siena" só quando todos os itens caem no mesmo mês do clube;
+ * quando a lista cruza meses, o título vira "Próximos no Siena".
+ */
+export function formatarTituloDaAgendaNoSiena(instantes: string[]): string {
+  const primeiro = instantes[0];
+  if (primeiro === undefined) {
+    return 'Agenda';
+  }
+  const chave = chaveDoMesNoClube(primeiro);
+  if (chave === null) {
+    return 'Próximos no Siena';
+  }
+  const todosNoMesmoMes = instantes.every(
+    (instante) => chaveDoMesNoClube(instante) === chave,
+  );
+  if (!todosNoMesmoMes) {
+    return 'Próximos no Siena';
+  }
+  return formatarMesNoSiena(primeiro) ?? 'Próximos no Siena';
+}
+
+/**
+ * Prazo explícito informado pela API. Sem `prazo_resposta`, a Home não inventa
+ * um relógio local: o servidor continua sendo quem recusa o envio atrasado
+ * (403), pois `/api/atleta/treinos/proximo` não devolve o prazo.
+ */
+export function prazoDaRespostaDoTreino(treino: {
+  prazoResposta?: string | null;
+}): string | null {
+  if (
+    typeof treino.prazoResposta === 'string' &&
+    !Number.isNaN(Date.parse(treino.prazoResposta))
+  ) {
+    return treino.prazoResposta;
+  }
+  return null;
+}
+
+export function respostaDoTreinoEstaAberta(
+  treino: {
+    prazoResposta?: string | null;
+    respostaAberta?: boolean;
+  },
+  agora: Date,
+): boolean {
+  if (treino.respostaAberta === false) {
+    return false;
+  }
+  const prazo = prazoDaRespostaDoTreino(treino);
+  if (prazo === null) {
+    return true;
+  }
+  return respostaEstaAberta(prazo, true, agora);
 }
 
 export function formatarHora(instante: string): string {

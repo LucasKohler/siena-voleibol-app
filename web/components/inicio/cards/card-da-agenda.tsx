@@ -9,7 +9,7 @@ import {
 import {
   formatarDia,
   formatarDiaDoMes,
-  formatarMesNoSiena,
+  formatarTituloDaAgendaNoSiena,
 } from '../formato';
 
 // Posição 4 da Home (D2): próximos eventos acessíveis à categoria. A fonte
@@ -118,7 +118,7 @@ export function CardDaAgenda({ estado }: Props) {
     estado.estado === 'disponivel' ? estado.dados.itens.slice(0, 3) : [];
   const tituloDoMes =
     itens.length > 0
-      ? (formatarMesNoSiena(itens[0].inicio) ?? 'Agenda')
+      ? formatarTituloDaAgendaNoSiena(itens.map((item) => item.inicio))
       : null;
 
   return (

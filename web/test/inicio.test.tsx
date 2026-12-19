@@ -237,6 +237,7 @@ const cenario = vi.hoisted(() => ({
   resposta: undefined as unknown,
   proximoStatus: 200,
   proximoResposta: null as unknown,
+  proximoAdiado: false,
   respostaStatus: 200,
   respostaCorpo: undefined as unknown,
   agendaStatus: 200,
@@ -249,6 +250,8 @@ const cenario = vi.hoisted(() => ({
   disponibilidadeFechadaNoDetalhe: {} as Record<string, boolean>,
   chamadas: [] as Chamada[],
 }));
+
+let liberarProximoAdiado: (() => void) | null = null;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -297,6 +300,7 @@ beforeEach(() => {
   cenario.resposta = responderHome(CATEGORIAS[0].categoria);
   cenario.proximoStatus = 200;
   cenario.proximoResposta = null;
+  cenario.proximoAdiado = false;
   cenario.respostaStatus = 200;
   cenario.respostaCorpo = undefined;
   cenario.agendaStatus = 200;
@@ -308,6 +312,7 @@ beforeEach(() => {
   cenario.etapasStatus = 200;
   cenario.disponibilidadeFechadaNoDetalhe = {};
   cenario.chamadas.length = 0;
+  liberarProximoAdiado = null;
 
   vi.stubGlobal(
     'fetch',
@@ -327,6 +332,24 @@ beforeEach(() => {
       }
 
       if (url.pathname === '/api/atleta/treinos/proximo' && metodo === 'GET') {
+        if (cenario.proximoAdiado) {
+          cenario.proximoAdiado = false;
+          return new Promise<Response>((resolve) => {
+            liberarProximoAdiado = () => {
+              resolve(
+                new Response(
+                  cenario.proximoStatus === 200
+                    ? JSON.stringify(cenario.proximoResposta)
+                    : null,
+                  {
+                    status: cenario.proximoStatus,
+                    headers: { 'Content-Type': 'application/json' },
+                  },
+                ),
+              );
+            };
+          });
+        }
         return new Response(
           cenario.proximoStatus === 200
             ? JSON.stringify(cenario.proximoResposta)
@@ -761,6 +784,129 @@ describe('A07/A08 · Início', () => {
       await screen.findByText('Ausência justificada'),
     ).toBeInTheDocument();
     expect(screen.getByText('Não vou')).toBeInTheDocument();
+  });
+
+  it('Próximo treino: a folha de ausência congela o treino aberto quando a revalidação troca o próximo', async () => {
+    const treinoA = {
+      ...TREINO_DA_HOME,
+      revisao: 3,
+      prazo_resposta: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    };
+    const treinoB = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      inicio: '2026-11-20T22:30:00Z',
+      fim: '2026-11-21T00:30:00Z',
+      local: 'Ginásio Siena · Quadra 2',
+      resposta: 'pending' as const,
+    };
+    cenario.proximoResposta = treinoA;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Não vou' }),
+    );
+    const folha = await screen.findByRole('dialog', {
+      name: 'Justificar ausência',
+    });
+    expect(
+      within(folha).getByText(/18\/11 · 19h30/),
+    ).toBeInTheDocument();
+
+    // A revalidação troca o próximo treino para B enquanto a folha segue
+    // aberta; o alvo da folha precisa continuar sendo A.
+    cenario.proximoResposta = treinoB;
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: 'Próximo treino' }),
+      ).toHaveAttribute('href', `/treino?treino=${treinoB.id}`);
+    });
+    expect(
+      within(folha).getByText(/18\/11 · 19h30/),
+    ).toBeInTheDocument();
+    expect(within(folha).queryByText(/20\/11/)).toBeNull();
+
+    await usuario.click(within(folha).getByRole('button', { name: 'Saúde' }));
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+    );
+
+    const caminhoDeA = `/api/atleta/treinos/${treinoA.id}/resposta`;
+    const caminhoDeB = `/api/atleta/treinos/${treinoB.id}/resposta`;
+    await waitFor(() => {
+      expect(chamadasPara(caminhoDeA)).toHaveLength(1);
+    });
+    expect(chamadasPara(caminhoDeB)).toHaveLength(0);
+    expect(
+      JSON.parse(String(chamadasPara(caminhoDeA)[0]?.init?.body)),
+    ).toEqual({
+      estado: 'absent',
+      revisao: 3,
+      motivo: 'saude',
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('Próximo treino: GET anterior ao "Eu vou" não sobrescreve a resposta confirmada', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    const euVou = await screen.findByRole('button', { name: 'Eu vou' });
+    expect(await screen.findByText('Aguardando resposta')).toBeInTheDocument();
+
+    // Uma revalidação começa antes do PUT e só responde depois dele, com o
+    // estado antigo `pending`.
+    cenario.proximoAdiado = true;
+    cenario.proximoResposta = {
+      ...TREINO_DA_HOME,
+      resposta: 'pending' as const,
+    };
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await waitFor(() => {
+      expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(2);
+    });
+    expect(liberarProximoAdiado).not.toBeNull();
+
+    await usuario.click(euVou);
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    const consultaAntiga = chamadasPara('/api/atleta/treinos/proximo')[1];
+    expect(consultaAntiga?.init?.signal).toBeDefined();
+    expect(consultaAntiga?.init?.signal?.aborted).toBe(true);
+
+    await act(async () => {
+      liberarProximoAdiado?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText('Confirmado')).toBeInTheDocument();
+    expect(screen.queryByText('Aguardando resposta')).toBeNull();
+  });
+
+  it('Próximo treino: prazo encerrado desabilita as ações rápidas e mostra Prazo encerrado', async () => {
+    cenario.proximoResposta = {
+      ...TREINO_DA_HOME,
+      inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+      fim: null,
+      prazo_resposta: new Date(Date.now() - 60 * 1000).toISOString(),
+    };
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Prazo encerrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+    await usuario.click(screen.getByRole('button', { name: 'Não vou' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+    ).toHaveLength(0);
   });
 
   it.each(CATEGORIAS.filter(({ variante }) => variante === 'base'))(

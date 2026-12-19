@@ -7,6 +7,11 @@ import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
 import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
+import { FolhaDeAusencia } from '../treinos/folha-de-ausencia';
+import type {
+  MotivoDaAusencia,
+  SessaoDeTreino,
+} from '../treinos/treino-api';
 import { CabecalhoDaHome } from './cabecalho-da-home';
 import { ResumoDoAtleta, type ResumoDaHome } from './resumo-do-atleta';
 import { useEtapaAberta } from './use-etapa-aberta';
@@ -18,6 +23,7 @@ import {
   CardDeCobrancas,
   CardDoProximoTreino,
   type EstadoDoCard,
+  type ProximoTreinoDoInicio,
   type ResumoDeCobrancas,
 } from './cards';
 
@@ -141,6 +147,17 @@ async function lerResumoDaHome(resposta: Response): Promise<unknown> {
   }
 }
 
+function frequenciaValida(valor: unknown): boolean {
+  return (
+    valor === undefined ||
+    valor === null ||
+    (typeof valor === 'number' &&
+      Number.isInteger(valor) &&
+      valor >= 0 &&
+      valor <= 100)
+  );
+}
+
 function resumoValido(dados: unknown): dados is ResumoDaHome {
   if (!ehRegistro(dados)) {
     return false;
@@ -161,8 +178,25 @@ function resumoValido(dados: unknown): dados is ResumoDaHome {
     texto(categoria.id) &&
     texto(categoria.name) &&
     texto(categoria.gender) &&
-    texto(categoria.level)
+    texto(categoria.level) &&
+    frequenciaValida(dados.frequencia_treinos_percentual)
   );
+}
+
+function comotreinoParaAusencia(
+  resumo: ResumoDaHome,
+  treino: ProximoTreinoDoInicio,
+): SessaoDeTreino {
+  return {
+    id: treino.id,
+    categoria: resumo.category.id,
+    titulo: 'Próximo treino',
+    inicio: treino.inicio,
+    fim: treino.fim,
+    local: treino.local,
+    observacoes: null,
+    revisao: 0,
+  };
 }
 
 export function PaginaInicio() {
@@ -170,15 +204,31 @@ export function PaginaInicio() {
   const [tela, setTela] = useState<Tela>('carregando');
   const [resumo, setResumo] = useState<ResumoDaHome | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [erroDaResposta, setErroDaResposta] = useState<string | null>(null);
+  const [ausenciaAberta, setAusenciaAberta] = useState(false);
   const naoLidas = useContagemDeNaoLidas();
   // As posições 2, 3 e 4 consultam as próprias fontes; a posição 1 vem no
   // resumo financeiro do payload da Home. A etapa aberta só consulta depois
   // do resumo, recortada pela categoria autorizada da sessão que ele
-  // devolveu; o próximo treino e os próximos itens da Agenda leem o recorte
-  // da sessão direto na API, como nas demais consultas próprias.
+  // devolveu; em A08 (Base) o bloco de liga é omitido e não há consulta de
+  // etapas. O próximo treino e os próximos itens da Agenda leem o recorte da
+  // sessão direto na API, como nas demais consultas próprias.
   const proximoTreino = useProximoTreino();
-  const etapaAberta = useEtapaAberta(resumo?.category.id ?? null);
+  const categoriaDaEtapa =
+    resumo === null || resumo.category.level === 'base'
+      ? null
+      : resumo.category.id;
+  const etapaAberta = useEtapaAberta(categoriaDaEtapa);
   const proximosItensDaAgenda = useProximosItensDaAgenda();
+
+  useEffect(() => {
+    if (aviso === null) {
+      return;
+    }
+    const temporizador = window.setTimeout(() => setAviso(null), 2400);
+    return () => window.clearTimeout(temporizador);
+  }, [aviso]);
 
   useEffect(() => {
     let ativo = true;
@@ -245,6 +295,50 @@ export function PaginaInicio() {
     setTentativa((valor) => valor + 1);
   }
 
+  async function confirmarPresenca() {
+    setErroDaResposta(null);
+    const resultado = await proximoTreino.aoConfirmarPresenca();
+    if (resultado === 'ok') {
+      setAviso('Presença confirmada');
+      return;
+    }
+    if (resultado === 'sessao') {
+      setTela('sessao');
+      router.replace('/login');
+      return;
+    }
+    if (resultado === 'prazo') {
+      setErroDaResposta('O prazo para responder terminou.');
+      return;
+    }
+    if (resultado === 'conflito') {
+      setErroDaResposta(
+        'Sua resposta mudou em outro dispositivo. Confira os dados e tente de novo.',
+      );
+      return;
+    }
+    setErroDaResposta('Não foi possível salvar sua resposta. Tente novamente.');
+  }
+
+  async function enviarAusencia(
+    motivo: MotivoDaAusencia,
+    observacao: string | null,
+  ) {
+    const resultado = await proximoTreino.aoEnviarAusencia(
+      motivo,
+      observacao,
+    );
+    if (resultado === 'ok') {
+      setAusenciaAberta(false);
+      setErroDaResposta(null);
+      setAviso('Ausência justificada');
+    } else if (resultado === 'sessao') {
+      setTela('sessao');
+      router.replace('/login');
+    }
+    return resultado;
+  }
+
   if (tela === 'carregando') {
     return (
       <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
@@ -278,7 +372,6 @@ export function PaginaInicio() {
             variante="secundario"
             type="button"
             onClick={tentarNovamente}
-            className="rounded"
           >
             Tentar novamente
           </Botao>
@@ -330,12 +423,20 @@ export function PaginaInicio() {
     );
   }
 
+  const treinoParaFolha =
+    proximoTreino.estado.estado === 'disponivel'
+      ? comotreinoParaAusencia(resumo, proximoTreino.estado.dados)
+      : null;
+
   return (
     <main className="siena-stagger flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
       <CabecalhoDaHome nome={resumo.athlete.name} naoLidas={naoLidas} />
       <ResumoDoAtleta
         atleta={resumo.athlete}
         categoria={resumo.category}
+        frequenciaTreinosPercentual={
+          resumo.frequencia_treinos_percentual ?? null
+        }
       />
       <section
         aria-label="Módulos do Início"
@@ -344,10 +445,47 @@ export function PaginaInicio() {
         <CardDeCobrancas
           estado={estadoDeCobrancasDaHome(resumo, tentarNovamente)}
         />
-        <CardDoProximoTreino estado={proximoTreino} />
-        <CardDaEtapaAberta estado={etapaAberta} />
+        <CardDoProximoTreino
+          estado={proximoTreino.estado}
+          salvando={proximoTreino.salvando}
+          aoConfirmarPresenca={confirmarPresenca}
+          aoAbrirAusencia={() => {
+            setErroDaResposta(null);
+            setAusenciaAberta(true);
+          }}
+          erro={erroDaResposta}
+        />
+        {resumo.category.level !== 'base' ? (
+          <CardDaEtapaAberta estado={etapaAberta} />
+        ) : null}
         <CardDaAgenda estado={proximosItensDaAgenda} />
       </section>
+
+      {ausenciaAberta && treinoParaFolha !== null ? (
+        <FolhaDeAusencia
+          aberta={ausenciaAberta}
+          treino={treinoParaFolha}
+          podeResponder
+          aoFechar={() => setAusenciaAberta(false)}
+          aoEnviar={enviarAusencia}
+        />
+      ) : null}
+
+      {aviso !== null ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="siena-toast fixed top-4 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-space-2 rounded-full border border-on-primary/15 bg-noite px-space-4 py-space-3 text-on-primary shadow-sheet"
+        >
+          <span
+            className="material-symbols-outlined shrink-0 text-[18px] text-sucesso"
+            aria-hidden="true"
+          >
+            check_circle
+          </span>
+          <span className="min-w-0 font-label text-label-lg">{aviso}</span>
+        </div>
+      ) : null}
     </main>
   );
 }

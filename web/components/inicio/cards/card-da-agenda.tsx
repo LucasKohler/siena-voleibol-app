@@ -1,18 +1,23 @@
 import Link from 'next/link';
 import { Icone } from '@/components/ui/icone';
-import { CardBase } from './card-base';
+import { cx } from '@/lib/cx';
 import {
   CardIndisponivel,
   CarregandoCard,
   type EstadoDoCard,
 } from './estado-do-card';
-import { formatarDia } from '../formato';
+import {
+  formatarDia,
+  formatarDiaDoMes,
+  formatarMesNoSiena,
+} from '../formato';
 
 // Posição 4 da Home (D2): próximos eventos acessíveis à categoria. A fonte
 // própria (GET /api/atleta/agenda/proximos) preenche até três itens em ordem
-// cronológica com tipo, título, data e destino interno seguro. Depois de uma
-// consulta bem-sucedida — com itens ou sem nenhum — o card oferece "Ver agenda"
-// em /agenda; na falha, oferece nova tentativa em vez do link.
+// cronológica com tipo, título, data e destino interno seguro. A seção mensal
+// segue o protótipo Stitch (mês de referência + lista com selo de data), e
+// depois de uma consulta bem-sucedida — com itens ou sem nenhum — oferece
+// "Ver agenda" em /agenda; na falha, oferece nova tentativa em vez do link.
 export type TipoDaAgenda = 'treino' | 'competicao' | 'aniversario' | 'evento';
 
 export type ItemDaAgendaDoInicio = {
@@ -32,12 +37,32 @@ export type AgendaDoInicio = {
 
 const APRESENTACAO_DO_TIPO: Record<
   TipoDaAgenda,
-  { icone: string; rotulo: string }
+  { icone: string; rotulo: string; selo: string; iconeClasse: string }
 > = {
-  treino: { icone: 'assignment', rotulo: 'Treino' },
-  competicao: { icone: 'emoji_events', rotulo: 'Competição' },
-  aniversario: { icone: 'cake', rotulo: 'Aniversário' },
-  evento: { icone: 'event', rotulo: 'Evento' },
+  treino: {
+    icone: 'assignment',
+    rotulo: 'Treino',
+    selo: 'bg-info-suave text-info',
+    iconeClasse: 'text-info',
+  },
+  competicao: {
+    icone: 'emoji_events',
+    rotulo: 'Competição',
+    selo: 'bg-carmim-100 text-carmim-600',
+    iconeClasse: 'text-carmim-600',
+  },
+  aniversario: {
+    icone: 'cake',
+    rotulo: 'Aniversário',
+    selo: 'bg-ouro-suave text-ouro',
+    iconeClasse: 'text-ouro',
+  },
+  evento: {
+    icone: 'event',
+    rotulo: 'Evento',
+    selo: 'bg-info-suave text-info',
+    iconeClasse: 'text-info',
+  },
 };
 
 // O destino chega resolvido, mas ainda é dado de fora: só vira link depois de
@@ -85,99 +110,163 @@ type Props = {
   estado: EstadoDoCard<AgendaDoInicio>;
 };
 
+const CLASSES_DO_CONTEINER =
+  'flex flex-col gap-space-3 rounded-lg border border-outline bg-surface-container p-space-4';
+
 export function CardDaAgenda({ estado }: Props) {
   const itens =
     estado.estado === 'disponivel' ? estado.dados.itens.slice(0, 3) : [];
+  const tituloDoMes =
+    itens.length > 0
+      ? (formatarMesNoSiena(itens[0].inicio) ?? 'Agenda')
+      : null;
 
   return (
-    <CardBase
-      id="card-agenda"
-      cartao="agenda"
-      titulo="Agenda"
-      icone="calendar_today"
+    <section
+      aria-labelledby="card-agenda"
+      data-card="agenda"
+      className="flex flex-col gap-space-3"
     >
+      <h2 id="card-agenda" className="sr-only">
+        Agenda
+      </h2>
+
       {estado.estado === 'vazio' && (
-        <div className="flex flex-col gap-space-2">
+        <div className={CLASSES_DO_CONTEINER}>
           <p className="font-body text-body-lg text-on-surface-variant text-pretty">
             Nenhum evento para mostrar.
           </p>
           <Link
             href="/agenda"
-            className="siena-press inline-flex min-h-[44px] items-center font-label text-label-lg text-carmim-600"
+            className="siena-press inline-flex min-h-[44px] w-fit items-center font-label text-label-lg text-carmim-600"
           >
             Ver agenda
           </Link>
         </div>
       )}
-      {estado.estado === 'carregando' && <CarregandoCard />}
-      {estado.estado === 'indisponivel' && (
-        <CardIndisponivel aoTentarNovamente={estado.aoTentarNovamente} />
+
+      {estado.estado === 'carregando' && (
+        <div className={CLASSES_DO_CONTEINER}>
+          <CarregandoCard />
+        </div>
       )}
-      {estado.estado === 'disponivel' && (
-        <div className="flex flex-col gap-space-2">
-          {itens.length === 0 ? (
-            <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-              Nenhum evento para mostrar.
-            </p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-outline">
-              {itens.map((item) => {
-                const apresentacao = APRESENTACAO_DO_TIPO[item.tipo];
-                const destino = destinoSeguro(item.destino);
-                const conteudo = (
-                  <>
-                    <span className="flex min-w-[48px] flex-col items-center justify-center rounded-sm bg-surface-container-low px-space-1 py-space-1 text-on-surface">
+
+      {estado.estado === 'indisponivel' && (
+        <div className={CLASSES_DO_CONTEINER}>
+          <CardIndisponivel aoTentarNovamente={estado.aoTentarNovamente} />
+        </div>
+      )}
+
+      {estado.estado === 'disponivel' && itens.length === 0 && (
+        <div className={CLASSES_DO_CONTEINER}>
+          <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+            Nenhum evento para mostrar.
+          </p>
+          <Link
+            href="/agenda"
+            className="siena-press inline-flex min-h-[44px] w-fit items-center font-label text-label-lg text-carmim-600"
+          >
+            Ver agenda
+          </Link>
+        </div>
+      )}
+
+      {estado.estado === 'disponivel' && itens.length > 0 && (
+        <>
+          <div className="flex items-center justify-between gap-space-3">
+            <h3 className="font-headline text-headline-md text-on-surface">
+              {tituloDoMes}
+            </h3>
+            <Link
+              href="/agenda"
+              className="siena-press inline-flex min-h-[44px] items-center gap-1 font-label text-label-lg text-carmim-600"
+            >
+              Ver agenda
+              <Icone nome="chevron_right" className="text-[18px]" />
+            </Link>
+          </div>
+          <ul className="flex flex-col divide-y divide-outline overflow-hidden rounded-lg border border-outline bg-surface-container">
+            {itens.map((item) => {
+              const apresentacao = APRESENTACAO_DO_TIPO[item.tipo];
+              const destino = destinoSeguro(item.destino);
+              const diaDoMes = formatarDiaDoMes(item.inicio);
+              const dataCompleta = formatarDia(item.inicio);
+              const conteudo = (
+                <>
+                  <span
+                    className={cx(
+                      'flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-sm',
+                      apresentacao.selo,
+                    )}
+                  >
+                    {diaDoMes !== null && diaDoMes.mes !== '' ? (
+                      <>
+                        <span className="font-headline text-[16px] leading-none tabular-nums">
+                          {diaDoMes.dia}
+                        </span>
+                        <span className="mt-0.5 font-label text-[10px] uppercase leading-none">
+                          {diaDoMes.mes}
+                        </span>
+                      </>
+                    ) : (
                       <Icone
                         nome={apresentacao.icone}
-                        className="text-[16px] text-carmim-600"
+                        className="text-[18px]"
                       />
-                      <span className="font-label text-[11px] font-bold tabular-nums">
-                        {formatarDia(item.inicio)}
-                      </span>
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center gap-1.5">
+                      <Icone
+                        nome={apresentacao.icone}
+                        className={cx(
+                          'text-[16px]',
+                          apresentacao.iconeClasse,
+                        )}
+                      />
                       <span className="truncate font-label text-label-lg text-on-surface">
                         {item.titulo}
                       </span>
-                      <span className="truncate font-body text-body-sm text-on-surface-variant">
-                        {apresentacao.rotulo}
-                        {item.local ? ` · ${item.local}` : ''}
-                      </span>
                     </span>
-                  </>
-                );
-
-                return (
-                  <li key={item.id}>
-                    {destino === null ? (
-                      <span className="flex min-h-[56px] items-center gap-space-3 py-space-2">
-                        {conteudo}
-                      </span>
-                    ) : (
-                      <Link
-                        href={destino}
-                        className="siena-press flex min-h-[56px] items-center gap-space-3 py-space-2"
+                    <span className="truncate font-body text-body-sm text-on-surface-variant">
+                      <time
+                        dateTime={item.inicio}
+                        className="tabular-nums"
                       >
-                        {conteudo}
-                        <Icone
-                          nome="chevron_right"
-                          className="ml-auto text-[20px] text-on-surface-variant"
-                        />
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <Link
-            href="/agenda"
-            className="siena-press inline-flex min-h-[44px] items-center font-label text-label-lg text-carmim-600"
-          >
-            Ver agenda
-          </Link>
-        </div>
+                        {dataCompleta}
+                      </time>
+                      {' · '}
+                      {apresentacao.rotulo}
+                      {item.local ? ` · ${item.local}` : ''}
+                    </span>
+                  </span>
+                </>
+              );
+
+              return (
+                <li key={item.id}>
+                  {destino === null ? (
+                    <span className="flex min-h-[64px] items-center gap-space-3 p-space-4">
+                      {conteudo}
+                    </span>
+                  ) : (
+                    <Link
+                      href={destino}
+                      className="siena-press flex min-h-[64px] items-center gap-space-3 p-space-4"
+                    >
+                      {conteudo}
+                      <Icone
+                        nome="chevron_right"
+                        className="ml-auto text-[20px] text-on-surface-variant"
+                      />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
-    </CardBase>
+    </section>
   );
 }

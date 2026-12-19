@@ -158,6 +158,20 @@ describe('Cards da Home', () => {
     );
   });
 
+  it('Cobranças: pendência usa a faixa destacada bg-carmim-100 / border-carmim-200 com link para /cobrancas', () => {
+    render(
+      <CardDeCobrancas
+        estado={{ estado: 'disponivel', dados: COBRANCAS_EM_ABERTO_E_ATRASADAS }}
+      />,
+    );
+    expect(
+      screen.getByText('Há pendências em seu nome'),
+    ).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Cobranças' });
+    expect(link).toHaveAttribute('href', '/cobrancas');
+    expect(link).toHaveClass('bg-carmim-100', 'border-carmim-200');
+  });
+
   it('Cobranças: só atrasada não é "Tudo em dia" nem mostra linha em aberto', () => {
     render(
       <CardDeCobrancas
@@ -199,7 +213,9 @@ describe('Cards da Home', () => {
         estado={{ estado: 'disponivel', dados: TREINO }}
       />,
     );
-    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/18\/11\/2026 · 19h30 – 21h30/),
+    ).toBeInTheDocument();
     expect(screen.getByText('Ginásio Siena · Quadra 1')).toBeInTheDocument();
     expect(screen.getByText('Confirmado')).toBeInTheDocument();
     expect(
@@ -218,6 +234,23 @@ describe('Cards da Home', () => {
     expect(tentarNovamente).toHaveBeenCalledTimes(1);
   });
 
+  it('Próximo treino: pendente oferece as ações rápidas Eu vou e Não vou no card', () => {
+    render(
+      <CardDoProximoTreino
+        estado={{
+          estado: 'disponivel',
+          dados: { ...TREINO, resposta: 'pending' as const },
+        }}
+      />,
+    );
+    expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO.id}`);
+  });
+
   it('Etapa aberta: vazio, disponível com fixture e indisponível', async () => {
     const { rerender } = render(
       <CardDaEtapaAberta estado={{ estado: 'vazio' }} />,
@@ -233,9 +266,11 @@ describe('Cards da Home', () => {
       />,
     );
     expect(screen.getByText('Liga Gaúcha · Etapa 3')).toBeInTheDocument();
-    expect(screen.getByText(/Canoas · 22\/11 · 10h00/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Responda até 20\/11 · 20h59/),
+      screen.getByText(/Canoas · 22\/11\/2026 · 10h00/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Responda até 20\/11\/2026 · 20h59/),
     ).toBeInTheDocument();
     expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
     expect(

@@ -55,6 +55,11 @@ type ResumoDaHome = {
     jersey_number: number | null;
   };
   category: CategoriaDaHome;
+  frequencia_treinos_percentual?: number | null;
+  charges?: {
+    open: { count: number; total_cents: number };
+    overdue: { count: number; total_cents: number };
+  };
 };
 
 type Chamada = { url: string; init?: RequestInit };
@@ -232,6 +237,8 @@ const cenario = vi.hoisted(() => ({
   resposta: undefined as unknown,
   proximoStatus: 200,
   proximoResposta: null as unknown,
+  respostaStatus: 200,
+  respostaCorpo: undefined as unknown,
   agendaStatus: 200,
   agendaResposta: undefined as unknown,
   notificacoesStatus: 200,
@@ -290,6 +297,8 @@ beforeEach(() => {
   cenario.resposta = responderHome(CATEGORIAS[0].categoria);
   cenario.proximoStatus = 200;
   cenario.proximoResposta = null;
+  cenario.respostaStatus = 200;
+  cenario.respostaCorpo = undefined;
   cenario.agendaStatus = 200;
   cenario.agendaResposta = { itens: [] };
   cenario.notificacoesStatus = 200;
@@ -324,6 +333,34 @@ beforeEach(() => {
             : null,
           {
             status: cenario.proximoStatus,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      if (
+        /^\/api\/atleta\/treinos\/[^/]+\/resposta$/.test(url.pathname) &&
+        metodo === 'PUT'
+      ) {
+        if (cenario.respostaStatus !== 200) {
+          return new Response(null, { status: cenario.respostaStatus });
+        }
+        const corpo = JSON.parse(String(init?.body ?? '{}')) as {
+          estado?: string;
+          motivo?: string;
+          observacao?: string;
+        };
+        return new Response(
+          JSON.stringify(
+            cenario.respostaCorpo ?? {
+              estado: corpo.estado,
+              revisao: 1,
+              motivo: corpo.motivo ?? null,
+              observacao: corpo.observacao ?? null,
+            },
+          ),
+          {
+            status: 200,
             headers: { 'Content-Type': 'application/json' },
           },
         );
@@ -453,6 +490,73 @@ describe('A07/A08 · Início', () => {
     },
   );
 
+  it('cartão herói mostra barra e percentual de frequência quando o campo vem no resumo', async () => {
+    cenario.resposta = {
+      ...responderHome(CATEGORIAS[0].categoria),
+      frequencia_treinos_percentual: 86,
+    };
+    const { container } = render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    const heroi = container.querySelector('[data-variante]');
+    expect(heroi).not.toBeNull();
+    expect(heroi).toHaveClass('bg-noite');
+    expect(screen.getByText('Frequência em treinos')).toBeInTheDocument();
+    expect(screen.getByText('86%')).toBeInTheDocument();
+    const barra = screen.getByRole('progressbar', {
+      name: 'Frequência em treinos',
+    });
+    expect(barra).toHaveAttribute('aria-valuenow', '86');
+    const preenchimento = barra.querySelector('.siena-bar-fill');
+    expect(preenchimento).not.toBeNull();
+    expect(preenchimento).toHaveStyle({ width: '86%' });
+  });
+
+  it.each([
+    { caso: 'nulo', frequencia: null },
+    { caso: 'ausente', frequencia: undefined },
+  ])(
+    'cartão herói omite a frequência com fallback limpo quando o campo é $caso',
+    async ({ frequencia }) => {
+      const base = responderHome(CATEGORIAS[0].categoria);
+      cenario.resposta =
+        frequencia === undefined
+          ? base
+          : { ...base, frequencia_treinos_percentual: frequencia };
+      const { container } = render(<PaginaInicio />);
+      await screen.findByText('Rafael Moura');
+
+      const heroi = container.querySelector('[data-variante]');
+      expect(heroi).not.toBeNull();
+      expect(heroi?.textContent).not.toContain('%');
+      expect(screen.queryByText('Frequência em treinos')).toBeNull();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    },
+  );
+
+  it('faixa de cobrança pendente destaca bg-carmim-100 / border-carmim-200 e abre /cobrancas', async () => {
+    cenario.resposta = {
+      ...responderHome(CATEGORIAS[0].categoria),
+      charges: {
+        open: { count: 2, total_cents: 14000 },
+        overdue: { count: 1, total_cents: 5000 },
+      },
+    };
+    render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    expect(
+      screen.getByText('Há pendências em seu nome'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2 cobranças em aberto')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*140,00 em aberto/)).toBeInTheDocument();
+    expect(screen.getByText('1 cobrança atrasada')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*50,00 em atraso/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Cobranças' });
+    expect(link).toHaveAttribute('href', '/cobrancas');
+    expect(link).toHaveClass('bg-carmim-100', 'border-carmim-200');
+  });
+
   it('pede o resumo de mesma origem, sem categoria no pedido e sem cache', async () => {
     render(<PaginaInicio />);
     await screen.findByText('Rafael Moura');
@@ -515,7 +619,7 @@ describe('A07/A08 · Início', () => {
     render(<PaginaInicio />);
 
     expect(
-      await screen.findByText(/18\/11 · 19h30 – 21h30/),
+      await screen.findByText(/18\/11\/2026 · 19h30 – 21h30/),
     ).toBeInTheDocument();
     expect(screen.getByText('Ginásio Siena · Quadra 1')).toBeInTheDocument();
     expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
@@ -570,7 +674,7 @@ describe('A07/A08 · Início', () => {
     );
 
     expect(
-      await screen.findByText(/18\/11 · 19h30 – 21h30/),
+      await screen.findByText(/18\/11\/2026 · 19h30 – 21h30/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Próximo treino' }),
@@ -578,6 +682,111 @@ describe('A07/A08 · Início', () => {
     expect(chamadasPara('/api/atleta/inicio')).toHaveLength(resumosAntes);
     expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
   });
+
+  it('Próximo treino: "Eu vou" responde direto no card e mostra toast', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Eu vou' }),
+    );
+
+    const caminhoDaResposta = `/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`;
+    await waitFor(() => {
+      expect(chamadasPara(caminhoDaResposta)).toHaveLength(1);
+    });
+    const chamada = chamadasPara(caminhoDaResposta)[0];
+    expect(chamada?.init?.method).toBe('PUT');
+    expect(JSON.parse(String(chamada?.init?.body))).toEqual({
+      estado: 'going',
+      revisao: 0,
+    });
+    expect(
+      await screen.findByText('Presença confirmada'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Eu vou' })).toBeNull();
+  });
+
+  it('Próximo treino: "Não vou" justifica a ausência no card e mostra toast', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Não vou' }),
+    );
+    const folha = await screen.findByRole('dialog', {
+      name: 'Justificar ausência',
+    });
+
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+    );
+    expect(
+      await within(folha).findByText(
+        'Escolha um motivo para justificar a ausência.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+    ).toHaveLength(0);
+
+    await usuario.click(within(folha).getByRole('button', { name: 'Saúde' }));
+    await usuario.type(
+      within(folha).getByLabelText('Detalhes (opcional)'),
+      'Consulta médica',
+    );
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+    );
+
+    const caminhoDaResposta = `/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`;
+    await waitFor(() => {
+      expect(chamadasPara(caminhoDaResposta)).toHaveLength(1);
+    });
+    const chamada = chamadasPara(caminhoDaResposta)[0];
+    expect(chamada?.init?.method).toBe('PUT');
+    expect(JSON.parse(String(chamada?.init?.body))).toEqual({
+      estado: 'absent',
+      revisao: 0,
+      motivo: 'saude',
+      observacao: 'Consulta médica',
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(
+      await screen.findByText('Ausência justificada'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Não vou')).toBeInTheDocument();
+  });
+
+  it.each(CATEGORIAS.filter(({ variante }) => variante === 'base'))(
+    'categoria Base ($categoria.name) omite etapa aberta e não consulta etapas de liga',
+    async ({ categoria }) => {
+      cenario.resposta = responderHome(categoria);
+      cenario.etapas = [
+        etapaBruta(ETAPA_MENOR_ID, 'Etapa De Liga Que Não Deve Aparecer'),
+      ];
+      cenario.disponibilidades = { [ETAPA_MENOR_ID]: null };
+      render(<PaginaInicio />);
+
+      expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Nenhum treino para mostrar.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Etapa aberta' }),
+      ).toBeNull();
+      expect(screen.queryByText(/Etapa De Liga/)).toBeNull();
+      expect(
+        screen.queryByText('Nenhuma etapa aberta para mostrar.'),
+      ).toBeNull();
+      expect(chamadasPara('/api/atleta/etapas')).toHaveLength(0);
+    },
+  );
 
   it('Próximo treino: revalida ao voltar do treino e atualiza a resposta do mesmo ID', async () => {
     cenario.proximoResposta = TREINO_DA_HOME;
@@ -791,7 +1000,7 @@ describe('A07/A08 · Início', () => {
         `/convocacoes?etapa=${ETAPA_QUE_FECHA_ID}`,
       );
       expect(
-        await screen.findByText(/18\/11 · 19h30 – 21h30/),
+        await screen.findByText(/18\/11\/2026 · 19h30 – 21h30/),
       ).toBeInTheDocument();
       const listasAntes = chamadasPara('/api/atleta/etapas').length;
       expect(listasAntes).toBeGreaterThanOrEqual(1);
@@ -822,7 +1031,7 @@ describe('A07/A08 · Início', () => {
       expect(
         screen.getByText('Cobranças ainda indisponíveis.'),
       ).toBeInTheDocument();
-      expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+      expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
       expect(
         screen.getByText('Nenhum evento para mostrar.'),
       ).toBeInTheDocument();
@@ -870,7 +1079,7 @@ describe('A07/A08 · Início', () => {
       );
 
       expect(screen.getByText('Rafael Moura')).toBeInTheDocument();
-      expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+      expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
       expect(
         screen.getByText('Nenhum evento para mostrar.'),
       ).toBeInTheDocument();
@@ -979,7 +1188,7 @@ describe('A07/A08 · Início', () => {
       await screen.findByText('Não foi possível carregar este card agora.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
-    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
     expect(
       screen.getByText('Nenhuma etapa aberta para mostrar.'),
     ).toBeInTheDocument();

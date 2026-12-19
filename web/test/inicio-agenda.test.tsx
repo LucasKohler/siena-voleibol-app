@@ -298,6 +298,26 @@ describe('Home · card Agenda (4.2)', () => {
     expect(within(agenda).getByText(/Competição · Quadra da Liga/)).toBeInTheDocument();
   });
 
+  it('seção mensal: mostra o mês de referência e as datas dd/mm/aaaa alinhadas ao Stitch', async () => {
+    cenario.agendaResposta = {
+      itens: [TREINO_DA_AGENDA, EVENTO_DA_AGENDA, ETAPA_DA_AGENDA],
+    };
+    const { container } = render(<PaginaInicio />);
+    const agenda = await secaoDaAgenda(container);
+
+    expect(
+      await within(agenda).findByRole('heading', {
+        name: 'Novembro no Siena',
+      }),
+    ).toBeInTheDocument();
+    expect(within(agenda).getByText('18/11/2026')).toBeInTheDocument();
+    expect(within(agenda).getByText('20/11/2026')).toBeInTheDocument();
+    expect(within(agenda).getByText('22/11/2026')).toBeInTheDocument();
+    expect(
+      within(agenda).getByRole('link', { name: 'Ver agenda' }),
+    ).toHaveAttribute('href', '/agenda');
+  });
+
   it('erro isolado: a falha da Agenda oferece nova tentativa sem derrubar identidade nem os demais cards', async () => {
     cenario.agendaStatus = 500;
     cenario.treinoResposta = PROXIMO_TREINO;
@@ -321,7 +341,7 @@ describe('Home · card Agenda (4.2)', () => {
     expect(
       screen.getByText('Cobranças ainda indisponíveis.'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Próximo treino' }),
     ).toHaveAttribute('href', `/treino?treino=${ID_TREINO_DO_PROXIMO_CARD}`);

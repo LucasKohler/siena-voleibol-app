@@ -26,7 +26,7 @@ type Props = {
   aoSelecionarDia: (dataCivil: string) => void;
 };
 
-// Grade mensal de A09 (SEG..DOM, como a faixa semanal dos treinos). As
+// Grade mensal de A09 (DOM..SÁB, com os rótulos D S T Q Q S S). As
 // marcações e a lista representam os mesmos itens do mês: selecionar um dia
 // filtra a lista para aquele dia civil em America/Sao_Paulo, e selecionar
 // de novo volta ao mês inteiro. Dias sem item também são focáveis e

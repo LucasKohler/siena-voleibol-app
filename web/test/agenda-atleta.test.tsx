@@ -49,6 +49,9 @@ type ItemBruto = {
   inicio: string;
   local: string;
   destino: string;
+  // Opcional no contrato sintético: identifica etapa de liga com
+  // disponibilidade aberta para o selo visual de A09.
+  convocacao_aberta?: boolean;
 };
 
 type RespostaProgramada = { status: number; corpo: unknown };
@@ -209,7 +212,7 @@ function criarCenario(): Cenario {
     resolverDetalheSegurado: null,
     aniversarios: {
       status: 200,
-      corpo: { mes: 2, hoje: 28, aniversariantes: [] },
+      corpo: { mes: 2, hoje: 28, aniversariantes: [], mes_seguinte: [] },
     },
     falharAniversariosUmaVez: false,
     falharItensUmaVez: new Map(),
@@ -351,15 +354,149 @@ describe('A09 · calendário mensal do atleta', () => {
       }),
     ).toBeInTheDocument();
 
-    // Abas: Calendário é a seção aberta, Aniversários leva a A10.
-    expect(screen.getByRole('link', { name: 'Calendário' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    // Abas: Competições é a seção aberta, Aniversários leva a A10.
+    expect(
+      screen.getByRole('link', { name: 'Competições' }),
+    ).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Aniversários' })).toHaveAttribute(
       'href',
       '/agenda/aniversarios',
     );
+  });
+
+  it('mostra a grade a partir de domingo (D S T Q Q S S) e filtra a lista e a grade pela busca textual', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaAgenda />);
+    await screen.findByText('Amistoso contra o rival');
+
+    const calendario = screen.getByRole('region', {
+      name: 'Calendário do mês',
+    });
+    const cabecalhoDaGrade = calendario.querySelector('div[aria-hidden="true"]');
+    expect(
+      Array.from(cabecalhoDaGrade?.children ?? []).map(
+        (celula) => celula.textContent,
+      ),
+    ).toEqual(['D', 'S', 'T', 'Q', 'Q', 'S', 'S']);
+
+    // O primeiro dia do mês ocupa a coluna do dia da semana com domingo = 0.
+    const primeiroDia = screen.getByRole('button', {
+      name: rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 1),
+    });
+    const irmaos = Array.from(primeiroDia.parentElement?.children ?? []);
+    expect(irmaos.indexOf(primeiroDia)).toBe(
+      new Date(Date.UTC(MES_ATUAL.ano, MES_ATUAL.mes - 1, 1)).getUTCDay(),
+    );
+
+    const busca = screen.getByRole('searchbox', { name: /buscar/i });
+    await usuario.type(busca, 'amistoso');
+
+    const lista = screen.getByRole('list', { name: 'Itens do mês' });
+    expect(
+      within(lista).getByText('Amistoso contra o rival'),
+    ).toBeInTheDocument();
+    expect(
+      within(lista).queryByText('Treino da categoria'),
+    ).not.toBeInTheDocument();
+    expect(
+      within(lista).queryByText('Etapa classificatória'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 5),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: `${rotuloDoDiaEsperado(MES_ATUAL.ano, MES_ATUAL.mes, 12)}, 1 item`,
+      }),
+    ).toBeInTheDocument();
+
+    // Sem acento também encontra o rótulo de origem (Competição).
+    await usuario.clear(busca);
+    await usuario.type(busca, 'competicao');
+    expect(
+      within(lista).getByText('Etapa classificatória'),
+    ).toBeInTheDocument();
+    expect(
+      within(lista).queryByText('Amistoso contra o rival'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('destaca Convocação aberta somente na etapa de liga aberta, preservando origens e destinos', async () => {
+    const etapaFechada: ItemBruto = {
+      ...itemEtapa(),
+      id: '77777777-7777-4777-8777-777777777777',
+      titulo: 'Etapa encerrada',
+      destino:
+        '/convocacoes?etapa=77777777-7777-4777-8777-777777777777',
+      convocacao_aberta: false,
+    };
+    const etapaAberta: ItemBruto = {
+      ...itemEtapa(),
+      convocacao_aberta: true,
+    };
+    const eventoComSinal: ItemBruto = {
+      ...itemEvento(),
+      convocacao_aberta: true,
+    };
+    const treinoComSinal: ItemBruto = {
+      ...itemTreino(),
+      convocacao_aberta: true,
+    };
+    cenario.itensPorMes.set(MES_ATUAL.texto, [
+      treinoComSinal,
+      eventoComSinal,
+      etapaFechada,
+      etapaAberta,
+    ]);
+
+    render(<PaginaAgenda />);
+    await screen.findByText('Etapa classificatória');
+
+    const lista = screen.getByRole('list', { name: 'Itens do mês' });
+    const linkAberto = within(lista).getByRole('link', {
+      name: /Etapa classificatória/,
+    });
+    expect(within(linkAberto).getByText('Convocação aberta')).toBeInTheDocument();
+    expect(linkAberto).toHaveAttribute(
+      'href',
+      `/convocacoes?etapa=${ID_ETAPA}`,
+    );
+    expect(within(linkAberto).getByText(/Competição ·/)).toBeInTheDocument();
+
+    const linkFechado = within(lista).getByRole('link', {
+      name: /Etapa encerrada/,
+    });
+    expect(
+      within(linkFechado).queryByText('Convocação aberta'),
+    ).not.toBeInTheDocument();
+    expect(within(linkFechado).getByText(/Competição ·/)).toBeInTheDocument();
+    expect(linkFechado).toHaveAttribute(
+      'href',
+      '/convocacoes?etapa=77777777-7777-4777-8777-777777777777',
+    );
+
+    const linkEvento = within(lista).getByRole('link', {
+      name: /Amistoso contra o rival/,
+    });
+    expect(
+      within(linkEvento).queryByText('Convocação aberta'),
+    ).not.toBeInTheDocument();
+    expect(linkEvento).toHaveAttribute('href', `/agenda?evento=${ID_EVENTO}`);
+
+    const linkTreino = within(lista).getByRole('link', {
+      name: /Treino da categoria/,
+    });
+    expect(
+      within(linkTreino).queryByText('Convocação aberta'),
+    ).not.toBeInTheDocument();
+    expect(linkTreino).toHaveAttribute(
+      'href',
+      `/treino?treino=${ID_TREINO}`,
+    );
+
+    expect(screen.getAllByText('Convocação aberta')).toHaveLength(1);
   });
 
   it('troca de mês consulta o novo mês civil e o item da meia-noite só aparece nele', async () => {
@@ -705,19 +842,32 @@ describe('A09 · calendário mensal do atleta', () => {
 });
 
 describe('A10 · aniversariantes do clube', () => {
-  it('lista nome, dia e mês na ordem da API, com o destaque de hoje só para quem faz hoje', async () => {
+  it('mostra o destaque dourado de hoje com categoria e posição, e lista o restante do mês sem idade nem ano', async () => {
     cenario.aniversarios = {
       status: 200,
       corpo: {
         mes: 2,
         hoje: 28,
         aniversariantes: [
-          { nome: 'Carlos Lima', dia: 3, mes: 2 },
-          { nome: 'Ana Souza', dia: 28, mes: 2 },
-          // Campo a mais na resposta nunca é exibido: A10 só lê
-          // nome, dia e mês de cada aniversariante.
+          {
+            nome: 'Carlos Lima',
+            dia: 3,
+            mes: 2,
+            categoria_nome: 'Base Masculino',
+            posicao_principal: 'Central',
+          },
+          {
+            nome: 'Ana Souza',
+            dia: 28,
+            mes: 2,
+            categoria_nome: 'Competição Feminino',
+            posicao_principal: 'Levantadora',
+          },
+          // Campo a mais na resposta nunca é exibido: A10 só lê os campos
+          // aprovados de cada aniversariante.
           { nome: 'Beatriz Reis', dia: 29, mes: 2, ano: 1998 },
         ],
+        mes_seguinte: [],
       },
     };
     render(<PaginaAniversarios />);
@@ -728,39 +878,128 @@ describe('A10 · aniversariantes do clube', () => {
       'page',
     );
 
+    const cartaoHoje = screen.getByRole('region', {
+      name: 'Aniversariantes de hoje',
+    });
+    expect(cartaoHoje.className).toContain('bg-ouro-suave');
+    expect(within(cartaoHoje).getByText('Hoje')).toBeInTheDocument();
+    expect(within(cartaoHoje).getByText('Ana Souza')).toBeInTheDocument();
+    expect(
+      within(cartaoHoje).getByText('28 de fevereiro'),
+    ).toBeInTheDocument();
+    expect(
+      within(cartaoHoje).getByText('Competição Feminino · Levantadora'),
+    ).toBeInTheDocument();
+    expect(
+      within(cartaoHoje).queryByText('Beatriz Reis'),
+    ).not.toBeInTheDocument();
+
     const lista = screen.getByRole('list', { name: 'Aniversariantes do mês' });
     const itens = within(lista).getAllByRole('listitem');
     expect(itens.map((item) => item.textContent)).toEqual([
       expect.stringContaining('Carlos Lima'),
-      expect.stringContaining('Ana Souza'),
       expect.stringContaining('Beatriz Reis'),
     ]);
     expect(within(itens[0]!).getByText('3 de fevereiro')).toBeInTheDocument();
-    expect(within(itens[1]!).getByText(/28 de fevereiro/)).toBeInTheDocument();
-    expect(within(itens[2]!).getByText('29 de fevereiro')).toBeInTheDocument();
+    expect(
+      within(itens[0]!).getByText('Base Masculino · Central'),
+    ).toBeInTheDocument();
+    expect(within(itens[1]!).getByText('29 de fevereiro')).toBeInTheDocument();
+    expect(
+      within(itens[1]!).queryByText(/Base Masculino|Central/),
+    ).not.toBeInTheDocument();
 
-    // 28/02 é hoje na referência da API: Ana tem o destaque. Beatriz,
-    // nascida em 29/02, continua na lista de fevereiro não bissexto, mas
-    // sem o destaque de hoje.
-    expect(within(itens[1]!).getByText('Hoje')).toBeInTheDocument();
-    expect(within(itens[2]!).queryByText('Hoje')).not.toBeInTheDocument();
-    expect(within(itens[0]!).queryByText('Hoje')).not.toBeInTheDocument();
+    // Nem ano nem idade em lugar nenhum da tela.
+    const conteudo = screen.getByRole('main').textContent ?? '';
+    expect(conteudo).not.toContain('1998');
+    expect(conteudo).not.toMatch(/\d+\s*anos/);
+    expect(conteudo).not.toMatch(/\bidade\b/i);
+  });
 
-    // Nem ano nem idade: só os três campos autorizados chegam à tela.
-    expect(lista.textContent).not.toContain('1998');
-    expect(lista.textContent).not.toMatch(/\d+\s*anos/);
+  it('exibe a seção do mês seguinte com mes_seguinte sem expor idade nem ano de nascimento', async () => {
+    cenario.aniversarios = {
+      status: 200,
+      corpo: {
+        mes: 12,
+        hoje: 20,
+        aniversariantes: [
+          {
+            nome: 'Ana Souza',
+            dia: 20,
+            mes: 12,
+            categoria_nome: 'Competição Feminino',
+            posicao_principal: 'Levantadora',
+          },
+        ],
+        mes_seguinte: [
+          {
+            nome: 'Tiago Machado',
+            dia: 3,
+            mes: 1,
+            categoria_nome: 'Competição Masculino',
+            posicao_principal: 'Central',
+            ano: 1995,
+            idade: 30,
+          },
+          {
+            nome: 'Sofia Prado',
+            dia: 11,
+            mes: 1,
+            categoria_nome: 'Base Feminino',
+            posicao_principal: 'Ponteira',
+          },
+        ],
+      },
+    };
+    render(<PaginaAniversarios />);
+
+    const secao = await screen.findByRole('region', {
+      name: 'Aniversariantes do mês seguinte',
+    });
+    expect(within(secao).getByText('Mês seguinte')).toBeInTheDocument();
+    expect(
+      within(secao).getByRole('heading', {
+        name: 'Aniversariantes de janeiro',
+      }),
+    ).toBeInTheDocument();
+
+    const lista = within(secao).getByRole('list', {
+      name: 'Aniversariantes do mês seguinte',
+    });
+    const itens = within(lista).getAllByRole('listitem');
+    expect(itens.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Tiago Machado'),
+      expect.stringContaining('Sofia Prado'),
+    ]);
+    expect(within(itens[0]!).getByText('3 de janeiro')).toBeInTheDocument();
+    expect(
+      within(itens[0]!).getByText('Competição Masculino · Central'),
+    ).toBeInTheDocument();
+    expect(within(itens[1]!).getByText('11 de janeiro')).toBeInTheDocument();
+    expect(
+      within(itens[1]!).getByText('Base Feminino · Ponteira'),
+    ).toBeInTheDocument();
+
+    const conteudo = screen.getByRole('main').textContent ?? '';
+    expect(conteudo).not.toContain('1995');
+    expect(conteudo).not.toMatch(/\b30\b/);
+    expect(conteudo).not.toMatch(/\d+\s*anos/);
+    expect(conteudo).not.toMatch(/\bidade\b/i);
   });
 
   it('mostra o estado vazio próprio do mês sem aniversariantes', async () => {
     cenario.aniversarios = {
       status: 200,
-      corpo: { mes: 6, hoje: 15, aniversariantes: [] },
+      corpo: { mes: 6, hoje: 15, aniversariantes: [], mes_seguinte: [] },
     };
     render(<PaginaAniversarios />);
 
     await screen.findByText('Nenhum aniversariante neste mês');
     expect(screen.getByText('Aniversariantes de junho')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Aniversariantes de hoje' }),
+    ).not.toBeInTheDocument();
   });
 
   it('oferece nova tentativa quando a consulta falha e recupera a lista', async () => {
@@ -772,6 +1011,7 @@ describe('A10 · aniversariantes do clube', () => {
         mes: 11,
         hoje: 12,
         aniversariantes: [{ nome: 'Ana Souza', dia: 12, mes: 11 }],
+        mes_seguinte: [],
       },
     };
     render(<PaginaAniversarios />);

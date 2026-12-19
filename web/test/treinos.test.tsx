@@ -8,6 +8,7 @@ import {
   adicionarDiasCivis,
   criarSemanaDeDataCivil,
   dataCivilDe,
+  formatarResumoDoTreino,
   semanaDeInstante,
 } from '../components/treinos/formato';
 import { PaginaTreino } from '../components/treinos/pagina-treino';
@@ -433,6 +434,137 @@ describe('A13/A14 · Treino', () => {
     expect(chamadaDaLista()?.init?.cache).toBe('no-store');
   });
 
+  it('exibe os 7 dias da semana em grade de 7 colunas sem corte horizontal', async () => {
+    const inicio = emDias(2);
+    prepararTreino(inicio);
+
+    montar();
+    await screen.findByRole('heading', { name: 'Treino técnico' });
+
+    const grupo = screen.getByRole('group', { name: 'Dias da semana' });
+    expect(grupo).toHaveClass('grid', 'grid-cols-7', 'w-full', 'min-w-0');
+    expect(grupo).not.toHaveClass('overflow-x-auto');
+    expect(grupo).not.toHaveClass('overflow-x-scroll');
+
+    // A cadeia de ancestrais da faixa também precisa poder encolher até 390px,
+    // sem rolagem horizontal nem largura mínima fixa maior que a viewport.
+    const ancestrais: HTMLElement[] = [];
+    let atual: HTMLElement | null = grupo;
+    while (atual !== null) {
+      ancestrais.push(atual);
+      if (atual.tagName === 'MAIN') break;
+      atual = atual.parentElement;
+    }
+    expect(ancestrais.at(-1)?.tagName).toBe('MAIN');
+    for (const ancestral of ancestrais) {
+      expect(ancestral).toHaveClass('min-w-0');
+      expect(ancestral).not.toHaveClass('overflow-x-auto');
+      expect(ancestral).not.toHaveClass('overflow-x-scroll');
+      for (const classe of Array.from(ancestral.classList)) {
+        const minimo = /^min-w-\[(\d+(?:\.\d+)?)px\]$/.exec(classe);
+        if (minimo !== null) {
+          expect(Number(minimo[1])).toBeLessThanOrEqual(390);
+        }
+      }
+    }
+
+    const dias = within(grupo).getAllByRole('button');
+    expect(dias).toHaveLength(7);
+    expect(
+      dias.map((dia) => dia.querySelector('span')?.textContent),
+    ).toEqual(['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM']);
+    // Cada coluna encolhe dentro da largura de 390px em vez de estourar a
+    // faixa ou exigir rolagem horizontal.
+    for (const dia of dias) {
+      expect(dia).toHaveClass('min-w-0');
+      for (const elemento of [dia, ...Array.from(dia.querySelectorAll('*'))]) {
+        expect(elemento).not.toHaveClass('shrink-0');
+        expect(elemento).not.toHaveClass('whitespace-nowrap');
+      }
+    }
+    expect(
+      new Set(dias.map((dia) => dia.getAttribute('data-dia'))).size,
+    ).toBe(7);
+  });
+
+  it('cartão e distribuição acompanham a resposta e a lista mostra a posição dos confirmados', async () => {
+    const inicio = emDias(2);
+    prepararTreino(inicio);
+    const usuario = userEvent.setup();
+
+    const { container } = montar();
+    await screen.findByRole('heading', { name: 'Treino técnico' });
+
+    // A hierarquia do cartão mantém o prazo textual sem ícone concorrente e
+    // cada item confirmado mostra nome e posição.
+    const prazo = screen.getByText(/^Responda até /);
+    expect(prazo.querySelector('.material-symbols-outlined')).toBeNull();
+    const primeiroItem = within(screen.getByRole('list')).getAllByRole(
+      'listitem',
+    )[0];
+    if (primeiroItem === undefined) throw new Error('confirmado ausente');
+    expect(within(primeiroItem).getByText('Ana Souza')).toBeInTheDocument();
+    expect(
+      within(primeiroItem).getByText('Levantadora'),
+    ).toBeInTheDocument();
+
+    expect(
+      container.querySelector('[data-contador="going"]')?.textContent,
+    ).toBe('6');
+    expect(
+      container.querySelector('[data-contador="absent"]')?.textContent,
+    ).toBe('1');
+    expect(
+      container.querySelector('[data-contador="pending"]')?.textContent,
+    ).toBe('3');
+
+    await usuario.click(screen.getByRole('button', { name: 'Eu vou' }));
+
+    await waitFor(() => {
+      expect(
+        container.querySelector('[data-contador="going"]')?.textContent,
+      ).toBe('7');
+      expect(
+        container.querySelector('[data-contador="absent"]')?.textContent,
+      ).toBe('1');
+      expect(
+        container.querySelector('[data-contador="pending"]')?.textContent,
+      ).toBe('2');
+    });
+    expect(
+      screen.getByRole('img', {
+        name: '70% confirmados, 10% ausentes, 20% sem resposta.',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-segmento="going"]'),
+    ).toHaveStyle({ width: '70.0%' });
+    expect(
+      container.querySelector('[data-segmento="absent"]'),
+    ).toHaveStyle({ width: '10.0%' });
+    const statusConfirmado = container.querySelector(
+      '[data-status-resposta="going"]',
+    );
+    expect(statusConfirmado).toHaveClass('border', 'border-sucesso');
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Alterar' }),
+    );
+    await waitFor(() => {
+      expect(
+        container.querySelector('[data-contador="going"]')?.textContent,
+      ).toBe('6');
+      expect(
+        container.querySelector('[data-contador="pending"]')?.textContent,
+      ).toBe('3');
+    });
+    expect(
+      screen.getByRole('img', {
+        name: '60% confirmados, 10% ausentes, 30% sem resposta.',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('"Eu vou" grava em um toque, mostra Confirmado e permite Alterar no toast', async () => {
     const inicio = emDias(2);
     prepararTreino(inicio);
@@ -614,6 +746,73 @@ describe('A13/A14 · Treino', () => {
       expect(document.activeElement).toBe(status);
     });
     expect(screen.getByText('Ausência justificada')).toBeInTheDocument();
+  });
+
+  it('A14 mantém a composição do sheet, o aviso de visibilidade restrita e o Botão bloco', async () => {
+    const inicio = emDias(2);
+    prepararTreino(inicio);
+    const usuario = userEvent.setup();
+
+    montar();
+    await screen.findByRole('heading', { name: 'Treino técnico' });
+    await usuario.click(screen.getByRole('button', { name: 'Não vou' }));
+
+    const folha = await screen.findByRole('dialog', {
+      name: 'Justificar ausência',
+    });
+    expect(folha).toHaveClass(
+      'siena-sheet-panel',
+      'max-h-[90dvh]',
+      'overflow-y-auto',
+    );
+    const resumo = formatarResumoDoTreino(inicio);
+    expect(resumo).not.toBeNull();
+    const resumoNoSheet = within(folha).getByText(resumo ?? '');
+    expect(resumoNoSheet).toBeInTheDocument();
+    // O resumo fica compacto junto ao título, como subtítulo do sheet: o
+    // deslocamento negativo aproxima Motivo em 16 px da referência do Stitch.
+    expect(resumoNoSheet).toHaveClass(
+      '-mt-space-6',
+      'font-body',
+      'text-body-sm',
+      'tabular-nums',
+    );
+    expect(within(folha).getByText('Motivo')).toBeInTheDocument();
+    expect(
+      within(folha).getByText('Detalhes (opcional)'),
+    ).toBeInTheDocument();
+    expect(
+      within(folha).getByText(
+        'A comissão vê sua justificativa e o motivo.',
+      ),
+    ).toBeInTheDocument();
+
+    const enviar = within(folha).getByRole('button', {
+      name: 'Enviar justificativa',
+    });
+    expect(enviar).toHaveClass('rounded-md', 'w-full', 'min-h-[52px]');
+    expect(enviar).not.toHaveClass('rounded-full');
+    expect(
+      enviar.querySelector('.material-symbols-outlined'),
+    ).toHaveTextContent('send');
+
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Trabalho' }),
+    );
+    expect(
+      within(folha).getByRole('button', { name: 'Trabalho' }),
+    ).toHaveClass(
+      'border-2',
+      'border-carmim-600',
+      'bg-carmim-100',
+      'text-carmim-600',
+    );
+
+    await usuario.click(within(folha).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(chamadasDeGravacao()).toHaveLength(0);
   });
 
   it('falha de gravação mantém A14 aberta e permite tentar de novo sem falso sucesso', async () => {

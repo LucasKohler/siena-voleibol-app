@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaginaClube } from '../components/clube/pagina-clube';
@@ -325,6 +325,70 @@ describe('A18 · O Clube — membros', () => {
     expect(
       screen.getByRole('link', { name: /João Pedro/ }),
     ).toBeInTheDocument();
+  });
+
+  it('fecha a ficha pelo voltar do histórico preservando busca e filtro', async () => {
+    window.history.replaceState(null, '', '/clube');
+    const usuario = userEvent.setup();
+    render(<PaginaClube />);
+
+    await screen.findByText('João Pedro');
+    await usuario.type(screen.getByLabelText('Buscar atleta'), 'JOAO');
+    await usuario.click(screen.getByRole('button', { name: 'Levantador' }));
+    expect(await screen.findByText('1 de 3')).toBeInTheDocument();
+    expect(screen.getByLabelText('Buscar atleta')).toHaveValue('JOAO');
+
+    const estadoAntes = window.history.state;
+    await usuario.click(screen.getByRole('link', { name: /João Pedro/ }));
+    const dialogo = await screen.findByRole('dialog');
+    await within(dialogo).findByRole('heading', {
+      level: 1,
+      name: 'João Pedro',
+    });
+    expect(window.history.state).not.toEqual(estadoAntes);
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.getByLabelText('Buscar atleta')).toHaveValue('JOAO');
+    expect(
+      screen.getByRole('button', { name: 'Levantador' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('1 de 3')).toBeInTheDocument();
+  });
+
+  it('sincroniza o histórico ao fechar a ficha pela UI', async () => {
+    window.history.replaceState(null, '', '/clube');
+    const estadoInicial = window.history.state;
+    const voltarNoHistorico = vi.spyOn(window.history, 'back');
+    const usuario = userEvent.setup();
+    render(<PaginaClube />);
+
+    await usuario.click(
+      await screen.findByRole('link', { name: /João Pedro/ }),
+    );
+    const dialogo = await screen.findByRole('dialog');
+    await within(dialogo).findByRole('heading', {
+      level: 1,
+      name: 'João Pedro',
+    });
+    expect(window.history.state).not.toEqual(estadoInicial);
+
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: 'Fechar' }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(voltarNoHistorico).toHaveBeenCalledTimes(1);
+      expect(window.history.state).toEqual(estadoInicial);
+    });
+    voltarNoHistorico.mockRestore();
   });
 
   it('abre a ficha da comissão em BottomSheet ao tocar no card', async () => {

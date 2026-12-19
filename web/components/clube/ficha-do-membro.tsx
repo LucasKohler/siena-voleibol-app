@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import escudo from '../../../assets/images/escudo_ae_siena.png';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
@@ -175,6 +175,7 @@ export function FichaDoMembro({
   const [tela, setTela] = useState<Tela>('carregando');
   const [conteudo, setConteudo] = useState<Conteudo | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  const avisoRef = useRef<HTMLDivElement>(null);
   const tipoDoMembro = tipo === 'atleta' || tipo === 'comissao' ? tipo : null;
   // Tipo fora do contrato ou identificador vazio não consultam a API: a tela
   // já nasce no mesmo estado de não encontrado, sem setState dentro do efeito.
@@ -256,6 +257,15 @@ export function FichaDoMembro({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tipoDoMembro, id, tentativa]);
 
+  useEffect(() => {
+    if (
+      emFolha &&
+      (telaAtual === 'nao-encontrado' || telaAtual === 'erro')
+    ) {
+      avisoRef.current?.focus();
+    }
+  }, [emFolha, telaAtual]);
+
   function tentarNovamente() {
     setTela('carregando');
     setTentativa((valor) => valor + 1);
@@ -301,19 +311,25 @@ export function FichaDoMembro({
 
       {telaAtual === 'erro' && (
         <Card className="flex w-full flex-col gap-space-3 text-center">
-          <Icone
-            nome="cloud_off"
-            className="mx-auto text-[26px] text-carmim-600"
-          />
-          <h1 className="font-title text-title-lg text-on-surface">
-            Não foi possível carregar a ficha
-          </h1>
-          <p
+          <div
+            ref={avisoRef}
             role="alert"
-            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+            aria-live="assertive"
+            aria-atomic="true"
+            tabIndex={-1}
+            className="flex w-full flex-col items-center gap-space-3 text-center outline-none"
           >
-            Tente novamente em instantes.
-          </p>
+            <Icone
+              nome="cloud_off"
+              className="mx-auto text-[26px] text-carmim-600"
+            />
+            <h1 className="font-title text-title-lg text-on-surface">
+              Não foi possível carregar a ficha
+            </h1>
+            <p className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800">
+              Tente novamente em instantes.
+            </p>
+          </div>
           <Botao
             variante="secundario"
             type="button"
@@ -328,16 +344,25 @@ export function FichaDoMembro({
 
       {telaAtual === 'nao-encontrado' && (
         <Card className="flex w-full flex-col items-center gap-space-3 text-center">
-          <Icone
-            nome="person_off"
-            className="text-[26px] text-on-surface-variant"
-          />
-          <h1 className="font-title text-title-lg text-on-surface">
-            Membro não encontrado
-          </h1>
-          <p className="font-body text-body-lg text-on-surface-variant text-pretty">
-            Essa ficha não está disponível na sua categoria.
-          </p>
+          <div
+            ref={avisoRef}
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            tabIndex={-1}
+            className="flex w-full flex-col items-center gap-space-3 text-center outline-none"
+          >
+            <Icone
+              nome="person_off"
+              className="text-[26px] text-on-surface-variant"
+            />
+            <h1 className="font-title text-title-lg text-on-surface">
+              Membro não encontrado
+            </h1>
+            <p className="font-body text-body-lg text-on-surface-variant text-pretty">
+              Essa ficha não está disponível na sua categoria.
+            </p>
+          </div>
           {voltarAoDiretorio()}
         </Card>
       )}

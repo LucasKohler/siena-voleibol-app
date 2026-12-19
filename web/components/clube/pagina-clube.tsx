@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import escudo from '../../../assets/images/escudo_ae_siena.png';
 import { Botao } from '@/components/ui/botao';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
@@ -61,6 +61,20 @@ type MembroAberto = {
 };
 
 type Tela = 'carregando' | 'lista' | 'restrito' | 'sessao' | 'erro';
+
+const CHAVE_DA_FICHA_NO_HISTORICO = '__sienaFichaDoMembro';
+
+function estadoAtualDoHistorico(): Record<string, unknown> {
+  const estado: unknown = window.history.state;
+  return estado !== null && typeof estado === 'object'
+    ? (estado as Record<string, unknown>)
+    : {};
+}
+
+function marcadorDaEntradaAtual(): string | null {
+  const marcador = estadoAtualDoHistorico()[CHAVE_DA_FICHA_NO_HISTORICO];
+  return typeof marcador === 'string' ? marcador : null;
+}
 
 function classesDoFiltro(ativo: boolean): string {
   return `siena-press shrink-0 min-h-[44px] rounded-full border px-space-4 font-label text-label-lg ${
@@ -137,6 +151,20 @@ export function PaginaClube() {
   const [membroAberto, setMembroAberto] = useState<MembroAberto | null>(
     null,
   );
+  const numeroDaFichaRef = useRef(0);
+  const marcadorDaFichaRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    function aoVoltarNoHistorico() {
+      marcadorDaFichaRef.current = null;
+      setMembroAberto(null);
+    }
+
+    window.addEventListener('popstate', aoVoltarNoHistorico);
+    return () => {
+      window.removeEventListener('popstate', aoVoltarNoHistorico);
+    };
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -249,10 +277,29 @@ export function PaginaClube() {
       return;
     }
     evento.preventDefault();
+    numeroDaFichaRef.current += 1;
+    const marcador = `ficha-${numeroDaFichaRef.current}`;
+    window.history.pushState(
+      {
+        ...estadoAtualDoHistorico(),
+        [CHAVE_DA_FICHA_NO_HISTORICO]: marcador,
+      },
+      '',
+      window.location.href,
+    );
+    marcadorDaFichaRef.current = marcador;
     setMembroAberto({ tipo, id });
   }
 
   function fecharMembro() {
+    const marcadorAtivo = marcadorDaFichaRef.current;
+    if (
+      marcadorAtivo !== null &&
+      marcadorDaEntradaAtual() === marcadorAtivo
+    ) {
+      window.history.back();
+    }
+    marcadorDaFichaRef.current = null;
     setMembroAberto(null);
   }
 

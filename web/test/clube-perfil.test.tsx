@@ -351,6 +351,48 @@ describe('A19 · O Clube — ficha do membro', () => {
     ).toHaveAttribute('href', '/clube');
   });
 
+  it('na ficha em folha anuncia o membro indisponível e move o foco para o aviso', async () => {
+    cenario.status = 404;
+
+    render(
+      <FichaDoMembro
+        tipo="atleta"
+        id={ID_DO_ATLETA}
+        emFolha
+        aoVoltar={() => {}}
+      />,
+    );
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Membro não encontrado');
+    expect(aviso).toHaveTextContent(
+      'Essa ficha não está disponível na sua categoria.',
+    );
+    await waitFor(() => {
+      expect(aviso).toHaveFocus();
+    });
+  });
+
+  it('na ficha em folha anuncia falha de carregamento e move o foco para o aviso', async () => {
+    cenario.status = 500;
+
+    render(
+      <FichaDoMembro
+        tipo="atleta"
+        id={ID_DO_ATLETA}
+        emFolha
+        aoVoltar={() => {}}
+      />,
+    );
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Não foi possível carregar a ficha');
+    expect(aviso).toHaveTextContent('Tente novamente em instantes.');
+    await waitFor(() => {
+      expect(aviso).toHaveFocus();
+    });
+  });
+
   it('tipo inválido não vaza outra ficha e oferece o retorno', async () => {
     render(<FichaDoMembro tipo="diretor" id={ID_DO_ATLETA} />);
 

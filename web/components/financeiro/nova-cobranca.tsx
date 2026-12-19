@@ -331,7 +331,7 @@ export function NovaCobranca({
     if (!(alvo instanceof HTMLInputElement) || alvo.name !== 'vencimento') {
       return;
     }
-    const valor = alvo.value;
+    const valor = alvo.value.trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
       return;
     }

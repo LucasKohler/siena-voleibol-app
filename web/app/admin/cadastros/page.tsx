@@ -118,6 +118,31 @@ const ROTULOS_DE_STATUS: Record<string, string> = {
   rejected: 'Conta recusada',
 };
 
+function classesDoSeloDeStatus(status: string): string {
+  switch (status) {
+    case 'active':
+      return 'bg-sucesso-suave text-sucesso';
+    case 'pending_approval':
+      return 'bg-atencao-suave text-atencao';
+    case 'rejected':
+      return 'bg-carmim-100 text-carmim-800';
+    default:
+      return 'bg-surface-container-low text-on-surface-variant';
+  }
+}
+
+// Selo compacto de status usado nos cartões, na busca de A20 e na revisão de
+// recuperação, com o par sucesso/atenção/carmim do design system.
+function SeloDeStatus({ status }: { status: string }) {
+  return (
+    <span
+      className={`inline-flex w-fit items-center rounded-full px-space-2 py-space-1 font-label text-[11px] font-bold leading-none ${classesDoSeloDeStatus(status)}`}
+    >
+      {ROTULOS_DE_STATUS[status] ?? status}
+    </span>
+  );
+}
+
 function iniciais(nome: string): string {
   const partes = nome.trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) {
@@ -1185,14 +1210,22 @@ function ConteudoDaFila() {
   return (
     <div className="flex w-full max-w-[390px] mx-auto bg-surface flex-1 flex-col">
       <main className="w-full flex-1 px-space-5 pt-space-5 pb-space-5 flex flex-col gap-space-4">
-        <header className="flex flex-col gap-space-1">
-        <span className="font-label text-label-sm uppercase text-carmim-600">
-          Gestão · Atletas
-        </span>
-        <h1 className="font-headline text-headline-lg text-on-surface">
-          Cadastros
-        </h1>
-      </header>
+        <header className="flex items-center justify-between gap-space-3">
+          <div className="flex min-w-0 flex-col">
+            <span className="font-label text-label-sm uppercase text-carmim-600">
+              Gestão · Atletas
+            </span>
+            <h1 className="font-headline text-headline-lg text-on-surface">
+              Cadastros
+            </h1>
+          </div>
+          <div
+            aria-hidden="true"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-noite text-on-secondary"
+          >
+            <Icone nome="admin_panel_settings" className="text-[22px]" />
+          </div>
+        </header>
 
       {emContextoDoPainel &&
         aba === 'pendentes' &&
@@ -1308,13 +1341,13 @@ function ConteudoDaFila() {
                 onChange={(evento) =>
                   setIdentificadorDaBusca(evento.target.value)
                 }
-                className="w-full min-h-[44px] rounded bg-surface-container border border-outline px-space-3 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+                className="w-full min-h-[44px] rounded-md bg-surface-container border border-outline px-space-3 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
               />
               <Botao
                 variante="secundario"
                 type="submit"
                 carregando={buscandoConta}
-                className="w-full rounded"
+                className="w-full"
               >
                 Buscar
               </Botao>
@@ -1334,14 +1367,11 @@ function ConteudoDaFila() {
                     ? 'Titular sem ficha'
                     : resultadoDaBusca.name}
                 </span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  {ROTULOS_DE_STATUS[resultadoDaBusca.status] ??
-                    resultadoDaBusca.status}
-                </span>
+                <SeloDeStatus status={resultadoDaBusca.status} />
                 <button
                   type="button"
                   onClick={() => abrirRecuperacao(resultadoDaBusca)}
-                  className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="siena-press min-h-[44px] rounded-md bg-surface-container border border-outline font-label text-label-lg text-carmim-600 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   Recuperar acesso
                 </button>
@@ -1358,7 +1388,7 @@ function ConteudoDaFila() {
               type="button"
               aria-pressed={aba === 'pendentes'}
               onClick={() => trocarAba('pendentes')}
-              className={`siena-press min-h-[44px] rounded border px-space-3 font-label text-label-lg ${
+              className={`siena-press min-h-[44px] rounded-md border px-space-3 font-label text-label-lg ${
                 aba === 'pendentes'
                   ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
                   : 'border-outline bg-surface-container text-on-surface'
@@ -1370,7 +1400,7 @@ function ConteudoDaFila() {
               type="button"
               aria-pressed={aba === 'recusadas'}
               onClick={() => trocarAba('recusadas')}
-              className={`siena-press min-h-[44px] rounded border px-space-3 font-label text-label-lg ${
+              className={`siena-press min-h-[44px] rounded-md border px-space-3 font-label text-label-lg ${
                 aba === 'recusadas'
                   ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
                   : 'border-outline bg-surface-container text-on-surface'
@@ -1471,12 +1501,15 @@ function ConteudoDaFila() {
                         </span>
                       </div>
                     </div>
-                    <span className="font-body text-[12px] text-on-surface-variant shrink-0">
-                      {tempoDesdeEnvio(cadastro.submitted_at)}
-                    </span>
+                    <div className="flex shrink-0 flex-col items-end gap-space-1">
+                      <span className="font-body text-[12px] text-on-surface-variant">
+                        {tempoDesdeEnvio(cadastro.submitted_at)}
+                      </span>
+                      <SeloDeStatus status={cadastro.status} />
+                    </div>
                   </div>
 
-                  <div className="rounded bg-surface-container-low px-space-3 py-space-2 flex items-center justify-between gap-space-2">
+                  <div className="rounded-md bg-surface-container-low px-space-3 py-space-2 flex items-center justify-between gap-space-2">
                     <span className="font-body text-body-sm text-on-surface-variant">
                       Declarou:{' '}
                       <strong className="text-on-surface">
@@ -1498,7 +1531,7 @@ function ConteudoDaFila() {
                       type="button"
                       disabled={recarregando || fichaPendenteDesatualizada}
                       onClick={() => abrirRevisao('recusar', cadastro)}
-                      className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="siena-press min-h-[44px] rounded-md bg-surface-container border border-outline font-label text-label-lg text-on-surface disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Recusar
                     </button>
@@ -1506,7 +1539,7 @@ function ConteudoDaFila() {
                       type="button"
                       disabled={recarregando || fichaPendenteDesatualizada}
                       onClick={() => abrirRevisao('aprovar', cadastro)}
-                      className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="siena-press min-h-[44px] rounded-md bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <Icone nome="check" className="text-[18px]" />
                       Aprovar
@@ -1516,7 +1549,7 @@ function ConteudoDaFila() {
                   <button
                     type="button"
                     onClick={() => abrirRecuperacao(cadastro)}
-                    className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                    className="siena-press min-h-[44px] rounded-md bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
                   >
                     Recuperar acesso
                   </button>
@@ -1634,12 +1667,15 @@ function ConteudoDaFila() {
                         </span>
                       </div>
                     </div>
-                    <span className="font-body text-[12px] text-on-surface-variant shrink-0">
-                      {tempoDesdeEnvio(cadastro.submitted_at)}
-                    </span>
+                    <div className="flex shrink-0 flex-col items-end gap-space-1">
+                      <span className="font-body text-[12px] text-on-surface-variant">
+                        {tempoDesdeEnvio(cadastro.submitted_at)}
+                      </span>
+                      <SeloDeStatus status={cadastro.status} />
+                    </div>
                   </div>
 
-                  <div className="rounded bg-surface-container-low px-space-3 py-space-2 flex flex-col gap-space-1">
+                  <div className="rounded-md bg-surface-container-low px-space-3 py-space-2 flex flex-col gap-space-1">
                     <span className="font-body text-body-sm text-on-surface-variant">
                       Categoria:{' '}
                       <strong className="text-on-surface">
@@ -1666,7 +1702,7 @@ function ConteudoDaFila() {
                       recarregandoRecusados || fichaRecusadaDesatualizada
                     }
                     onClick={() => abrirRevisao('liberar', cadastro)}
-                    className="siena-press min-h-[44px] rounded bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="siena-press min-h-[44px] rounded-md bg-sucesso text-on-sucesso flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <Icone nome="lock_open" className="text-[18px]" />
                     Liberar
@@ -1675,7 +1711,7 @@ function ConteudoDaFila() {
                   <button
                     type="button"
                     onClick={() => abrirRecuperacao(cadastro)}
-                    className="siena-press min-h-[44px] rounded bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
+                    className="siena-press min-h-[44px] rounded-md bg-surface-container border border-outline font-label text-label-lg text-carmim-600"
                   >
                     Recuperar acesso
                   </button>
@@ -1821,7 +1857,7 @@ function ConteudoDaFila() {
                         type="button"
                         aria-pressed={categoriaEscolhida === categoria.id}
                         onClick={() => setCategoriaEscolhida(categoria.id)}
-                        className={`siena-press min-h-[44px] rounded border px-space-3 text-left font-label text-label-lg ${
+                        className={`siena-press min-h-[44px] rounded-md border px-space-3 text-left font-label text-label-lg ${
                           categoriaEscolhida === categoria.id
                             ? 'border-carmim-600 bg-carmim-100 text-carmim-800'
                             : 'border-outline bg-surface-container text-on-surface'
@@ -1909,7 +1945,7 @@ function ConteudoDaFila() {
                       setMotivoDaRecusa(evento.target.value)
                     }
                     rows={3}
-                    className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+                    className="w-full rounded-md bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
                   />
                   <span className="font-body text-body-sm text-on-surface-variant">
                     O motivo aparece na área de contas recusadas; deixe em
@@ -1980,9 +2016,7 @@ function ConteudoDaFila() {
                   ? 'Titular sem ficha'
                   : recuperacao.name}
               </span>
-              <span className="font-body text-body-sm text-on-surface-variant">
-                {ROTULOS_DE_STATUS[recuperacao.status] ?? recuperacao.status}
-              </span>
+              <SeloDeStatus status={recuperacao.status} />
             </div>
 
             <p className="font-body text-body-lg text-on-surface-variant text-pretty">
@@ -2026,7 +2060,7 @@ function ConteudoDaFila() {
                   readOnly
                   value={linkDeRecuperacao}
                   onFocus={(evento) => evento.currentTarget.select()}
-                  className="w-full min-h-[44px] rounded bg-surface-container border border-outline px-space-3 font-body text-body-sm text-on-surface"
+                  className="w-full min-h-[44px] rounded-md bg-surface-container border border-outline px-space-3 font-body text-body-sm text-on-surface"
                 />
                 <Botao
                   variante="secundario"
@@ -2067,7 +2101,7 @@ function ConteudoDaFila() {
         )}
       </BottomSheet>
 
-        <BotaoSair className="w-full rounded" />
+        <BotaoSair className="w-full" />
       </main>
     </div>
   );

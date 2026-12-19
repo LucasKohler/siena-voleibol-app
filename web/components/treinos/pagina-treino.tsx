@@ -876,7 +876,7 @@ export function PaginaTreino() {
     diaSelecionado !== null;
 
   return (
-    <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+    <main className="siena-stagger flex w-full min-w-0 flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
       <header className="flex items-center justify-between">
         <h1
           ref={tituloRef}

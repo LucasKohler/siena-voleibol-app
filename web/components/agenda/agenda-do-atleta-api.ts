@@ -31,6 +31,9 @@ export type ItemDaAgenda = {
   inicio: string;
   local: string;
   destino: string;
+  // Sinal visual de etapa de liga com disponibilidade aberta; opcional no
+  // contrato para preservar itens de outras origens e respostas antigas.
+  convocacaoAberta?: boolean;
 };
 
 export type ItensDoMes = {
@@ -50,19 +53,24 @@ export type DetalheDoEvento = {
 };
 
 // Projeção mínima de A10: apenas nome, dia e mês do nascimento — nunca
-// ano, idade, categoria ou contato.
+// ano, idade ou contato. Categoria e posição principal ajudam a
+// identificar o aniversariante e são opcionais.
 export type Aniversariante = {
   nome: string;
   dia: number;
   mes: number;
+  categoriaNome?: string | null;
+  posicaoPrincipal?: string | null;
 };
 
 // Mês e dia correntes em America/Sao_Paulo como inteiros, com os
-// aniversariantes ativos do mês em todo o clube, na ordem da API.
+// aniversariantes ativos do mês em todo o clube, na ordem da API, e a
+// projeção do mês seguinte quando o contrato a entrega.
 export type Aniversarios = {
   mes: number;
   hoje: number;
   aniversariantes: Aniversariante[];
+  mesSeguinte?: Aniversariante[];
 };
 
 export class ErroDaConsultaDaAgenda extends Error {
@@ -112,6 +120,32 @@ function origemValida(valor: unknown): OrigemDoItem | null {
   return valor === 'evento' || valor === 'treino' || valor === 'liga' ? valor : null;
 }
 
+// Aceita os nomes do contrato da agenda para o sinal de disponibilidade
+// aberta da etapa de liga, sem transformar ausência em motivo de erro de
+// leitura de itens de outra origem. Um booleano explícito tem prioridade
+// sobre o estado textual da etapa.
+function convocacaoAbertaDoItem(valor: Record<string, unknown>): boolean {
+  const sinaisBooleanos = [
+    valor.convocacao_aberta,
+    valor.convocacaoAberta,
+    valor.disponibilidade_aberta,
+    valor.disponibilidadeAberta,
+    valor.etapa_aberta,
+    valor.etapaAberta,
+  ];
+  const explicito = sinaisBooleanos.find(
+    (sinal): sinal is boolean => typeof sinal === 'boolean',
+  );
+  if (explicito !== undefined) {
+    return explicito;
+  }
+  if (typeof valor.estado === 'string') {
+    const estado = valor.estado.trim().toLowerCase();
+    return estado === 'open_availability' || estado === 'aberta';
+  }
+  return false;
+}
+
 // Lê um item do calendário mensal no contrato exato
 // {origem,id,tipo,titulo,inicio,local,destino}.
 export function lerItemDaAgenda(valor: unknown): ItemDaAgenda | null {
@@ -136,7 +170,11 @@ export function lerItemDaAgenda(valor: unknown): ItemDaAgenda | null {
   ) {
     return null;
   }
-  return { origem, id, tipo, titulo, inicio, local, destino };
+  const item: ItemDaAgenda = { origem, id, tipo, titulo, inicio, local, destino };
+  if (origem === 'liga' && convocacaoAbertaDoItem(valor)) {
+    item.convocacaoAberta = true;
+  }
+  return item;
 }
 
 // Lê o envelope {mes,itens} do calendário mensal. A lista vazia é válida
@@ -184,8 +222,9 @@ export function lerDetalheDoEvento(valor: unknown): DetalheDoEvento | null {
   };
 }
 
-// Lê um aniversariante no contrato mínimo {nome,dia,mes}: qualquer campo
-// a mais de identificação não entra — só estes três são lidos.
+// Lê um aniversariante no contrato mínimo {nome,dia,mes}, com
+// categoria_nome e posicao_principal opcionais: qualquer campo a mais de
+// identificação não entra — só os campos aprovados são lidos.
 export function lerAniversariante(valor: unknown): Aniversariante | null {
   if (!ehRegistro(valor)) {
     return null;
@@ -196,11 +235,25 @@ export function lerAniversariante(valor: unknown): Aniversariante | null {
   if (nome === null || dia === null || mes === null) {
     return null;
   }
-  return { nome, dia, mes };
+  const aniversariante: Aniversariante = { nome, dia, mes };
+  const categoria =
+    textoOpcional(valor.categoria_nome) ?? textoOpcional(valor.categoriaNome);
+  if (categoria !== null) {
+    aniversariante.categoriaNome = categoria;
+  }
+  const posicao =
+    textoOpcional(valor.posicao_principal) ??
+    textoOpcional(valor.posicaoPrincipal);
+  if (posicao !== null) {
+    aniversariante.posicaoPrincipal = posicao;
+  }
+  return aniversariante;
 }
 
-// Lê a resposta de A10: {mes, hoje, aniversariantes}, com mes e hoje
-// inteiros da data civil corrente do clube (nunca objeto nem texto).
+// Lê a resposta de A10: {mes, hoje, aniversariantes, mes_seguinte}, com
+// mes e hoje inteiros da data civil corrente do clube (nunca objeto nem
+// texto). O mês seguinte é lido quando presente e permanece lista vazia
+// por omissão para compatibilidade com respostas sem o campo.
 export function lerAniversarios(valor: unknown): Aniversarios | null {
   if (!ehRegistro(valor) || !Array.isArray(valor.aniversariantes)) {
     return null;
@@ -218,7 +271,26 @@ export function lerAniversarios(valor: unknown): Aniversarios | null {
     }
     aniversariantes.push(aniversariante);
   }
-  return { mes, hoje, aniversariantes };
+  const resultado: Aniversarios = { mes, hoje, aniversariantes };
+  const brutoSeguinte =
+    valor.mes_seguinte !== undefined
+      ? valor.mes_seguinte
+      : valor.mesSeguinte;
+  if (brutoSeguinte !== undefined) {
+    if (!Array.isArray(brutoSeguinte)) {
+      return null;
+    }
+    const mesSeguinte: Aniversariante[] = [];
+    for (const bruto of brutoSeguinte) {
+      const aniversariante = lerAniversariante(bruto);
+      if (aniversariante === null) {
+        return null;
+      }
+      mesSeguinte.push(aniversariante);
+    }
+    resultado.mesSeguinte = mesSeguinte;
+  }
+  return resultado;
 }
 
 function lerCodigoDoErro(valor: unknown): string | null {

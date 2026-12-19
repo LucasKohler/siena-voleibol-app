@@ -1,6 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PaginaDoMembroDoClube from '../app/(atleta)/clube/membros/[tipo]/[id]/page';
 import { FichaDoMembro } from '../components/clube/ficha-do-membro';
+import { BottomSheet } from '../components/ui/bottom-sheet';
 
 // Testes de A19 (spec diretorio-do-clube → "Ficha do membro com campos
 // limitados" e "Contato por WhatsApp em A19"; design D3 e
@@ -74,6 +77,7 @@ const cenario = vi.hoisted(() => ({
   status: 200,
   ficha: { member: undefined } as { member?: unknown },
   chamadas: [] as Chamada[],
+  bloqueio: undefined as Promise<void> | undefined,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -99,6 +103,7 @@ beforeEach(() => {
   cenario.status = 200;
   cenario.ficha = { member: FICHA_DO_ATLETA };
   cenario.chamadas.length = 0;
+  cenario.bloqueio = undefined;
 
   vi.stubGlobal(
     'fetch',
@@ -112,6 +117,9 @@ beforeEach(() => {
         !url.pathname.endsWith('/whatsapp') &&
         metodo === 'GET'
       ) {
+        if (cenario.bloqueio !== undefined) {
+          await cenario.bloqueio;
+        }
         return new Response(
           cenario.status === 200 ? JSON.stringify(cenario.ficha) : null,
           {
@@ -129,6 +137,100 @@ beforeEach(() => {
 });
 
 describe('A19 · O Clube — ficha do membro', () => {
+  it('mostra frequência, convocações e ano de entrada quando disponíveis, sem idade nem ano de nascimento', async () => {
+    cenario.ficha = {
+      member: {
+        ...FICHA_DO_ATLETA,
+        frequencia_treinos_percentual: 91,
+        total_convocacoes: 6,
+        ano_entrada: 2019,
+      },
+    };
+
+    render(<FichaDoMembro tipo="atleta" id={ID_DO_ATLETA} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bruno Reis' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Masculino Competição')).toBeInTheDocument();
+    expect(screen.getByText('Ponteiro · Central')).toBeInTheDocument();
+    expect(screen.getByText('Camisa')).toBeInTheDocument();
+    expect(screen.getByText('10')).toBeInTheDocument();
+    expect(screen.getByText('Aniversário em 27/11')).toBeInTheDocument();
+    expect(screen.getByText('91%')).toBeInTheDocument();
+    expect(screen.getByText('Frequência')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(screen.getByText('Convocações')).toBeInTheDocument();
+    expect(screen.getByText('2019')).toBeInTheDocument();
+    expect(screen.getByText(/No Siena desde/i)).toBeInTheDocument();
+
+    expect(screen.queryByText(/idade/i)).toBeNull();
+    expect(screen.queryByText(/nascimento/i)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\b\d{2}\/\d{2}\/\d{4}\b/);
+    expect(document.body.textContent).not.toMatch(/\b(198\d|199\d)\b/);
+  });
+
+  it('omite frequência e ano de entrada nulos e mantém convocações zeradas visíveis', async () => {
+    cenario.ficha = {
+      member: {
+        ...FICHA_DO_ATLETA,
+        frequencia_treinos_percentual: null,
+        total_convocacoes: 0,
+        ano_entrada: null,
+      },
+    };
+
+    render(<FichaDoMembro tipo="atleta" id={ID_DO_ATLETA} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bruno Reis' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Frequência/i)).toBeNull();
+    expect(screen.queryByText(/No Siena desde/i)).toBeNull();
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('Convocações')).toBeInTheDocument();
+  });
+
+  it('ficha da comissão mostra o ano de entrada quando disponível', async () => {
+    cenario.ficha = {
+      member: { ...FICHA_DA_COMISSAO, ano_entrada: 2021 },
+    };
+
+    render(<FichaDoMembro tipo="comissao" id={ID_DA_COMISSAO} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Jhon Santos' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Técnico')).toBeInTheDocument();
+    expect(screen.getByText('2021')).toBeInTheDocument();
+    expect(screen.getByText(/No Siena desde/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Frequência/i)).toBeNull();
+    expect(screen.queryByText(/Convocações/i)).toBeNull();
+  });
+
+  it('rota direta /clube/membros/[tipo]/[id] continua apresentando a ficha', async () => {
+    const pagina = await PaginaDoMembroDoClube({
+      params: Promise.resolve({ tipo: 'atleta', id: ID_DO_ATLETA }),
+    });
+
+    render(pagina);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bruno Reis' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Masculino Competição')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Voltar ao diretório' }),
+    ).toHaveAttribute('href', '/clube');
+    expect(
+      cenario.chamadas.some(
+        (item) =>
+          urlDaChamada(item).pathname ===
+          `/api/atleta/clube/membros/atleta/${ID_DO_ATLETA}`,
+      ),
+    ).toBe(true);
+  });
+
   it('mostra os campos do atleta e o contato condicional sem expor histórico', async () => {
     render(<FichaDoMembro tipo="atleta" id={ID_DO_ATLETA} />);
 
@@ -254,6 +356,96 @@ describe('A19 · O Clube — ficha do membro', () => {
     expect(
       screen.getByRole('link', { name: 'Voltar ao diretório' }),
     ).toHaveAttribute('href', '/clube');
+  });
+
+  it('na ficha em folha anuncia o membro indisponível e move o foco para o aviso', async () => {
+    cenario.status = 404;
+
+    render(
+      <FichaDoMembro
+        tipo="atleta"
+        id={ID_DO_ATLETA}
+        emFolha
+        aoVoltar={() => {}}
+      />,
+    );
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Membro não encontrado');
+    expect(aviso).toHaveTextContent(
+      'Essa ficha não está disponível na sua categoria.',
+    );
+    await waitFor(() => {
+      expect(aviso).toHaveFocus();
+    });
+  });
+
+  it('na ficha em folha anuncia falha de carregamento e move o foco para o aviso', async () => {
+    cenario.status = 500;
+
+    render(
+      <FichaDoMembro
+        tipo="atleta"
+        id={ID_DO_ATLETA}
+        emFolha
+        aoVoltar={() => {}}
+      />,
+    );
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Não foi possível carregar a ficha');
+    expect(aviso).toHaveTextContent('Tente novamente em instantes.');
+    await waitFor(() => {
+      expect(aviso).toHaveFocus();
+    });
+  });
+
+  it('ao tentar novamente pelo teclado na folha mantém o foco dentro do diálogo no carregamento e no sucesso', async () => {
+    cenario.status = 500;
+    const usuario = userEvent.setup();
+
+    render(
+      <BottomSheet aberto titulo="Ficha do membro" aoFechar={() => {}}>
+        <FichaDoMembro
+          tipo="atleta"
+          id={ID_DO_ATLETA}
+          emFolha
+          aoVoltar={() => {}}
+        />
+      </BottomSheet>,
+    );
+
+    const dialogo = screen.getByRole('dialog');
+    const botao = await within(dialogo).findByRole('button', {
+      name: 'Tentar novamente',
+    });
+    botao.focus();
+    expect(botao).toHaveFocus();
+
+    let liberar: () => void = () => {};
+    cenario.status = 200;
+    cenario.bloqueio = new Promise<void>((resolve) => {
+      liberar = resolve;
+    });
+
+    await usuario.keyboard('{Enter}');
+
+    const carregando = await within(dialogo).findByRole('status');
+    expect(carregando).toHaveTextContent('Carregando a ficha…');
+    await waitFor(() => {
+      expect(carregando).toHaveFocus();
+    });
+    expect(dialogo.contains(document.activeElement)).toBe(true);
+
+    liberar();
+    const titulo = await within(dialogo).findByRole('heading', {
+      level: 1,
+      name: 'Bruno Reis',
+    });
+    await waitFor(() => {
+      expect(titulo).toHaveFocus();
+    });
+    expect(dialogo.contains(document.activeElement)).toBe(true);
   });
 
   it('tipo inválido não vaza outra ficha e oferece o retorno', async () => {

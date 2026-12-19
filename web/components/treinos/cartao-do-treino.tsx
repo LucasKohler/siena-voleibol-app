@@ -94,11 +94,10 @@ export function CartaoDoTreino({
 
       <p
         className={cx(
-          'flex items-center gap-space-2 font-label text-label-lg tabular-nums',
+          'font-label text-label-lg tabular-nums',
           aberta ? 'text-atencao' : 'text-on-surface-variant',
         )}
       >
-        <Icone nome="schedule" className="text-[18px]" />
         {aberta
           ? formatarTextoDoPrazo(prazoResposta, agora)
           : 'Prazo encerrado'}
@@ -138,7 +137,7 @@ export function CartaoDoTreino({
             tabIndex={-1}
             role="status"
             data-status-resposta="going"
-            className="inline-flex min-h-[40px] items-center gap-space-2 rounded-full bg-sucesso-suave px-space-4 font-label text-label-lg text-sucesso focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600"
+            className="inline-flex min-h-[40px] items-center gap-space-2 rounded-full border border-sucesso bg-sucesso-suave px-space-4 font-label text-label-lg text-sucesso focus:outline-2 focus:-outline-offset-2 focus:outline-carmim-600"
           >
             <Icone nome="check_circle" className="text-[20px]" />
             Confirmado

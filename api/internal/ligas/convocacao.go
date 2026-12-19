@@ -68,13 +68,16 @@ type PedidoDePublicacao struct {
 }
 
 // EtapaDaAgenda é o item da projeção da agenda: somente identidade, liga,
-// título, início e local, sem nenhum dado de participação.
+// título, início e local, sem nenhum dado de participação. O sinal de
+// convocação aberta é interno para a composição da agenda unificada e não
+// altera o contrato JSON legado de GET /api/atleta/agenda.
 type EtapaDaAgenda struct {
-	ID     string    `json:"id"`
-	Liga   string    `json:"liga"`
-	Titulo string    `json:"titulo"`
-	Inicio time.Time `json:"inicio"`
-	Local  string    `json:"local"`
+	ID               string    `json:"id"`
+	Liga             string    `json:"liga"`
+	Titulo           string    `json:"titulo"`
+	Inicio           time.Time `json:"inicio"`
+	Local            string    `json:"local"`
+	ConvocacaoAberta bool      `json:"-"`
 }
 
 // grupoDaPosicao normaliza uma posição do catálogo — variantes masculina e
@@ -562,7 +565,7 @@ func (s *Servico) AgendaDoAtleta(ctx context.Context, usuarioID string, versaoDa
 		}
 
 		etapas, err = consultarEtapasDaAgenda(ctx, leitor,
-			`AND starts_at >= $2 AND starts_at < $3`, []any{categoria, inicio, fim}, 0)
+			`AND starts_at >= $2 AND starts_at < $3`, []any{categoria, inicio, fim}, 0, s.agora())
 		return err
 	})
 	if err != nil {
@@ -580,10 +583,14 @@ func (s *Servico) AgendaDoAtleta(ctx context.Context, usuarioID string, versaoDa
 // mesma transação em que valida a sessão, para que uma reclassificação
 // concorrente não misture categorias; a autorização é responsabilidade
 // do chamador e não é refeita aqui.
-func ProjetarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, inicio, fim time.Time) ([]EtapaDaAgenda, error) {
+func ProjetarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, inicio, fim time.Time, agora ...time.Time) ([]EtapaDaAgenda, error) {
+	instante := time.Now()
+	if len(agora) > 0 {
+		instante = agora[0]
+	}
 	return consultarEtapasDaAgenda(ctx, leitor,
 		`AND starts_at >= $2 AND starts_at < $3`,
-		[]any{categoria, truncarEmMicrossegundos(inicio), truncarEmMicrossegundos(fim)}, 0)
+		[]any{categoria, truncarEmMicrossegundos(inicio), truncarEmMicrossegundos(fim)}, 0, instante)
 }
 
 // ProjetarProximasEtapasDaAgenda projeta, na visão já aberta pelo
@@ -591,18 +598,24 @@ func ProjetarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria str
 // com início estritamente depois do instante informado, com o limite por
 // origem aplicado antes da combinação das fontes. A autorização é
 // responsabilidade do chamador.
-func ProjetarProximasEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, depois time.Time, limite int) ([]EtapaDaAgenda, error) {
+func ProjetarProximasEtapasDaAgenda(ctx context.Context, leitor leitorSQL, categoria string, depois time.Time, limite int, agora ...time.Time) ([]EtapaDaAgenda, error) {
+	instante := time.Now()
+	if len(agora) > 0 {
+		instante = agora[0]
+	}
 	return consultarEtapasDaAgenda(ctx, leitor,
 		`AND starts_at > $2`,
-		[]any{categoria, truncarEmMicrossegundos(depois)}, limite)
+		[]any{categoria, truncarEmMicrossegundos(depois)}, limite, instante)
 }
 
 // consultarEtapasDaAgenda lê a projeção enxuta da agenda na condição e
 // nos argumentos recebidos, sempre com a categoria como primeiro
-// argumento. Limite positivo acrescenta LIMIT ao final da ordenação.
-func consultarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, condicao string, argumentos []any, limite int) ([]EtapaDaAgenda, error) {
+// argumento. ConvocacaoAberta segue a regra de disponibilidade efetiva do
+// pacote (open_availability antes do prazo). Limite positivo acrescenta
+// LIMIT ao final da ordenação.
+func consultarEtapasDaAgenda(ctx context.Context, leitor leitorSQL, condicao string, argumentos []any, limite int, agora time.Time) ([]EtapaDaAgenda, error) {
 	consulta := `
-SELECT id::text, league_name, title, starts_at, location
+SELECT id::text, league_name, title, starts_at, location, status, availability_deadline_at
 FROM league_stages
 WHERE category_id = $1
   AND status <> 'cancelled'
@@ -621,10 +634,18 @@ ORDER BY starts_at, id`
 
 	etapas := make([]EtapaDaAgenda, 0)
 	for linhas.Next() {
-		var etapa EtapaDaAgenda
-		if err := linhas.Scan(&etapa.ID, &etapa.Liga, &etapa.Titulo, &etapa.Inicio, &etapa.Local); err != nil {
+		var (
+			etapa                EtapaDaAgenda
+			estado               string
+			prazoDisponibilidade time.Time
+		)
+		if err := linhas.Scan(&etapa.ID, &etapa.Liga, &etapa.Titulo, &etapa.Inicio, &etapa.Local, &estado, &prazoDisponibilidade); err != nil {
 			return nil, fmt.Errorf("ler a etapa da agenda: %w", err)
 		}
+		etapa.ConvocacaoAberta = disponibilidadeAberta(Etapa{
+			Estado:               estado,
+			PrazoDisponibilidade: prazoDisponibilidade,
+		}, agora)
 		etapas = append(etapas, etapa)
 	}
 	if err := linhas.Err(); err != nil {

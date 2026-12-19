@@ -5,12 +5,19 @@ import {
   criarSemanaDeDataCivil,
   dataCivilDe,
   deslocarSemana,
+  formatarDataLonga,
+  formatarDiaDoPrazo,
+  formatarHora,
   formatarHorario,
   formatarResumoDoTreino,
   formatarRotuloDaSemana,
   formatarTextoDoPrazo,
   respostaEstaAberta,
 } from '../components/treinos/formato';
+import {
+  horaIsoParaHoraBR,
+  isoParaDataBR,
+} from '../lib/formato-data-hora';
 import {
   ContratoInvalido,
   escolherTreinoDaSemana,
@@ -103,14 +110,33 @@ describe('A13/A14 · datas e prazo em São Paulo', () => {
   });
 
   it('apresenta horário e resumo no fuso do clube, com fim opcional', () => {
+    expect(formatarHora(INICIO)).toBe('19h30');
+    expect(formatarHora('2026-11-12T11:05:00Z')).toBe('08h05');
     expect(formatarHorario(INICIO, FIM)).toBe('19h30 – 21h30');
     expect(formatarHorario(INICIO, null)).toBe('19h30');
+    expect(formatarDataLonga(INICIO)).toBe('QUINTA · 12 DE NOVEMBRO');
     expect(formatarResumoDoTreino(INICIO)).toBe(
       'Treino de quinta, 12/11 · 19h30',
     );
     expect(formatarTextoDoPrazo(PRAZO, new Date('2026-11-12T15:00:00Z'))).toBe(
       'Responda até 16h30 de hoje',
     );
+  });
+
+  it('usa dd/mm/aaaa em datas completas e HHhMM consistente com o restante do app', () => {
+    const agora = new Date('2026-11-12T15:00:00Z');
+    expect(formatarDiaDoPrazo('2026-11-12T19:30:00Z', agora)).toBe('hoje');
+    expect(formatarDiaDoPrazo('2026-11-13T19:30:00Z', agora)).toBe('amanhã');
+    expect(formatarDiaDoPrazo('2026-11-15T19:30:00Z', agora)).toBe(
+      '15/11/2026',
+    );
+    expect(
+      formatarTextoDoPrazo('2026-11-15T19:30:00Z', agora),
+    ).toBe('Responda até 16h30 de 15/11/2026');
+
+    // O mesmo formato canônico de data e hora usado pelos campos do app.
+    expect(isoParaDataBR('2026-11-15')).toBe('15/11/2026');
+    expect(horaIsoParaHoraBR('16:30')).toBe('16h30');
   });
 
   it('fecha o prazo no instante exato e quando o servidor já o fechou', () => {

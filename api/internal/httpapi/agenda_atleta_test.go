@@ -119,13 +119,14 @@ func caminhoDoEventoDaAgenda31(id string) string {
 // fonte e o tipo segue o contrato congelado no cabeçalho. Instantes
 // ficam como texto para a comparação RFC3339 ser explícita.
 type itemDaAgenda31 struct {
-	Origem  string `json:"origem"`
-	ID      string `json:"id"`
-	Tipo    string `json:"tipo"`
-	Titulo  string `json:"titulo"`
-	Inicio  string `json:"inicio"`
-	Local   string `json:"local"`
-	Destino string `json:"destino"`
+	Origem           string `json:"origem"`
+	ID               string `json:"id"`
+	Tipo             string `json:"tipo"`
+	Titulo           string `json:"titulo"`
+	Inicio           string `json:"inicio"`
+	Local            string `json:"local"`
+	Destino          string `json:"destino"`
+	ConvocacaoAberta bool   `json:"convocacao_aberta,omitempty"`
 }
 
 // itensDoMes31 é o envelope {"mes","itens"} de GET .../agenda/itens.
@@ -307,7 +308,28 @@ func exigirItensDaAgenda31(t *testing.T, resp *http.Response) (itensDoMes31, []b
 		t.Fatalf("itens veio null; quer lista: %s", corpo)
 	}
 	for _, item := range bruto.Itens {
-		exigirCampos(t, item, "origem", "id", "tipo", "titulo", "inicio", "local", "destino")
+		var objeto map[string]json.RawMessage
+		if err := json.Unmarshal(item, &objeto); err != nil {
+			t.Fatalf("item da agenda não é um objeto JSON: %v (%s)", err, item)
+		}
+		campos := []string{"origem", "id", "tipo", "titulo", "inicio", "local", "destino"}
+		if valor, presente := objeto["convocacao_aberta"]; presente {
+			var origem string
+			if err := json.Unmarshal(objeto["origem"], &origem); err != nil {
+				t.Fatalf("origem do item não é texto: %v (%s)", err, item)
+			}
+			if origem != "liga" {
+				t.Errorf("item de origem %q expôs convocacao_aberta: %s", origem, item)
+			}
+			var aberta bool
+			if err := json.Unmarshal(valor, &aberta); err != nil {
+				t.Errorf("convocacao_aberta não é booleano: %v (%s)", err, item)
+			} else if !aberta {
+				t.Errorf("convocacao_aberta=false exposto; o campo é omitempty: %s", item)
+			}
+			campos = append(campos, "convocacao_aberta")
+		}
+		exigirCampos(t, item, campos...)
 	}
 	return decodificarCorpo[itensDoMes31](t, corpo), corpo
 }
@@ -602,6 +624,66 @@ func TestAgendaAtleta31ItensTresOrigensEIsolamento(t *testing.T) {
 		exigirErroDeTreino(t, buscar(t, a.servidor,
 			caminhoDosItensDaAgenda31+"?mes="+url.QueryEscape(invalido), cookieFem),
 			http.StatusBadRequest, "invalid_request")
+	}
+}
+
+// TestAgendaAtleta31ItensConvocacaoAberta cobre a projeção aditiva do sinal
+// de convocação aberta no calendário mensal: só a etapa de liga em
+// open_availability antes do prazo expõe convocacao_aberta=true; etapa com
+// prazo vencido ou em closed_waiting_list fica sem o campo.
+func TestAgendaAtleta31ItensConvocacaoAberta(t *testing.T) {
+	a := novoAmbienteDeTreinos(t)
+
+	fonte := a.criarAtletaDoTreino(t, "agenda31.aberta.fem@siena.invalid",
+		"Atleta da Convocação Aberta", "fem_base", "active", posicaoPadraoDoAtleta)
+	cookie := a.abrirSessao(t, fonte)
+
+	agora := time.Now().UTC().Truncate(time.Second)
+	agoraSP := agora.In(fusoDoClube)
+	inicioBase := time.Date(agoraSP.Year(), agoraSP.Month()+2, 10, 20, 0, 0, 0, fusoDoClube)
+	mes := inicioBase.Format("2006-01")
+	aberta := inserirEtapaDeTesteHTTP(t, a.pool, fixtureDeEtapaHTTP{
+		Categoria: "fem_base", Liga: "Liga da Convocação", Titulo: "Etapa aberta antes do prazo",
+		Inicio: inicioBase, Local: "Quadra Aberta",
+		PrazoDisponibilidade: agora.Add(2 * time.Hour),
+		PrevisaoPublicacao:   agora.Add(4 * time.Hour),
+		Estado:               "open_availability",
+	})
+	vencida := inserirEtapaDeTesteHTTP(t, a.pool, fixtureDeEtapaHTTP{
+		Categoria: "fem_base", Liga: "Liga da Convocação", Titulo: "Etapa aberta com prazo vencido",
+		Inicio: inicioBase, Local: "Quadra Vencida",
+		PrazoDisponibilidade: agora.Add(-3 * time.Hour),
+		PrevisaoPublicacao:   agora.Add(-2 * time.Hour),
+		Estado:               "open_availability",
+	})
+	fechada := inserirEtapaDeTesteHTTP(t, a.pool, fixtureDeEtapaHTTP{
+		Categoria: "fem_base", Liga: "Liga da Convocação", Titulo: "Etapa em lista de espera",
+		Inicio: inicioBase, Local: "Quadra Fechada",
+		PrazoDisponibilidade: agora.Add(2 * time.Hour),
+		PrevisaoPublicacao:   agora.Add(4 * time.Hour),
+		Estado:               "closed_waiting_list",
+		Revisao:              2,
+	})
+
+	itens, corpo := exigirItensDaAgenda31(t, buscar(t, a.servidor,
+		caminhoDosItensDaAgenda31+"?mes="+mes, cookie))
+	if len(itens.Itens) != 3 {
+		t.Fatalf("itens = %d, quer as três etapas sintéticas: %s", len(itens.Itens), corpo)
+	}
+	porID := make(map[string]itemDaAgenda31, len(itens.Itens))
+	for _, item := range itens.Itens {
+		porID[item.ID] = item
+	}
+	if !porID[aberta].ConvocacaoAberta {
+		t.Errorf("etapa aberta antes do prazo sem convocacao_aberta=true: %+v (%s)", porID[aberta], corpo)
+	}
+	for _, fechadaID := range []string{vencida, fechada} {
+		if porID[fechadaID].ConvocacaoAberta {
+			t.Errorf("etapa %q não deveria expor convocacao_aberta: %+v (%s)", fechadaID, porID[fechadaID], corpo)
+		}
+	}
+	if !bytes.Contains(corpo, []byte(`"convocacao_aberta":true`)) {
+		t.Errorf("o corpo não trouxe convocacao_aberta=true: %s", corpo)
 	}
 }
 

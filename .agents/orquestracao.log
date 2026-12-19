@@ -332,3 +332,9 @@
 2026-12-14 | revisão web R2: 1 achado, 1 corrigido, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 2 | agy ctx_9eb294eeea9c | codex
 2026-12-14 | ci-prazo-convocacoes | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | pi ctx_236260c8181d | codex
 2026-12-14 | revisão web R1: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | antigravity ctx_9eb83270096d | codex
+2026-12-19 | fidelidade-visual-stitch 0.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_8fd385a1ee7a | agy
+2026-12-19 | revisão web 0.1 R1: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | codex ctx_ff025740d2b2 | agy
+2026-12-19 | fidelidade-visual-stitch 0.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte api) | - | 1 | pi ctx_0f09883cfd62 | agy
+2026-12-19 | revisão web 0.1 R2: 2 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_e0de64e5e3d8 | agy
+2026-12-19 | revisão api 0.2 R1: 7 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte api) | - | 1 | codex ctx_3ca5020a2505 | agy
+2026-12-19 | revisão api 0.2 R2: 3 achados, 0 corrigidos, 3 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte api) | - | 2 | codex ctx_88b9b8262421 | agy

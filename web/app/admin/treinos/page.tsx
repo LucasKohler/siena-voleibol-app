@@ -502,8 +502,8 @@ function ConteudoDosTreinos() {
   const mostrarConteudo = tela === 'pronto';
 
   return (
-    <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
-      <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+    <div className="mx-auto flex w-full min-w-0 max-w-[390px] flex-1 flex-col bg-surface">
+      <main className="siena-stagger flex w-full min-w-0 flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-8">
         <header className="flex items-center justify-between gap-space-3">
           <div className="flex min-w-0 flex-col">
             <span className="font-label text-label-sm uppercase text-carmim-600">
@@ -516,9 +516,9 @@ function ConteudoDosTreinos() {
           <div className="flex shrink-0 items-center gap-space-2">
             <div
               aria-hidden="true"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite text-on-secondary"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite font-label text-label-lg text-on-secondary"
             >
-              <Icone nome="admin_panel_settings" className="text-[22px]" />
+              JS
             </div>
             <SinoDeNotificacoes
               href="/admin/notificacoes"
@@ -577,7 +577,7 @@ function ConteudoDosTreinos() {
               variante="secundario"
               type="button"
               onClick={tentarNovamentePainel}
-              className="rounded"
+              className="w-full min-h-[52px] rounded-lg"
             >
               Tentar novamente
             </Botao>
@@ -589,7 +589,7 @@ function ConteudoDosTreinos() {
             {categoriaPronta &&
               categoriaDaPagina !== null &&
               categoriasComContagem.length > 0 && (
-                <div className="flex flex-col gap-space-2">
+                <div className="flex min-w-0 max-w-full flex-col gap-space-2">
                   <SeletorDeCategoria
                     categorias={categoriasComContagem}
                     selecionada={categoriaDaPagina}
@@ -608,7 +608,7 @@ function ConteudoDosTreinos() {
               icone="add"
               onClick={() => setFormulario({ modo: 'criar' })}
               disabled={categoriaDaPagina === null}
-              className="w-full rounded"
+              className="w-full min-h-[52px] rounded-lg"
             >
               Novo treino
             </Botao>
@@ -625,7 +625,7 @@ function ConteudoDosTreinos() {
                   variante="secundario"
                   type="button"
                   onClick={tentarNovamenteLista}
-                  className="rounded"
+                  className="w-full min-h-[52px] rounded-lg"
                 >
                   Tentar novamente
                 </Botao>
@@ -665,7 +665,7 @@ function ConteudoDosTreinos() {
               <div
                 role="group"
                 aria-label="Treinos da categoria"
-                className="flex gap-space-2 overflow-x-auto pb-1"
+                className="flex w-full min-w-0 max-w-full gap-space-2 overflow-x-auto pb-1"
               >
                 {listaDaCategoria.map((treino) => {
                   const rotulo = formatarDataDoTreino(treino.inicio, new Date());
@@ -714,7 +714,7 @@ function ConteudoDosTreinos() {
                   variante="secundario"
                   type="button"
                   onClick={tentarNovamenteLista}
-                  className="rounded"
+                  className="w-full min-h-[52px] rounded-lg"
                 >
                   Tentar novamente
                 </Botao>
@@ -753,7 +753,7 @@ function ConteudoDosTreinos() {
           </>
         )}
 
-        <BotaoSair className="w-full rounded" />
+        <BotaoSair className="w-full min-h-[52px] rounded-lg" />
       </main>
 
       {formulario !== null && categoriaDaPagina !== null && (

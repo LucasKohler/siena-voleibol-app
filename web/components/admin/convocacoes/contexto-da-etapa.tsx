@@ -3,10 +3,7 @@ import {
   estadoEfetivoDaEtapa,
   type EtapaDoAdmin,
 } from '../etapas/etapa-admin-api';
-import {
-  formatarDataEHoraAbsoluta,
-  formatarInicioDaEtapa,
-} from '../etapas/formato';
+import { formatarDataEHoraAbsoluta } from '../etapas/formato';
 import { SeloDeEstado } from '../etapas/selo-de-estado';
 
 // Contexto da etapa escolhida em B05: liga, título, situação efetiva pelo
@@ -59,7 +56,7 @@ export function ContextoDaEtapa({ etapa, agora }: Props) {
   return (
     <section
       aria-label="Contexto da etapa"
-      className="flex flex-col gap-space-4 rounded-lg border border-outline bg-surface-container p-space-4"
+      className="flex flex-col gap-space-4 rounded-lg border border-outline bg-surface-container p-space-4 shadow-sm"
     >
       <div className="flex flex-col gap-space-2">
         <span className="font-label text-label-sm uppercase text-carmim-600">
@@ -77,7 +74,7 @@ export function ContextoDaEtapa({ etapa, agora }: Props) {
         <LinhaDeInformacao
           icone="calendar_today"
           rotulo="Data e hora"
-          valor={formatarInicioDaEtapa(etapa.inicio, agora)}
+          valor={formatarDataEHoraAbsoluta(etapa.inicio)}
         />
         <LinhaDeInformacao
           icone="location_on"

@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
+import { CampoDataBR, CampoHoraBR } from '@/components/ui/campo-data-hora';
 import { Icone } from '@/components/ui/icone';
 import {
   ContratoInvalido,
@@ -47,7 +48,7 @@ type Props = {
 };
 
 const CLASSE_DE_ENTRADA =
-  'min-h-[52px] w-full min-w-0 rounded-DEFAULT border border-outline bg-surface-container px-space-4 font-label text-[15px] text-on-surface tabular-nums focus:border-carmim-600 focus:outline-none disabled:opacity-60';
+  'min-h-[52px] w-full min-w-0 rounded-lg border border-outline bg-surface-container px-space-4 font-label text-[15px] text-on-surface tabular-nums focus:border-carmim-600 focus:outline-none disabled:opacity-60';
 
 const MENSAGEM_DE_CONFLITO_DE_EDICAO =
   'A etapa mudou desde a abertura. Atualize a etapa para ver a revisão atual antes de editar de novo.';
@@ -110,7 +111,7 @@ function CampoComIcone({
       >
         {rotulo}
       </label>
-      <div className="flex min-h-[52px] items-center gap-space-3 rounded-DEFAULT border border-outline bg-surface-container px-space-4 focus-within:border-carmim-600">
+      <div className="flex min-h-[52px] items-center gap-space-3 rounded-lg border border-outline bg-surface-container px-space-4 focus-within:border-carmim-600">
         <Icone
           nome={icone}
           className="shrink-0 text-[20px] text-on-surface-variant"
@@ -180,14 +181,13 @@ function GrupoDeDataEHora({
           >
             Data
           </label>
-          <input
+          <CampoDataBR
             id={dataId}
             name={nomeData}
-            type="date"
-            value={dataValor}
+            valor={dataValor}
+            aoMudar={aoMudarData}
             disabled={desabilitado}
             aria-describedby={ajuda !== null ? ajudaId : undefined}
-            onChange={(evento) => aoMudarData(evento.target.value)}
             className={CLASSE_DE_ENTRADA}
           />
         </div>
@@ -198,14 +198,13 @@ function GrupoDeDataEHora({
           >
             Hora
           </label>
-          <input
+          <CampoHoraBR
             id={horaId}
             name={nomeHora}
-            type="time"
-            value={horaValor}
+            valor={horaValor}
+            aoMudar={aoMudarHora}
             disabled={desabilitado}
             aria-describedby={ajuda !== null ? ajudaId : undefined}
-            onChange={(evento) => aoMudarHora(evento.target.value)}
             className={CLASSE_DE_ENTRADA}
           />
         </div>
@@ -741,7 +740,7 @@ export function FormularioDeEtapa({
             variante="secundario"
             type="button"
             onClick={aoAtualizar}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             Atualizar etapa
           </Botao>
@@ -751,7 +750,7 @@ export function FormularioDeEtapa({
             type="submit"
             icone={editando ? undefined : 'send'}
             carregando={enviando}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             {editando ? 'Salvar alterações' : 'Lançar e abrir disponibilidade'}
           </Botao>
@@ -762,7 +761,7 @@ export function FormularioDeEtapa({
           type="button"
           onClick={fechar}
           disabled={enviando}
-          className="w-full rounded"
+          className="w-full min-h-[52px] rounded-lg"
         >
           Cancelar
         </Botao>

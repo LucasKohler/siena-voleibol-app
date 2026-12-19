@@ -338,7 +338,7 @@ export function ConfirmacaoDePublicacao({
             variante="secundario"
             type="button"
             onClick={aoAtualizar}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             Consultar estado atual
           </Botao>
@@ -347,7 +347,7 @@ export function ConfirmacaoDePublicacao({
             variante="secundario"
             type="button"
             onClick={aoAtualizar}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             Atualizar montagem
           </Botao>
@@ -359,7 +359,7 @@ export function ConfirmacaoDePublicacao({
             carregando={enviando}
             disabled={leituraPendente}
             onClick={confirmar}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             Publicar convocação
           </Botao>
@@ -370,7 +370,7 @@ export function ConfirmacaoDePublicacao({
           type="button"
           onClick={fechar}
           disabled={enviando}
-          className="w-full rounded"
+          className="w-full min-h-[52px] rounded-lg"
         >
           Voltar
         </Botao>

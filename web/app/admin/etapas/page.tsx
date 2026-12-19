@@ -587,8 +587,8 @@ function ConteudoDasEtapas() {
   const agora = new Date();
 
   return (
-    <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
-      <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+    <div className="mx-auto flex w-full min-w-0 max-w-[390px] flex-1 flex-col bg-surface">
+      <main className="siena-stagger flex w-full min-w-0 flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-8">
         <header className="flex items-center justify-between gap-space-3">
           <div className="flex min-w-0 flex-col">
             <span className="font-label text-label-sm uppercase text-carmim-600">
@@ -601,9 +601,9 @@ function ConteudoDasEtapas() {
           <div className="flex shrink-0 items-center gap-space-2">
             <div
               aria-hidden="true"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite text-on-secondary"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite font-label text-label-lg text-on-secondary"
             >
-              <Icone nome="admin_panel_settings" className="text-[22px]" />
+              JS
             </div>
             <SinoDeNotificacoes
               href="/admin/notificacoes"
@@ -662,7 +662,7 @@ function ConteudoDasEtapas() {
               variante="secundario"
               type="button"
               onClick={tentarNovamentePainel}
-              className="rounded"
+              className="w-full min-h-[52px] rounded-lg"
             >
               Tentar novamente
             </Botao>
@@ -674,7 +674,7 @@ function ConteudoDasEtapas() {
             {categoriaPronta &&
               categoriaDaPagina !== null &&
               categoriasComContagem.length > 0 && (
-                <div className="flex flex-col gap-space-2">
+                <div className="flex min-w-0 max-w-full flex-col gap-space-2">
                   <SeletorDeCategoria
                     categorias={categoriasComContagem}
                     selecionada={categoriaDaPagina}
@@ -698,7 +698,7 @@ function ConteudoDasEtapas() {
                 type="button"
                 icone="send"
                 onClick={abrirCriacao}
-                className="w-full rounded"
+                className="w-full min-h-[52px] rounded-lg"
               >
                 Lançar etapa
               </Botao>
@@ -716,7 +716,7 @@ function ConteudoDasEtapas() {
                   variante="secundario"
                   type="button"
                   onClick={tentarNovamente}
-                  className="rounded"
+                  className="w-full min-h-[52px] rounded-lg"
                 >
                   Tentar novamente
                 </Botao>
@@ -768,7 +768,7 @@ function ConteudoDasEtapas() {
                   <div className="flex flex-col gap-space-2 border-t border-outline pt-space-3">
                     <Link
                       href={`/admin/convocacoes?category_id=${encodeURIComponent(detalheDaSelecao.categoria)}&etapa=${encodeURIComponent(detalheDaSelecao.id)}`}
-                      className="siena-press inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border border-outline bg-surface-container px-space-4 font-label text-label-lg text-on-surface"
+                      className="siena-press inline-flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-lg border border-outline bg-surface-container px-space-4 font-label text-label-lg text-on-surface"
                     >
                       <Icone nome="campaign" className="text-[18px]" />
                       {detalheDaSelecao.estado === 'published' ||
@@ -783,7 +783,7 @@ function ConteudoDasEtapas() {
                           type="button"
                           icone="edit"
                           onClick={() => abrirEdicao(detalheDaSelecao)}
-                          className="w-full rounded"
+                          className="w-full min-h-[52px] rounded-lg"
                         >
                           Editar etapa
                         </Botao>
@@ -792,7 +792,7 @@ function ConteudoDasEtapas() {
                           type="button"
                           icone="cancel"
                           onClick={() => abrirCancelamento(detalheDaSelecao)}
-                          className="w-full rounded text-carmim-600"
+                          className="w-full min-h-[52px] rounded-lg text-carmim-600"
                         >
                           Cancelar etapa
                         </Botao>
@@ -818,7 +818,7 @@ function ConteudoDasEtapas() {
                     variante="secundario"
                     type="button"
                     onClick={tentarNovamente}
-                    className="rounded"
+                    className="w-full min-h-[52px] rounded-lg"
                   >
                     Tentar novamente
                   </Botao>
@@ -844,7 +844,7 @@ function ConteudoDasEtapas() {
           </>
         )}
 
-        <BotaoSair className="w-full rounded" />
+        <BotaoSair className="w-full min-h-[52px] rounded-lg" />
       </main>
 
       {formulario !== null &&

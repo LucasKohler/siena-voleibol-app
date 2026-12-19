@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
+import { CampoDataBR, CampoHoraBR } from '@/components/ui/campo-data-hora';
 import {
   ContratoInvalido,
   lerSessaoAtualizada,
@@ -381,43 +382,41 @@ export function FormularioDeTreino({
             value={titulo}
             disabled={camposBloqueados}
             onChange={(evento) => setTitulo(evento.target.value)}
-            className="min-h-[44px] w-full rounded border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+            className="min-h-[52px] w-full rounded-lg border border-outline bg-surface-container px-space-4 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none disabled:opacity-60"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-space-3">
-          <div className="flex flex-col gap-space-1">
+          <div className="flex min-w-0 flex-col gap-space-1">
             <label
               htmlFor={dataId}
               className="font-label text-label-lg text-on-surface"
             >
               Data
             </label>
-            <input
+            <CampoDataBR
               id={dataId}
               name="data"
-              type="date"
-              value={data}
+              valor={data}
+              aoMudar={setData}
               disabled={camposBloqueados}
-              onChange={(evento) => setData(evento.target.value)}
-              className="min-h-[44px] w-full rounded border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+              className="min-h-[52px] rounded-lg tabular-nums"
             />
           </div>
-          <div className="flex flex-col gap-space-1">
+          <div className="flex min-w-0 flex-col gap-space-1">
             <label
               htmlFor={inicioId}
               className="font-label text-label-lg text-on-surface"
             >
               Início
             </label>
-            <input
+            <CampoHoraBR
               id={inicioId}
               name="hora_inicio"
-              type="time"
-              value={horaInicio}
+              valor={horaInicio}
+              aoMudar={setHoraInicio}
               disabled={camposBloqueados}
-              onChange={(evento) => setHoraInicio(evento.target.value)}
-              className="min-h-[44px] w-full rounded border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+              className="min-h-[52px] rounded-lg tabular-nums"
             />
           </div>
         </div>
@@ -429,14 +428,13 @@ export function FormularioDeTreino({
           >
             Término (opcional)
           </label>
-          <input
+          <CampoHoraBR
             id={fimId}
             name="hora_fim"
-            type="time"
-            value={horaFim}
+            valor={horaFim}
+            aoMudar={setHoraFim}
             disabled={camposBloqueados}
-            onChange={(evento) => setHoraFim(evento.target.value)}
-            className="min-h-[44px] w-full rounded border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+            className="min-h-[52px] rounded-lg tabular-nums"
           />
           <span className="font-body text-body-sm text-on-surface-variant">
             Se informado, precisa ser depois do início.
@@ -457,7 +455,7 @@ export function FormularioDeTreino({
             value={local}
             disabled={camposBloqueados}
             onChange={(evento) => setLocal(evento.target.value)}
-            className="min-h-[44px] w-full rounded border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+            className="min-h-[52px] w-full rounded-lg border border-outline bg-surface-container px-space-4 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none disabled:opacity-60"
           />
         </div>
 
@@ -475,7 +473,7 @@ export function FormularioDeTreino({
             value={observacoes}
             disabled={camposBloqueados}
             onChange={(evento) => setObservacoes(evento.target.value)}
-            className="w-full rounded border border-outline bg-surface-container px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+            className="min-h-[96px] w-full rounded-lg border border-outline bg-surface-container px-space-4 py-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none disabled:opacity-60"
           />
         </div>
 
@@ -487,14 +485,13 @@ export function FormularioDeTreino({
             >
               Repetir semanalmente até (opcional)
             </label>
-            <input
+            <CampoDataBR
               id={repeticaoId}
               name="repetir_ate"
-              type="date"
-              value={repetirAte}
+              valor={repetirAte}
+              aoMudar={setRepetirAte}
               disabled={camposBloqueados}
-              onChange={(evento) => setRepetirAte(evento.target.value)}
-              className="min-h-[44px] w-full rounded border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+              className="min-h-[52px] rounded-lg tabular-nums"
             />
             <span className="font-body text-body-sm text-on-surface-variant">
               A data final inclui esse dia. Cada semana vira uma sessão própria,
@@ -518,7 +515,7 @@ export function FormularioDeTreino({
             type="button"
             onClick={tentarNovamenteCriacao}
             carregando={enviando}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             Tentar novamente
           </Botao>
@@ -530,7 +527,7 @@ export function FormularioDeTreino({
             type="submit"
             carregando={enviando}
             disabled={conflitoDeEdicao}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             {editando ? 'Salvar alterações' : 'Criar treino'}
           </Botao>
@@ -541,7 +538,7 @@ export function FormularioDeTreino({
             variante="secundario"
             type="button"
             onClick={aoAtualizar}
-            className="w-full rounded"
+            className="w-full min-h-[52px] rounded-lg"
           >
             Atualizar treino
           </Botao>
@@ -551,7 +548,7 @@ export function FormularioDeTreino({
           variante="fantasma"
           type="button"
           onClick={aoFechar}
-          className="w-full rounded"
+          className="w-full min-h-[52px] rounded-lg"
         >
           Cancelar
         </Botao>

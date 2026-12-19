@@ -44,7 +44,7 @@ export function ResumoDoTreino({
   return (
     <section
       aria-label="Resumo do treino"
-      className="flex flex-col gap-space-3 rounded-lg border border-outline bg-surface-container p-space-4"
+      className="flex flex-col gap-space-3 rounded-lg border border-outline bg-surface-container p-space-4 shadow-sm"
     >
       <div className="flex items-start justify-between gap-space-3">
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -69,7 +69,7 @@ export function ResumoDoTreino({
           type="button"
           aria-label="Editar treino"
           onClick={aoEditar}
-          className="siena-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface"
+          className="siena-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface"
         >
           <Icone nome="edit" className="text-[18px]" />
         </button>

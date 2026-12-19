@@ -89,10 +89,10 @@ async function reagendarTreinoA(usuario: ReturnType<typeof userEvent.setup>) {
     name: 'Editar treino',
   });
   fireEvent.change(within(formulario).getByLabelText('Início'), {
-    target: { value: '20:30' },
+    target: { value: '20h30' },
   });
   fireEvent.change(within(formulario).getByLabelText('Término (opcional)'), {
-    target: { value: '22:30' },
+    target: { value: '22h30' },
   });
   await usuario.click(
     within(formulario).getByRole('button', { name: 'Salvar alterações' }),

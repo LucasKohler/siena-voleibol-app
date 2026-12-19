@@ -94,6 +94,11 @@ export function FormularioDeTreino({
   const [local, setLocal] = useState(sessao?.local ?? '');
   const [observacoes, setObservacoes] = useState(sessao?.observacoes ?? '');
   const [repetirAte, setRepetirAte] = useState('');
+  // Os campos opcionais com máscara emitem string vazia quando o texto
+  // digitado é inválido. O texto bruto é rastreado para distinguir "vazio"
+  // de "preenchido com valor inválido" e impedir que o POST omita o campo.
+  const [textoBrutoTermino, setTextoBrutoTermino] = useState('');
+  const [textoBrutoRepeticao, setTextoBrutoRepeticao] = useState('');
   const [chaveDeIdempotencia, setChaveDeIdempotencia] = useState(
     criarChaveDeIdempotencia,
   );
@@ -129,7 +134,7 @@ export function FormularioDeTreino({
     if (!horaCivilValida(horaInicio)) {
       return 'Informe o horário de início.';
     }
-    if (horaFim !== '') {
+    if (horaFim !== '' || textoBrutoTermino.trim() !== '') {
       if (!horaCivilValida(horaFim)) {
         return 'Informe um horário de término válido.';
       }
@@ -140,7 +145,10 @@ export function FormularioDeTreino({
     if (local.trim() === '') {
       return 'Informe o local do treino.';
     }
-    if (!editando && repetirAte !== '') {
+    if (
+      !editando &&
+      (repetirAte !== '' || textoBrutoRepeticao.trim() !== '')
+    ) {
       if (!dataCivilValida(repetirAte)) {
         return 'Informe uma data final de repetição válida.';
       }
@@ -421,7 +429,15 @@ export function FormularioDeTreino({
           </div>
         </div>
 
-        <div className="flex flex-col gap-space-1">
+        <div
+          className="flex flex-col gap-space-1"
+          onChange={(evento) => {
+            const alvo = evento.target;
+            if (alvo instanceof HTMLInputElement) {
+              setTextoBrutoTermino(alvo.value);
+            }
+          }}
+        >
           <label
             htmlFor={fimId}
             className="font-label text-label-lg text-on-surface"
@@ -478,7 +494,15 @@ export function FormularioDeTreino({
         </div>
 
         {!editando && (
-          <div className="flex flex-col gap-space-1">
+          <div
+            className="flex flex-col gap-space-1"
+            onChange={(evento) => {
+              const alvo = evento.target;
+              if (alvo instanceof HTMLInputElement) {
+                setTextoBrutoRepeticao(alvo.value);
+              }
+            }}
+          >
             <label
               htmlFor={repeticaoId}
               className="font-label text-label-lg text-on-surface"

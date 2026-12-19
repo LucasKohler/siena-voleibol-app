@@ -267,6 +267,83 @@ describe('B03 · fidelidade visual e campos brasileiros', () => {
       repetir_ate: '2026-12-24',
     });
   });
+
+  async function abrirFormularioComObrigatorios() {
+    const cenario = criarCenario();
+    cenario.treinos.fem_base = [];
+    cenario.responderCriacao = () =>
+      respostaJson({ treinos: [TREINO_DA_SERIE_1] }, 201);
+    instalarCenarioB03(cenario);
+    render(
+      <ProvedorDoAdmin adminId="admin-a">
+        <PaginaAdminTreinos />
+      </ProvedorDoAdmin>,
+    );
+
+    await screen.findByText(
+      'Nenhum treino cadastrado nesta categoria. Crie o primeiro treino para começar o acompanhamento.',
+    );
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole('button', { name: 'Novo treino' }));
+    const formulario = await screen.findByRole('dialog', {
+      name: 'Novo treino',
+    });
+    await usuario.type(
+      within(formulario).getByLabelText('Título'),
+      'Treino com campo inválido',
+    );
+    fireEvent.change(within(formulario).getByLabelText('Data'), {
+      target: { value: '10/12/2026' },
+    });
+    fireEvent.change(within(formulario).getByLabelText('Início'), {
+      target: { value: '19h30' },
+    });
+    await usuario.type(
+      within(formulario).getByLabelText('Local'),
+      'Ginásio Siena',
+    );
+    return { cenario, formulario, usuario };
+  }
+
+  it('bloqueia o envio quando o término opcional tem hora inválida digitada', async () => {
+    const { cenario, formulario, usuario } =
+      await abrirFormularioComObrigatorios();
+    const campoTermino = within(formulario).getByLabelText(
+      'Término (opcional)',
+    );
+    fireEvent.change(campoTermino, { target: { value: '25h00' } });
+    expect((campoTermino as HTMLInputElement).value).toBe('25h00');
+
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Criar treino' }),
+    );
+
+    expect(
+      within(formulario).getByText('Informe um horário de término válido.'),
+    ).toBeInTheDocument();
+    expect(cenario.corpoDoPost).toBeNull();
+  });
+
+  it('bloqueia o envio quando a repetição semanal tem data inválida digitada', async () => {
+    const { cenario, formulario, usuario } =
+      await abrirFormularioComObrigatorios();
+    const campoRepeticao = within(formulario).getByLabelText(
+      'Repetir semanalmente até (opcional)',
+    );
+    fireEvent.change(campoRepeticao, { target: { value: '31/02/2027' } });
+    expect((campoRepeticao as HTMLInputElement).value).toBe('31/02/2027');
+
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Criar treino' }),
+    );
+
+    expect(
+      within(formulario).getByText(
+        'Informe uma data final de repetição válida.',
+      ),
+    ).toBeInTheDocument();
+    expect(cenario.corpoDoPost).toBeNull();
+  });
 });
 
 const VAGAS_B04 = {

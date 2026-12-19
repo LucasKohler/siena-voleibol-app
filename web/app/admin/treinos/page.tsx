@@ -516,9 +516,9 @@ function ConteudoDosTreinos() {
           <div className="flex shrink-0 items-center gap-space-2">
             <div
               aria-hidden="true"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite font-label text-label-lg text-on-secondary"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite text-on-secondary"
             >
-              JS
+              <Icone nome="admin_panel_settings" className="text-[22px]" />
             </div>
             <SinoDeNotificacoes
               href="/admin/notificacoes"

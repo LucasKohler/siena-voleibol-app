@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaAdminAgenda from '../app/admin/agenda/page';
+import PaginaAdminNovoEvento from '../app/admin/agenda/novo-evento/page';
 import { PaginaAdminPainel } from '../components/admin/pagina-admin-painel';
 import { chaveDaCategoriaDoAdmin } from '../components/admin/categoria-compartilhada';
 import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
@@ -17,12 +18,15 @@ import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
 
 const navegacao = vi.hoisted(() => ({
   search: '',
+  empurradoPara: undefined as string | undefined,
   substituidoPor: undefined as string | undefined,
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    push: vi.fn(),
+vi.mock('next/navigation', () => {
+  const roteador = {
+    push: (destino: string) => {
+      navegacao.empurradoPara = destino;
+    },
     replace: (destino: string) => {
       navegacao.substituidoPor = destino;
     },
@@ -30,10 +34,13 @@ vi.mock('next/navigation', () => ({
     back: vi.fn(),
     forward: vi.fn(),
     prefetch: vi.fn(),
-  }),
-  usePathname: () => '/admin/agenda',
-  useSearchParams: () => new URLSearchParams(navegacao.search),
-}));
+  };
+  return {
+    useRouter: () => roteador,
+    usePathname: () => '/admin/agenda',
+    useSearchParams: () => new URLSearchParams(navegacao.search),
+  };
+});
 
 type EventoBruto = {
   id: string;
@@ -319,6 +326,7 @@ function instalarFetch() {
 beforeEach(() => {
   window.localStorage.clear();
   navegacao.search = '';
+  navegacao.empurradoPara = undefined;
   navegacao.substituidoPor = undefined;
   cenario = criarCenario();
   instalarFetch();
@@ -334,6 +342,23 @@ function renderizarAgenda() {
       <PaginaAdminAgenda />
     </ProvedorDoAdmin>,
   );
+}
+
+function renderizarNovoEvento() {
+  return render(
+    <ProvedorDoAdmin adminId="admin-a">
+      <PaginaAdminNovoEvento />
+    </ProvedorDoAdmin>,
+  );
+}
+
+async function abrirNovoEvento(): Promise<HTMLElement> {
+  const campo = await screen.findByLabelText('Título');
+  const formulario = campo.closest('form');
+  if (formulario === null) {
+    throw new Error('formulário de novo evento não encontrado');
+  }
+  return formulario;
 }
 
 function definirCategoriaCompartilhada(categoria: string) {
@@ -375,10 +400,10 @@ async function preencherPublicacao(
 ) {
   await usuario.type(within(formulario).getByLabelText('Título'), titulo);
   fireEvent.change(within(formulario).getByLabelText('Data'), {
-    target: { value: '2030-02-01' },
+    target: { value: '01/02/2030' },
   });
   fireEvent.change(within(formulario).getByLabelText('Horário'), {
-    target: { value: '19:00' },
+    target: { value: '19h00' },
   });
   await usuario.type(
     within(formulario).getByLabelText('Local'),
@@ -469,11 +494,8 @@ describe('B08 · gestão de eventos da agenda', () => {
   it('publica para a categoria selecionada, que já vem escolhida no formulário', async () => {
     definirCategoriaCompartilhada('masc_base');
     const usuario = userEvent.setup();
-    renderizarAgenda();
-    await screen.findByRole('heading', { name: 'Amistoso contra o rival' });
-
-    await usuario.click(screen.getByRole('button', { name: 'Novo evento' }));
-    const formulario = await abrirFormulario('Novo evento');
+    renderizarNovoEvento();
+    const formulario = await abrirNovoEvento();
 
     const audiencia = within(formulario).getByLabelText('Mostrar para') as HTMLSelectElement;
     expect(audiencia.value).toBe('masc_base');
@@ -505,20 +527,16 @@ describe('B08 · gestão de eventos da agenda', () => {
       local: 'Ginásio Siena',
       descricao: 'Levar coletes',
     });
-    await screen.findByRole('heading', { name: 'Amistoso de sábado' });
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(navegacao.empurradoPara).toBe('/admin/agenda'),
     );
   });
 
   it('publica para todas só com a escolha explícita e com a data final da repetição', async () => {
     definirCategoriaCompartilhada('masc_base');
     const usuario = userEvent.setup();
-    renderizarAgenda();
-    await screen.findByRole('heading', { name: 'Amistoso contra o rival' });
-
-    await usuario.click(screen.getByRole('button', { name: 'Novo evento' }));
-    const formulario = await abrirFormulario('Novo evento');
+    const vista = renderizarNovoEvento();
+    const formulario = await abrirNovoEvento();
 
     fireEvent.change(within(formulario).getByLabelText('Mostrar para'), {
       target: { value: 'all' },
@@ -529,7 +547,7 @@ describe('B08 · gestão de eventos da agenda', () => {
     await preencherPublicacao(formulario, usuario, 'Encontro quinzenal');
     fireEvent.change(
       within(formulario).getByLabelText('Repetir semanalmente até (opcional)'),
-      { target: { value: '2030-02-15' } },
+      { target: { value: '15/02/2030' } },
     );
     await usuario.click(
       within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
@@ -546,7 +564,12 @@ describe('B08 · gestão de eventos da agenda', () => {
       local: 'Ginásio Siena',
       repetir_ate: '2030-02-15',
     });
+    await waitFor(() =>
+      expect(navegacao.empurradoPara).toBe('/admin/agenda'),
+    );
     // A série semanal inclusiva vira três ocorrências na gestão.
+    vista.unmount();
+    renderizarAgenda();
     await screen.findAllByRole('heading', { name: 'Encontro quinzenal' });
     expect(
       screen.getAllByRole('heading', { name: 'Encontro quinzenal' }),
@@ -556,15 +579,12 @@ describe('B08 · gestão de eventos da agenda', () => {
   it('recusa a data final anterior à primeira ocorrência sem chamar a API', async () => {
     definirCategoriaCompartilhada('masc_base');
     const usuario = userEvent.setup();
-    renderizarAgenda();
-    await screen.findByRole('heading', { name: 'Amistoso contra o rival' });
-
-    await usuario.click(screen.getByRole('button', { name: 'Novo evento' }));
-    const formulario = await abrirFormulario('Novo evento');
+    renderizarNovoEvento();
+    const formulario = await abrirNovoEvento();
     await preencherPublicacao(formulario, usuario, 'Série inválida');
     fireEvent.change(
       within(formulario).getByLabelText('Repetir semanalmente até (opcional)'),
-      { target: { value: '2030-01-31' } },
+      { target: { value: '31/01/2030' } },
     );
     await usuario.click(
       within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
@@ -582,11 +602,8 @@ describe('B08 · gestão de eventos da agenda', () => {
     definirCategoriaCompartilhada('masc_base');
     cenario.falharPrimeiraCriacaoComRede = true;
     const usuario = userEvent.setup();
-    renderizarAgenda();
-    await screen.findByRole('heading', { name: 'Amistoso contra o rival' });
-
-    await usuario.click(screen.getByRole('button', { name: 'Novo evento' }));
-    const formulario = await abrirFormulario('Novo evento');
+    const vista = renderizarNovoEvento();
+    const formulario = await abrirNovoEvento();
     await preencherPublicacao(formulario, usuario, 'Jogo de reenvio');
     await usuario.click(
       within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
@@ -613,8 +630,13 @@ describe('B08 · gestão de eventos da agenda', () => {
     expect(chaves[0]).toBeTruthy();
     expect(chaves[1]).toBe(chaves[0]);
     expect(String(posts[1]?.init?.body)).toBe(String(posts[0]?.init?.body));
+    await waitFor(() =>
+      expect(navegacao.empurradoPara).toBe('/admin/agenda'),
+    );
+    vista.unmount();
+    renderizarAgenda();
     expect(
-      screen.getAllByRole('heading', { name: 'Jogo de reenvio' }),
+      await screen.findAllByRole('heading', { name: 'Jogo de reenvio' }),
     ).toHaveLength(1);
   });
 
@@ -622,11 +644,8 @@ describe('B08 · gestão de eventos da agenda', () => {
     definirCategoriaCompartilhada('masc_base');
     cenario.rejeitarCriacao = true;
     const usuario = userEvent.setup();
-    renderizarAgenda();
-    await screen.findByRole('heading', { name: 'Amistoso contra o rival' });
-
-    await usuario.click(screen.getByRole('button', { name: 'Novo evento' }));
-    const formulario = await abrirFormulario('Novo evento');
+    renderizarNovoEvento();
+    const formulario = await abrirNovoEvento();
     await preencherPublicacao(formulario, usuario, 'Tentativa recusada');
     await usuario.click(
       within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
@@ -652,6 +671,9 @@ describe('B08 · gestão de eventos da agenda', () => {
     );
     expect(chaves[0]).toBeTruthy();
     expect(chaves[1]).not.toBe(chaves[0]);
+    await waitFor(() =>
+      expect(navegacao.empurradoPara).toBe('/admin/agenda'),
+    );
   });
 
   it('edita uma ocorrência preservando a audiência, sem categoria nem repetição no PATCH', async () => {
@@ -677,8 +699,8 @@ describe('B08 · gestão de eventos da agenda', () => {
     expect(
       within(formulario).getByRole('button', { name: 'Amistoso' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(within(formulario).getByLabelText('Data')).toHaveValue('2030-01-10');
-    expect(within(formulario).getByLabelText('Horário')).toHaveValue('19:00');
+    expect(within(formulario).getByLabelText('Data')).toHaveValue('10/01/2030');
+    expect(within(formulario).getByLabelText('Horário')).toHaveValue('19h00');
 
     const local = within(formulario).getByLabelText('Local');
     await usuario.clear(local);

@@ -2,6 +2,11 @@
 // UTC; a faixa semanal e o prazo são apresentados na semana civil de São Paulo.
 // O prazo só fecha antes de `início − 3h`, sempre confirmado no servidor.
 
+import {
+  horaIsoParaHoraBR,
+  isoParaDataBR,
+} from '@/lib/formato-data-hora';
+
 export const FUSO_DO_CLUBE = 'America/Sao_Paulo';
 
 const ROTULOS_CURTOS = [
@@ -221,19 +226,21 @@ export function formatarDataLonga(instante: string): string | null {
 }
 
 export function formatarDiaMes(instante: string): string | null {
-  const data = comoData(instante);
-  if (data === null) {
+  const dia = dataCivilDe(instante);
+  if (dia === null) {
     return null;
   }
-  const partes = partesDaData.formatToParts(data);
-  const mes = obterParte(partes, 'month');
-  const dia = obterParte(partes, 'day');
-  return mes === '' || dia === '' ? null : `${dia}/${mes}`;
+  const completa = isoParaDataBR(dia);
+  return completa === '' ? null : completa.slice(0, 5);
 }
 
 export function formatarHora(instante: string): string | null {
   const data = comoData(instante);
-  return data === null ? null : hora.format(data).replace(':', 'h');
+  if (data === null) {
+    return null;
+  }
+  const formatada = horaIsoParaHoraBR(hora.format(data));
+  return formatada === '' ? null : formatada;
 }
 
 /** "19h30 – 21h30", com o fim opcional. */
@@ -288,7 +295,8 @@ export function formatarDiaDoPrazo(
   if (diaDoPrazo === amanha) {
     return 'amanhã';
   }
-  return `${diaDoPrazo.slice(8, 10)}/${diaDoPrazo.slice(5, 7)}`;
+  const completa = isoParaDataBR(diaDoPrazo);
+  return completa === '' ? null : completa;
 }
 
 /** "Responda até 16h30 de hoje", com o prazo já no fuso do clube. */

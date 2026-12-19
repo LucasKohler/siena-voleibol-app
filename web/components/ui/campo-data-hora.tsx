@@ -85,10 +85,9 @@ function CampoMascarado({
   function aoDigitar(evento: ChangeEvent<HTMLInputElement>) {
     const mascarado = aplicarMascara(evento.target.value);
     setTexto(mascarado);
-    const isoAtual = ultimoEmitido ?? valor;
 
     if (mascarado === '' || !ehValido(mascarado)) {
-      if (isoAtual !== '') {
+      if (valor !== '') {
         setUltimoEmitido('');
         aoMudar('');
       }
@@ -96,7 +95,7 @@ function CampoMascarado({
     }
 
     const iso = converterParaIso(mascarado);
-    if (iso !== isoAtual) {
+    if (iso !== valor) {
       setUltimoEmitido(iso);
       aoMudar(iso);
     }

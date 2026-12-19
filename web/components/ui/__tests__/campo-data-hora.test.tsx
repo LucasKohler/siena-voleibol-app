@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   aplicarMascaraDataBR,
   aplicarMascaraHoraBR,
@@ -96,6 +96,7 @@ describe('Formatação pt-BR de data e hora', () => {
     expect(aplicarMascaraHoraBR('12:15 PM')).toBe('12h15');
     expect(aplicarMascaraHoraBR('1:05 AM')).toBe('01h05');
     expect(aplicarMascaraHoraBR('1:05 PM')).toBe('13h05');
+    expect(aplicarMascaraHoraBR('08: PM')).not.toBe('20h00');
   });
 });
 
@@ -194,6 +195,31 @@ describe('Campos de data e hora', () => {
     fireEvent.change(input, { target: { value: '12:15 AM' } });
     expect(input).toHaveValue('00h15');
     expect(screen.getByTestId('valor-hora')).toHaveTextContent('00:15');
+  });
+
+  it('não inventa 20h00 ao colar 08: PM sem minutos', () => {
+    render(<CampoHoraControlado />);
+
+    const input = screen.getByLabelText('Hora');
+    fireEvent.change(input, { target: { value: '08: PM' } });
+
+    expect(input).not.toHaveValue('20h00');
+    expect(screen.getByTestId('valor-hora')).toHaveTextContent('');
+  });
+
+  it('reexibe a emissão quando o pai recusa a primeira edição e o valor é repetido', () => {
+    const aoMudar = vi.fn();
+    render(<CampoHoraBR label="Hora" valor="08:00" aoMudar={aoMudar} />);
+
+    const input = screen.getByLabelText('Hora');
+    fireEvent.change(input, { target: { value: '09:30' } });
+    expect(aoMudar).toHaveBeenCalledTimes(1);
+    expect(aoMudar).toHaveBeenLastCalledWith('09:30');
+    expect(input).toHaveValue('09h30');
+
+    fireEvent.change(input, { target: { value: '09:30' } });
+    expect(aoMudar).toHaveBeenCalledTimes(2);
+    expect(aoMudar).toHaveBeenLastCalledWith('09:30');
   });
 
   it('exibe mensagem de validade nativa apenas para texto não vazio e inválido', () => {

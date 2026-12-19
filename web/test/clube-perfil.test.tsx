@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PaginaDoMembroDoClube from '../app/(atleta)/clube/membros/[tipo]/[id]/page';
 import { FichaDoMembro } from '../components/clube/ficha-do-membro';
 
 // Testes de A19 (spec diretorio-do-clube → "Ficha do membro com campos
@@ -129,6 +130,100 @@ beforeEach(() => {
 });
 
 describe('A19 · O Clube — ficha do membro', () => {
+  it('mostra frequência, convocações e ano de entrada quando disponíveis, sem idade nem ano de nascimento', async () => {
+    cenario.ficha = {
+      member: {
+        ...FICHA_DO_ATLETA,
+        frequencia_treinos_percentual: 91,
+        total_convocacoes: 6,
+        ano_entrada: 2019,
+      },
+    };
+
+    render(<FichaDoMembro tipo="atleta" id={ID_DO_ATLETA} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bruno Reis' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Masculino Competição')).toBeInTheDocument();
+    expect(screen.getByText('Ponteiro · Central')).toBeInTheDocument();
+    expect(screen.getByText('Camisa')).toBeInTheDocument();
+    expect(screen.getByText('10')).toBeInTheDocument();
+    expect(screen.getByText('Aniversário em 27/11')).toBeInTheDocument();
+    expect(screen.getByText('91%')).toBeInTheDocument();
+    expect(screen.getByText('Frequência')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
+    expect(screen.getByText('Convocações')).toBeInTheDocument();
+    expect(screen.getByText('2019')).toBeInTheDocument();
+    expect(screen.getByText(/No Siena desde/i)).toBeInTheDocument();
+
+    expect(screen.queryByText(/idade/i)).toBeNull();
+    expect(screen.queryByText(/nascimento/i)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\b\d{2}\/\d{2}\/\d{4}\b/);
+    expect(document.body.textContent).not.toMatch(/\b(198\d|199\d)\b/);
+  });
+
+  it('omite frequência e ano de entrada nulos e mantém convocações zeradas visíveis', async () => {
+    cenario.ficha = {
+      member: {
+        ...FICHA_DO_ATLETA,
+        frequencia_treinos_percentual: null,
+        total_convocacoes: 0,
+        ano_entrada: null,
+      },
+    };
+
+    render(<FichaDoMembro tipo="atleta" id={ID_DO_ATLETA} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bruno Reis' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Frequência/i)).toBeNull();
+    expect(screen.queryByText(/No Siena desde/i)).toBeNull();
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('Convocações')).toBeInTheDocument();
+  });
+
+  it('ficha da comissão mostra o ano de entrada quando disponível', async () => {
+    cenario.ficha = {
+      member: { ...FICHA_DA_COMISSAO, ano_entrada: 2021 },
+    };
+
+    render(<FichaDoMembro tipo="comissao" id={ID_DA_COMISSAO} />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Jhon Santos' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Técnico')).toBeInTheDocument();
+    expect(screen.getByText('2021')).toBeInTheDocument();
+    expect(screen.getByText(/No Siena desde/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Frequência/i)).toBeNull();
+    expect(screen.queryByText(/Convocações/i)).toBeNull();
+  });
+
+  it('rota direta /clube/membros/[tipo]/[id] continua apresentando a ficha', async () => {
+    const pagina = await PaginaDoMembroDoClube({
+      params: Promise.resolve({ tipo: 'atleta', id: ID_DO_ATLETA }),
+    });
+
+    render(pagina);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Bruno Reis' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Masculino Competição')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Voltar ao diretório' }),
+    ).toHaveAttribute('href', '/clube');
+    expect(
+      cenario.chamadas.some(
+        (item) =>
+          urlDaChamada(item).pathname ===
+          `/api/atleta/clube/membros/atleta/${ID_DO_ATLETA}`,
+      ),
+    ).toBe(true);
+  });
+
   it('mostra os campos do atleta e o contato condicional sem expor histórico', async () => {
     render(<FichaDoMembro tipo="atleta" id={ID_DO_ATLETA} />);
 

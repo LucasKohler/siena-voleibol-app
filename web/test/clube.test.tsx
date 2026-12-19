@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaginaClube } from '../components/clube/pagina-clube';
@@ -39,6 +39,9 @@ type ListaDoClube = {
   category: { id: string; name: string };
   athletes: AtletaDoClube[];
   staff: ComissaoDoClube[];
+  total_membros_clube: number;
+  cidade: string;
+  ano_fundacao: number;
 };
 
 type Chamada = { url: string; init?: RequestInit };
@@ -89,6 +92,29 @@ const COMISSAO: ComissaoDoClube[] = [
   },
 ];
 
+const FICHA_DO_JOAO = {
+  id: ID_DE_JOAO,
+  name: 'João Pedro',
+  category: CATEGORIA,
+  primary_position: 'Levantador',
+  secondary_position: 'Central',
+  jersey_number: 7,
+  birth_day: 12,
+  birth_month: 4,
+  has_whatsapp_contact: true,
+  frequencia_treinos_percentual: 91,
+  total_convocacoes: 6,
+  ano_entrada: 2019,
+};
+
+const FICHA_DA_COMISSAO = {
+  id: ID_DA_COMISSAO,
+  name: 'Jhon Santos',
+  category: CATEGORIA,
+  function_label: 'Técnico',
+  ano_entrada: 2022,
+};
+
 const cenario = vi.hoisted(() => ({
   substituidoPor: undefined as string | undefined,
   status: 200,
@@ -96,6 +122,9 @@ const cenario = vi.hoisted(() => ({
     category: { id: 'masc_comp', name: 'Masculino Competição' },
     athletes: [] as unknown[],
     staff: [] as unknown[],
+    total_membros_clube: 0,
+    cidade: '',
+    ano_fundacao: 0,
   },
   chamadas: [] as Chamada[],
 }));
@@ -119,6 +148,9 @@ function responderLista(sobrescritas: Partial<ListaDoClube> = {}) {
     category: CATEGORIA,
     athletes: ELENCO,
     staff: COMISSAO,
+    total_membros_clube: 12,
+    cidade: 'Porto Alegre',
+    ano_fundacao: 2000,
     ...sobrescritas,
   };
 }
@@ -153,6 +185,33 @@ beforeEach(() => {
         );
       }
 
+      if (
+        metodo === 'GET' &&
+        url.pathname.startsWith('/api/atleta/clube/membros/')
+      ) {
+        const ficha =
+          url.pathname ===
+          `/api/atleta/clube/membros/atleta/${ID_DE_JOAO}`
+            ? FICHA_DO_JOAO
+            : url.pathname ===
+                `/api/atleta/clube/membros/comissao/${ID_DA_COMISSAO}`
+              ? FICHA_DA_COMISSAO
+              : null;
+        if (ficha === null) {
+          return new Response(
+            JSON.stringify({ error: 'not_found', message: 'membro não encontrado' }),
+            {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
+        return new Response(JSON.stringify({ member: ficha }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
       throw new Error(
         `chamada inesperada em A18: ${metodo} ${url.pathname}`,
       );
@@ -161,6 +220,136 @@ beforeEach(() => {
 });
 
 describe('A18 · O Clube — membros', () => {
+  it('mostra no cabeçalho institucional a cidade, a fundação e o total de membros da API', async () => {
+    responderLista({
+      cidade: 'Porto Alegre',
+      ano_fundacao: 2000,
+      total_membros_clube: 27,
+    });
+    render(<PaginaClube />);
+
+    const institucional = await screen.findByText(
+      /Porto Alegre · desde 2000 · 27 membros/,
+    );
+    expect(institucional).toBeInTheDocument();
+
+    // O cabeçalho institucional vem antes da busca, do filtro e das seções.
+    const busca = screen.getByLabelText('Buscar atleta');
+    expect(
+      institucional.compareDocumentPosition(busca) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Comissão técnica' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Atletas' }),
+    ).toBeInTheDocument();
+  });
+
+  it('não trunca nomes completos de atletas nem da comissão', async () => {
+    const nomeDaAtleta = 'Maria Eduarda Albuquerque dos Santos';
+    const nomeDaComissao = 'Alexandre Bernardes de Souza';
+    responderLista({
+      athletes: [atleta({ name: nomeDaAtleta })],
+      staff: [
+        {
+          id: ID_DA_COMISSAO,
+          name: nomeDaComissao,
+          function_label: 'Técnico principal',
+        },
+      ],
+    });
+    render(<PaginaClube />);
+
+    const nomeAtleta = await screen.findByText(nomeDaAtleta);
+    const nomeComissao = screen.getByText(nomeDaComissao);
+
+    for (const nome of [nomeAtleta, nomeComissao]) {
+      let atual: HTMLElement | null = nome;
+      while (atual !== null) {
+        expect(atual.className).not.toMatch(/\btruncate\b/);
+        expect(atual.className).not.toMatch(/\bline-clamp-\d/);
+        expect(atual.className).not.toMatch(/\bwhitespace-nowrap\b/);
+        atual = atual.parentElement;
+      }
+    }
+  });
+
+  it('abre a ficha do atleta em BottomSheet ao tocar no card sem sair do diretório', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaClube />);
+
+    const card = await screen.findByRole('link', { name: /João Pedro/ });
+    await usuario.click(card);
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(
+      await within(dialogo).findByRole('heading', {
+        level: 1,
+        name: 'João Pedro',
+      }),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByText('Aniversário em 12/04')).toBeInTheDocument();
+    expect(within(dialogo).getByText('91%')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Frequência')).toBeInTheDocument();
+    expect(within(dialogo).getByText('6')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Convocações')).toBeInTheDocument();
+    expect(within(dialogo).getByText('2019')).toBeInTheDocument();
+    expect(within(dialogo).getByText(/No Siena desde/i)).toBeInTheDocument();
+    expect(
+      within(dialogo).getByRole('link', {
+        name: /Mandar mensagem no WhatsApp/,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/api/atleta/clube/membros/atleta/${ID_DE_JOAO}/whatsapp`,
+    );
+
+    // A ficha no sheet não expõe idade nem ano de nascimento.
+    expect(within(dialogo).queryByText(/idade/i)).toBeNull();
+    expect(within(dialogo).queryByText(/\b(198\d|199\d)\b/)).toBeNull();
+    expect(within(dialogo).getByText(/\d{2}\/\d{2}/)).toBeInTheDocument();
+    expect(dialogo.textContent).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+
+    // O diretório permanece por baixo e fechar o sheet volta a ele.
+    expect(
+      screen.getByRole('heading', { name: 'Comissão técnica' }),
+    ).toBeInTheDocument();
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: 'Fechar' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(
+      screen.getByRole('link', { name: /João Pedro/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('abre a ficha da comissão em BottomSheet ao tocar no card', async () => {
+    const usuario = userEvent.setup();
+    render(<PaginaClube />);
+
+    await usuario.click(
+      await screen.findByRole('link', { name: /Jhon Santos/ }),
+    );
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(
+      await within(dialogo).findByRole('heading', {
+        level: 1,
+        name: 'Jhon Santos',
+      }),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByText('Técnico')).toBeInTheDocument();
+    expect(within(dialogo).getByText('2022')).toBeInTheDocument();
+    expect(within(dialogo).getByText(/No Siena desde/i)).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole('link', { name: /WhatsApp/ }),
+    ).toBeNull();
+  });
+
   it('mostra a categoria atual, o elenco e a comissão sem seletor de categorias', async () => {
     render(<PaginaClube />);
 

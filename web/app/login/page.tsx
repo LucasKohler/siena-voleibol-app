@@ -141,7 +141,8 @@ function TelaDeLogin() {
   }
 
   return (
-    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col gap-space-6 bg-surface">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-6 bg-surface">
+      <div className="flex flex-col gap-space-6 siena-fade-slide">
       <header className="flex items-center">
         <Link
           href="/"
@@ -300,6 +301,13 @@ function TelaDeLogin() {
           </Link>
         </div>
       </div>
+      </div>
+
+      <footer className="pt-space-6 pb-space-2 text-center">
+        <p className="font-body text-body-sm leading-4 text-on-surface-variant text-pretty">
+          Ao continuar você aceita os Termos e a Política de Privacidade.
+        </p>
+      </footer>
     </main>
   );
 }

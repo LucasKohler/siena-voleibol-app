@@ -72,6 +72,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Acesso opcional ao toast: fora do ToastProvider retorna null. */
+export function useToastOpcional(): ValorToast | null {
+  return useContext(ToastContexto);
+}
+
 /** Acesso ao toast a partir de um componente cliente dentro do provider. */
 export function useToast(): ValorToast {
   const contexto = useContext(ToastContexto);

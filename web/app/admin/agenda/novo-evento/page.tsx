@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCategoriaDoAdmin } from '@/components/admin/categoria-compartilhada';
 import { useAdminId } from '@/components/admin/contexto-admin';
 import {
@@ -14,6 +14,7 @@ import type { ResultadoDaMutacaoDeEvento } from '@/components/admin/agenda/agend
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { useToastOpcional } from '@/components/ui/toast';
 
 // B08 · Admin Novo evento, conforme screens/b08-admin-evento/AdminEvento.html:
 // a criação de evento é uma página inteira dedicada em vez de bottom sheet,
@@ -28,10 +29,19 @@ type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 export default function PaginaAdminNovoEvento() {
   const router = useRouter();
   const adminId = useAdminId();
+  const notificacao = useToastOpcional();
   const [tela, setTela] = useState<Tela>('carregando');
   const [linhas, setLinhas] = useState<LinhaDoPainel[] | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [sucesso, setSucesso] = useState<string | null>(null);
+  const montado = useRef(true);
+
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -110,13 +120,21 @@ export default function PaginaAdminNovoEvento() {
   }
 
   function concluirPublicacao(resultado: ResultadoDaMutacaoDeEvento) {
+    if (!montado.current) {
+      return;
+    }
     if (resultado.tipo === 'criado') {
-      setSucesso('Evento publicado na agenda.');
+      const mensagem = 'Evento publicado na agenda.';
+      setSucesso(mensagem);
+      notificacao?.mostrar({ mensagem });
     }
     voltarParaAgenda();
   }
 
   function perderAcesso(status: number) {
+    if (!montado.current) {
+      return;
+    }
     if (status === 401) {
       setTela('sessao');
       router.replace('/login');
@@ -208,7 +226,7 @@ export default function PaginaAdminNovoEvento() {
             aria-label="Formulário de novo evento"
             className="flex flex-1 flex-col gap-space-4"
           >
-            {sucesso !== null && (
+            {sucesso !== null && notificacao === null && (
               <p
                 role="status"
                 className="rounded-md bg-sucesso-suave px-space-3 py-space-2 font-body text-body-sm text-sucesso"

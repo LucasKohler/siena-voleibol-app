@@ -6,6 +6,7 @@ import { Botao } from '@/components/ui/botao';
 import { CampoDataBR, CampoHoraBR } from '@/components/ui/campo-data-hora';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
+import { ehDataBRValida } from '@/lib/formato-data-hora';
 import {
   AUDIENCIA_GERAL,
   ContratoInvalido,
@@ -87,6 +88,11 @@ type TentativaDeCriacao = {
   pedido: PedidoDeCriacaoDeEvento;
 };
 
+type ErroDeValidacao = {
+  mensagem: string;
+  campo?: 'repeticao';
+};
+
 function criarChaveDeIdempotencia(): string {
   const aleatoria = globalThis.crypto?.randomUUID?.();
   if (typeof aleatoria === 'string' && aleatoria !== '') {
@@ -142,6 +148,7 @@ export function FormularioDeEvento({
   const [conflitoDeCriacao, setConflitoDeCriacao] = useState(false);
   const [precisaAtualizar, setPrecisaAtualizar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroDeRepeticao, setErroDeRepeticao] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   // Trava síncrona do envio: dois submits no mesmo tick enxergam o mesmo
   // `enviando` falso antes do render, então a referência — erguida antes
@@ -167,25 +174,48 @@ export function FormularioDeEvento({
   const repeticaoId = `${idBase}-repeticao`;
   const repeticaoAjudaId = `${idBase}-repeticao-ajuda`;
 
-  function validar(): string | null {
+  function validar(formulario: HTMLFormElement | null): ErroDeValidacao | null {
     if (titulo.trim() === '') {
-      return 'Informe o título do evento.';
+      return { mensagem: 'Informe o título do evento.' };
     }
     if (!dataCivilValida(data)) {
-      return 'Informe a data do evento.';
+      return { mensagem: 'Informe a data do evento.' };
     }
     if (!horaCivilValida(hora)) {
-      return 'Informe o horário do evento.';
+      return { mensagem: 'Informe o horário do evento.' };
     }
     if (local.trim() === '') {
-      return 'Informe o local do evento.';
+      return { mensagem: 'Informe o local do evento.' };
     }
-    if (!editando && repetirAte !== '') {
-      if (!dataCivilValida(repetirAte)) {
-        return 'Informe uma data final de repetição válida.';
+    if (!editando) {
+      // O CampoDataBR só emite ISO quando o texto mascarado é uma data real;
+      // um texto inválido (ex.: 31/02/2030) zera o estado sem apagar o que
+      // está digitado. Conferir o valor exibido no input impede que esse
+      // rascunho inválido seja publicado sem repetir_ate.
+      const repeticaoDigitada =
+        formulario
+          ?.querySelector<HTMLInputElement>('input[name="repetir_ate"]')
+          ?.value.trim() ?? '';
+      if (repeticaoDigitada !== '' && !ehDataBRValida(repeticaoDigitada)) {
+        return {
+          campo: 'repeticao',
+          mensagem: 'Informe uma data final de repetição válida.',
+        };
       }
-      if (repetirAte < data) {
-        return 'A data final da repetição precisa ser igual ou posterior à data do evento.';
+      if (repetirAte !== '') {
+        if (!dataCivilValida(repetirAte)) {
+          return {
+            campo: 'repeticao',
+            mensagem: 'Informe uma data final de repetição válida.',
+          };
+        }
+        if (repetirAte < data) {
+          return {
+            campo: 'repeticao',
+            mensagem:
+              'A data final da repetição precisa ser igual ou posterior à data do evento.',
+          };
+        }
       }
     }
     return null;
@@ -401,11 +431,18 @@ export function FormularioDeEvento({
       return;
     }
 
-    const erroDeValidacao = validar();
+    const erroDeValidacao = validar(eventoDoForm.currentTarget);
     if (erroDeValidacao !== null) {
-      setErro(erroDeValidacao);
+      if (erroDeValidacao.campo === 'repeticao') {
+        setErroDeRepeticao(erroDeValidacao.mensagem);
+        setErro(null);
+      } else {
+        setErroDeRepeticao(null);
+        setErro(erroDeValidacao.mensagem);
+      }
       return;
     }
+    setErroDeRepeticao(null);
 
     if (editando) {
       const pedido = montarEdicao();
@@ -604,7 +641,16 @@ export function FormularioDeEvento({
                 name="repetir_ate"
                 label="Repetir semanalmente até (opcional)"
                 valor={repetirAte}
-                aoMudar={setRepetirAte}
+                aoMudar={(iso) => {
+                  setRepetirAte(iso);
+                  setErroDeRepeticao(null);
+                }}
+                onInput={() => {
+                  if (erroDeRepeticao !== null) {
+                    setErroDeRepeticao(null);
+                  }
+                }}
+                erro={erroDeRepeticao ?? undefined}
                 disabled={camposBloqueados}
                 aria-describedby={repeticaoAjudaId}
                 className="min-h-[52px] font-label text-[15px]"

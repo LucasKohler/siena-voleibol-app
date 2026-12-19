@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaAdminAgenda from '../app/admin/agenda/page';
 import PaginaAdminNovoEvento from '../app/admin/agenda/novo-evento/page';
 import { chaveDaCategoriaDoAdmin } from '../components/admin/categoria-compartilhada';
 import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
+import { ToastProvider } from '../components/ui/toast';
 
 // B08 · fidelidade visual do Admin Novo evento (screens/b08-admin-evento/):
 // a criação mora na rota dedicada /admin/agenda/novo-evento em página inteira,
@@ -88,6 +89,7 @@ type Cenario = {
   eventos: EventoBruto[];
   chamadas: Chamada[];
   proximoId: number;
+  esperaDoPost: Promise<void> | null;
 };
 
 function eventoBruto(sobrescrita: Partial<EventoBruto> = {}): EventoBruto {
@@ -110,6 +112,7 @@ function criarCenario(): Cenario {
     eventos: [eventoBruto()],
     chamadas: [],
     proximoId: 100,
+    esperaDoPost: null,
   };
 }
 
@@ -166,6 +169,9 @@ function instalarFetch() {
       }
 
       if (url.pathname === '/api/admin/agenda/eventos' && metodo === 'POST') {
+        if (cenario.esperaDoPost !== null) {
+          await cenario.esperaDoPost;
+        }
         const corpo = JSON.parse(String(init?.body ?? '{}')) as Record<
           string,
           unknown
@@ -438,6 +444,122 @@ describe('B08 · fidelidade do Admin Novo evento', () => {
     await waitFor(() =>
       expect(navegacao.empurradoPara).toBe('/admin/agenda'),
     );
+  });
+
+  it('recusa data final de repetição impossível sem chamar a API', async () => {
+    definirCategoriaCompartilhada('masc_base');
+    const usuario = userEvent.setup();
+    renderizarNovoEvento();
+    const formulario = await abrirFormularioNovoEvento();
+
+    await usuario.type(
+      within(formulario).getByLabelText('Título'),
+      'Série com data impossível',
+    );
+    fireEvent.change(within(formulario).getByLabelText('Data'), {
+      target: { value: '01/02/2030' },
+    });
+    fireEvent.change(within(formulario).getByLabelText('Horário'), {
+      target: { value: '19h00' },
+    });
+    await usuario.type(
+      within(formulario).getByLabelText('Local'),
+      'Ginásio Siena',
+    );
+    const repeticao = within(formulario).getByLabelText(
+      'Repetir semanalmente até (opcional)',
+    );
+    fireEvent.change(repeticao, { target: { value: '31/02/2030' } });
+    expect(repeticao).toHaveValue('31/02/2030');
+
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
+    );
+
+    expect(
+      within(formulario).getByText(
+        'Informe uma data final de repetição válida.',
+      ),
+    ).toBeInTheDocument();
+    expect(chamadasDePost()).toHaveLength(0);
+    expect(navegacao.empurradoPara).toBeUndefined();
+  });
+
+  it('ignora publicação resolvida depois da desmontagem sem chamar router.push', async () => {
+    definirCategoriaCompartilhada('masc_base');
+    const usuario = userEvent.setup();
+    let liberarPost: (() => void) | undefined;
+    cenario.esperaDoPost = new Promise<void>((resolve) => {
+      liberarPost = resolve;
+    });
+    const vista = renderizarNovoEvento();
+    const formulario = await abrirFormularioNovoEvento();
+
+    await usuario.type(
+      within(formulario).getByLabelText('Título'),
+      'Evento resolvido tarde',
+    );
+    fireEvent.change(within(formulario).getByLabelText('Data'), {
+      target: { value: '01/02/2030' },
+    });
+    fireEvent.change(within(formulario).getByLabelText('Horário'), {
+      target: { value: '19h00' },
+    });
+    await usuario.type(
+      within(formulario).getByLabelText('Local'),
+      'Ginásio Siena',
+    );
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
+    );
+    await waitFor(() => expect(chamadasDePost()).toHaveLength(1));
+
+    vista.unmount();
+    await act(async () => {
+      liberarPost?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(navegacao.empurradoPara).toBeUndefined();
+    expect(navegacao.substituidoPor).toBeUndefined();
+  });
+
+  it('confirma a publicação com toast persistente quando há ToastProvider', async () => {
+    definirCategoriaCompartilhada('masc_base');
+    const usuario = userEvent.setup();
+    render(
+      <ProvedorDoAdmin adminId="admin-a">
+        <ToastProvider>
+          <PaginaAdminNovoEvento />
+        </ToastProvider>
+      </ProvedorDoAdmin>,
+    );
+    const formulario = await abrirFormularioNovoEvento();
+
+    await usuario.type(
+      within(formulario).getByLabelText('Título'),
+      'Evento com toast',
+    );
+    fireEvent.change(within(formulario).getByLabelText('Data'), {
+      target: { value: '01/02/2030' },
+    });
+    fireEvent.change(within(formulario).getByLabelText('Horário'), {
+      target: { value: '19h00' },
+    });
+    await usuario.type(
+      within(formulario).getByLabelText('Local'),
+      'Ginásio Siena',
+    );
+    await usuario.click(
+      within(formulario).getByRole('button', { name: 'Publicar na agenda' }),
+    );
+
+    await waitFor(() =>
+      expect(navegacao.empurradoPara).toBe('/admin/agenda'),
+    );
+    const toast = document.querySelector<HTMLElement>('.siena-toast');
+    expect(toast).not.toBeNull();
+    expect(toast).toHaveTextContent('Evento publicado na agenda.');
   });
 
   it('recusa data impossível no campo brasileiro sem chamar a API', async () => {

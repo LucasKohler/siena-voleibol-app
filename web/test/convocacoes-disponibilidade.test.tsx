@@ -44,14 +44,15 @@ import { ToastProvider } from '../components/ui/toast';
 //     (mock abaixo; a cobertura completa está em convocacoes-lista) e
 //     cancelada tem estado explícito, sem disponibilidade nem lista.
 //
-// Diferenças visuais exigidas pelo fluxo aprovado frente aos protótipos:
-// o seletor de etapas da categoria substitui a etapa fixa dos protótipos;
-// as abas "Disponibilidade/Convocados" viram o despacho por estado na
-// mesma rota (A16 entra na 5.4); as opções de A15 ganham confirmação
-// explícita com a revisão, em vez de só trocar o destaque; "Etapas
-// anteriores" (histórico navegável) e "Lembrar quando publicar"
-// (assinatura de lembrete) ficam fora, como manda o escopo da 5.3; a
-// barra inferior vem do layout do atleta, sem este arquivo habilitá-la.
+// Fidelidade visual (Stitch 2.3) e regras preservadas frente aos
+// protótipos: o seletor de etapas da categoria substitui a etapa fixa dos
+// protótipos; as abas "Disponibilidade/Convocados" ficam no topo e
+// alternam entre a disponibilidade e a lista publicada da categoria (A16
+// entra na 5.4); as opções de A15 ganham confirmação explícita com a
+// revisão, em vez de só trocar o destaque; "Etapas anteriores" (histórico
+// navegável) continua fora; "Lembrar quando publicar" em A17 dá feedback
+// local acessível sem criar assinatura no servidor; a barra inferior vem
+// do layout do atleta, sem este arquivo habilitá-la.
 //
 // As respostas abaixo são sintéticas; a API não é chamada de verdade.
 
@@ -1413,5 +1414,84 @@ describe('A15/A17 · Convocações', () => {
       screen.queryByRole('heading', { name: 'Lista ainda não publicada' }),
     ).toBeNull();
     expect(chamadasDePut()).toHaveLength(0);
+  });
+
+  it('abas Disponibilidade e Convocados ficam no topo e alternam entre A15 e A16', async () => {
+    const usuario = userEvent.setup();
+    montar();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+    const abas = screen.getByRole('tablist', {
+      name: 'Seções de convocações',
+    });
+    const disponibilidade = within(abas).getByRole('tab', {
+      name: 'Disponibilidade',
+    });
+    const convocados = within(abas).getByRole('tab', { name: 'Convocados' });
+    expect(disponibilidade).toHaveAttribute('aria-selected', 'true');
+    expect(convocados).toHaveAttribute('aria-selected', 'false');
+    expect(
+      abas.compareDocumentPosition(
+        screen.getByRole('region', { name: 'Etapa selecionada' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole('main')).toHaveClass('max-w-[390px]');
+
+    await usuario.click(convocados);
+    expect(
+      await screen.findByRole('heading', { name: 'Você não foi convocado' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Etapa Final · São Leopoldo' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'Convocados' }),
+    ).toHaveAttribute('aria-selected', 'true');
+
+    await usuario.click(
+      screen.getByRole('tab', { name: 'Disponibilidade' }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Etapa 3 · Canoas' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'Disponibilidade' }),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('A17 mostra Lista em breve e o botão Lembrar quando publicar com feedback acessível', async () => {
+    cenario.disponibilidades[A] = { disponivel: true, revisao: 1 };
+    const usuario = userEvent.setup();
+    montar();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Lista em breve')).toBeInTheDocument();
+
+    const lembrar = screen.getByRole('button', {
+      name: 'Lembrar quando publicar',
+    });
+    expect(lembrar).toHaveAttribute('aria-pressed', 'false');
+
+    await usuario.click(lembrar);
+    const ativado = screen.getByRole('button', {
+      name: /Lembrete ativado para \d{2}\/\d{2}/,
+    });
+    expect(ativado).toHaveAttribute('aria-pressed', 'true');
+    expect(ativado.className).toContain('bg-sucesso-suave');
+    expect(
+      screen.getByText(/Lembrete ativado para \d{2}\/\d{2}/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Lembrete local ativado para \d{2}\/\d{2}/),
+    ).toBeInTheDocument();
+
+    await usuario.click(ativado);
+    expect(
+      screen.getByRole('button', { name: 'Lembrar quando publicar' }),
+    ).toHaveAttribute('aria-pressed', 'false');
   });
 });

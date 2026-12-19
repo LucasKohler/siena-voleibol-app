@@ -95,7 +95,7 @@ export function FormularioDeDisponibilidade({
         onClick={aoConfirmar}
         disabled={!podeConfirmar}
         carregando={salvando}
-        className="w-full rounded"
+        className="w-full"
       >
         {salvando
           ? 'Salvando…'

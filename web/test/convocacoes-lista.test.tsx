@@ -50,6 +50,7 @@ type EtapaBruta = {
   estado: string;
   revisao: number;
   vagas: Record<string, number>;
+  taxa_centavos?: string;
 };
 
 type ConvocadoBruto = { id: string; nome: string; grupo: string };
@@ -450,6 +451,53 @@ describe('A16 · Convocações — lista publicada', () => {
     expect(chamadasDeLista(PUB_A).length).toBeGreaterThanOrEqual(1);
     expect(chamadasDeLista(PUB_A)[0]?.init?.cache).toBe('no-store');
     expect(chamadasDeLista(PUB_B)).toHaveLength(0);
+  });
+
+  it('mostra apresentação em HHhMM, taxa da etapa, publicação dd/mm/aaaa e nomes completos sem truncar', async () => {
+    const etapaA = cenario.etapas.find((item) => item.id === PUB_A);
+    expect(etapaA).toBeDefined();
+    if (etapaA === undefined) {
+      return;
+    }
+    etapaA.taxa_centavos = '5000';
+    const nomeCompleto = 'Ana Beatriz de Albuquerque Souza e Silva';
+    cenario.listas[PUB_A] = {
+      convocado: true,
+      convocados: [
+        {
+          id: '00000000-0000-4000-8000-000000000307',
+          nome: nomeCompleto,
+          grupo: 'outside_hitter',
+        },
+      ],
+    };
+    abrirEtapa(PUB_A);
+    montar();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Você foi convocado!' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Apresentação')).toBeInTheDocument();
+    expect(screen.getByText('16h00')).toBeInTheDocument();
+    expect(screen.getByText('Taxa')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*50,00/)).toBeInTheDocument();
+
+    const dataDaPublicacao = new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'America/Sao_Paulo',
+    }).format(new Date(etapaA.previsao_publicacao));
+    expect(
+      screen.getByText(`Publicada em ${dataDaPublicacao}`),
+    ).toBeInTheDocument();
+
+    const nome = screen.getByText(nomeCompleto);
+    expect(nome.textContent).toBe(nomeCompleto);
+    expect(nome.className).not.toMatch(/truncate|text-ellipsis/);
+    expect(nome.closest('li')?.className ?? '').not.toMatch(
+      /truncate|text-ellipsis/,
+    );
   });
 
   it('não convocado da mesma categoria vê a mesma lista, sem inferir da disponibilidade', async () => {

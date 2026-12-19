@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
 import type { EtapaDoAdmin } from '../admin/etapas/etapa-admin-api';
@@ -8,11 +10,10 @@ import { formatarDataEHora, formatarDiaMes } from './formato';
 // (com ou sem resposta): a lista ainda não saiu, a previsão de publicação
 // vem do detalhe e a resposta do titular aparece com a opção de alterar
 // somente enquanto a janela estiver aberta. O botão "Lembrar quando
-// publicar" do protótipo fica fora: a assinatura de lembrete não faz parte
-// do fluxo aprovado desta tela (decisão 4); a publicação entra na Central
-// dos convocados independentemente de preferência — a preferência de liga
-// e cobranças é só de push: ela decide se o aviso do convocado também vira
-// push (com inscrição elegível), nunca se o aviso aparece na Central.
+// publicar" do protótipo tem feedback local acessível (aria-pressed e
+// aviso na cor de sucesso) sem criar assinatura no servidor; a publicação
+// continua entrando na Central dos convocados independentemente de
+// preferência — a preferência de liga e cobranças é só de push.
 
 type Props = {
   etapa: EtapaDoAdmin;
@@ -29,9 +30,15 @@ export function EstadoEmBreve({
   erro,
   aoAlterar,
 }: Props) {
+  const [lembreteAtivado, setLembreteAtivado] = useState(false);
   const previsao = formatarDataEHora(etapa.previsaoPublicacao);
   const diaDoPrazo = formatarDiaMes(etapa.prazoDisponibilidade);
   const disponivel = disponibilidade?.disponivel ?? null;
+  const textoDoLembrete = lembreteAtivado
+    ? diaDoPrazo !== null
+      ? `Lembrete ativado para ${diaDoPrazo}`
+      : 'Lembrete ativado'
+    : 'Lembrar quando publicar';
 
   let textoDaResposta: string;
   if (disponivel === null) {
@@ -58,7 +65,7 @@ export function EstadoEmBreve({
           <Icone nome="campaign" className="text-[40px] text-carmim-600" />
         </div>
         <span className="rounded-full bg-noite px-space-3 py-1 font-label text-[11px] font-extrabold tracking-wider text-on-secondary uppercase">
-          Em breve
+          Lista em breve
         </span>
         <div className="flex flex-col gap-space-2">
           <h2 className="font-headline text-headline-md text-on-surface">
@@ -125,6 +132,29 @@ export function EstadoEmBreve({
           )}
         </div>
       </div>
+
+      <Botao
+        variante="secundario"
+        formato="bloco"
+        type="button"
+        icone={lembreteAtivado ? 'notifications_active' : 'notifications'}
+        aria-pressed={lembreteAtivado}
+        onClick={() => setLembreteAtivado((ativado) => !ativado)}
+        className={cx(
+          'w-full',
+          lembreteAtivado &&
+            'border-sucesso! bg-sucesso-suave! text-sucesso!',
+        )}
+      >
+        {textoDoLembrete}
+      </Botao>
+      <span role="status" className="sr-only">
+        {lembreteAtivado
+          ? diaDoPrazo !== null
+            ? `Lembrete local ativado para ${diaDoPrazo}.`
+            : 'Lembrete local ativado.'
+          : ''}
+      </span>
     </>
   );
 }

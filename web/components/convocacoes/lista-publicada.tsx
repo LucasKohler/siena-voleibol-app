@@ -1,23 +1,31 @@
+import Link from 'next/link';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
-import type { EtapaDoAdmin } from '../admin/etapas/etapa-admin-api';
 import {
   agruparConvocadosDaLista,
   type DisponibilidadeDoAtleta,
+  type EtapaDaConvocacao,
   type ListaPublicadaDoAtleta,
 } from './convocacoes-api';
-import { formatarResumoDaEtapa } from './formato';
+import {
+  formatarDataCompleta,
+  formatarHora,
+  formatarHorarioDaApresentacao,
+  formatarMoedaEmCentavos,
+  formatarResumoDaEtapa,
+} from './formato';
 
 // A16 · lista publicada (screens/a16-convocacoes-lista, decisão 4): o
 // banner pessoal sai somente do `convocado` devolvido pela API 3.2 — a
 // disponibilidade registrada é só histórico exibido ao lado, nunca prova
-// de convocação. Abaixo, a mesma lista oficial para toda a categoria,
-// agrupada pelo grupo congelado de cada convocado, na ordem do catálogo.
-// Sem lista lida, carregamento ou erro recuperável com nova tentativa:
-// nenhum nome aparece por dedução. Apresentação, taxa e números dos
-// protótipos não fazem parte deste fluxo.
+// de convocação. Abaixo, o par de informações da etapa (apresentação em
+// HHhMM e taxa com atalho para Cobranças), a data de publicação em
+// dd/mm/aaaa e a mesma lista oficial para toda a categoria, agrupada pelo
+// grupo congelado de cada convocado, na ordem do catálogo. Sem lista lida,
+// carregamento ou erro recuperável com nova tentativa: nenhum nome aparece
+// por dedução.
 
 const CORES_DO_AVATAR = [
   'bg-carmim-600 text-on-primary',
@@ -29,7 +37,7 @@ const CORES_DO_AVATAR = [
 ];
 
 type Props = {
-  etapa: EtapaDoAdmin;
+  etapa: EtapaDaConvocacao;
   disponibilidade: DisponibilidadeDoAtleta | null;
   lista: ListaPublicadaDoAtleta | null;
   carregando: boolean;
@@ -72,7 +80,6 @@ export function ListaPublicada({
             variante="secundario"
             type="button"
             onClick={aoTentarNovamente}
-            className="rounded"
           >
             Tentar novamente
           </Botao>
@@ -87,6 +94,18 @@ export function ListaPublicada({
   }
 
   const resumo = formatarResumoDaEtapa(lista.etapa.inicio);
+  const apresentacao = lista.etapa.horarioApresentacao !== undefined
+    ? formatarHorarioDaApresentacao(lista.etapa.horarioApresentacao)
+    : null;
+  const horarioDeApresentacao =
+    apresentacao ?? formatarHora(lista.etapa.inicio);
+  const dataDePublicacao =
+    (lista.etapa.publicadoEm !== undefined
+      ? formatarDataCompleta(lista.etapa.publicadoEm)
+      : null) ?? formatarDataCompleta(lista.etapa.previsaoPublicacao);
+  const taxa = lista.etapa.taxaCentavos !== undefined
+    ? formatarMoedaEmCentavos(lista.etapa.taxaCentavos)
+    : null;
   const grupos = agruparConvocadosDaLista(lista.convocados);
   const total = lista.convocados.length;
   const corPorAtleta = new Map(
@@ -174,14 +193,40 @@ export function ListaPublicada({
         </p>
       )}
 
+      <div className="grid grid-cols-2 gap-space-3">
+        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-outline bg-surface-container-low p-space-3">
+          <span className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+            <Icone nome="schedule" className="text-[16px]" />
+            Apresentação
+          </span>
+          <span className="font-title text-title-lg text-on-surface tabular-nums">
+            {horarioDeApresentacao ?? 'A confirmar'}
+          </span>
+        </div>
+        <Link
+          href="/cobrancas"
+          className="siena-press flex min-w-0 flex-col gap-1 rounded-lg border border-outline bg-surface-container-low p-space-3 text-left"
+        >
+          <span className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+            <Icone nome="payments" className="text-[16px]" />
+            Taxa
+          </span>
+          <span className="font-title text-title-lg text-on-surface tabular-nums">
+            {taxa ?? 'Ver cobranças'}
+          </span>
+        </Link>
+      </div>
+
       <section aria-label="Convocados da etapa" className="flex flex-col gap-space-2">
-        <div className="flex items-center justify-between gap-space-3">
+        <div className="flex flex-wrap items-end justify-between gap-space-2">
           <h2 className="font-title text-title-lg text-on-surface tabular-nums">
             {total === 1 ? '1 convocado' : `${total} convocados`}
           </h2>
-          <span className="rounded-full bg-info-suave px-space-3 py-1 font-label text-[11px] font-extrabold tracking-wider text-info uppercase">
-            Lista publicada
-          </span>
+          {dataDePublicacao !== null && (
+            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+              Publicada em {dataDePublicacao}
+            </span>
+          )}
         </div>
 
         {total === 0 ? (
@@ -221,7 +266,7 @@ export function ListaPublicada({
                       >
                         {iniciaisDoNome(convocado.nome)}
                       </span>
-                      <span className="min-w-0 truncate font-title text-title-lg text-on-surface">
+                      <span className="min-w-0 flex-1 font-title text-title-lg text-on-surface break-words">
                         {convocado.nome}
                       </span>
                     </li>

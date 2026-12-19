@@ -40,13 +40,13 @@
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/diretorio-do-clube/spec.md`, `screens/a18-o-clube-membros/`, `screens/a19-o-clube-perfil/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 1.5 [worker] Escrever testes Vitest de área sensível para Acesso, Cadastro e Recuperação (`A01`–`A06`, `A20`) a partir dos cenários de `onboarding-atleta/spec.md` (composição Stitch, data `dd/mm/aaaa`, botões bloco, preservação das regras vigentes de login/senha/campos/recuperação assistida).
+- [x] 1.5 [worker] Escrever testes Vitest de área sensível para Acesso, Cadastro e Recuperação (`A01`–`A06`, `A20`) a partir dos cenários de `onboarding-atleta/spec.md` (composição Stitch, data `dd/mm/aaaa`, botões bloco, preservação das regras vigentes de login/senha/campos/recuperação assistida).
   - ALVOS: `web/test/acesso-fidelidade.test.tsx`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/onboarding-atleta/spec.md`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 1.6 [worker] Escrever testes Vitest de área sensível para Cobranças e PIX do atleta (`A11`, `A12`) a partir dos cenários de `financeiro-pix/spec.md` (escudo, total em aberto com "Pagar tudo", chave PIX copiável, abertura de `A12` em bottom sheet com QR+escudo e estado sem código).
+- [x] 1.6 [worker] Escrever testes Vitest de área sensível para Cobranças e PIX do atleta (`A11`, `A12`) a partir dos cenários de `financeiro-pix/spec.md` (escudo, total em aberto com "Pagar tudo", chave PIX copiável, abertura de `A12` em bottom sheet com QR+escudo e estado sem código).
   - ALVOS: `web/test/cobrancas-atleta-fidelidade.test.tsx`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/financeiro-pix/spec.md`
@@ -54,25 +54,25 @@
 
 ## Onda 2 — Implementação de áreas sensíveis do atleta, Convocações, Notificações/Perfil e testes de Admin Financeiro
 
-- [ ] 2.1 [worker] Implementar fidelidade visual de Acesso, Cadastro e Recuperação (`A01`–`A06`, `A20`) conforme Stitch preservando todas as regras vigentes e fazendo passar `web/test/acesso-fidelidade.test.tsx` sem alterar nenhum arquivo de teste.
+- [x] 2.1 [worker] Implementar fidelidade visual de Acesso, Cadastro e Recuperação (`A01`–`A06`, `A20`) conforme Stitch preservando todas as regras vigentes e fazendo passar `web/test/acesso-fidelidade.test.tsx` sem alterar nenhum arquivo de teste.
   - ALVOS: `web/app/page.tsx`, `web/app/login/page.tsx`, `web/app/cadastro/**`, `web/app/recuperar-senha/page.tsx`
   - DEPENDE DE: 1.5
   - REF: `web/test/acesso-fidelidade.test.tsx`, `screens/a01-boas-vindas/`, `screens/a02-login/`, `screens/a03-cadastro-acesso/`, `screens/a04-cadastro-dados/`, `screens/a05-cadastro-categoria/`, `screens/a06-cadastro-analise/`, `screens/a20-recuperar-senha/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 2.2 [worker] Implementar fidelidade visual de Cobranças e PIX do atleta (`A11` e `A12`) conforme Stitch (escudo, total em aberto com "Pagar tudo", chave PIX copiável, bottom sheet `A12` com QR+escudo mantendo rota direta `/cobrancas/[id]`), fazendo passar `web/test/cobrancas-atleta-fidelidade.test.tsx` sem alterar nenhum arquivo de teste.
+- [x] 2.2 [worker] Implementar fidelidade visual de Cobranças e PIX do atleta (`A11` e `A12`) conforme Stitch (escudo, total em aberto com "Pagar tudo", chave PIX copiável, bottom sheet `A12` com QR+escudo mantendo rota direta `/cobrancas/[id]`), fazendo passar `web/test/cobrancas-atleta-fidelidade.test.tsx` sem alterar nenhum arquivo de teste.
   - ALVOS: `web/app/(atleta)/cobrancas/**`, `web/components/financeiro/lista-de-cobrancas.tsx`, `web/components/financeiro/pagar-com-pix.tsx`, `web/components/financeiro/detalhe-da-cobranca.tsx`, `web/components/financeiro/enviar-comprovante.tsx`, `web/components/financeiro/cobrancas-do-atleta-api.ts`, `web/components/financeiro/selo-da-cobranca.tsx`
   - DEPENDE DE: 1.6
   - REF: `web/test/cobrancas-atleta-fidelidade.test.tsx`, `screens/a11-cobrancas/`, `screens/a12-cobrancas-pix/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 2.3 [worker] Alinhar Convocações do atleta (`A15`, `A16`, `A17`) ao Stitch: abas "Disponibilidade" e "Convocados", taxa/horário de apresentação/data de publicação e nomes sem truncamento em `A16`, ação "Lembrar quando publicar" em `A17`, com testes Vitest cobrindo os cenários do spec.
+- [x] 2.3 [worker] Alinhar Convocações do atleta (`A15`, `A16`, `A17`) ao Stitch: abas "Disponibilidade" e "Convocados", taxa/horário de apresentação/data de publicação e nomes sem truncamento em `A16`, ação "Lembrar quando publicar" em `A17`, com testes Vitest cobrindo os cenários do spec.
   - ALVOS: `web/app/(atleta)/convocacoes/page.tsx`, `web/components/convocacoes/**`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/ligas-e-convocacao/spec.md`, `screens/a15-convocacoes-disponibilidade/`, `screens/a16-convocacoes-lista/`, `screens/a17-convocacoes-breve/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 2.4 [worker] Alinhar Notificações (`A21`) e Meu Perfil (`A22`) ao Stitch: agrupamento/rodapé de `A21`, campos `dd/mm/aaaa` e espaçamento inferior em `A22` para que a barra de navegação nunca cubra as preferências nem o botão de sair, com testes Vitest cobrindo os cenários dos specs.
+- [x] 2.4 [worker] Alinhar Notificações (`A21`) e Meu Perfil (`A22`) ao Stitch: agrupamento/rodapé de `A21`, campos `dd/mm/aaaa` e espaçamento inferior em `A22` para que a barra de navegação nunca cubra as preferências nem o botão de sair, com testes Vitest cobrindo os cenários dos specs.
   - ALVOS: `web/app/(atleta)/notificacoes/page.tsx`, `web/app/(atleta)/meu-perfil/page.tsx`, `web/components/notificacoes/pagina-notificacoes.tsx`, `web/components/notificacoes/item-da-notificacao.tsx`, `web/components/notificacoes/formato.ts`, `web/components/perfil/**`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/central-notificacoes/spec.md`, `openspec/changes/fidelidade-visual-stitch/specs/perfil-atleta/spec.md`, `screens/a21-notificacoes/`, `screens/a22-meu-perfil/`

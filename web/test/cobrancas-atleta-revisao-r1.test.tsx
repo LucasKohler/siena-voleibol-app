@@ -736,3 +736,225 @@ describe('Cobranças do atleta · revisão R1', () => {
     }
   });
 });
+
+describe('Cobranças do atleta · revisão R2', () => {
+  it('clicar na cobrança já ativa no seletor de Pagar tudo não limpa os dados nem trava em carregamento', async () => {
+    const usuario = userEvent.setup();
+
+    renderizarLista();
+    await screen.findByText('Mensalidade de dezembro');
+    await usuario.click(screen.getByRole('button', { name: /Pagar tudo/i }));
+    const dialogo = await screen.findByRole('dialog');
+    const dentro = within(dialogo);
+
+    await waitFor(() =>
+      expect(
+        dialogo.querySelector('[aria-label="QR Code PIX"]'),
+      ).not.toBeNull(),
+    );
+    expect(dentro.getByText(/R\$\s*90,00/)).toBeInTheDocument();
+
+    await usuario.click(
+      dentro.getByRole('button', { name: /Selecionar Mensalidade de dezembro/i }),
+    );
+
+    expect(dentro.queryByText(/Carregando/i)).toBeNull();
+    expect(dentro.getByText(/R\$\s*90,00/)).toBeInTheDocument();
+    expect(
+      dialogo.querySelector('[aria-label="QR Code PIX"]'),
+    ).not.toBeNull();
+    expect(
+      cenario.chamadas.filter(
+        (chamada) =>
+          chamada.url === `/api/atleta/cobrancas/${COBRANCA_A_ID}` &&
+          chamada.metodo === 'GET',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('chave PIX atualizada na folha A12 também atualiza o bloco Chave PIX do clube em A11', async () => {
+    const usuario = userEvent.setup();
+    const escrever = instalarAreaDeTransferencia();
+    let chamadasPix = 0;
+
+    custom = ({ url, metodo }) => {
+      if (url.pathname === '/api/atleta/financeiro/pix' && metodo === 'GET') {
+        chamadasPix += 1;
+        return respostaDePix(chamadasPix === 1 ? PIX_ANTIGO : PIX_NOVO);
+      }
+      return null;
+    };
+
+    renderizarLista();
+    expect(await screen.findByDisplayValue(PIX_ANTIGO)).toBeInTheDocument();
+
+    await usuario.click(acionadorDaCobranca('Mensalidade de dezembro'));
+    const dialogo = await screen.findByRole('dialog');
+    const dentro = within(dialogo);
+    await waitFor(() =>
+      expect(codigoLegivelNo(dialogo, PIX_NOVO)).toBe(true),
+    );
+
+    await usuario.click(
+      dentro.getByRole('button', { name: 'Fechar' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect(
+      await screen.findByDisplayValue(PIX_NOVO),
+    ).toBeInTheDocument();
+    expect(screen.queryByDisplayValue(PIX_ANTIGO)).toBeNull();
+    await usuario.click(
+      screen.getByRole('button', { name: 'Copiar chave PIX' }),
+    );
+    expect(escrever).toHaveBeenCalledWith(PIX_NOVO);
+  });
+
+  it('resposta antiga do detalhe da folha não sobrescreve a lista relida e re-dispara a leitura da folha', async () => {
+    const usuario = userEvent.setup();
+    const envioDeA = deferred<Response>();
+    const detalheBDesatualizado = deferred<Response>();
+    const detalheBAtualizado = deferred<Response>();
+    let chamadasDetalheB = 0;
+
+    custom = ({ url, metodo }) => {
+      if (
+        url.pathname === `/api/atleta/cobrancas/${COBRANCA_A_ID}/comprovante` &&
+        metodo === 'POST'
+      ) {
+        return envioDeA.promise;
+      }
+      if (
+        url.pathname === `/api/atleta/cobrancas/${COBRANCA_B_ID}` &&
+        metodo === 'GET'
+      ) {
+        chamadasDetalheB += 1;
+        if (chamadasDetalheB === 1) {
+          return detalheBDesatualizado.promise;
+        }
+        if (chamadasDetalheB === 2) {
+          return detalheBAtualizado.promise;
+        }
+        return resposta(detalheDe(COBRANCA_B, { status: 'paid' }));
+      }
+      return null;
+    };
+
+    renderizarLista();
+    await screen.findByText('Mensalidade de dezembro');
+    await usuario.click(screen.getByRole('button', { name: /Pagar tudo/i }));
+    const dialogo = await screen.findByRole('dialog');
+    const dentro = within(dialogo);
+
+    await waitFor(() =>
+      expect(
+        dentro.getByLabelText('Arquivo do comprovante'),
+      ).toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(
+        dialogo.querySelector('[aria-label="QR Code PIX"]'),
+      ).not.toBeNull(),
+    );
+
+    await usuario.upload(
+      dentro.getByLabelText('Arquivo do comprovante'),
+      arquivoPng(),
+    );
+    await usuario.click(
+      dentro.getByRole('button', { name: /Enviar comprovante/i }),
+    );
+    await waitFor(() =>
+      expect(cenario.chamadas).toContainEqual({
+        url: `/api/atleta/cobrancas/${COBRANCA_A_ID}/comprovante`,
+        metodo: 'POST',
+      }),
+    );
+
+    await usuario.click(
+      dentro.getByRole('button', { name: /Selecionar Taxa de torneio/i }),
+    );
+    await waitFor(() => expect(chamadasDetalheB).toBe(1));
+    await waitFor(() =>
+      expect(dentro.getByText(/Carregando/i)).toBeInTheDocument(),
+    );
+
+    cobrancasNaLista = [
+      { ...COBRANCA_A, status: 'receipt_under_review' },
+      { ...COBRANCA_B, status: 'paid' },
+    ];
+    envioDeA.resolver(
+      resposta(
+        {
+          id: 'envio-a',
+          cobranca_id: COBRANCA_A_ID,
+          estado: 'receipt_under_review',
+        },
+        201,
+      ),
+    );
+    await waitFor(() =>
+      expect(linkDaLista(COBRANCA_B_ID)).toHaveTextContent('Paga'),
+    );
+
+    detalheBDesatualizado.resolver(
+      resposta(detalheDe(COBRANCA_B, { status: 'overdue' })),
+    );
+    await waitFor(() => expect(chamadasDetalheB).toBeGreaterThanOrEqual(2));
+
+    expect(linkDaLista(COBRANCA_B_ID)).toHaveTextContent('Paga');
+    expect(dentro.queryByText('Pagamento confirmado')).toBeNull();
+    expect(dialogo.querySelector('[aria-label="QR Code PIX"]')).toBeNull();
+    expect(dentro.getByText(/Carregando/i)).toBeInTheDocument();
+
+    detalheBAtualizado.resolver(
+      resposta(detalheDe(COBRANCA_B, { status: 'paid' })),
+    );
+    expect(
+      await dentro.findByText('Pagamento confirmado'),
+    ).toBeInTheDocument();
+    expect(dentro.getByText('Paga')).toBeInTheDocument();
+    expect(dialogo.querySelector('[aria-label="QR Code PIX"]')).toBeNull();
+    expect(dentro.queryByLabelText('Arquivo do comprovante')).toBeNull();
+    expect(linkDaLista(COBRANCA_B_ID)).toHaveTextContent('Paga');
+  });
+
+  it('Pagar tudo mantém o seletor para a outra cobrança em aberto quando a ativa vira paga', async () => {
+    const usuario = userEvent.setup();
+    detalhesPorId[COBRANCA_A_ID] = detalheDe(COBRANCA_A, {
+      status: 'paid',
+    });
+
+    renderizarLista();
+    await screen.findByText('Mensalidade de dezembro');
+    await usuario.click(screen.getByRole('button', { name: /Pagar tudo/i }));
+    const dialogo = await screen.findByRole('dialog');
+    const dentro = within(dialogo);
+
+    expect(await dentro.findByText('Pagamento confirmado')).toBeInTheDocument();
+    expect(dentro.getByText('Paga')).toBeInTheDocument();
+    expect(
+      dentro.getByText(/Cada cobrança exige um comprovante individual/i),
+    ).toBeInTheDocument();
+    expect(
+      dentro.getByRole('group', { name: /Cobranças em aberto/i }),
+    ).toBeInTheDocument();
+    const irParaB = dentro.getByRole('button', {
+      name: /Selecionar Taxa de torneio/i,
+    });
+
+    await usuario.click(irParaB);
+
+    await waitFor(() =>
+      expect(dentro.getByText(/R\$\s*50,00/)).toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(
+        dialogo.querySelector('[aria-label="QR Code PIX"]'),
+      ).not.toBeNull(),
+    );
+    expect(dentro.queryByText('Pagamento confirmado')).toBeNull();
+    expect(dentro.queryByText(/R\$\s*90,00/)).toBeNull();
+    expect(dentro.getAllByText('Taxa de torneio').length).toBeGreaterThan(0);
+  });
+});

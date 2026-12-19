@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import escudo from '../../../assets/images/escudo_ae_siena.png';
 import { formatarMoeda } from '../inicio/formato';
 import { BottomSheet } from '../ui/bottom-sheet';
@@ -114,6 +114,8 @@ export function ListaDeCobrancas({
   const [erroDaFolha, setErroDaFolha] = useState<string | null>(null);
   const [tentativaDaFolha, setTentativaDaFolha] = useState(0);
   const [chaveCopiada, setChaveCopiada] = useState(false);
+  const geracaoDaListaRef = useRef(0);
+  const versaoDoPixRef = useRef(0);
 
   const cobrancaNaFolha = folhaAberta?.cobranca ?? null;
   const folhaEmLote = folhaAberta?.emLote ?? false;
@@ -128,6 +130,7 @@ export function ListaDeCobrancas({
         if (!ativo) {
           return;
         }
+        geracaoDaListaRef.current += 1;
         setCobrancas(lidas);
         setTela('pronto');
       } catch (erro) {
@@ -158,11 +161,12 @@ export function ListaDeCobrancas({
       return;
     }
     let ativo = true;
+    const versao = versaoDoPixRef.current;
 
     async function carregarPix() {
       try {
         const codigo = await consultarCodigoPixDoAtleta();
-        if (!ativo) {
+        if (!ativo || versao !== versaoDoPixRef.current) {
           return;
         }
         setCodigoPix(codigo);
@@ -194,6 +198,7 @@ export function ListaDeCobrancas({
 
     async function revalidarFolha() {
       const id = idDaFolha as string;
+      const geracaoNoInicio = geracaoDaListaRef.current;
       const [respostaDetalhe, respostaPix] = await Promise.allSettled([
         consultarCobrancaDoAtleta(id),
         consultarCodigoPixDoAtleta(),
@@ -214,6 +219,11 @@ export function ListaDeCobrancas({
         router.replace('/login');
         return;
       }
+      if (respostaPix.status === 'fulfilled') {
+        versaoDoPixRef.current += 1;
+        setCodigoPix(respostaPix.value);
+        setEstadoDoPix('pronto');
+      }
       if (respostaDetalhe.status === 'rejected') {
         setErroDaFolha(
           'Não foi possível carregar a cobrança. Tente novamente em instantes.',
@@ -223,6 +233,17 @@ export function ListaDeCobrancas({
       }
 
       const detalhe = respostaDetalhe.value;
+      if (geracaoDaListaRef.current !== geracaoNoInicio) {
+        setTentativaDaFolha((valor) => valor + 1);
+        return;
+      }
+      if (respostaPix.status === 'rejected') {
+        setErroDaFolha(
+          'Não foi possível carregar o código PIX. Tente novamente em instantes.',
+        );
+        setEstadoDaFolha('erro');
+        return;
+      }
       setDetalheDaFolha(detalhe);
       setCobrancas((atuais) =>
         atuais.map((item) =>
@@ -238,14 +259,6 @@ export function ListaDeCobrancas({
             : item,
         ),
       );
-
-      if (respostaPix.status === 'rejected') {
-        setErroDaFolha(
-          'Não foi possível carregar o código PIX. Tente novamente em instantes.',
-        );
-        setEstadoDaFolha('erro');
-        return;
-      }
       setCodigoPixDaFolha(respostaPix.value);
       setEstadoDaFolha('pronto');
     }
@@ -289,6 +302,9 @@ export function ListaDeCobrancas({
   }
 
   function trocarCobrancaDaFolha(cobranca: CobrancaDoAtleta) {
+    if (cobranca.id === cobrancaNaFolha?.id) {
+      return;
+    }
     setEstadoDaFolha('carregando');
     setDetalheDaFolha(null);
     setCodigoPixDaFolha(null);
@@ -474,7 +490,10 @@ export function ListaDeCobrancas({
       ? -1
       : cobrancasEmAberto.findIndex((item) => item.id === cobrancaNaFolha.id);
   const mostrarSeletor =
-    modoA11 && folhaEmLote && cobrancasEmAberto.length > 1;
+    modoA11 &&
+    folhaEmLote &&
+    cobrancaNaFolha !== null &&
+    cobrancasEmAberto.some((item) => item.id !== cobrancaNaFolha.id);
 
   return (
     <>

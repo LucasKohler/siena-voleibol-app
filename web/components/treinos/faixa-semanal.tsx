@@ -57,7 +57,7 @@ export function FaixaSemanal({
       aria-label="Semana do treino"
       className="flex min-w-0 flex-col gap-space-2"
     >
-      <div className="flex items-center justify-between gap-space-2">
+      <div className="flex min-w-0 items-center justify-between gap-space-2">
         <button
           type="button"
           aria-label="Semana anterior"

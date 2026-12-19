@@ -116,7 +116,7 @@ export function FolhaDeAusencia({
       {treino !== null && (
         <form onSubmit={enviar} className="flex flex-col gap-space-4">
           {resumo !== null && (
-            <p className="-mt-space-2 font-body text-body-sm tabular-nums text-on-surface-variant">
+            <p className="-mt-space-6 font-body text-body-sm tabular-nums text-on-surface-variant">
               {resumo}
             </p>
           )}

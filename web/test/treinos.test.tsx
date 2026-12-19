@@ -446,6 +446,28 @@ describe('A13/A14 · Treino', () => {
     expect(grupo).not.toHaveClass('overflow-x-auto');
     expect(grupo).not.toHaveClass('overflow-x-scroll');
 
+    // A cadeia de ancestrais da faixa também precisa poder encolher até 390px,
+    // sem rolagem horizontal nem largura mínima fixa maior que a viewport.
+    const ancestrais: HTMLElement[] = [];
+    let atual: HTMLElement | null = grupo;
+    while (atual !== null) {
+      ancestrais.push(atual);
+      if (atual.tagName === 'MAIN') break;
+      atual = atual.parentElement;
+    }
+    expect(ancestrais.at(-1)?.tagName).toBe('MAIN');
+    for (const ancestral of ancestrais) {
+      expect(ancestral).toHaveClass('min-w-0');
+      expect(ancestral).not.toHaveClass('overflow-x-auto');
+      expect(ancestral).not.toHaveClass('overflow-x-scroll');
+      for (const classe of Array.from(ancestral.classList)) {
+        const minimo = /^min-w-\[(\d+(?:\.\d+)?)px\]$/.exec(classe);
+        if (minimo !== null) {
+          expect(Number(minimo[1])).toBeLessThanOrEqual(390);
+        }
+      }
+    }
+
     const dias = within(grupo).getAllByRole('button');
     expect(dias).toHaveLength(7);
     expect(
@@ -455,6 +477,10 @@ describe('A13/A14 · Treino', () => {
     // faixa ou exigir rolagem horizontal.
     for (const dia of dias) {
       expect(dia).toHaveClass('min-w-0');
+      for (const elemento of [dia, ...Array.from(dia.querySelectorAll('*'))]) {
+        expect(elemento).not.toHaveClass('shrink-0');
+        expect(elemento).not.toHaveClass('whitespace-nowrap');
+      }
     }
     expect(
       new Set(dias.map((dia) => dia.getAttribute('data-dia'))).size,
@@ -741,7 +767,16 @@ describe('A13/A14 · Treino', () => {
     );
     const resumo = formatarResumoDoTreino(inicio);
     expect(resumo).not.toBeNull();
-    expect(within(folha).getByText(resumo ?? '')).toBeInTheDocument();
+    const resumoNoSheet = within(folha).getByText(resumo ?? '');
+    expect(resumoNoSheet).toBeInTheDocument();
+    // O resumo fica compacto junto ao título, como subtítulo do sheet: o
+    // deslocamento negativo aproxima Motivo em 16 px da referência do Stitch.
+    expect(resumoNoSheet).toHaveClass(
+      '-mt-space-6',
+      'font-body',
+      'text-body-sm',
+      'tabular-nums',
+    );
     expect(within(folha).getByText('Motivo')).toBeInTheDocument();
     expect(
       within(folha).getByText('Detalhes (opcional)'),

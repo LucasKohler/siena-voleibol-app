@@ -1,8 +1,9 @@
 // Package clube lê o diretório do Clube de A18/A19. A leitura parte sempre da
 // categoria aprovada na ficha da sessão: o cliente não escolhe a categoria, e
-// cada tipo de membro tem a sua própria projeção, sem telefone, nascimento
-// completo ou indicadores de módulos futuros. O contato de WhatsApp só é
-// resolvido no destino explícito do botão de A19.
+// cada tipo de membro tem a sua própria projeção, sem telefone nem nascimento
+// completo. Os indicadores aditivos derivam de treinos, convocações e criação
+// da ficha, nunca do nascimento. O contato de WhatsApp só é resolvido no
+// destino explícito do botão de A19.
 //
 // A autorização da sessão e todas as projeções de uma operação são lidas na
 // mesma visão repetível e somente leitura do PostgreSQL. Assim, uma
@@ -68,34 +69,51 @@ type Comissao struct {
 	Funcao string `json:"function_label"`
 }
 
+// Constantes institucionais do clube exibidas no cabeçalho de A18/A19.
+const (
+	cidadeDoClube   = "Porto Alegre"
+	anoFundacaoClube = 2000
+)
+
 // Lista é o corpo de GET /api/atleta/clube/membros. As seções vazias chegam
-// como [] para A18 distinguir a ausência do carregamento.
+// como [] para A18 distinguir a ausência do carregamento. TotalMembrosClube,
+// Cidade e AnoFundacao são dados institucionais opcionais e retrocompatíveis.
 type Lista struct {
-	Categoria Categoria  `json:"category"`
-	Atletas   []Atleta   `json:"athletes"`
-	Comissao  []Comissao `json:"staff"`
+	Categoria         Categoria  `json:"category"`
+	Atletas           []Atleta   `json:"athletes"`
+	Comissao          []Comissao `json:"staff"`
+	TotalMembrosClube int        `json:"total_membros_clube"`
+	Cidade            string     `json:"cidade"`
+	AnoFundacao       int        `json:"ano_fundacao"`
 }
 
 // FichaDoAtleta é a projeção de A19 para atleta: dia/mês do nascimento e o
-// booleano de contato, nunca a data completa ou o telefone.
+// booleano de contato, nunca a data completa ou o telefone. Indicadores
+// opcionais de frequência, convocações e ano de entrada na categoria são
+// adicionados sem expor nascimento nem contato.
 type FichaDoAtleta struct {
-	ID                string    `json:"id"`
-	Nome              string    `json:"name"`
-	Categoria         Categoria `json:"category"`
-	PosicaoPrincipal  string    `json:"primary_position"`
-	PosicaoSecundaria *string   `json:"secondary_position"`
-	NumeroDaCamisa    *int      `json:"jersey_number"`
-	DiaDoNascimento   int       `json:"birth_day"`
-	MesDoNascimento   int       `json:"birth_month"`
-	TemWhatsapp       bool      `json:"has_whatsapp_contact"`
+	ID                         string    `json:"id"`
+	Nome                       string    `json:"name"`
+	Categoria                  Categoria `json:"category"`
+	PosicaoPrincipal           string    `json:"primary_position"`
+	PosicaoSecundaria          *string   `json:"secondary_position"`
+	NumeroDaCamisa             *int      `json:"jersey_number"`
+	DiaDoNascimento            int       `json:"birth_day"`
+	MesDoNascimento            int       `json:"birth_month"`
+	TemWhatsapp                bool      `json:"has_whatsapp_contact"`
+	FrequenciaTreinosPercentual *int      `json:"frequencia_treinos_percentual"`
+	TotalConvocacoes           int       `json:"total_convocacoes"`
+	AnoEntrada                 *int      `json:"ano_entrada"`
 }
 
-// FichaDaComissao é a projeção de A19 para comissão: nome, categoria e função.
+// FichaDaComissao é a projeção de A19 para comissão: nome, categoria, função
+// e o ano de entrada do vínculo, sem dados de atleta nem contato.
 type FichaDaComissao struct {
-	ID        string    `json:"id"`
-	Nome      string    `json:"name"`
-	Categoria Categoria `json:"category"`
-	Funcao    string    `json:"function_label"`
+	ID         string    `json:"id"`
+	Nome       string    `json:"name"`
+	Categoria  Categoria `json:"category"`
+	Funcao     string    `json:"function_label"`
+	AnoEntrada *int      `json:"ano_entrada"`
 }
 
 // Consulta lê o diretório no pool da API.
@@ -126,8 +144,19 @@ func (c *Consulta) MembrosDaCategoria(ctx context.Context, usuarioID string, ver
 		if err != nil {
 			return err
 		}
+		totalDeMembros, err := totalDeMembrosDoClube(ctx, leitor)
+		if err != nil {
+			return err
+		}
 
-		lista = Lista{Categoria: categoria, Atletas: atletas, Comissao: comissao}
+		lista = Lista{
+			Categoria:         categoria,
+			Atletas:           atletas,
+			Comissao:          comissao,
+			TotalMembrosClube: totalDeMembros,
+			Cidade:            cidadeDoClube,
+			AnoFundacao:       anoFundacaoClube,
+		}
 		return nil
 	})
 	if err != nil {
@@ -152,8 +181,10 @@ func (c *Consulta) FichaDoAtleta(ctx context.Context, usuarioID string, versaoDa
 		}
 
 		var (
-			secundaria sql.NullString
-			camisa     sql.NullInt32
+			secundaria  sql.NullString
+			camisa      sql.NullInt32
+			anoEntrada  int
+			frequencia  sql.NullInt32
 		)
 		err = leitor.QueryRow(ctx, `
 SELECT p.user_id::text,
@@ -165,7 +196,24 @@ SELECT p.user_id::text,
        p.jersey_number,
        EXTRACT(DAY FROM p.birth_date)::int,
        EXTRACT(MONTH FROM p.birth_date)::int,
-       p.contact_phone IS NOT NULL
+       p.contact_phone IS NOT NULL,
+       EXTRACT(YEAR FROM p.created_at)::int,
+       (SELECT CASE
+                 WHEN count(*) = 0 THEN NULL
+                 ELSE round(100.0 * count(*) FILTER (WHERE a.status = 'going') / count(*))::int
+               END
+          FROM training_sessions t
+          LEFT JOIN training_attendance a
+                 ON a.training_id = t.id
+                AND a.athlete_id = p.user_id
+         WHERE t.category_id = p.category_id
+           AND COALESCE(t.ends_at, t.starts_at) < now()
+           AND COALESCE(t.ends_at, t.starts_at) >= u.created_at),
+       (SELECT count(*)::int
+          FROM call_ups cu
+          JOIN league_stages ls ON ls.id = cu.stage_id
+         WHERE cu.athlete_id = p.user_id
+           AND ls.category_id = p.category_id)
 FROM athlete_profiles p
 JOIN users u ON u.id = p.user_id
 JOIN categories c ON c.id = p.category_id
@@ -183,6 +231,9 @@ WHERE p.user_id = $1
 			&ficha.DiaDoNascimento,
 			&ficha.MesDoNascimento,
 			&ficha.TemWhatsapp,
+			&anoEntrada,
+			&frequencia,
+			&ficha.TotalConvocacoes,
 		)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMembroNaoEncontrado
@@ -198,6 +249,12 @@ WHERE p.user_id = $1
 		if camisa.Valid {
 			valor := int(camisa.Int32)
 			ficha.NumeroDaCamisa = &valor
+		}
+		ano := anoEntrada
+		ficha.AnoEntrada = &ano
+		if frequencia.Valid {
+			valor := int(frequencia.Int32)
+			ficha.FrequenciaTreinosPercentual = &valor
 		}
 		return nil
 	})
@@ -222,8 +279,14 @@ func (c *Consulta) FichaDaComissao(ctx context.Context, usuarioID string, versao
 			return err
 		}
 
+		var anoEntrada int
 		err = leitor.QueryRow(ctx, `
-SELECT s.id::text, s.display_name, s.function_label, c.id, c.name
+SELECT s.id::text,
+       s.display_name,
+       s.function_label,
+       c.id,
+       c.name,
+       EXTRACT(YEAR FROM s.created_at)::int
 FROM category_staff s
 JOIN categories c ON c.id = s.category_id
 WHERE s.id = $1
@@ -233,6 +296,7 @@ WHERE s.id = $1
 			&ficha.Funcao,
 			&ficha.Categoria.ID,
 			&ficha.Categoria.Nome,
+			&anoEntrada,
 		)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMembroNaoEncontrado
@@ -240,6 +304,8 @@ WHERE s.id = $1
 		if err != nil {
 			return fmt.Errorf("consultar a ficha da comissão no Clube: %w", err)
 		}
+		ano := anoEntrada
+		ficha.AnoEntrada = &ano
 		return nil
 	})
 	if err != nil {
@@ -403,6 +469,28 @@ ORDER BY p.name, p.user_id`, categoriaID)
 		return nil, fmt.Errorf("percorrer o elenco do Clube: %w", err)
 	}
 	return atletas, nil
+}
+
+// totalDeMembrosDoClube conta os membros ativos do clube inteiro: atletas
+// ativos com ficha mais as pessoas distintas da comissão de todas as
+// categorias. Contas sem ficha e papéis que não são de atleta ficam fora,
+// como no diretório. category_staff não tem conta de usuário (o vínculo é só
+// nome/função); por isso o mesmo profissional vinculado a mais de uma
+// categoria ou função é desempatado pelo display_name normalizado, sem
+// duplicar a pessoa na contagem.
+func totalDeMembrosDoClube(ctx context.Context, leitor leitorSQL) (int, error) {
+	var total int
+	err := leitor.QueryRow(ctx, `
+SELECT ((SELECT count(*)
+           FROM athlete_profiles p
+           JOIN users u ON u.id = p.user_id
+          WHERE u.role = 'athlete'
+            AND u.status = 'active')
+      + (SELECT count(DISTINCT lower(btrim(display_name))) FROM category_staff))::int`).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("contar os membros do Clube: %w", err)
+	}
+	return total, nil
 }
 
 // comissaoDaCategoria projeta os vínculos explícitos da categoria, ordenados

@@ -160,19 +160,24 @@ type detalheEvento31 struct {
 	Descricao *string `json:"descricao"`
 }
 
-// aniversariante31 é a projeção mínima de A10: só nome, dia e mês.
+// aniversariante31 é a projeção de A10: nome, dia e mês, mais a
+// categoria e a posição principal opcionais para identificação.
 type aniversariante31 struct {
-	Nome string `json:"nome"`
-	Dia  int    `json:"dia"`
-	Mes  int    `json:"mes"`
+	Nome             string `json:"nome"`
+	Dia              int    `json:"dia"`
+	Mes              int    `json:"mes"`
+	CategoriaNome    string `json:"categoria_nome"`
+	PosicaoPrincipal string `json:"posicao_principal"`
 }
 
 // aniversarios31 é o corpo de GET .../agenda/aniversarios. Hoje é o
-// número inteiro do dia do mês civil corrente no clube (não objeto).
+// número inteiro do dia do mês civil corrente no clube (não objeto) e
+// mes_seguinte é sempre uma lista, vazia quando não há aniversariantes.
 type aniversarios31 struct {
 	Mes             int                `json:"mes"`
 	Hoje            int                `json:"hoje"`
 	Aniversariantes []aniversariante31 `json:"aniversariantes"`
+	MesSeguinte     []aniversariante31 `json:"mes_seguinte"`
 }
 
 // etapaLegada31 é o item da projeção legada de ligas
@@ -341,10 +346,11 @@ func exigirAniversarios31(t *testing.T, resp *http.Response) (aniversarios31, []
 	exigirStatus(t, resp, http.StatusOK)
 	exigirSemCache(t, resp)
 	corpo := corpoDaResposta(t, resp)
-	exigirCampos(t, corpo, "mes", "hoje", "aniversariantes")
+	exigirCampos(t, corpo, "mes", "hoje", "aniversariantes", "mes_seguinte")
 
 	var bruto struct {
 		Aniversariantes []json.RawMessage `json:"aniversariantes"`
+		MesSeguinte     []json.RawMessage `json:"mes_seguinte"`
 	}
 	if err := json.Unmarshal(corpo, &bruto); err != nil {
 		t.Fatalf("aniversários fora do contrato: %v (%s)", err, corpo)
@@ -352,8 +358,14 @@ func exigirAniversarios31(t *testing.T, resp *http.Response) (aniversarios31, []
 	if bruto.Aniversariantes == nil {
 		t.Fatalf("aniversariantes veio null; quer lista: %s", corpo)
 	}
+	if bruto.MesSeguinte == nil {
+		t.Fatalf("mes_seguinte veio null; quer lista: %s", corpo)
+	}
 	for _, item := range bruto.Aniversariantes {
-		exigirCampos(t, item, "nome", "dia", "mes")
+		exigirCampos(t, item, "nome", "dia", "mes", "categoria_nome", "posicao_principal")
+	}
+	for _, item := range bruto.MesSeguinte {
+		exigirCampos(t, item, "nome", "dia", "mes", "categoria_nome", "posicao_principal")
 	}
 	return decodificarCorpo[aniversarios31](t, corpo), corpo
 }
@@ -978,10 +990,12 @@ func nascimento31(ano, mes, dia int) string {
 }
 
 // TestAgendaAtleta31Aniversarios cobre A10: somente atletas ativos de
-// qualquer categoria nascidos no mês corrente (SP), ordenados por dia
-// e nome, com mes/hoje numéricos e o payload mínimo {nome,dia,mes} —
-// sem ano, idade, id ou categoria — e a releitura após corrigir a
-// data de nascimento de outro mês para o mês atual.
+// qualquer categoria nascidos no mês corrente (SP) em aniversariantes
+// e no mês seguinte em mes_seguinte, ordenados por dia e nome, com
+// mes/hoje numéricos e o payload mínimo {nome,dia,mes,categoria_nome,
+// posicao_principal} — sem ano, idade, id, categoria, contato ou dados
+// de outros meses — e a releitura após corrigir a data de nascimento
+// de outro mês para o mês atual.
 func TestAgendaAtleta31Aniversarios(t *testing.T) {
 	a := novoAmbienteDeTreinos(t)
 
@@ -1043,9 +1057,9 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 	cookieOutra := a.abrirSessao(t, outra)
 
 	esperados := []aniversariante31{
-		{Nome: "Aniversariante Consulta", Dia: 1, Mes: mesAtual},
-		{Nome: "Aniversariante Quinze", Dia: 15, Mes: mesAtual},
-		{Nome: "Aniversariante De Hoje", Dia: diaDeHoje, Mes: mesAtual},
+		{Nome: "Aniversariante Consulta", Dia: 1, Mes: mesAtual, CategoriaNome: "Feminino Base", PosicaoPrincipal: "Levantadora"},
+		{Nome: "Aniversariante Quinze", Dia: 15, Mes: mesAtual, CategoriaNome: "Feminino Competição", PosicaoPrincipal: "Levantadora"},
+		{Nome: "Aniversariante De Hoje", Dia: diaDeHoje, Mes: mesAtual, CategoriaNome: "Masculino Competição", PosicaoPrincipal: "Levantadora"},
 	}
 	sort.Slice(esperados, func(i, j int) bool {
 		if esperados[i].Dia != esperados[j].Dia {
@@ -1054,7 +1068,7 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 		return esperados[i].Nome < esperados[j].Nome
 	})
 
-	conferir := func(corpo []byte, lista aniversarios31, esperados []aniversariante31, antesDaCorrecao bool) {
+	conferir := func(corpo []byte, lista aniversarios31, esperados []aniversariante31) {
 		t.Helper()
 		if lista.Mes != mesAtual || lista.Hoje != hojeDia {
 			t.Errorf("referência = mes %d, hoje %d; quer mes %d, hoje %d (America/Sao_Paulo): %s",
@@ -1063,13 +1077,13 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 		if !slices.Equal(lista.Aniversariantes, esperados) {
 			t.Errorf("aniversariantes = %+v, quer %+v: %s", lista.Aniversariantes, esperados, corpo)
 		}
+		if lista.MesSeguinte == nil {
+			t.Errorf("mes_seguinte veio null; quer lista: %s", corpo)
+		}
 		proibidos := []string{
 			`"id"`, `"birth_date"`, `"nascimento"`, `"idade"`, `"age"`, `"ano"`,
 			`"categoria"`, `"category"`, `"email"`, `"phone"`, `"telefone"`,
 			"Pendente Nao Aparece", "Recusada Nao Aparece", "Comissao Nao Aparece",
-		}
-		if antesDaCorrecao {
-			proibidos = append(proibidos, "Atleta Que Muda de Mes")
 		}
 		exigirSemVazamento(t, corpo, proibidos...)
 		// Nenhum ano de nascimento vaza: os anos sintéticos das fixtures
@@ -1085,10 +1099,23 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 	}
 
 	lista, corpo := exigirAniversarios31(t, buscar(t, a.servidor, caminhoDosAniversarios31, cookieFem))
-	conferir(corpo, lista, esperados, true)
+	// O aniversariante do mês seguinte não entra em aniversariantes (mês
+	// atual), mas entra em mes_seguinte; a igualdade exata abaixo prova
+	// presença e ausência nos dois recortes.
+	conferir(corpo, lista, esperados)
+	esperadosSeguinte := []aniversariante31{
+		{Nome: "Atleta Que Muda de Mes", Dia: 6, Mes: outroMes, CategoriaNome: "Masculino Base", PosicaoPrincipal: "Levantadora"},
+		{Nome: "Atleta de Outra Categoria", Dia: 10, Mes: outroMes, CategoriaNome: "Masculino Competição", PosicaoPrincipal: "Levantadora"},
+	}
+	if !slices.Equal(lista.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte = %+v, quer %+v: %s", lista.MesSeguinte, esperadosSeguinte, corpo)
+	}
 
 	listaOutra, corpoOutra := exigirAniversarios31(t, buscar(t, a.servidor, caminhoDosAniversarios31, cookieOutra))
-	conferir(corpoOutra, listaOutra, esperados, true)
+	conferir(corpoOutra, listaOutra, esperados)
+	if !slices.Equal(listaOutra.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte da outra sessão = %+v, quer %+v: %s", listaOutra.MesSeguinte, esperadosSeguinte, corpoOutra)
+	}
 
 	// A atleta corrige o nascimento (A22) de outro mês para o dia 6 do
 	// mês atual: a próxima consulta traz o novo dia/mês, sem o ano.
@@ -1097,7 +1124,7 @@ UPDATE athlete_profiles SET birth_date = $2::date WHERE user_id = $1::uuid`,
 		mudaDeMes.ID, nascimento31(anoAtual-22, mesAtual, 6)); err != nil {
 		t.Fatalf("corrigir a data de nascimento: %v", err)
 	}
-	esperados = append(esperados, aniversariante31{Nome: "Atleta Que Muda de Mes", Dia: 6, Mes: mesAtual})
+	esperados = append(esperados, aniversariante31{Nome: "Atleta Que Muda de Mes", Dia: 6, Mes: mesAtual, CategoriaNome: "Masculino Base", PosicaoPrincipal: "Levantadora"})
 	sort.Slice(esperados, func(i, j int) bool {
 		if esperados[i].Dia != esperados[j].Dia {
 			return esperados[i].Dia < esperados[j].Dia
@@ -1105,7 +1132,13 @@ UPDATE athlete_profiles SET birth_date = $2::date WHERE user_id = $1::uuid`,
 		return esperados[i].Nome < esperados[j].Nome
 	})
 	listaAtual, corpoAtual := exigirAniversarios31(t, buscar(t, a.servidor, caminhoDosAniversarios31, cookieFem))
-	conferir(corpoAtual, listaAtual, esperados, false)
+	conferir(corpoAtual, listaAtual, esperados)
+	esperadosSeguinte = []aniversariante31{
+		{Nome: "Atleta de Outra Categoria", Dia: 10, Mes: outroMes, CategoriaNome: "Masculino Competição", PosicaoPrincipal: "Levantadora"},
+	}
+	if !slices.Equal(listaAtual.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte após correção = %+v, quer %+v: %s", listaAtual.MesSeguinte, esperadosSeguinte, corpoAtual)
+	}
 }
 
 // TestAgendaAtleta31AniversariosVazio: mês civil sem aniversariantes
@@ -1133,6 +1166,12 @@ func TestAgendaAtleta31AniversariosVazio(t *testing.T) {
 	}
 	if !bytes.Contains(corpo, []byte(`"aniversariantes":[]`)) {
 		t.Errorf("lista vazia não veio como []: %s", corpo)
+	}
+	esperadosSeguinte := []aniversariante31{
+		{Nome: "Atleta Sem Aniversario no Mes", Dia: 10, Mes: outroMes, CategoriaNome: "Feminino Base", PosicaoPrincipal: "Levantadora"},
+	}
+	if !slices.Equal(lista.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte = %+v, quer %+v: %s", lista.MesSeguinte, esperadosSeguinte, corpo)
 	}
 }
 

@@ -112,15 +112,15 @@ export default async function PaginaInicial() {
                 </button>
               </form>
 
-              <div className="pt-space-2 flex items-center justify-center gap-space-2">
+              <div className="pt-space-2 flex flex-col items-center gap-space-2">
                 <span className="font-body text-body-sm text-pedra-300">
                   Sou novo no Siena ·
                 </span>
                 <Link
                   href="/cadastro/acesso"
-                  className="siena-press min-h-[44px] inline-flex items-center px-space-1"
+                  className="siena-press min-h-[52px] w-full rounded-md bg-on-primary/10 hover:bg-on-primary/15 border border-on-primary/15 text-on-primary flex items-center justify-center gap-space-2 px-space-5"
                 >
-                  <span className="font-label text-label-lg text-on-primary underline underline-offset-4 decoration-on-primary/40">
+                  <span className="font-label text-label-lg text-on-primary">
                     Criar conta
                   </span>
                 </Link>

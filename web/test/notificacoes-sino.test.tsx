@@ -7,7 +7,7 @@ import { SinoDeNotificacoes } from '../components/notificacoes/sino-de-notificac
 
 // Testes do indicador do sino (D5): a Home e B01 usam o mesmo componente e a
 // mesma contagem de não lidas de GET /api/notificacoes?limit=1. Zero ou falha
-// não mostram badge; a revalidação por foco e pelo aviso de leitura de A21
+// não mostram ponto; a revalidação por foco e pelo aviso de leitura de A21
 // atualiza a contagem sem recarregar a página inteira.
 
 type Chamada = { url: string; init?: RequestInit };
@@ -100,12 +100,12 @@ function consultasDaContagem(): Chamada[] {
 
 describe('Sino de notificações', () => {
   it.each([
-    { naoLidas: 0, rotulo: 'Notificações', badge: null },
-    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', badge: '1' },
-    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', badge: '3' },
+    { naoLidas: 0, rotulo: 'Notificações', ponto: false },
+    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', ponto: true },
+    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', ponto: true },
   ])(
     'reflete $naoLidas não lidas em $rotulo',
-    ({ naoLidas, rotulo, badge }) => {
+    ({ naoLidas, rotulo, ponto }) => {
       render(
         <SinoDeNotificacoes
           href="/admin/notificacoes"
@@ -118,10 +118,11 @@ describe('Sino de notificações', () => {
       expect(sino.className.split(' ')).toEqual(
         expect.arrayContaining(['h-11', 'w-11']),
       );
-      if (badge === null) {
-        expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      if (ponto) {
+        expect(within(sino).getByTestId('ponto-de-nao-lidas')).toBeInTheDocument();
       } else {
-        expect(within(sino).getByText(badge)).toBeInTheDocument();
+        expect(within(sino).queryByTestId('ponto-de-nao-lidas')).toBeNull();
       }
     },
   );
@@ -137,7 +138,8 @@ describe('Sino de notificações', () => {
       name: 'Notificações, 2 não lidas',
     });
     expect(sino).toHaveAttribute('href', '/admin/notificacoes');
-    expect(within(sino).getByText('2')).toBeInTheDocument();
+    expect(within(sino).getByTestId('ponto-de-nao-lidas')).toBeInTheDocument();
+    expect(within(sino).queryByText(/^\d+$/)).toBeNull();
     expect(consultasDaContagem()).toHaveLength(1);
 
     cenario.naoLidas = 0;
@@ -145,9 +147,8 @@ describe('Sino de notificações', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
-    expect(
-      await screen.findByRole('link', { name: 'Notificações' }),
-    ).toBeInTheDocument();
+    const semPonto = await screen.findByRole('link', { name: 'Notificações' });
+    expect(within(semPonto).queryByTestId('ponto-de-nao-lidas')).toBeNull();
     expect(consultasDaContagem()).toHaveLength(2);
   });
 
@@ -169,6 +170,7 @@ describe('Sino de notificações', () => {
     const sino = await screen.findByRole('link', {
       name: 'Notificações, 5 não lidas',
     });
-    expect(within(sino).getByText('5')).toBeInTheDocument();
+    expect(within(sino).getByTestId('ponto-de-nao-lidas')).toBeInTheDocument();
+    expect(within(sino).queryByText(/^\d+$/)).toBeNull();
   });
 });

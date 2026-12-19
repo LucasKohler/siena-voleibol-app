@@ -3,9 +3,15 @@ import { cx } from '../../lib/cx';
 import { Icone } from './icone';
 
 export type VarianteBotao = 'primario' | 'secundario' | 'fantasma';
+export type FormatoBotao = 'bloco' | 'pilula';
 
 const CLASSES_BASE =
-  'siena-press min-h-[44px] rounded-full inline-flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed';
+  'siena-press min-h-[44px] inline-flex items-center justify-center gap-1.5 font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed';
+
+const CLASSES_POR_FORMATO: Record<FormatoBotao, string> = {
+  bloco: 'rounded-md',
+  pilula: 'rounded-full',
+};
 
 const CLASSES_POR_VARIANTE: Record<VarianteBotao, string> = {
   primario: 'px-space-4 bg-carmim-600 text-on-primary',
@@ -15,12 +21,14 @@ const CLASSES_POR_VARIANTE: Record<VarianteBotao, string> = {
 
 export type PropsBotao = ButtonHTMLAttributes<HTMLButtonElement> & {
   variante: VarianteBotao;
+  formato?: FormatoBotao;
   icone?: string;
   carregando?: boolean;
 };
 
 export function Botao({
   variante,
+  formato = 'bloco',
   icone,
   carregando = false,
   className,
@@ -33,7 +41,12 @@ export function Botao({
     <button
       {...resto}
       type={type}
-      className={cx(CLASSES_BASE, CLASSES_POR_VARIANTE[variante], className)}
+      className={cx(
+        CLASSES_BASE,
+        CLASSES_POR_FORMATO[formato],
+        CLASSES_POR_VARIANTE[variante],
+        className,
+      )}
       aria-busy={carregando || undefined}
       disabled={disabled || carregando}
     >

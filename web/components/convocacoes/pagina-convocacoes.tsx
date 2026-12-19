@@ -94,6 +94,9 @@ export function PaginaConvocacoes() {
   );
   const [idIndisponivel, setIdIndisponivel] = useState<string | null>(null);
   const [abaManual, setAbaManual] = useState<AbaDeConvocacoes | null>(null);
+  const [lembretesPorEtapa, setLembretesPorEtapa] = useState<
+    Record<string, boolean>
+  >({});
   const [detalhe, setDetalhe] = useState<DetalheDaEtapaDoAtleta | null>(null);
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [erroDoDetalhe, setErroDoDetalhe] = useState<string | null>(null);
@@ -681,19 +684,29 @@ export function PaginaConvocacoes() {
     setAbaManual(aba);
   }
 
-  function aoTeclarNaAba(evento: KeyboardEvent<HTMLButtonElement>) {
+  function aoTeclarNaAba(
+    evento: KeyboardEvent<HTMLButtonElement>,
+    abaDeOrigem: AbaDeConvocacoes,
+  ) {
     if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') {
       return;
     }
     evento.preventDefault();
     const proxima: AbaDeConvocacoes =
-      abaAtiva === 'disponibilidade' ? 'convocados' : 'disponibilidade';
+      abaDeOrigem === 'disponibilidade' ? 'convocados' : 'disponibilidade';
     setAbaManual(proxima);
     const alvo =
       proxima === 'convocados'
         ? abaConvocadosRef.current
         : abaDisponibilidadeRef.current;
     alvo?.focus();
+  }
+
+  function alternarLembrete(etapaId: string) {
+    setLembretesPorEtapa((atuais) => ({
+      ...atuais,
+      [etapaId]: atuais[etapaId] !== true,
+    }));
   }
 
   async function enviarDisponibilidade() {
@@ -974,8 +987,11 @@ export function PaginaConvocacoes() {
           id="aba-disponibilidade"
           aria-selected={abaAtiva === 'disponibilidade'}
           aria-controls="conteudo-convocacoes"
+          tabIndex={abaAtiva === 'disponibilidade' ? 0 : -1}
           onClick={() => selecionarAba('disponibilidade')}
-          onKeyDown={aoTeclarNaAba}
+          onKeyDown={(evento) =>
+            aoTeclarNaAba(evento, 'disponibilidade')
+          }
           className={cx(
             'siena-press relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors duration-padrao',
             abaAtiva === 'disponibilidade'
@@ -992,8 +1008,9 @@ export function PaginaConvocacoes() {
           id="aba-convocados"
           aria-selected={abaAtiva === 'convocados'}
           aria-controls="conteudo-convocacoes"
+          tabIndex={abaAtiva === 'convocados' ? 0 : -1}
           onClick={() => selecionarAba('convocados')}
-          onKeyDown={aoTeclarNaAba}
+          onKeyDown={(evento) => aoTeclarNaAba(evento, 'convocados')}
           className={cx(
             'siena-press relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors duration-padrao',
             abaAtiva === 'convocados'
@@ -1109,6 +1126,8 @@ export function PaginaConvocacoes() {
               podeAlterar={aberta}
               erro={erroDaAcao}
               aoAlterar={abrirAlteracao}
+              lembreteAtivado={lembretesPorEtapa[detalhe.etapa.id] === true}
+              aoAlternarLembrete={() => alternarLembrete(detalhe.etapa.id)}
             />
           )}
           {abaAtiva === 'convocados' &&
@@ -1121,6 +1140,8 @@ export function PaginaConvocacoes() {
               podeAlterar={aberta}
               erro={erroDaAcao}
               aoAlterar={abrirAlteracao}
+              lembreteAtivado={lembretesPorEtapa[detalhe.etapa.id] === true}
+              aoAlternarLembrete={() => alternarLembrete(detalhe.etapa.id)}
             />
           )}
           {abaAtiva === 'disponibilidade' &&

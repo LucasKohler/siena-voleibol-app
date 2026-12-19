@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
@@ -11,9 +10,11 @@ import { formatarDataEHora, formatarDiaMes } from './formato';
 // vem do detalhe e a resposta do titular aparece com a opção de alterar
 // somente enquanto a janela estiver aberta. O botão "Lembrar quando
 // publicar" do protótipo tem feedback local acessível (aria-pressed e
-// aviso na cor de sucesso) sem criar assinatura no servidor; a publicação
-// continua entrando na Central dos convocados independentemente de
-// preferência — a preferência de liga e cobranças é só de push.
+// aviso na cor de sucesso) sem criar assinatura no servidor; o estado do
+// lembrete é elevado à página por etapa para não se perder ao alternar as
+// abas. A publicação continua entrando na Central dos convocados
+// independentemente de preferência — a preferência de liga e cobranças é
+// só de push.
 
 type Props = {
   etapa: EtapaDoAdmin;
@@ -21,6 +22,8 @@ type Props = {
   podeAlterar: boolean;
   erro: string | null;
   aoAlterar: () => void;
+  lembreteAtivado: boolean;
+  aoAlternarLembrete: () => void;
 };
 
 export function EstadoEmBreve({
@@ -29,8 +32,9 @@ export function EstadoEmBreve({
   podeAlterar,
   erro,
   aoAlterar,
+  lembreteAtivado,
+  aoAlternarLembrete,
 }: Props) {
-  const [lembreteAtivado, setLembreteAtivado] = useState(false);
   const previsao = formatarDataEHora(etapa.previsaoPublicacao);
   const diaDaPrevisao = formatarDiaMes(etapa.previsaoPublicacao);
   const diaDoPrazo = formatarDiaMes(etapa.prazoDisponibilidade);
@@ -143,7 +147,7 @@ export function EstadoEmBreve({
         type="button"
         icone={lembreteAtivado ? 'notifications_active' : 'notifications'}
         aria-pressed={lembreteAtivado}
-        onClick={() => setLembreteAtivado((ativado) => !ativado)}
+        onClick={aoAlternarLembrete}
         className={cx(
           'w-full',
           lembreteAtivado &&

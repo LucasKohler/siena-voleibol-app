@@ -179,7 +179,7 @@ export function ConfirmacaoDeCancelamento({
             variante="secundario"
             type="button"
             onClick={aoAtualizar}
-            className="w-full rounded"
+            className="w-full"
           >
             Atualizar evento
           </Botao>
@@ -190,7 +190,7 @@ export function ConfirmacaoDeCancelamento({
             icone="cancel"
             carregando={enviando}
             onClick={confirmar}
-            className="w-full rounded"
+            className="w-full"
           >
             Cancelar evento
           </Botao>
@@ -201,7 +201,7 @@ export function ConfirmacaoDeCancelamento({
           type="button"
           onClick={fechar}
           disabled={enviando}
-          className="w-full rounded"
+          className="w-full"
         >
           Voltar
         </Botao>

@@ -1,19 +1,22 @@
-# Notas de Orquestração — fidelidade-visual-stitch
+# Notas de orquestração: fidelidade-visual-stitch
+Sessão 2 | agy (gemini-4-neon, medium) | 2026-12-19 | ADE: MODO ORCA (run_858884eb00a6) | branch: LucasKohler/fidelidade-visual-stitch
+Próxima tarefa: 1.5 (testes sensiveis Acesso), 1.6 (testes sensiveis Cobrancas), 2.3 (Convocacoes) e 2.4 (Notificacoes/Perfil) em paralelo a partir de origin/dev
 
-- Sessão: 1 (Lote 1 concluído) | Orquestrador: agy (`gemini-4-neon`, medium) | ADE: MODO ORCA | Branch: `LucasKohler/fidelidade-visual-stitch`
-- Run do Orca: `run_858884eb00a6`
-- Trilha: Completa | Revisor: Codex (`gpt-6.2-sol`, high) | Worker: Pi (`opencode-go/deepseek-v4.1-flash`, max)
-- MCP `eng-fluxo`: disponível via servidor `1mcp` com prefixo `eng-fluxo_1mcp_<nome>` (ex.: `eng-fluxo_1mcp_modelos_padrao`, `eng-fluxo_1mcp_merge_seguro`, `eng-fluxo_1mcp_conferir_dev`, `eng-fluxo_1mcp_fila`, `eng-fluxo_1mcp_briefing_criar`), mesmo não aparecendo na lista padrão de MCPs.
+## Decisões (com o porquê)
+- Onda 0 (0.1 PR #29, 0.2 PR #30) e 4 fatias da Onda 1 (1.1 PR #34 a5243a33, 1.2 PR #33 8001b1ea, 1.3 PR #32 941d5e7b, 1.4 PR #31 33cbdce3) integradas na dev com conferir_dev ok e worktrees filhos removidos.
+- 1.1 (PR #34): R1 5 achados corrigidos; R2 4 achados corrigidos apos gate_c209bff1ff70 (incluindo filtro Base em ProximosDoAtleta na API Go).
+- 1.2 (PR #33): R1 3 achados corrigidos (incluindo convocacao_aberta em ItemDaAgenda na API Go); R2 0 alta/0 media/1 baixa justificada.
+- 1.3 (PR #32): R1 2 achados corrigidos; R2 0 alta/0 media/2 baixas justificadas.
+- 1.4 (PR #31): R1 2 achados corrigidos; R2 2 achados medios corrigidos apos gate_395a94e5f5e8.
+- Nota de CI: test/treinos.test.tsx (deep link da semana) apresentou falha intermitente 2x no CI em PRs nao relacionados (passou no rerun).
 
-## Decisões e ajustes
-- `0.1`: adicionados `web/test/tokens.test.ts`, `web/test/catalogo.test.tsx`, `web/test/notificacoes-sino.test.tsx` aos ALVOS; aceito ajuste mínimo do sino em `inicio.test.tsx` e `b03-treinos.test.tsx`. `gate_8419006bd515` resolvido pelo Lucas ("Corrigir os dois pontos" da R2) e corrigido em `e0835ee`.
-- `0.2`: adicionado `api/internal/httpapi/sessao.go` aos ALVOS para registrar `GET /api/admin/financeiro/cobrancas` + testes HTTP em `consultas_financeiras_test.go`.
-- Onda 0 100% integrada na `dev` e worktrees filhos removidos.
+## Preferências e correções do Lucas
+- Trilha Completa | Revisor: Codex (gpt-6.2-sol, high) | Worker: Pi (opencode-go/deepseek-v4.1-flash, max). MCP eng-fluxo via servidor 1mcp (eng-fluxo_1mcp_*).
 
-## Estado das fatias (Onda 0 concluída na `dev`)
-- `[x]` `0.1` (Design System base): PR #29 (`e0835ee`) · R1 (`codex ctx_ff025740d2b2`) 4 corrigidos · R2 (`codex ctx_e0de64e5e3d8`) 2 corrigidos após portão · mergeado na `dev` (`cff1532d`) · `conferir_dev` OK · worktree removido.
-- `[x]` `0.2` (API Go extensões aditivas): PR #30 (`62f10f9`) · R1 (`codex ctx_3ca5020a2505`) 7 corrigidos · R2 (`codex ctx_88b9b8262421`) 0 alta, 0 média, 3 baixa (justificados) · mergeado na `dev` (`cb76fd35`) · `conferir_dev` OK · worktree removido.
+## Tentativas rejeitadas (tarefa: motivo)
 
-## Próxima sessão (Lote 2)
-- Usar `eng-fluxo_1mcp_*` pelo servidor `1mcp` desde o início (`eng-fluxo_1mcp_briefing_criar`, `eng-fluxo_1mcp_conferir_diff`, `eng-fluxo_1mcp_rodar_validador`, `eng-fluxo_1mcp_provar_falha`, `eng-fluxo_1mcp_merge_seguro`, `eng-fluxo_1mcp_conferir_dev`).
-- Após `git fetch origin`, lançar até 4 fatias independentes da **Onda 1** em paralelo a partir de `origin/dev`: `1.1` (Home A07/A08), `1.2` (Agenda/Aniversários A09/A10), `1.3` (Treino/Ausência A13/A14), `1.4` (O Clube A18/A19), mais `1.5` (testes sensíveis Acesso) e `1.6` (testes sensíveis Cobranças Atleta).
+## Pendências e dúvidas abertas
+- Onda 1 restante: 1.5 (testes sensiveis Acesso A01-A06/A20) e 1.6 (testes sensiveis Cobrancas Atleta A11/A12) — lembrete: em area sensivel, 1.5+2.1 e 1.6+2.2 formam 1 fatia/PR cada (commitar testes no worktree da fatia, depois outro worker implementa sem alterar testes).
+- Onda 2 pronta em paralelo (depende so de 0.1): 2.3 (Convocacoes A15-A17), 2.4 (Notificacoes A21 e Perfil A22) e 2.5 (testes sensiveis Admin Financeiro B06/B07).
+
+## Workers em andamento (dispatch: tarefa)

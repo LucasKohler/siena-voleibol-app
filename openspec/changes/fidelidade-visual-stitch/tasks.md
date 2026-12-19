@@ -16,25 +16,25 @@
 
 ## Onda 1 — Telas centrais do atleta e testes de áreas sensíveis
 
-- [ ] 1.1 [worker] Alinhar Home do atleta (`A07` Competição e `A08` Base) ao Stitch: cartão herói com barra/percentual de frequência, faixa colorida de cobrança em aberto, resposta rápida de presença ("Eu vou" / "Não vou") direto no card do treino e seção mensal de agenda, com testes Vitest cobrindo os cenários do spec.
+- [x] 1.1 [worker] Alinhar Home do atleta (`A07` Competição e `A08` Base) ao Stitch: cartão herói com barra/percentual de frequência, faixa colorida de cobrança em aberto, resposta rápida de presença ("Eu vou" / "Não vou") direto no card do treino e seção mensal de agenda, com testes Vitest cobrindo os cenários do spec.
   - ALVOS: `web/app/(atleta)/inicio/page.tsx`, `web/components/inicio/**`
   - DEPENDE DE: 0.1, 0.2
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/inicio-atleta/spec.md`, `screens/a07-inicio-competicao/`, `screens/a08-inicio-base/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 1.2 [worker] Alinhar Agenda e Aniversários (`A09` e `A10`) ao Stitch: aba "Competições", calendário começando no domingo, busca textual, selo "Convocação aberta"; cartão dourado para aniversariante de hoje, seção do mês seguinte e categoria/posição sem idade, com testes Vitest cobrindo os cenários do spec.
+- [x] 1.2 [worker] Alinhar Agenda e Aniversários (`A09` e `A10`) ao Stitch: aba "Competições", calendário começando no domingo, busca textual, selo "Convocação aberta"; cartão dourado para aniversariante de hoje, seção do mês seguinte e categoria/posição sem idade, com testes Vitest cobrindo os cenários do spec.
   - ALVOS: `web/app/(atleta)/agenda/**`, `web/components/agenda/**`
   - DEPENDE DE: 0.1, 0.2
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/agenda/spec.md`, `screens/a09-agenda-competicoes/`, `screens/a10-agenda-aniversarios/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 1.3 [worker] Alinhar Treino e Justificativa de Ausência (`A13` e `A14`) ao Stitch: faixa semanal completa de 7 dias em `390x844`, cartões de confirmação/distribuição e folha de justificativa com altura/composição do Stitch mantendo aviso à comissão, com testes Vitest cobrindo os cenários do spec.
+- [x] 1.3 [worker] Alinhar Treino e Justificativa de Ausência (`A13` e `A14`) ao Stitch: faixa semanal completa de 7 dias em `390x844`, cartões de confirmação/distribuição e folha de justificativa com altura/composição do Stitch mantendo aviso à comissão, com testes Vitest cobrindo os cenários do spec.
   - ALVOS: `web/app/(atleta)/treino/page.tsx`, `web/components/treinos/**`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/treinos-e-presenca/spec.md`, `screens/a13-treino-presenca/`, `screens/a14-treino-ausencia/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 1.4 [worker] Alinhar O Clube (`A18` e `A19`) ao Stitch: cabeçalho institucional (cidade, fundação, total de membros), nomes completos sem truncamento, abertura da ficha do membro em bottom sheet com frequência/convocações/ano de entrada preservando a rota direta `/clube/membros/[tipo]/[id]`, com testes Vitest cobrindo os cenários do spec.
+- [x] 1.4 [worker] Alinhar O Clube (`A18` e `A19`) ao Stitch: cabeçalho institucional (cidade, fundação, total de membros), nomes completos sem truncamento, abertura da ficha do membro em bottom sheet com frequência/convocações/ano de entrada preservando a rota direta `/clube/membros/[tipo]/[id]`, com testes Vitest cobrindo os cenários do spec.
   - ALVOS: `web/app/(atleta)/clube/**`, `web/components/clube/**`
   - DEPENDE DE: 0.1, 0.2
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/diretorio-do-clube/spec.md`, `screens/a18-o-clube-membros/`, `screens/a19-o-clube-perfil/`

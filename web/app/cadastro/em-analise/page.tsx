@@ -7,7 +7,6 @@ import { ControleDePush } from '@/components/pwa/controle-de-push';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
-import { Icone } from '@/components/ui/icone';
 import { DESTINO_DO_INICIO } from '@/lib/sessao-api';
 
 // A06 · Cadastro em análise, conforme screens/a06-cadastro-analise/
@@ -145,7 +144,7 @@ export default function PaginaEmAnalise() {
         </p>
         <Link
           href="/login"
-          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          className="siena-press min-h-[52px] w-full rounded-md bg-carmim-600 hover:bg-carmim-800 text-on-primary flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
         >
           Entrar
         </Link>
@@ -165,7 +164,7 @@ export default function PaginaEmAnalise() {
         </p>
         <Link
           href="/"
-          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          className="siena-press min-h-[52px] w-full rounded-md border border-outline bg-surface-container text-carmim-600 flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
         >
           Voltar à entrada
         </Link>
@@ -200,7 +199,7 @@ export default function PaginaEmAnalise() {
   }
 
   return (
-    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface siena-fade-slide">
       <div className="flex flex-col gap-space-5">
         <header className="flex flex-col gap-space-2 pt-space-4">
           <div className="grid grid-cols-4 gap-space-2" aria-hidden="true">
@@ -217,10 +216,18 @@ export default function PaginaEmAnalise() {
         <section className="flex flex-col items-center text-center gap-space-5 py-space-6">
           <div className="w-24 h-24 rounded-full bg-sucesso-suave flex items-center justify-center">
             <div className="w-16 h-16 rounded-full bg-sucesso flex items-center justify-center">
-              <Icone
-                nome="check"
-                className="text-[32px] text-on-sucesso"
-              />
+              <svg
+                className="w-8 h-8 text-on-sucesso"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path className="siena-check-draw" d="M5 13l4 4L19 7" />
+              </svg>
             </div>
           </div>
 
@@ -273,7 +280,7 @@ export default function PaginaEmAnalise() {
         <div className="flex flex-col items-center gap-space-2">
           <Link
             href="/cadastro/categoria?editar=1"
-            className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+            className="siena-press min-h-[52px] w-full rounded-md border border-outline bg-surface-container text-carmim-600 flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
           >
             Errei minha categoria · editar
           </Link>

@@ -116,7 +116,7 @@ export default function PaginaCadastroAcesso() {
   }
 
   return (
-    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col gap-space-5 bg-surface">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col gap-space-5 bg-surface siena-fade-slide">
       <header className="flex flex-col gap-space-4">
         <Link
           href="/"

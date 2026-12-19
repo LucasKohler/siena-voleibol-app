@@ -379,7 +379,7 @@ function TelaCadastroCategoria() {
         </p>
         <Link
           href="/"
-          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          className="siena-press min-h-[52px] w-full rounded-md bg-carmim-600 hover:bg-carmim-800 text-on-primary flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
         >
           Voltar à entrada
         </Link>
@@ -399,7 +399,7 @@ function TelaCadastroCategoria() {
         </p>
         <Link
           href="/login"
-          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          className="siena-press min-h-[52px] w-full rounded-md bg-carmim-600 hover:bg-carmim-800 text-on-primary flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
         >
           Entrar
         </Link>
@@ -429,7 +429,7 @@ function TelaCadastroCategoria() {
         </Botao>
         <Link
           href={modoEdicao ? '/cadastro/em-analise' : '/cadastro/dados'}
-          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+          className="siena-press min-h-[52px] w-full rounded-md border border-outline bg-surface-container text-carmim-600 flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
         >
           {modoEdicao ? 'Voltar à análise' : 'Voltar aos dados'}
         </Link>
@@ -441,7 +441,7 @@ function TelaCadastroCategoria() {
   const destinoDeVolta = modoEdicao ? '/cadastro/em-analise' : '/cadastro/dados';
 
   return (
-    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-5 bg-surface siena-fade-slide">
       <div className="flex flex-col gap-space-5">
         <header className="flex flex-col gap-space-4">
           <Link
@@ -493,7 +493,7 @@ function TelaCadastroCategoria() {
             </p>
             <Link
               href={etapa === 'acesso' ? '/cadastro/acesso' : '/cadastro/dados'}
-              className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+              className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-carmim-600"
             >
               {etapa === 'acesso' ? 'Voltar ao acesso' : 'Voltar aos dados'}
             </Link>
@@ -631,7 +631,7 @@ function TelaCadastroCategoria() {
           </fieldset>
 
           {selecionada ? (
-            <p className="font-body text-body-sm text-on-surface-variant">
+            <p className="rounded-md border border-outline bg-surface-container px-space-3 py-space-2 font-body text-body-sm text-on-surface-variant">
               Categoria selecionada: {selecionada.name}
             </p>
           ) : null}
@@ -644,11 +644,11 @@ function TelaCadastroCategoria() {
               >
                 {erro}
               </p>
-              <div className="flex flex-wrap gap-space-3">
+              <div className="flex flex-col gap-space-2">
                 {modoEdicao ? (
                   <Link
                     href="/cadastro/em-analise"
-                    className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                    className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-carmim-600"
                   >
                     Voltar à análise
                   </Link>
@@ -657,21 +657,21 @@ function TelaCadastroCategoria() {
                     {conflito ? (
                       <Link
                         href="/login"
-                        className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                        className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-carmim-600"
                       >
                         Entrar
                       </Link>
                     ) : null}
                     <Link
                       href="/cadastro/acesso"
-                      className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                      className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-carmim-600"
                     >
                       Corrigir acesso
                     </Link>
                     {conflito ? null : (
                       <Link
                         href="/cadastro/dados"
-                        className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                        className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-carmim-600"
                       >
                         Corrigir dados
                       </Link>

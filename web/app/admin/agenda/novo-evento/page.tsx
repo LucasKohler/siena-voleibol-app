@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useCategoriaDoAdmin } from '@/components/admin/categoria-compartilhada';
 import { useAdminId } from '@/components/admin/contexto-admin';
 import {
@@ -36,7 +36,7 @@ export default function PaginaAdminNovoEvento() {
   const [sucesso, setSucesso] = useState<string | null>(null);
   const montado = useRef(true);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     montado.current = true;
     return () => {
       montado.current = false;

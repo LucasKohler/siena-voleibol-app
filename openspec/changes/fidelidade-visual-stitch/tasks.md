@@ -86,7 +86,7 @@
 
 ## Onda 3 — Telas administrativas (`B01`–`B08`)
 
-- [ ] 3.1 [worker] Alinhar Admin Painel (`B01`) e Aprovar Cadastros (`B02`) ao Stitch: seletor de categorias em linha única sem quebra, indicadores de presença média e valor em aberto, grade "Lançar" (4 atalhos), bloco "Próximos" da categoria, e `B02` fiel ao Stitch preservando busca de recuperação e abas, com testes Vitest.
+- [x] 3.1 [worker] Alinhar Admin Painel (`B01`) e Aprovar Cadastros (`B02`) ao Stitch: seletor de categorias em linha única sem quebra, indicadores de presença média e valor em aberto, grade "Lançar" (4 atalhos), bloco "Próximos" da categoria, e `B02` fiel ao Stitch preservando busca de recuperação e abas, com testes Vitest.
   - ALVOS: `web/app/admin/page.tsx`, `web/app/admin/cadastros/page.tsx`, `web/components/admin/pagina-admin-painel.tsx`, `web/components/admin/seletor-de-categoria.tsx`, `web/components/admin/painel-api.ts`
   - DEPENDE DE: 0.1, 0.2
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/painel-administrativo/spec.md`, `screens/b01-admin-painel/`, `screens/b02-admin-cadastros/`
@@ -104,7 +104,7 @@
   - REF: `web/test/admin-financeiro-fidelidade.test.tsx`, `screens/b06-admin-financeiro/`, `screens/b07-admin-cobranca/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 3.4 [worker] Alinhar Admin Novo Evento (`B08`) ao Stitch em página inteira dedicada (`/admin/agenda/novo-evento`) mantendo os tipos vigentes (`Jogo`, `Amistoso`, `Seletiva`, `Confraternização`), select explícito de audiência, descrição opcional e campos `dd/mm/aaaa` / `HHhMM`, com testes Vitest.
+- [x] 3.4 [worker] Alinhar Admin Novo Evento (`B08`) ao Stitch em página inteira dedicada (`/admin/agenda/novo-evento`) mantendo os tipos vigentes (`Jogo`, `Amistoso`, `Seletiva`, `Confraternização`), select explícito de audiência, descrição opcional e campos `dd/mm/aaaa` / `HHhMM`, com testes Vitest.
   - ALVOS: `web/app/admin/agenda/**`, `web/components/admin/agenda/**`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/agenda/spec.md`, `screens/b08-admin-evento/`

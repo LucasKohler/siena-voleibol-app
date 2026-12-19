@@ -355,3 +355,18 @@
 2026-12-19 | revisão 2.3 R2: 2 achados, 0 corrigidos, 1 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_0bbd0bcdb5d7 | agy
 2026-12-19 | revisão 1.5+2.1 R2: 0 achados, 0 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_c1837d9b2fea | agy
 2026-12-19 | revisão 1.6+2.2 R2: 4 achados, 4 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_d16baf435b7c | agy
+2026-12-19 | 2.5 | aceita | ok (lint+typecheck+TDD vermelho esperado) | - | 1 | pi ctx_8b71c620dcda | agy
+2026-12-19 | 3.4 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_6dd52084723b | agy
+2026-12-19 | 3.1 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_daae69a2740c | agy
+2026-12-19 | 3.3 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_23c2f4c6d56e | agy
+2026-12-19 | revisão 3.4 R1: 3 achados, 3 corrigidos, 0 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | codex ctx_3e5c77febfee | agy
+2026-12-19 | revisão 3.1 R1: 4 achados, 3 corrigidos, 1 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | codex ctx_d7d765e267f9 | agy
+2026-12-19 | revisão 2.5+3.3 R1: 4 achados, 3 corrigidos, 1 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | codex ctx_87f0f58a79e2 | agy
+2026-12-19 | 3.2 | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | pi ctx_51e3c67cda6f | agy
+2026-12-19 | revisão 3.1 R2: 1 achado baixo, 0 altos/médios, aprovada para merge | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_982fdc7ebaa1 | agy
+2026-12-19 | revisão 3.4 R2: 1 achado médio (useEffect -> useLayoutEffect), portão aberto | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_ffabc7d72eee | agy
+2026-12-19 | 3.4 R2 (useLayoutEffect) | assumida | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | correção pequena | 1 | - | agy
+2026-12-19 | revisão 2.5+3.3 R2: 1 achado médio + 1 baixo (trim no filtro ISO), decisão autônoma | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_c843d521b93b | agy
+2026-12-19 | 2.5+3.3 R2 (trim ISO) | assumida | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | correção pequena | 1 | - | agy
+2026-12-19 | revisão 3.2 R1: 4 achados, 2 corrigidos, 2 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | codex ctx_69b9d21d7b9d | agy
+2026-12-19 | revisão 3.2 R2: 1 achado baixo, 0 altos/médios, aprovada para merge | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_71738a1e67cd | agy

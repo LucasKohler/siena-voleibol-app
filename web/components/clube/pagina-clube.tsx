@@ -3,12 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import escudo from '../../../assets/images/escudo_ae_siena.png';
 import { Botao } from '@/components/ui/botao';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
 import { AvatarDoMembro } from './avatar-do-membro';
+import { FichaDoMembro } from './ficha-do-membro';
 import {
   filtrarAtletas,
   posicoesDoElenco,
@@ -18,9 +20,12 @@ import {
 // A18 · O Clube — Membros, conforme screens/a18-o-clube-membros/
 // OClubeMembros.html e D3. A página cliente lê a listagem real em
 // GET /api/atleta/clube/membros, de mesma origem e sem cache. A API já recorta
-// o elenco pela categoria aprovada da sessão; a interface só busca por nome e
-// filtra por posição principal ou secundária. A comissão fica em seção própria,
-// sem seletor de outras categorias e sem totais fictícios.
+// o elenco pela categoria aprovada da sessão e devolve os dados institucionais
+// do clube; a interface busca por nome e filtra por posição principal ou
+// secundária. A comissão fica em seção própria, sem seletor de outras
+// categorias e sem totais fictícios. Tocar num card abre a ficha (A19) em
+// BottomSheet sobre o diretório, reutilizando FichaDoMembro; a rota direta
+// /clube/membros/[tipo]/[id] continua valendo para links abertos fora do app.
 
 type CategoriaDoClube = {
   id: string;
@@ -37,9 +42,60 @@ type RespostaDaLista = {
   category?: CategoriaDoClube;
   athletes?: AtletaDoClube[];
   staff?: ComissaoDoClube[];
+  total_membros_clube?: number;
+  cidade?: string;
+  ano_fundacao?: number;
+};
+
+type DadosInstitucionais = {
+  cidade: string | null;
+  anoFundacao: number | null;
+  totalMembros: number | null;
+};
+
+type TipoDeMembro = 'atleta' | 'comissao';
+
+type MembroAberto = {
+  tipo: TipoDeMembro;
+  id: string;
 };
 
 type Tela = 'carregando' | 'lista' | 'restrito' | 'sessao' | 'erro';
+
+const CHAVE_DA_FICHA_NO_HISTORICO = '__sienaFichaDoMembro';
+const CHAVE_DO_TIPO_DA_FICHA_NO_HISTORICO = '__sienaFichaTipo';
+const CHAVE_DO_ID_DA_FICHA_NO_HISTORICO = '__sienaFichaId';
+
+type FichaNoHistorico = MembroAberto & {
+  marcador: string;
+};
+
+function estadoAtualDoHistorico(): Record<string, unknown> {
+  const estado: unknown = window.history.state;
+  return estado !== null && typeof estado === 'object'
+    ? (estado as Record<string, unknown>)
+    : {};
+}
+
+function fichaDaEntradaAtual(): FichaNoHistorico | null {
+  const estado = estadoAtualDoHistorico();
+  const marcador = estado[CHAVE_DA_FICHA_NO_HISTORICO];
+  const tipo = estado[CHAVE_DO_TIPO_DA_FICHA_NO_HISTORICO];
+  const id = estado[CHAVE_DO_ID_DA_FICHA_NO_HISTORICO];
+  if (
+    typeof marcador === 'string' &&
+    (tipo === 'atleta' || tipo === 'comissao') &&
+    typeof id === 'string' &&
+    id !== ''
+  ) {
+    return { marcador, tipo, id };
+  }
+  return null;
+}
+
+function marcadorDaEntradaAtual(): string | null {
+  return fichaDaEntradaAtual()?.marcador ?? null;
+}
 
 function classesDoFiltro(ativo: boolean): string {
   return `siena-press shrink-0 min-h-[44px] rounded-full border px-space-4 font-label text-label-lg ${
@@ -58,15 +114,84 @@ function posicoesVisiveis(atleta: AtletaDoClube): string {
     .join(' · ');
 }
 
+function dadosInstitucionais(
+  dados: RespostaDaLista,
+): DadosInstitucionais {
+  return {
+    cidade:
+      typeof dados.cidade === 'string' && dados.cidade.trim() !== ''
+        ? dados.cidade
+        : null,
+    anoFundacao:
+      typeof dados.ano_fundacao === 'number' &&
+      Number.isFinite(dados.ano_fundacao) &&
+      dados.ano_fundacao > 0
+        ? dados.ano_fundacao
+        : null,
+    totalMembros:
+      typeof dados.total_membros_clube === 'number' &&
+      Number.isFinite(dados.total_membros_clube) &&
+      dados.total_membros_clube >= 0
+        ? dados.total_membros_clube
+        : null,
+  };
+}
+
+function linhaInstitucional(dados: DadosInstitucionais): string {
+  const partes: string[] = [];
+  if (dados.cidade !== null) {
+    partes.push(dados.cidade);
+  }
+  if (dados.anoFundacao !== null) {
+    partes.push(`desde ${dados.anoFundacao}`);
+  }
+  if (dados.totalMembros !== null) {
+    partes.push(
+      `${dados.totalMembros} ${
+        dados.totalMembros === 1 ? 'membro' : 'membros'
+      }`,
+    );
+  }
+  return partes.join(' · ');
+}
+
 export function PaginaClube() {
   const router = useRouter();
   const [tela, setTela] = useState<Tela>('carregando');
   const [categoria, setCategoria] = useState<CategoriaDoClube | null>(null);
+  const [institucional, setInstitucional] = useState<DadosInstitucionais>({
+    cidade: null,
+    anoFundacao: null,
+    totalMembros: null,
+  });
   const [atletas, setAtletas] = useState<AtletaDoClube[]>([]);
   const [comissao, setComissao] = useState<ComissaoDoClube[]>([]);
   const [busca, setBusca] = useState('');
   const [posicao, setPosicao] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  const [membroAberto, setMembroAberto] = useState<MembroAberto | null>(
+    null,
+  );
+  const numeroDaFichaRef = useRef(0);
+  const marcadorDaFichaRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    function aoMudarHistorico() {
+      const ficha = fichaDaEntradaAtual();
+      if (ficha !== null) {
+        marcadorDaFichaRef.current = ficha.marcador;
+        setMembroAberto({ tipo: ficha.tipo, id: ficha.id });
+        return;
+      }
+      marcadorDaFichaRef.current = null;
+      setMembroAberto(null);
+    }
+
+    window.addEventListener('popstate', aoMudarHistorico);
+    return () => {
+      window.removeEventListener('popstate', aoMudarHistorico);
+    };
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -117,6 +242,7 @@ export function PaginaClube() {
         }
 
         setCategoria(dados.category);
+        setInstitucional(dadosInstitucionais(dados));
         setAtletas(dados.athletes);
         setComissao(dados.staff);
         // Uma releitura pode não ter mais a posição escolhida; nesse caso o
@@ -148,6 +274,10 @@ export function PaginaClube() {
     () => filtrarAtletas(atletas, busca, posicao),
     [atletas, busca, posicao],
   );
+  const textoInstitucional = useMemo(
+    () => linhaInstitucional(institucional),
+    [institucional],
+  );
 
   function tentarNovamente() {
     setTela('carregando');
@@ -157,6 +287,49 @@ export function PaginaClube() {
   function limparFiltros() {
     setBusca('');
     setPosicao(null);
+  }
+
+  function abrirMembroNaFolha(
+    evento: MouseEvent<HTMLAnchorElement>,
+    tipo: TipoDeMembro,
+    id: string,
+  ) {
+    if (
+      evento.metaKey ||
+      evento.ctrlKey ||
+      evento.shiftKey ||
+      evento.altKey ||
+      evento.button !== 0
+    ) {
+      return;
+    }
+    evento.preventDefault();
+    numeroDaFichaRef.current += 1;
+    const marcador = `ficha-${numeroDaFichaRef.current}`;
+    window.history.pushState(
+      {
+        ...estadoAtualDoHistorico(),
+        [CHAVE_DA_FICHA_NO_HISTORICO]: marcador,
+        [CHAVE_DO_TIPO_DA_FICHA_NO_HISTORICO]: tipo,
+        [CHAVE_DO_ID_DA_FICHA_NO_HISTORICO]: id,
+      },
+      '',
+      window.location.href,
+    );
+    marcadorDaFichaRef.current = marcador;
+    setMembroAberto({ tipo, id });
+  }
+
+  function fecharMembro() {
+    const marcadorAtivo = marcadorDaFichaRef.current;
+    if (
+      marcadorAtivo !== null &&
+      marcadorDaEntradaAtual() === marcadorAtivo
+    ) {
+      window.history.back();
+    }
+    marcadorDaFichaRef.current = null;
+    setMembroAberto(null);
   }
 
   return (
@@ -192,6 +365,11 @@ export function PaginaClube() {
           <h1 className="font-headline text-headline-md text-on-primary">
             A.E. Siena Voleibol
           </h1>
+          {textoInstitucional !== '' && (
+            <p className="font-body text-body-sm text-pedra-300 tabular-nums">
+              {textoInstitucional}
+            </p>
+          )}
           {categoria !== null ? (
             <p className="font-body text-body-sm text-pedra-300">
               Categoria atual ·{' '}
@@ -281,6 +459,65 @@ export function PaginaClube() {
 
         {tela === 'lista' && (
           <>
+            {atletas.length > 0 && (
+              <section
+                aria-label="Buscar e filtrar atletas"
+                className="flex flex-col gap-space-2"
+              >
+                <label
+                  htmlFor="busca-atleta"
+                  className="font-label text-label-lg text-on-surface"
+                >
+                  Buscar atleta
+                </label>
+                <div className="relative">
+                  <Icone
+                    nome="search"
+                    className="pointer-events-none absolute left-space-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
+                  />
+                  <input
+                    id="busca-atleta"
+                    type="search"
+                    value={busca}
+                    onChange={(evento) => setBusca(evento.target.value)}
+                    placeholder="Nome do atleta"
+                    autoComplete="off"
+                    className="min-h-[44px] w-full rounded border border-outline bg-surface-container pl-10 pr-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
+                  />
+                </div>
+
+                {posicoes.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Filtrar por posição"
+                    className="no-scrollbar flex items-center gap-space-2 overflow-x-auto pb-1"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={posicao === null}
+                      onClick={() => setPosicao(null)}
+                      className={classesDoFiltro(posicao === null)}
+                    >
+                      Todas
+                    </button>
+                    {posicoes.map((nomeDaPosicao) => (
+                      <button
+                        key={nomeDaPosicao}
+                        type="button"
+                        aria-pressed={posicao === nomeDaPosicao}
+                        onClick={() => setPosicao(nomeDaPosicao)}
+                        className={classesDoFiltro(
+                          posicao === nomeDaPosicao,
+                        )}
+                      >
+                        {nomeDaPosicao}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             <section
               aria-labelledby="titulo-comissao"
               className="flex flex-col gap-space-2"
@@ -303,20 +540,27 @@ export function PaginaClube() {
                     <li key={membro.id}>
                       <Link
                         href={`/clube/membros/comissao/${membro.id}`}
+                        onClick={(evento) =>
+                          abrirMembroNaFolha(
+                            evento,
+                            'comissao',
+                            membro.id,
+                          )
+                        }
                         className="siena-press flex min-h-[64px] items-center gap-space-3 rounded-lg border border-outline bg-surface-container p-space-3 text-on-surface"
                       >
                         <AvatarDoMembro nome={membro.name} />
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate font-title text-title-lg">
+                          <span className="break-words whitespace-normal font-title text-title-lg">
                             {membro.name}
                           </span>
-                          <span className="truncate font-body text-body-sm text-on-surface-variant">
+                          <span className="break-words whitespace-normal font-body text-body-sm text-on-surface-variant">
                             {membro.function_label}
                           </span>
                         </span>
                         <Icone
                           nome="chevron_right"
-                          className="text-[20px] text-on-surface-variant"
+                          className="shrink-0 text-[20px] text-on-surface-variant"
                         />
                       </Link>
                     </li>
@@ -342,62 +586,6 @@ export function PaginaClube() {
                   </span>
                 )}
               </div>
-
-              {atletas.length > 0 && (
-                <div className="flex flex-col gap-space-2">
-                  <label
-                    htmlFor="busca-atleta"
-                    className="font-label text-label-lg text-on-surface"
-                  >
-                    Buscar atleta
-                  </label>
-                  <div className="relative">
-                    <Icone
-                      nome="search"
-                      className="pointer-events-none absolute left-space-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-                    />
-                    <input
-                      id="busca-atleta"
-                      type="search"
-                      value={busca}
-                      onChange={(evento) => setBusca(evento.target.value)}
-                      placeholder="Nome do atleta"
-                      autoComplete="off"
-                      className="min-h-[44px] w-full rounded border border-outline bg-surface-container pl-10 pr-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
-                    />
-                  </div>
-
-                  {posicoes.length > 0 && (
-                    <div
-                      role="group"
-                      aria-label="Filtrar por posição"
-                      className="no-scrollbar flex items-center gap-space-2 overflow-x-auto pb-1"
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={posicao === null}
-                        onClick={() => setPosicao(null)}
-                        className={classesDoFiltro(posicao === null)}
-                      >
-                        Todas
-                      </button>
-                      {posicoes.map((nomeDaPosicao) => (
-                        <button
-                          key={nomeDaPosicao}
-                          type="button"
-                          aria-pressed={posicao === nomeDaPosicao}
-                          onClick={() => setPosicao(nomeDaPosicao)}
-                          className={classesDoFiltro(
-                            posicao === nomeDaPosicao,
-                          )}
-                        >
-                          {nomeDaPosicao}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
 
               {atletas.length === 0 ? (
                 <Card className="text-center">
@@ -431,17 +619,20 @@ export function PaginaClube() {
                     <Link
                       key={atleta.id}
                       href={`/clube/membros/atleta/${atleta.id}`}
-                      className="siena-press flex flex-col items-center gap-space-2 rounded-lg border border-outline bg-surface-container p-space-3 text-center"
+                      onClick={(evento) =>
+                        abrirMembroNaFolha(evento, 'atleta', atleta.id)
+                      }
+                      className="siena-press flex min-w-0 flex-col items-center gap-space-2 rounded-lg border border-outline bg-surface-container p-space-3 text-center"
                     >
                       <AvatarDoMembro
                         nome={atleta.name}
                         className="h-14 w-14 font-headline text-title-lg"
                       />
-                      <span className="flex w-full flex-col">
-                        <span className="w-full truncate font-label text-label-lg text-on-surface">
+                      <span className="flex w-full min-w-0 flex-col">
+                        <span className="w-full break-words whitespace-normal font-label text-label-lg text-on-surface">
                           {atleta.name}
                         </span>
-                        <span className="w-full truncate font-body text-body-sm text-on-surface-variant">
+                        <span className="w-full break-words whitespace-normal font-body text-body-sm text-on-surface-variant">
                           {posicoesVisiveis(atleta)}
                         </span>
                       </span>
@@ -453,6 +644,22 @@ export function PaginaClube() {
           </>
         )}
       </main>
+
+      <BottomSheet
+        aberto={membroAberto !== null}
+        titulo="Ficha do membro"
+        aoFechar={fecharMembro}
+      >
+        {membroAberto !== null && (
+          <FichaDoMembro
+            key={`${membroAberto.tipo}/${membroAberto.id}`}
+            tipo={membroAberto.tipo}
+            id={membroAberto.id}
+            emFolha
+            aoVoltar={fecharMembro}
+          />
+        )}
+      </BottomSheet>
     </div>
   );
 }

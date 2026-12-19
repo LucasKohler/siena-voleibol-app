@@ -176,6 +176,9 @@ export function FichaDoMembro({
   const [conteudo, setConteudo] = useState<Conteudo | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const avisoRef = useRef<HTMLDivElement>(null);
+  const carregandoRef = useRef<HTMLParagraphElement>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const raizDaFolhaRef = useRef<HTMLDivElement>(null);
   const tipoDoMembro = tipo === 'atleta' || tipo === 'comissao' ? tipo : null;
   // Tipo fora do contrato ou identificador vazio não consultam a API: a tela
   // já nasce no mesmo estado de não encontrado, sem setState dentro do efeito.
@@ -258,15 +261,26 @@ export function FichaDoMembro({
   }, [tipoDoMembro, id, tentativa]);
 
   useEffect(() => {
-    if (
-      emFolha &&
-      (telaAtual === 'nao-encontrado' || telaAtual === 'erro')
-    ) {
-      avisoRef.current?.focus();
+    if (!emFolha) {
+      return;
     }
-  }, [emFolha, telaAtual]);
+    if (telaAtual === 'nao-encontrado' || telaAtual === 'erro') {
+      avisoRef.current?.focus();
+      return;
+    }
+    if (tentativa > 0 && telaAtual === 'carregando') {
+      carregandoRef.current?.focus();
+      return;
+    }
+    if (tentativa > 0 && telaAtual === 'ficha') {
+      tituloRef.current?.focus();
+    }
+  }, [emFolha, telaAtual, tentativa]);
 
   function tentarNovamente() {
+    if (emFolha) {
+      raizDaFolhaRef.current?.focus();
+    }
     setTela('carregando');
     setTentativa((valor) => valor + 1);
   }
@@ -302,8 +316,10 @@ export function FichaDoMembro({
     <>
       {telaAtual === 'carregando' && (
         <p
+          ref={carregandoRef}
           role="status"
-          className="font-body text-body-lg text-on-surface-variant"
+          tabIndex={-1}
+          className="font-body text-body-lg text-on-surface-variant outline-none"
         >
           Carregando a ficha…
         </p>
@@ -413,7 +429,11 @@ export function FichaDoMembro({
           />
 
           <div className="flex flex-col items-center gap-space-1 text-center">
-            <h1 className="font-headline text-headline-lg text-on-surface">
+            <h1
+              ref={tituloRef}
+              tabIndex={-1}
+              className="font-headline text-headline-lg text-on-surface outline-none"
+            >
               {conteudo.ficha.name}
             </h1>
             <span className="rounded-full bg-carmim-100 px-space-3 py-1 font-label text-label-lg text-carmim-600">
@@ -507,7 +527,11 @@ export function FichaDoMembro({
 
   if (emFolha) {
     return (
-      <div className="flex w-full flex-col items-center gap-space-4 text-on-surface">
+      <div
+        ref={raizDaFolhaRef}
+        tabIndex={-1}
+        className="flex w-full flex-col items-center gap-space-4 text-on-surface outline-none"
+      >
         {conteudoDaFicha}
       </div>
     );

@@ -362,6 +362,42 @@ describe('A18 · O Clube — membros', () => {
     expect(screen.getByText('1 de 3')).toBeInTheDocument();
   });
 
+  it('reabre a mesma ficha ao avançar no histórico depois de voltar', async () => {
+    window.history.replaceState(null, '', '/clube');
+    const usuario = userEvent.setup();
+    render(<PaginaClube />);
+
+    await usuario.click(
+      await screen.findByRole('link', { name: /João Pedro/ }),
+    );
+    const dialogo = await screen.findByRole('dialog');
+    await within(dialogo).findByRole('heading', {
+      level: 1,
+      name: 'João Pedro',
+    });
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    await act(async () => {
+      window.history.forward();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const reaberto = await screen.findByRole('dialog');
+    expect(
+      await within(reaberto).findByRole('heading', {
+        level: 1,
+        name: 'João Pedro',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('sincroniza o histórico ao fechar a ficha pela UI', async () => {
     window.history.replaceState(null, '', '/clube');
     const estadoInicial = window.history.state;

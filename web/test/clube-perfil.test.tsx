@@ -1,7 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaDoMembroDoClube from '../app/(atleta)/clube/membros/[tipo]/[id]/page';
 import { FichaDoMembro } from '../components/clube/ficha-do-membro';
+import { BottomSheet } from '../components/ui/bottom-sheet';
 
 // Testes de A19 (spec diretorio-do-clube → "Ficha do membro com campos
 // limitados" e "Contato por WhatsApp em A19"; design D3 e
@@ -75,6 +77,7 @@ const cenario = vi.hoisted(() => ({
   status: 200,
   ficha: { member: undefined } as { member?: unknown },
   chamadas: [] as Chamada[],
+  bloqueio: undefined as Promise<void> | undefined,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -100,6 +103,7 @@ beforeEach(() => {
   cenario.status = 200;
   cenario.ficha = { member: FICHA_DO_ATLETA };
   cenario.chamadas.length = 0;
+  cenario.bloqueio = undefined;
 
   vi.stubGlobal(
     'fetch',
@@ -113,6 +117,9 @@ beforeEach(() => {
         !url.pathname.endsWith('/whatsapp') &&
         metodo === 'GET'
       ) {
+        if (cenario.bloqueio !== undefined) {
+          await cenario.bloqueio;
+        }
         return new Response(
           cenario.status === 200 ? JSON.stringify(cenario.ficha) : null,
           {
@@ -391,6 +398,54 @@ describe('A19 · O Clube — ficha do membro', () => {
     await waitFor(() => {
       expect(aviso).toHaveFocus();
     });
+  });
+
+  it('ao tentar novamente pelo teclado na folha mantém o foco dentro do diálogo no carregamento e no sucesso', async () => {
+    cenario.status = 500;
+    const usuario = userEvent.setup();
+
+    render(
+      <BottomSheet aberto titulo="Ficha do membro" aoFechar={() => {}}>
+        <FichaDoMembro
+          tipo="atleta"
+          id={ID_DO_ATLETA}
+          emFolha
+          aoVoltar={() => {}}
+        />
+      </BottomSheet>,
+    );
+
+    const dialogo = screen.getByRole('dialog');
+    const botao = await within(dialogo).findByRole('button', {
+      name: 'Tentar novamente',
+    });
+    botao.focus();
+    expect(botao).toHaveFocus();
+
+    let liberar: () => void = () => {};
+    cenario.status = 200;
+    cenario.bloqueio = new Promise<void>((resolve) => {
+      liberar = resolve;
+    });
+
+    await usuario.keyboard('{Enter}');
+
+    const carregando = await within(dialogo).findByRole('status');
+    expect(carregando).toHaveTextContent('Carregando a ficha…');
+    await waitFor(() => {
+      expect(carregando).toHaveFocus();
+    });
+    expect(dialogo.contains(document.activeElement)).toBe(true);
+
+    liberar();
+    const titulo = await within(dialogo).findByRole('heading', {
+      level: 1,
+      name: 'Bruno Reis',
+    });
+    await waitFor(() => {
+      expect(titulo).toHaveFocus();
+    });
+    expect(dialogo.contains(document.activeElement)).toBe(true);
   });
 
   it('tipo inválido não vaza outra ficha e oferece o retorno', async () => {

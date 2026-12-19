@@ -63,6 +63,12 @@ type MembroAberto = {
 type Tela = 'carregando' | 'lista' | 'restrito' | 'sessao' | 'erro';
 
 const CHAVE_DA_FICHA_NO_HISTORICO = '__sienaFichaDoMembro';
+const CHAVE_DO_TIPO_DA_FICHA_NO_HISTORICO = '__sienaFichaTipo';
+const CHAVE_DO_ID_DA_FICHA_NO_HISTORICO = '__sienaFichaId';
+
+type FichaNoHistorico = MembroAberto & {
+  marcador: string;
+};
 
 function estadoAtualDoHistorico(): Record<string, unknown> {
   const estado: unknown = window.history.state;
@@ -71,9 +77,24 @@ function estadoAtualDoHistorico(): Record<string, unknown> {
     : {};
 }
 
+function fichaDaEntradaAtual(): FichaNoHistorico | null {
+  const estado = estadoAtualDoHistorico();
+  const marcador = estado[CHAVE_DA_FICHA_NO_HISTORICO];
+  const tipo = estado[CHAVE_DO_TIPO_DA_FICHA_NO_HISTORICO];
+  const id = estado[CHAVE_DO_ID_DA_FICHA_NO_HISTORICO];
+  if (
+    typeof marcador === 'string' &&
+    (tipo === 'atleta' || tipo === 'comissao') &&
+    typeof id === 'string' &&
+    id !== ''
+  ) {
+    return { marcador, tipo, id };
+  }
+  return null;
+}
+
 function marcadorDaEntradaAtual(): string | null {
-  const marcador = estadoAtualDoHistorico()[CHAVE_DA_FICHA_NO_HISTORICO];
-  return typeof marcador === 'string' ? marcador : null;
+  return fichaDaEntradaAtual()?.marcador ?? null;
 }
 
 function classesDoFiltro(ativo: boolean): string {
@@ -155,14 +176,20 @@ export function PaginaClube() {
   const marcadorDaFichaRef = useRef<string | null>(null);
 
   useEffect(() => {
-    function aoVoltarNoHistorico() {
+    function aoMudarHistorico() {
+      const ficha = fichaDaEntradaAtual();
+      if (ficha !== null) {
+        marcadorDaFichaRef.current = ficha.marcador;
+        setMembroAberto({ tipo: ficha.tipo, id: ficha.id });
+        return;
+      }
       marcadorDaFichaRef.current = null;
       setMembroAberto(null);
     }
 
-    window.addEventListener('popstate', aoVoltarNoHistorico);
+    window.addEventListener('popstate', aoMudarHistorico);
     return () => {
-      window.removeEventListener('popstate', aoVoltarNoHistorico);
+      window.removeEventListener('popstate', aoMudarHistorico);
     };
   }, []);
 
@@ -283,6 +310,8 @@ export function PaginaClube() {
       {
         ...estadoAtualDoHistorico(),
         [CHAVE_DA_FICHA_NO_HISTORICO]: marcador,
+        [CHAVE_DO_TIPO_DA_FICHA_NO_HISTORICO]: tipo,
+        [CHAVE_DO_ID_DA_FICHA_NO_HISTORICO]: id,
       },
       '',
       window.location.href,

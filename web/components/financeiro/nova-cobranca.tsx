@@ -111,6 +111,12 @@ function formatarVencimento(dataCivil: string): string {
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
+const MENSAGEM_DE_VENCIMENTO_INVALIDO = 'Informe o vencimento da cobrança.';
+const AVISO_DE_REPETICAO_MENSAL_NO_CONTROLE =
+  'A recorrência automática ainda não está ativa: este envio publica apenas a cobrança do vencimento informado.';
+const AVISO_DE_REPETICAO_MENSAL_NA_PREVIA =
+  'Repetição mensal selecionada: a recorrência automática ainda não está ativa e este envio publica apenas a cobrança do vencimento informado.';
+
 function mensagemDaFalha(erro: unknown): string {
   if (erro instanceof ErroDaCobranca) {
     if (erro.status === 403) {
@@ -316,18 +322,34 @@ export function NovaCobranca({
 
   // Aceita também a data civil ISO disparada por fluxos legados no mesmo
   // campo; o caminho normal continua sendo a máscara dd/mm/aaaa do
-  // CampoDataBR, que emite o ISO em aoMudar.
+  // CampoDataBR, que emite o ISO em aoMudar. Um ISO que não seja data
+  // civil real é barrado aqui para não cair na máscara brasileira (por
+  // exemplo, 2012-20-26 viraria 20/12/2026) e deixa o campo vazio, com
+  // o erro de vencimento já visível.
   function aoCapturarVencimento(evento: ChangeEvent<HTMLDivElement>) {
     const alvo = evento.target as HTMLElement;
     if (!(alvo instanceof HTMLInputElement) || alvo.name !== 'vencimento') {
       return;
     }
     const valor = alvo.value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(valor) && dataCivilValida(valor)) {
-      evento.stopPropagation();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      return;
+    }
+    evento.stopPropagation();
+    if (dataCivilValida(valor)) {
       setVencimento(valor);
       limparErro('vencimento');
+      return;
     }
+    setVencimento('');
+    setErrosDaCategoria((atual) => ({
+      categoria: categoriaPedida,
+      erros: {
+        ...(atual.categoria === categoriaPedida ? atual.erros : {}),
+        vencimento: MENSAGEM_DE_VENCIMENTO_INVALIDO,
+      },
+    }));
+    setSucesso(null);
   }
 
   function limparErro(campo: keyof ErrosDoFormulario) {
@@ -365,7 +387,7 @@ export function NovaCobranca({
         'Informe um valor maior que zero, como R$ 90,00.';
     }
     if (!vencimentoValido) {
-      encontrados.vencimento = 'Informe o vencimento da cobrança.';
+      encontrados.vencimento = MENSAGEM_DE_VENCIMENTO_INVALIDO;
     }
     if (modo === 'selecionados') {
       if (destinatariosAtuais?.estado !== 'pronto') {
@@ -577,6 +599,11 @@ export function NovaCobranca({
             <option value="unica">Não repetir</option>
             <option value="mensal">Todo mês</option>
           </select>
+          {repeticao === 'mensal' && (
+            <p className="rounded-sm bg-atencao-suave px-space-3 py-space-2 font-body text-body-sm text-atencao text-pretty">
+              {AVISO_DE_REPETICAO_MENSAL_NO_CONTROLE}
+            </p>
+          )}
         </div>
       </div>
 
@@ -758,6 +785,11 @@ export function NovaCobranca({
               : 'R$ 0,00'}
           </span>
         </div>
+        {repeticao === 'mensal' && (
+          <p className="rounded-sm bg-atencao-suave px-space-3 py-space-2 font-body text-body-sm text-atencao text-pretty">
+            {AVISO_DE_REPETICAO_MENSAL_NA_PREVIA}
+          </p>
+        )}
       </section>
 
       {erroDaApi !== null && erroDaApi.categoria === categoriaPedida && (

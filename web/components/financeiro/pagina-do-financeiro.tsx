@@ -249,6 +249,9 @@ export function PaginaDoFinanceiro() {
             categorias={categoriasComContagem}
             selecionada={idSelecionada}
             aoSelecionar={(id) => {
+              if (id === idSelecionada) {
+                return;
+              }
               setResumoDaCategoria(null);
               selecionar(id);
             }}

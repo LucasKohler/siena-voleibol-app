@@ -1,4 +1,6 @@
 Orquestrador: agy · Revisor: Codex
+Trilha: completa
+Dependências novas: @playwright/test
 
 # Proposal
 

@@ -704,7 +704,13 @@ FOR EACH ROW EXECUTE FUNCTION `+funcao+`()`); err != nil {
 	for {
 		var esperando int
 		if err := a.pool.QueryRow(ctx, `
-SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&esperando); err != nil {
+SELECT count(*) FROM pg_locks
+WHERE locktype = 'advisory'
+  AND NOT granted
+  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+  AND classid = 0
+  AND objid = $1
+  AND objsubid = 1`, chave).Scan(&esperando); err != nil {
 			t.Fatalf("%s: observar a trava de coordenação no PostgreSQL: %v", contexto, err)
 		}
 		if esperando > 0 {

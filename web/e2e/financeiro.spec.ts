@@ -9,7 +9,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { ARQUIVO_INVALIDO, COMPROVANTE_JPG, COMPROVANTE_PDF, COMPROVANTE_PNG } from './fixtures/arquivos';
 import { COBRANCAS, CONTAS, PIX_SINTETICO } from './fixtures/dados';
@@ -31,8 +31,10 @@ import {
   formatarReais,
   lerDestinatarios,
   lerPix,
+  listarCobrancasAdministrativas,
   listarCobrancasDoAtleta,
   listarFilaDaCategoria,
+  nomeDaCategoria,
   pedirJson,
   salvarPixApi,
   selecionarCategoria,
@@ -42,12 +44,14 @@ import { testComPapeis } from './fixtures/papeis';
 
 const test = testComPapeis;
 
+// Contrato congelado de A12/PagarComPix: QR 192px, correção H e sem margem;
+// o escudo central é sobreposto pela folha/rota, não altera os módulos.
 function caminhosDoQrDeReferencia(codigo: string): string[] {
   const html = renderToStaticMarkup(
     createElement(QRCodeSVG, {
       value: codigo,
-      size: 128,
-      level: 'M',
+      size: 192,
+      level: 'H',
       includeMargin: false,
       fgColor: '#000000',
       bgColor: '#FFFFFF',
@@ -55,6 +59,60 @@ function caminhosDoQrDeReferencia(codigo: string): string[] {
   );
   return [...html.matchAll(/\sd="([^"]+)"/g)].map((achado) => achado[1]);
 }
+
+async function exigirEscudoNoQr(qr: Locator): Promise<void> {
+  await expect(qr).toBeVisible();
+  const escudo = qr.locator('xpath=..').locator('img');
+  await expect(escudo).toBeVisible();
+  const [caixaQr, caixaEscudo] = await Promise.all([qr.boundingBox(), escudo.boundingBox()]);
+  expect(caixaQr, 'caixa do QR Code PIX').not.toBeNull();
+  expect(caixaEscudo, 'caixa do escudo central do QR').not.toBeNull();
+  const centroQr = {
+    x: caixaQr!.x + caixaQr!.width / 2,
+    y: caixaQr!.y + caixaQr!.height / 2,
+  };
+  const centroEscudo = {
+    x: caixaEscudo!.x + caixaEscudo!.width / 2,
+    y: caixaEscudo!.y + caixaEscudo!.height / 2,
+  };
+  expect(Math.abs(centroQr.x - centroEscudo.x), 'escudo centralizado no QR (x)').toBeLessThanOrEqual(2);
+  expect(Math.abs(centroQr.y - centroEscudo.y), 'escudo centralizado no QR (y)').toBeLessThanOrEqual(2);
+}
+
+function resumoDaMassa(categoria: string): {
+  emAbertoCentavos: number;
+  pendentesRevisao: number;
+} {
+  let emAbertoCentavos = 0;
+  let pendentesRevisao = 0;
+  for (const cobranca of COBRANCAS) {
+    const conta = CONTAS[cobranca.atletaChave];
+    if (conta.categoria !== categoria) {
+      continue;
+    }
+    if (cobranca.status === 'open' || cobranca.status === 'overdue') {
+      emAbertoCentavos += Number(cobranca.valorCentavos);
+    }
+    if (cobranca.status === 'receipt_under_review') {
+      pendentesRevisao += 1;
+    }
+  }
+  return { emAbertoCentavos, pendentesRevisao };
+}
+
+type AvisoDaCaixa = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  destination: string | null;
+  read_at: string | null;
+};
+
+type CaixaDaApi = {
+  notifications: AvisoDaCaixa[];
+  unread_count: number;
+};
 
 function itemDaFila(pagina: Page, titulo: string) {
   return pagina
@@ -112,7 +170,9 @@ async function publicarNaTela(
   await selecionarCategoria(paginaAdmin, categoria);
   await paginaAdmin.getByLabel('Título da cobrança').fill(titulo);
   await paginaAdmin.getByLabel('Valor por atleta').fill(valor);
-  await paginaAdmin.getByLabel('Vencimento').fill(vencimento);
+  // B07 pós-Stitch usa CampoDataBR: o atleta/admin digita dd/mm/aaaa.
+  await paginaAdmin.getByLabel('Vencimento').fill(formatarDataBR(vencimento));
+  await expect(paginaAdmin.getByLabel('Vencimento')).toHaveValue(formatarDataBR(vencimento));
 }
 
 test.describe('financeiro 5.1', () => {
@@ -252,6 +312,402 @@ test.describe('financeiro 5.1', () => {
     expect((await cancelarCobrancaApi(admin.pagina, daSelecionada!.id, 'Limpeza 5.1')).status).toBe(200);
   });
 
+  test('Resumo em aberto e chave PIX em A11', async ({ abrirPaginaDe }) => {
+    const titular = await abrirPaginaDe('mascCompTitular');
+    const cobrancas = await listarCobrancasDoAtleta(titular.pagina);
+    const emAberto = cobrancas.filter(
+      (item) => item.status === 'open' || item.status === 'overdue',
+    );
+    const totalEmAberto = emAberto.reduce(
+      (total, item) => total + Number(item.valor_centavos),
+      0,
+    );
+    const vencidas = emAberto.filter((item) => item.status === 'overdue').length;
+    expect(totalEmAberto).toBe(15000);
+    expect(emAberto).toHaveLength(1);
+    const pix = await lerPix(titular.pagina);
+
+    await titular.pagina.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (texto: string) => {
+            (window as Window & { __chavePixCopiada?: string }).__chavePixCopiada = texto;
+          },
+        },
+      });
+    });
+    await titular.pagina.goto('/cobrancas');
+    await expect(titular.pagina.getByRole('heading', { name: 'Cobranças' })).toBeVisible();
+    const escudo = titular.pagina.getByRole('link', { name: 'Abrir O Clube' });
+    await expect(escudo).toBeVisible();
+    await expect(escudo.locator('img')).toBeVisible();
+
+    const resumo = titular.pagina.locator('section').filter({ hasText: 'Total em aberto' });
+    await expect(resumo).toContainText('Total em aberto');
+    await expect(resumo).toContainText(formatarReais(totalEmAberto));
+    const legendaEmAberto = [
+      `${emAberto.length} ${emAberto.length === 1 ? 'cobrança' : 'cobranças'}`,
+      vencidas > 0 ? `${vencidas} ${vencidas === 1 ? 'vencida' : 'vencidas'}` : null,
+    ]
+      .filter((parte): parte is string => parte !== null)
+      .join(' · ');
+    await expect(resumo).toContainText(legendaEmAberto);
+    await expect(resumo.getByRole('button', { name: 'Pagar tudo' })).toBeVisible();
+    await expect(titular.pagina.getByRole('list', { name: 'Suas cobranças' })).toBeVisible();
+    const resumoAntesDaLista = await resumo.evaluate((elemento, alvo) => {
+      const lista = document.querySelector(alvo);
+      return (
+        lista !== null &&
+        (elemento.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      );
+    }, 'ul[aria-label="Suas cobranças"]');
+    expect(resumoAntesDaLista, 'resumo em aberto antes da lista de cobranças').toBe(true);
+
+    const blocoPix = titular.pagina.locator('section').filter({
+      hasText: 'Chave PIX do clube (CNPJ)',
+    });
+    await expect(blocoPix).toBeVisible();
+    if (pix.codigo_pix === null) {
+      await expect(blocoPix).toContainText(
+        'Código PIX indisponível: o clube ainda não configurou o PIX.',
+      );
+      await expect(blocoPix.getByRole('button', { name: 'Copiar chave PIX' })).toHaveCount(0);
+      return;
+    }
+    await expect(blocoPix.getByLabel('Chave PIX do clube')).toHaveValue(pix.codigo_pix);
+    const copiar = blocoPix.getByRole('button', { name: 'Copiar chave PIX' });
+    await expect(copiar).toBeVisible();
+    await expect(copiar.locator('.material-symbols-outlined')).toHaveText('content_copy');
+    await copiar.click();
+    await expect
+      .poll(() =>
+        titular.pagina.evaluate(
+          () => (window as Window & { __chavePixCopiada?: string }).__chavePixCopiada ?? null,
+        ),
+      )
+      .toBe(pix.codigo_pix);
+    await expect(copiar).toContainText('Copiado');
+    await expect(copiar.locator('.material-symbols-outlined')).toHaveText('check');
+  });
+
+  test('Pagamento PIX em bottom sheet com QR e escudo', async ({ abrirPaginaDe }) => {
+    const titular = await abrirPaginaDe('mascCompSegundo');
+    const cobranca = COBRANCAS[1];
+    const detalhe = await consultarCobrancaDoAtleta(titular.pagina, cobranca.id);
+    const pix = await lerPix(titular.pagina);
+    expect(detalhe.titulo).toBe(cobranca.titulo);
+    expect(detalhe.status).toBe('overdue');
+
+    await titular.pagina.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (texto: string) => {
+            (window as Window & { __pixCopiado?: string }).__pixCopiado = texto;
+          },
+        },
+      });
+    });
+    await titular.pagina.goto('/cobrancas');
+    await expect(titular.pagina.getByRole('heading', { name: 'Cobranças' })).toBeVisible();
+    const gatilho = titular.pagina.locator(`a[href="/cobrancas/${cobranca.id}"]`);
+    await expect(gatilho).toHaveCount(1);
+    await gatilho.focus();
+    await expect(gatilho).toBeFocused();
+    await gatilho.press('Enter');
+
+    const folha = titular.pagina.getByRole('dialog', { name: 'Pagar com PIX' });
+    await expect(folha).toBeVisible();
+    await expect(titular.pagina).toHaveURL(/\/cobrancas$/);
+    await expect(titular.pagina.getByRole('heading', { name: 'Cobranças' })).toBeVisible();
+    const fechar = folha.getByRole('button', { name: 'Fechar' });
+    await expect(fechar).toBeFocused();
+    await expect
+      .poll(() => titular.pagina.evaluate(() => document.body.style.overflow))
+      .toBe('hidden');
+
+    await expect(folha.getByText(cobranca.titulo, { exact: true })).toBeVisible();
+    await expect(
+      folha.getByText(formatarReais(cobranca.valorCentavos), { exact: true }).first(),
+    ).toBeVisible();
+    await expect(folha.getByLabel('Arquivo do comprovante')).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Enviar comprovante' })).toBeVisible();
+
+    if (pix.codigo_pix === null) {
+      await expect(
+        folha.getByText('Código PIX indisponível: o clube ainda não configurou o PIX.'),
+      ).toBeVisible();
+      await expect(folha.locator('[aria-label="QR Code PIX"]')).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: 'Copiar código PIX' })).toHaveCount(0);
+    } else {
+      const qr = folha.locator('[aria-label="QR Code PIX"]');
+      await exigirEscudoNoQr(qr);
+      const manual = folha.getByLabel('Código PIX para cópia manual');
+      await expect(manual).toHaveValue(pix.codigo_pix);
+      const copiar = folha.getByRole('button', { name: 'Copiar código PIX' });
+      await expect(copiar.locator('.material-symbols-outlined')).toHaveText('content_copy');
+      await copiar.focus();
+      await expect(copiar).toBeFocused();
+      await copiar.press('Enter');
+      await expect
+        .poll(() =>
+          titular.pagina.evaluate(
+            () => (window as Window & { __pixCopiado?: string }).__pixCopiado ?? null,
+          ),
+        )
+        .toBe(pix.codigo_pix);
+      const caminhosDoQr = await qr
+        .locator('path')
+        .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+      expect(caminhosDoQr).toEqual(caminhosDoQrDeReferencia(pix.codigo_pix));
+      await expect(titular.pagina.getByText('Código PIX copiado', { exact: true })).toBeVisible();
+      const botaoCopiado = folha.getByRole('button', { name: 'Código PIX copiado!' });
+      await expect(botaoCopiado).toBeFocused();
+      await expect(botaoCopiado.locator('.material-symbols-outlined')).toHaveText('check');
+    }
+
+    const focaveis = folha.locator(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    const primeiro = focaveis.first();
+    const ultimo = focaveis.last();
+    await primeiro.focus();
+    await expect(primeiro).toBeFocused();
+    await titular.pagina.keyboard.press('Shift+Tab');
+    await expect(ultimo).toBeFocused();
+    await titular.pagina.keyboard.press('Tab');
+    await expect(primeiro).toBeFocused();
+
+    await titular.pagina.keyboard.press('Escape');
+    await expect(folha).toHaveCount(0);
+    await expect(gatilho).toBeFocused();
+    await expect
+      .poll(() => titular.pagina.evaluate(() => document.body.style.overflow === 'hidden'))
+      .toBe(false);
+  });
+
+  test('Resumo mensal no topo de B06', async ({ abrirPaginaDe }) => {
+    const admin = await abrirPaginaDe('adminPrincipal');
+    const pagina = admin.pagina;
+    const nomeMasc = await nomeDaCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
+    const masc = await listarCobrancasAdministrativas(pagina, CATEGORIA_DO_FINANCEIRO);
+    const massaMasc = resumoDaMassa(CATEGORIA_DO_FINANCEIRO);
+    expect(massaMasc).toEqual({ emAbertoCentavos: 27000, pendentesRevisao: 1 });
+    expect(masc.resumo_mensal.em_aberto_centavos).toBe(massaMasc.emAbertoCentavos);
+    expect(masc.resumo_mensal.pendentes_revisao_quantidade).toBe(massaMasc.pendentesRevisao);
+    expect(
+      masc.cobrancas
+        .filter((item) => item.status === 'open' || item.status === 'overdue')
+        .reduce((total, item) => total + Number(item.valor_centavos), 0),
+    ).toBe(masc.resumo_mensal.em_aberto_centavos);
+    expect(
+      masc.cobrancas.filter((item) => item.status === 'receipt_under_review'),
+    ).toHaveLength(masc.resumo_mensal.pendentes_revisao_quantidade);
+
+    const fem = await listarCobrancasAdministrativas(
+      pagina,
+      CATEGORIA_DE_PUBLICACAO_EM_LOTE,
+    );
+    const massaFem = resumoDaMassa(CATEGORIA_DE_PUBLICACAO_EM_LOTE);
+    expect(massaFem).toEqual({ emAbertoCentavos: 5000, pendentesRevisao: 2 });
+    expect(fem.resumo_mensal).toEqual({
+      recebido_centavos: 0,
+      em_aberto_centavos: massaFem.emAbertoCentavos,
+      pendentes_revisao_quantidade: massaFem.pendentesRevisao,
+    });
+
+    await pagina.goto('/admin/financeiro');
+    await expect(pagina.getByRole('heading', { name: 'Financeiro' })).toBeVisible();
+    await selecionarCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
+    const resumo = pagina.getByRole('region', { name: 'Resumo mensal' });
+    await expect(resumo).toBeVisible();
+    await expect(resumo).toContainText(`${nomeMasc} · Resumo do mês`);
+    await expect(resumo).toContainText('Recebido');
+    await expect(resumo).toContainText(formatarReais(masc.resumo_mensal.recebido_centavos));
+    await expect(resumo).toContainText('Em aberto');
+    await expect(resumo).toContainText(formatarReais(massaMasc.emAbertoCentavos));
+    const pendentesMasc = resumo
+      .getByText('Pendentes de revisão', { exact: true })
+      .locator('xpath=following-sibling::span');
+    await expect(pendentesMasc).toHaveText(String(massaMasc.pendentesRevisao));
+
+    const pix = pagina.getByLabel('PIX copia e cola');
+    await expect(pix).toBeVisible();
+    const caixaResumo = await resumo.boundingBox();
+    const caixaPix = await pix.boundingBox();
+    expect(caixaResumo, 'caixa do resumo mensal').not.toBeNull();
+    expect(caixaPix, 'caixa do campo PIX').not.toBeNull();
+    expect(
+      caixaResumo!.y,
+      'resumo mensal acima da configuração do PIX',
+    ).toBeLessThan(caixaPix!.y);
+    const resumoAntesDoPix = await resumo.evaluate((elemento, alvo) => {
+      const campo = document.querySelector(alvo);
+      return (
+        campo !== null &&
+        (elemento.compareDocumentPosition(campo) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      );
+    }, '#codigo-pix-do-clube');
+    expect(resumoAntesDoPix, 'resumo mensal antes do bloco de PIX no DOM').toBe(true);
+
+    const nomeFem = await nomeDaCategoria(pagina, CATEGORIA_DE_PUBLICACAO_EM_LOTE);
+    await selecionarCategoria(pagina, CATEGORIA_DE_PUBLICACAO_EM_LOTE);
+    await expect(resumo).toContainText(`${nomeFem} · Resumo do mês`);
+    await expect(resumo).toContainText(formatarReais(0));
+    await expect(resumo).toContainText(formatarReais(massaFem.emAbertoCentavos));
+    const pendentesFem = resumo
+      .getByText('Pendentes de revisão', { exact: true })
+      .locator('xpath=following-sibling::span');
+    await expect(pendentesFem).toHaveText(String(massaFem.pendentesRevisao));
+    await expect(resumo).not.toContainText(formatarReais(massaMasc.emAbertoCentavos));
+  });
+
+  test('Repetição e prévia visíveis em B07', async ({ abrirPaginaDe }) => {
+    const admin = await abrirPaginaDe('adminPrincipal');
+    const pagina = admin.pagina;
+    const atleta = await abrirPaginaDe('mascBaseSegundo');
+    const titulo = tituloUnico('previa-b07');
+    const vencimentoIso = '2030-12-10';
+    const vencimentoBr = formatarDataBR(vencimentoIso);
+    let cobrancaId: string | null = null;
+    const antesAvisos = await pedirJson<CaixaDaApi>(
+      atleta.pagina,
+      'GET',
+      '/api/notificacoes?limit=20',
+    );
+    expect(antesAvisos.status, 'GET /api/notificacoes').toBe(200);
+
+    try {
+      await pagina.goto('/admin/financeiro/nova-cobranca');
+      await expect(pagina.getByRole('heading', { name: 'Nova cobrança' })).toBeVisible();
+      await selecionarCategoria(pagina, CATEGORIA_DE_PUBLICACAO);
+
+      const repetir = pagina.getByLabel('Repetir');
+      await expect(repetir).toBeVisible();
+      await expect(repetir).toHaveValue('unica');
+      await expect(repetir.locator('option')).toHaveText(['Não repetir', 'Todo mês']);
+
+      const previa = pagina.getByRole('region', { name: 'Prévia no app do atleta' });
+      await expect(previa).toBeVisible();
+      await expect(previa).toContainText('Nova cobrança');
+      await expect(previa).toContainText('Vence em —');
+      await expect(previa).toContainText('PIX');
+      await expect(previa).toContainText('R$ 0,00');
+
+      await repetir.selectOption('mensal');
+      const avisoNoControle =
+        'A recorrência automática ainda não está ativa: este envio publica apenas a cobrança do vencimento informado.';
+      const avisoNaPrevia =
+        'Repetição mensal selecionada: a recorrência automática ainda não está ativa e este envio publica apenas a cobrança do vencimento informado.';
+      await expect(pagina.getByText(avisoNoControle, { exact: true })).toBeVisible();
+      await expect(previa.getByText(avisoNaPrevia, { exact: true })).toBeVisible();
+
+      const vencimento = pagina.getByLabel('Vencimento');
+      await expect(vencimento).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+      await vencimento.fill(vencimentoBr);
+      await expect(vencimento).toHaveValue(vencimentoBr);
+      await expect(previa).toContainText(`Vence em ${vencimentoBr} · PIX`);
+
+      await pagina.getByLabel('Título da cobrança').fill(titulo);
+      await pagina.getByLabel('Valor por atleta').fill('90,00');
+      await expect(previa).toContainText(titulo);
+      await expect(previa).toContainText('R$ 90,00');
+      await expect(previa).toContainText(`Vence em ${vencimentoBr} · PIX`);
+
+      await pagina.getByRole('radio', { name: 'Selecionar atletas' }).check();
+      const destinatarios = await lerDestinatarios(pagina, CATEGORIA_DE_PUBLICACAO);
+      const selecionado = destinatarios.find((item) => item.id === CONTAS.mascBaseSegundo.id);
+      expect(selecionado, 'mascBaseSegundo entre os destinatários').toBeTruthy();
+      await pagina.getByRole('checkbox', { name: selecionado!.nome }).check();
+      await expect(previa).toContainText(`1 atleta selecionado · ${selecionado!.nome}`);
+      await expect(previa).toContainText(vencimentoBr);
+
+      const requisicao = pagina.waitForRequest((pedido) => {
+        const url = new URL(pedido.url());
+        return url.pathname === '/api/admin/cobrancas' && pedido.method() === 'POST';
+      });
+      await pagina
+        .getByRole('button', { name: 'Lançar para 1 atleta selecionado' })
+        .click();
+      const corpo = (await requisicao).postDataJSON() as Record<string, unknown>;
+      expect(corpo).toEqual({
+        categoria: CATEGORIA_DE_PUBLICACAO,
+        titulo,
+        valor_centavos: 9000,
+        vencimento: vencimentoIso,
+        atleta_ids: [CONTAS.mascBaseSegundo.id],
+      });
+      await pagina.waitForURL('**/admin/financeiro');
+      await expect(
+        pagina.getByText('Cobrança publicada para 1 atleta', { exact: true }),
+      ).toBeVisible();
+
+      const criadas = (await listarCobrancasDoAtleta(atleta.pagina)).filter(
+        (item) => item.titulo === titulo,
+      );
+      expect(criadas).toHaveLength(1);
+      const criada = criadas[0];
+      cobrancaId = criada.id;
+      expect(criada).toMatchObject({
+        categoria: CATEGORIA_DE_PUBLICACAO,
+        valor_centavos: '9000',
+        vencimento: vencimentoIso,
+        status: 'open',
+      });
+
+      await atleta.pagina.goto('/cobrancas');
+      const resumo = atleta.pagina.locator('section').filter({ hasText: 'Total em aberto' });
+      await expect(resumo).toContainText(formatarReais(9000));
+      const link = atleta.pagina.locator(`a[href="/cobrancas/${criada.id}"]`);
+      await expect(link).toContainText(formatarReais(9000));
+      await expect(link).toContainText(`Vence em ${vencimentoBr}`);
+      await expect(link).toContainText('Em aberto');
+
+      await atleta.pagina.goto('/inicio');
+      const card = atleta.pagina.locator('[data-card="cobrancas"]');
+      await expect(card).toContainText('1 cobrança em aberto');
+      await expect(card).toContainText(formatarReais(9000));
+
+      const depoisAvisos = await pedirJson<CaixaDaApi>(
+        atleta.pagina,
+        'GET',
+        '/api/notificacoes?limit=20',
+      );
+      expect(depoisAvisos.status, 'GET /api/notificacoes').toBe(200);
+      const idsAnteriores = new Set(antesAvisos.corpo.notifications.map((item) => item.id));
+      const novos = depoisAvisos.corpo.notifications.filter(
+        (item) => !idsAnteriores.has(item.id),
+      );
+      expect(novos).toHaveLength(1);
+      const aviso = novos[0];
+      expect(aviso).toMatchObject({
+        type: 'charge_created',
+        title: 'Nova cobrança',
+        body: 'Você tem uma nova cobrança. Toque para ver os detalhes.',
+        destination: '/cobrancas',
+        read_at: null,
+      });
+      expect(depoisAvisos.corpo.unread_count).toBe(antesAvisos.corpo.unread_count + 1);
+
+      await atleta.pagina.goto('/notificacoes');
+      await expect(atleta.pagina.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+      const linha = atleta.pagina.locator(`[data-aviso="${aviso.id}"]`);
+      await expect(linha).toBeVisible();
+      await expect(linha).toContainText('Nova cobrança');
+      await expect(linha.getByRole('link')).toHaveAttribute('href', '/cobrancas');
+    } finally {
+      if (cobrancaId !== null) {
+        const cancelamento = await cancelarCobrancaApi(
+          admin.pagina,
+          cobrancaId,
+          'Limpeza 5.1',
+        );
+        expect(cancelamento.status, 'limpeza da cobrança publicada em B07').toBe(200);
+      }
+    }
+  });
+
   test('Copiar código fixo', async ({ abrirPaginaDe }) => {
     const titular = await abrirPaginaDe('mascCompTitular');
     const pix = await lerPix(titular.pagina);
@@ -268,6 +724,8 @@ test.describe('financeiro 5.1', () => {
       });
     });
     await titular.pagina.goto(`/cobrancas/${cobranca.id}`);
+    await expect(titular.pagina.getByRole('heading', { name: 'Pagar com PIX' })).toBeVisible();
+    await expect(titular.pagina.getByRole('dialog')).toHaveCount(0);
     await expect(titular.pagina.getByText(cobranca.titulo, { exact: true }).first()).toBeVisible();
     await expect(titular.pagina.getByText(formatarReais(cobranca.valorCentavos), { exact: true }).first()).toBeVisible();
 
@@ -275,6 +733,7 @@ test.describe('financeiro 5.1', () => {
       await expect(
         titular.pagina.getByText('Código PIX indisponível: o clube ainda não configurou o PIX.'),
       ).toBeVisible();
+      await expect(titular.pagina.locator('[aria-label="QR Code PIX"]')).toHaveCount(0);
       await expect(titular.pagina.getByRole('button', { name: 'Copiar código PIX' })).toHaveCount(0);
       return;
     }
@@ -282,7 +741,7 @@ test.describe('financeiro 5.1', () => {
     const botao = titular.pagina.getByRole('button', { name: 'Copiar código PIX' });
     const qr = titular.pagina.locator('[aria-label="QR Code PIX"]');
     await expect(botao).toBeVisible();
-    await expect(qr).toBeVisible();
+    await exigirEscudoNoQr(qr);
     await expect(
       titular.pagina.getByLabel('Código PIX para cópia manual'),
     ).toHaveValue(pix.codigo_pix);

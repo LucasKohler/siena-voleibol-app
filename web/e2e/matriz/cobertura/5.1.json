@@ -104,6 +104,12 @@
           "observacao": "Só na variante -SemPix do runner; com PIX o mesmo caso afirma o código sintético."
         },
         {
+          "cenario": "PIX ainda não configurado",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Copiar código fixo",
+          "observacao": "Só na variante -SemPix do runner: rota direta sem QR nem cópia e bottom sheet com o estado real sem código."
+        },
+        {
           "cenario": "Consultar cobranças próprias",
           "arquivo": "e2e/visual-financeiro.spec.ts",
           "titulo": "visual 5.3 A11: lista de cobranças em 390x844 confere com as referências revisadas",
@@ -325,6 +331,92 @@
         }
       ],
       "observacao": "Reclassificação após recusa permanece coberta por vencimento_test.go (contrato de 2.11) e será executada com a guarda completa no lote 5.2."
+    },
+    {
+      "id": "financeiro-pix-fidelidade-a11-a12",
+      "titulo": "Fidelidade visual de Cobranças e pagamento PIX em folha (A11 e A12)",
+      "moduloSpec": "financeiro-pix",
+      "requisito": "Fidelidade visual de Cobranças e pagamento PIX em folha (A11 e A12)",
+      "spec": "openspec/specs/financeiro-pix/spec.md",
+      "telas": [
+        "A11",
+        "A12"
+      ],
+      "papel": "atleta titular",
+      "categoria": "categoria da cobrança",
+      "lote": "5.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Resumo em aberto e chave PIX em A11",
+        "Pagamento PIX em bottom sheet com QR e escudo"
+      ],
+      "testes": [
+        {
+          "cenario": "Resumo em aberto e chave PIX em A11",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Resumo em aberto e chave PIX em A11"
+        },
+        {
+          "cenario": "Pagamento PIX em bottom sheet com QR e escudo",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Pagamento PIX em bottom sheet com QR e escudo"
+        },
+        {
+          "cenario": "Resumo em aberto e chave PIX em A11",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 A11: lista de cobranças em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A11 com resumo e chave PIX; interação de cópia e estados no caso de integração."
+        },
+        {
+          "cenario": "Pagamento PIX em bottom sheet com QR e escudo",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 A12: pagamento com PIX e cópia em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de A12 em bottom sheet com QR, escudo e toast; foco e rota direta no caso de integração."
+        }
+      ]
+    },
+    {
+      "id": "financeiro-pix-fidelidade-b06-b07",
+      "titulo": "Fidelidade visual do Financeiro administrativo (B06 e B07)",
+      "moduloSpec": "financeiro-pix",
+      "requisito": "Fidelidade visual do Financeiro administrativo (B06 e B07)",
+      "spec": "openspec/specs/financeiro-pix/spec.md",
+      "telas": [
+        "B06",
+        "B07"
+      ],
+      "papel": "admin ativo",
+      "categoria": "categoria da cobrança ou seleção",
+      "lote": "5.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Resumo mensal no topo de B06",
+        "Repetição e prévia visíveis em B07"
+      ],
+      "testes": [
+        {
+          "cenario": "Resumo mensal no topo de B06",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Resumo mensal no topo de B06"
+        },
+        {
+          "cenario": "Repetição e prévia visíveis em B07",
+          "arquivo": "e2e/financeiro.spec.ts",
+          "titulo": "Repetição e prévia visíveis em B07"
+        },
+        {
+          "cenario": "Resumo mensal no topo de B06",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 B06: revisão de comprovantes em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de B06 com resumo mensal no topo; cruzamento com API e massa no caso de integração."
+        },
+        {
+          "cenario": "Repetição e prévia visíveis em B07",
+          "arquivo": "e2e/visual-financeiro.spec.ts",
+          "titulo": "visual 5.3 B07: nova cobrança em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: captura visual de B07 com repetição e prévia; data BR e efeitos após salvar no caso de integração."
+        }
+      ]
     }
   ]
 }

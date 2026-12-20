@@ -70,6 +70,28 @@ export type ItemDaFilaDaApi = {
   enviado_em: string;
 };
 
+export type ResumoMensalDaApi = {
+  recebido_centavos: number;
+  em_aberto_centavos: number;
+  pendentes_revisao_quantidade: number;
+};
+
+export type CobrancaAdministrativaDaApi = {
+  id: string;
+  atleta_id: string;
+  atleta_nome: string;
+  categoria: string;
+  titulo: string;
+  valor_centavos: string;
+  vencimento: string;
+  status: string;
+};
+
+export type ListaAdministrativaDaApi = {
+  cobrancas: CobrancaAdministrativaDaApi[];
+  resumo_mensal: ResumoMensalDaApi;
+};
+
 export type DecisaoDaApi = {
   id: string;
   cobranca_id: string;
@@ -230,6 +252,20 @@ export async function listarFilaDaCategoria(
     `/api/admin/financeiro/comprovantes?categoria=${encodeURIComponent(categoria)}`,
   );
   return corpo.comprovantes;
+}
+
+export async function listarCobrancasAdministrativas(
+  paginaAdmin: Page,
+  categoria: string,
+): Promise<ListaAdministrativaDaApi> {
+  const corpo = await exigirOk<ListaAdministrativaDaApi>(
+    paginaAdmin,
+    'GET',
+    `/api/admin/financeiro/cobrancas?categoria=${encodeURIComponent(categoria)}`,
+  );
+  expect(Array.isArray(corpo.cobrancas)).toBe(true);
+  expect(corpo.resumo_mensal, 'resumo_mensal da listagem administrativa').toBeTruthy();
+  return corpo;
 }
 
 export async function decidirComprovanteApi(

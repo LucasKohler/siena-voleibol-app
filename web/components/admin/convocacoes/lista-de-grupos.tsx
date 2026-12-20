@@ -130,7 +130,7 @@ export function ListaDeGrupos({ montagem, selecionados, aoAlternar }: Props) {
                     <label
                       key={candidato.id}
                       className={cx(
-                        'flex min-h-[44px] items-center justify-between gap-space-3 p-space-4',
+                        'flex min-h-[52px] items-center justify-between gap-space-3 p-space-4',
                         desabilitado
                           ? 'cursor-not-allowed opacity-60'
                           : 'cursor-pointer',
@@ -154,7 +154,7 @@ export function ListaDeGrupos({ montagem, selecionados, aoAlternar }: Props) {
                           {iniciaisDoNome(candidato.nome)}
                         </span>
                         <span className="flex min-w-0 flex-col">
-                          <span className="truncate font-title text-title-lg text-on-surface">
+                          <span className="break-words font-title text-title-lg text-on-surface">
                             {candidato.nome}
                           </span>
                           <span className="font-body text-body-sm text-on-surface-variant">
@@ -162,7 +162,7 @@ export function ListaDeGrupos({ montagem, selecionados, aoAlternar }: Props) {
                           </span>
                         </span>
                       </span>
-                      <span className="shrink-0 rounded-full bg-sucesso-suave px-space-3 py-1 font-label text-label-sm text-sucesso">
+                      <span className="shrink-0 rounded-full bg-sucesso-suave px-2.5 py-1 font-label text-[12px] font-bold text-sucesso">
                         Disponível
                       </span>
                     </label>

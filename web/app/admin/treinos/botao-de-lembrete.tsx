@@ -201,7 +201,7 @@ export function BotaoDeLembrete({
         carregando={enviando}
         disabled={bloqueado}
         onClick={() => void enviar()}
-        className="w-full rounded"
+        className="w-full min-h-[52px] rounded-lg"
       >
         {rotulo}
       </Botao>

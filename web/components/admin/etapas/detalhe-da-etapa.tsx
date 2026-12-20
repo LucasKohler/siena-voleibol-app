@@ -54,7 +54,7 @@ export function DetalheDaEtapa({ etapa, agora, acoes }: Props) {
   return (
     <section
       aria-label="Detalhe da etapa"
-      className="flex flex-col gap-space-4 rounded-lg border border-outline bg-surface-container p-space-4"
+      className="flex flex-col gap-space-4 rounded-lg border border-outline bg-surface-container p-space-4 shadow-sm"
     >
       <div className="flex flex-col gap-space-2">
         <span className="font-label text-label-sm uppercase text-carmim-600">

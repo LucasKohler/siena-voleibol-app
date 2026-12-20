@@ -468,3 +468,4 @@
 2026-12-20 | R3.2-A | aceita | ok (validar.ps1 -Parte web; testar-e2e.ps1 e2e/financeiro.spec.ts 23/23) | - | 1 | pi ctx_26596cea4773 | agy
 2026-12-20 | R3.2-B | aceita | ok (validar.ps1 -Parte web 894/894; testar-e2e.ps1 e2e/visual-agenda.spec.ts 3/3) | - | 1 | pi ctx_282d05b521eb | agy
 2026-12-20 | R3.2-C | aceita | ok (validar.ps1 -Parte web 894/894; testar-e2e.ps1 financeiro-reflexos + financeiro 26/26) | - | 1 | pi ctx_18b930dd1e10 | agy
+2026-12-20 | 7.5 | aceita | ok (validar.ps1 5/5 + 9 perfis E2E 530/530 + relatorio.mjs --conferir OK) | - | 1 | - | agy

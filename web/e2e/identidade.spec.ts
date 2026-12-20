@@ -33,6 +33,7 @@ import {
   loginViaApi,
   nomeDaCategoria,
   novaIdentidade as gerarIdentidade,
+  preencherDadosUi,
   restaurarRelogioRealIdentidade,
   resultadoDaBuscaDeConta,
   selecionarCategoriaUi,
@@ -927,6 +928,117 @@ test.describe('identidade 3.1', () => {
     } finally {
       await sessao.contexto.close();
     }
+  });
+
+  test('A02 Login preserva regra vigente com visual do Stitch', async ({ paginaVisitante }) => {
+    await paginaVisitante.goto('/login');
+    await expect(paginaVisitante.getByRole('heading', { name: 'Entrar no Siena' })).toBeVisible();
+    const identificador = paginaVisitante.getByLabel('E-mail ou telefone');
+    await expect(identificador).toBeVisible();
+    await expect(paginaVisitante.getByLabel('Senha', { exact: true })).toBeVisible();
+    await expect(paginaVisitante.getByRole('checkbox')).toHaveCount(0);
+    await expect(paginaVisitante.getByText('Manter conectado')).toHaveCount(0);
+    await expect(paginaVisitante.getByRole('link', { name: 'Esqueci minha senha' })).toHaveAttribute(
+      'href',
+      '/recuperar-senha',
+    );
+    const entrar = paginaVisitante.getByRole('button', { name: 'Entrar', exact: true });
+    await expect(entrar).toBeVisible();
+    const caixaEntrar = await entrar.boundingBox();
+    expect(caixaEntrar?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(paginaVisitante.getByRole('button', { name: 'Continuar com Google' })).toBeVisible();
+    await expect(
+      paginaVisitante.getByText(/Ao continuar você aceita os Termos e a Política de Privacidade\./),
+    ).toBeVisible();
+    await identificador.fill(CONTAS.mascCompTitular.identificador);
+    await expect(identificador).toHaveValue(CONTAS.mascCompTitular.identificador);
+    await identificador.fill(CONTAS.mascCompTelefone.identificador);
+    await expect(identificador).toHaveValue(CONTAS.mascCompTelefone.identificador);
+  });
+
+  test('A04, A05 e A06 preservam campos vigentes com visual do Stitch', async ({ page }) => {
+    const identidade = novaIdentidade('stitch-cadastro');
+    await page.goto('/cadastro/acesso');
+    await expect(page.getByRole('heading', { name: 'Crie seu acesso' })).toBeVisible();
+    await expect(page.getByLabel('E-mail ou telefone')).toBeVisible();
+    await expect(page.getByLabel('Segundo contato (opcional)')).toBeVisible();
+    await expect(page.getByLabel('Criar senha')).toBeVisible();
+    await expect(page.getByLabel('Confirmar senha')).toBeVisible();
+    await page.getByLabel('E-mail ou telefone').fill(identidade.email);
+    // O segundo contato fica em branco: é opcional na regra vigente.
+    await page.getByLabel('Criar senha').fill(identidade.senha);
+    await page.getByLabel('Confirmar senha').fill(identidade.senha);
+    await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await page.waitForURL('**/cadastro/dados');
+    await expect(page.getByRole('heading', { name: 'Conte quem é você' })).toBeVisible();
+    await expect(page.getByLabel('Data de nascimento')).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+    await expect(page.getByLabel('Posição principal')).toBeVisible();
+    await expect(page.getByLabel('Posição secundária (opcional)')).toBeVisible();
+    await expect(page.getByLabel('Número da camisa (opcional)')).toBeVisible();
+    await preencherDadosUi(page, identidade);
+
+    const rascunho = await lerJsonIdentidade(page, 'GET', '/api/cadastro/rascunho');
+    expect(rascunho.status).toBe(200);
+    expect(rascunho.corpo as Record<string, unknown>).toMatchObject({
+      name: identidade.nome,
+      birth_date: identidade.nascimento,
+      primary_position: identidade.posicaoPrincipal,
+      secondary_position: identidade.posicaoSecundaria,
+      jersey_number: Number(identidade.numeroDaCamisa),
+    });
+
+    await expect(page.getByRole('button', { name: 'Competição', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Base', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Masculino', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Feminino', exact: true })).toBeVisible();
+    const nomeMascComp = await selecionarCategoriaUi(page, 'masc_comp');
+    await expect(page.getByRole('button', { name: 'Enviar para aprovação' })).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar para aprovação' }).click();
+    await page.waitForURL('**/cadastro/em-analise');
+    await expect(page.getByRole('heading', { name: 'Cadastro enviado!' })).toBeVisible();
+    await expect(page.getByText('Resumo', { exact: true })).toBeVisible();
+    await expect(page.getByText(identidade.nome)).toBeVisible();
+    await expect(page.getByText(nomeMascComp).first()).toBeVisible();
+    await expect(page.getByText('Em análise')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Errei minha categoria · editar' })).toHaveAttribute(
+      'href',
+      '/cadastro/categoria?editar=1',
+    );
+    await expect(page.getByRole('button', { name: 'Sair da conta' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Errei minha categoria · editar' }).click();
+    await page.waitForURL('**/cadastro/categoria?editar=1');
+    await expect(page.getByRole('button', { name: 'Salvar correção' })).toBeVisible();
+    await selecionarCategoriaUi(page, 'fem_base');
+    await page.getByRole('button', { name: 'Salvar correção' }).click();
+    await page.waitForURL('**/cadastro/em-analise');
+    await expect(page.getByText('Feminino Base').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sair da conta' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await page.waitForURL((url) => url.pathname === '/');
+    await expect(
+      page.getByRole('heading', { name: 'Seu time inteiro na palma da mão.' }),
+    ).toBeVisible();
+    expect(await sessaoAtual(page)).toBeNull();
+  });
+
+  test('A20 preserva recuperação assistida com visual do Stitch', async ({ paginaVisitante }) => {
+    await paginaVisitante.goto('/recuperar-senha');
+    await expect(paginaVisitante.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
+    await expect(
+      paginaVisitante.getByRole('link', { name: 'Voltar ao login' }).first(),
+    ).toHaveAttribute('href', '/login');
+    await expect(
+      paginaVisitante.getByRole('heading', { name: 'Fale com a administração' }),
+    ).toBeVisible();
+    await expect(paginaVisitante.getByText(/atendimento do clube/i).first()).toBeVisible();
+    await expect(paginaVisitante.getByText(/30 minutos/).first()).toBeVisible();
+    await expect(paginaVisitante.getByText(/uso único/).first()).toBeVisible();
+    await expect(paginaVisitante.locator('input')).toHaveCount(0);
+    await expect(paginaVisitante.getByLabel('Nova senha')).toHaveCount(0);
+    await expect(paginaVisitante.getByText(/WhatsApp/i)).toHaveCount(0);
+    await expect(paginaVisitante.getByRole('button', { name: /código/i })).toHaveCount(0);
   });
 
   test.describe('A20 recuperação assistida', () => {

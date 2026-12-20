@@ -102,10 +102,7 @@ export interface LinhaDoPainelApi {
   pendingTotal: number;
 }
 
-/** GET /api/admin/painel na sessão do admin, com a forma estrita do contrato. */
-export async function lerPainelApi(paginaAdmin: Page): Promise<LinhaDoPainelApi[]> {
-  const { status, corpo } = await lerJsonIdentidade(paginaAdmin, 'GET', '/api/admin/painel');
-  expect(status, 'GET /api/admin/painel na sessão do admin').toBe(200);
+function mapearLinhasDoPainel(corpo: unknown): LinhaDoPainelApi[] {
   const lista = comoRegistro(corpo, 'painel').categories;
   if (!Array.isArray(lista)) {
     throw new Error('CADASTROS-FORMA: painel sem lista categories');
@@ -128,6 +125,96 @@ export async function lerPainelApi(paginaAdmin: Page): Promise<LinhaDoPainelApi[
       pendingTotal: numero('pending_total'),
     };
   });
+}
+
+/** GET /api/admin/painel na sessão do admin, com a forma estrita do contrato. */
+export async function lerPainelApi(paginaAdmin: Page): Promise<LinhaDoPainelApi[]> {
+  const { status, corpo } = await lerJsonIdentidade(paginaAdmin, 'GET', '/api/admin/painel');
+  expect(status, 'GET /api/admin/painel na sessão do admin').toBe(200);
+  return mapearLinhasDoPainel(corpo);
+}
+
+export interface CompromissoDoPainelApi {
+  tipo: string;
+  titulo: string;
+  inicio: string;
+  local?: string;
+  categoriaId: string;
+}
+
+export interface PainelCompletoApi {
+  categorias: LinhaDoPainelApi[];
+  presencaMediaPercentual: number | null;
+  valorEmAbertoCentavos: number;
+  proximosCompromissos: CompromissoDoPainelApi[];
+}
+
+/** GET /api/admin/painel incluindo os indicadores e os próximos compromissos do B01. */
+export async function lerPainelCompletoApi(paginaAdmin: Page): Promise<PainelCompletoApi> {
+  const { status, corpo } = await lerJsonIdentidade(paginaAdmin, 'GET', '/api/admin/painel');
+  expect(status, 'GET /api/admin/painel na sessão do admin').toBe(200);
+  const registro = comoRegistro(corpo, 'painel');
+  const categorias = mapearLinhasDoPainel(registro);
+
+  let presencaMediaPercentual: number | null = null;
+  const presencaBruta = registro.presenca_media_percentual;
+  if (presencaBruta !== null && presencaBruta !== undefined) {
+    if (typeof presencaBruta !== 'number' || !Number.isFinite(presencaBruta)) {
+      throw new Error('CADASTROS-FORMA: presença média do painel inválida');
+    }
+    presencaMediaPercentual = presencaBruta;
+  }
+
+  let valorEmAbertoCentavos = 0;
+  const valorBruto = registro.valor_em_aberto_centavos;
+  if (valorBruto !== null && valorBruto !== undefined) {
+    if (typeof valorBruto !== 'number' || !Number.isFinite(valorBruto)) {
+      throw new Error('CADASTROS-FORMA: valor em aberto do painel inválido');
+    }
+    valorEmAbertoCentavos = valorBruto;
+  }
+
+  let proximosCompromissos: CompromissoDoPainelApi[] = [];
+  const brutos = registro.proximos_compromissos;
+  if (brutos !== null && brutos !== undefined) {
+    if (!Array.isArray(brutos)) {
+      throw new Error('CADASTROS-FORMA: próximos compromissos do painel inválidos');
+    }
+    proximosCompromissos = brutos.map((item) => {
+      const compromisso = comoRegistro(item, 'compromisso do painel');
+      const tipo = textoDe(compromisso, 'tipo', 'compromisso do painel');
+      const titulo = textoDe(compromisso, 'titulo', 'compromisso do painel');
+      const inicio = textoDe(compromisso, 'inicio', 'compromisso do painel');
+      const categoriaId = textoDe(compromisso, 'categoria_id', 'compromisso do painel');
+      if (Number.isNaN(Date.parse(inicio))) {
+        throw new Error('CADASTROS-FORMA: compromisso do painel com início inválido');
+      }
+      const localBruto = compromisso.local;
+      let local: string | undefined;
+      if (localBruto !== null && localBruto !== undefined) {
+        if (typeof localBruto !== 'string') {
+          throw new Error('CADASTROS-FORMA: compromisso do painel com local inválido');
+        }
+        if (localBruto !== '') {
+          local = localBruto;
+        }
+      }
+      return {
+        tipo,
+        titulo,
+        inicio,
+        ...(local === undefined ? {} : { local }),
+        categoriaId,
+      };
+    });
+  }
+
+  return {
+    categorias,
+    presencaMediaPercentual,
+    valorEmAbertoCentavos,
+    proximosCompromissos,
+  };
 }
 
 export function linhaDoPainel(

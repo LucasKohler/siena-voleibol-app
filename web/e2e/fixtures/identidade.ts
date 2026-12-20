@@ -169,6 +169,14 @@ export async function preencherAcessoUi(
   await pagina.waitForURL('**/cadastro/dados');
 }
 
+function dataIsoParaCampoBR(iso: string): string {
+  const [ano, mes, dia] = iso.split('-');
+  if (!ano || !mes || !dia) {
+    throw new Error(`IDENTIDADE: data ISO inválida para o campo A04: ${iso}`);
+  }
+  return `${dia}/${mes}/${ano}`;
+}
+
 /** Preenche A04 (dados do atleta) e segue para A05. */
 export async function preencherDadosUi(
   pagina: Page,
@@ -176,7 +184,7 @@ export async function preencherDadosUi(
 ): Promise<void> {
   await expect(pagina.getByRole('heading', { name: 'Conte quem é você' })).toBeVisible();
   await pagina.getByLabel('Nome completo').fill(identidade.nome);
-  await pagina.getByLabel('Data de nascimento').fill(identidade.nascimento);
+  await pagina.getByLabel('Data de nascimento').fill(dataIsoParaCampoBR(identidade.nascimento));
   await pagina.getByLabel('Posição principal').selectOption({ label: identidade.posicaoPrincipal });
   await pagina.getByLabel('Posição secundária (opcional)').selectOption({ label: identidade.posicaoSecundaria });
   await pagina.getByLabel('Número da camisa (opcional)').fill(identidade.numeroDaCamisa);

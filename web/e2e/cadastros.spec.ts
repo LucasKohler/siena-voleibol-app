@@ -29,6 +29,7 @@ import {
   lerFilaApi,
   lerFilaDaRevisaoApi,
   lerPainelApi,
+  lerPainelCompletoApi,
   lerChaveLocal,
   limparContasDescartaveisCriadas,
   linhaDoPainel,
@@ -38,7 +39,11 @@ import {
   resumoDaCategoria,
   abrirSessaoDoTitular,
 } from './fixtures/cadastros';
-import { lerJsonIdentidade, type CadastroNaFila } from './fixtures/identidade';
+import {
+  lerJsonIdentidade,
+  resultadoDaBuscaDeConta,
+  type CadastroNaFila,
+} from './fixtures/identidade';
 import { abrirContexto, resolverConta, sessaoAtual, testComPapeis } from './fixtures/papeis';
 
 const test = testComPapeis;
@@ -73,6 +78,37 @@ function textoDaFila(cadastrosPendentes: number): string {
   return cadastrosPendentes === 1
     ? '1 aguardando aprovação'
     : `${cadastrosPendentes} aguardando aprovação`;
+}
+
+function normalizarTexto(valor: string): string {
+  return valor.replace(/\s+/g, ' ').trim();
+}
+
+function formatarMoedaDoPainel(centavos: number): string {
+  const absoluto = Math.abs(centavos);
+  const inteiros = Math.floor(absoluto / 100)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${centavos < 0 ? '-' : ''}R$ ${inteiros},${String(absoluto % 100).padStart(2, '0')}`;
+}
+
+function formatarInicioDoPainel(iso: string): string {
+  const data = new Date(iso);
+  const dia = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'America/Sao_Paulo',
+  }).format(data);
+  const hora = new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'America/Sao_Paulo',
+  })
+    .format(data)
+    .replace(':', 'h');
+  return `${dia} · ${hora}`;
 }
 
 async function aguardarPainelB01(pagina: Page): Promise<void> {
@@ -803,6 +839,246 @@ test('cadastros 3.4 contrato do financeiro soma comprovantes uma vez por cobran�
   } finally {
     await sessaoTitular.contexto.close();
   }
+});
+
+test('cadastros 3.4 Seletor de categoria sem quebra de linha', async ({ paginaAdmin }) => {
+  await paginaAdmin.setViewportSize({ width: 390, height: 844 });
+  await paginaAdmin.goto('/admin');
+  await aguardarPainelB01(paginaAdmin);
+  const grupo = paginaAdmin.getByRole('group', { name: 'Categorias' });
+  await expect(grupo).toBeVisible();
+
+  const medida = await grupo.evaluate((el) => {
+    const estilo = getComputedStyle(el);
+    const botoes = Array.from(el.querySelectorAll('button'));
+    const caixas = botoes.map((b) => b.getBoundingClientRect());
+    const rotulos: Array<{ texto: string; linhas: number }> = [];
+    for (const botao of botoes) {
+      for (const span of Array.from(botao.querySelectorAll('span'))) {
+        if (span.classList.contains('sr-only') || span.hasAttribute('aria-label')) {
+          continue;
+        }
+        const texto = (span.textContent ?? '').trim();
+        if (texto === '') {
+          continue;
+        }
+        const faixa = document.createRange();
+        faixa.selectNodeContents(span);
+        const retangulos = Array.from(faixa.getClientRects()).filter(
+          (retangulo) => retangulo.width > 0 && retangulo.height > 0,
+        );
+        const linhas = new Set(retangulos.map((retangulo) => Math.round(retangulo.top))).size;
+        rotulos.push({ texto, linhas });
+      }
+    }
+    return {
+      flexWrap: estilo.flexWrap,
+      overflowX: estilo.overflowX,
+      eixoY: caixas.map((caixa) => Math.round(caixa.top)),
+      rotulos,
+    };
+  });
+
+  expect(medida.flexWrap).toBe('nowrap');
+  expect(['auto', 'scroll']).toContain(medida.overflowX);
+  expect(medida.eixoY.length).toBeGreaterThanOrEqual(5);
+  expect(Math.max(...medida.eixoY) - Math.min(...medida.eixoY)).toBeLessThanOrEqual(1);
+  expect(medida.rotulos.length).toBeGreaterThanOrEqual(10);
+  for (const rotulo of medida.rotulos) {
+    expect(rotulo.linhas, `rótulo "${rotulo.texto}" em linha única`).toBe(1);
+  }
+});
+
+test('cadastros 3.4 B01 indicadores e grade Lançar', async ({ paginaAdmin }) => {
+  const painel = await lerPainelCompletoApi(paginaAdmin);
+  const linha = linhaDoPainel(painel.categorias, 'masc_comp');
+  const presenca = painel.presencaMediaPercentual;
+  const valorEmAberto = painel.valorEmAbertoCentavos;
+
+  await paginaAdmin.setViewportSize({ width: 390, height: 844 });
+  await paginaAdmin.goto('/admin');
+  await aguardarPainelB01(paginaAdmin);
+  await botaoDaCategoria(paginaAdmin, linha.nome).click();
+  const resumo = resumoDaCategoria(paginaAdmin, linha.nome);
+  await expect(resumo).toBeVisible();
+  const numeros = quantidadeNoResumo(paginaAdmin, linha.nome);
+  await expect(numeros).toHaveCount(4);
+  await expect(numeros.nth(0)).toHaveText(String(linha.atletasAtivos));
+  await expect(numeros.nth(1)).toHaveText(String(linha.cadastrosPendentes));
+  await expect(numeros.nth(2)).toHaveText(
+    presenca === null ? 'Sem dados' : `${presenca}%`,
+  );
+  expect(normalizarTexto(await numeros.nth(3).innerText())).toBe(
+    normalizarTexto(formatarMoedaDoPainel(valorEmAberto)),
+  );
+  for (const rotulo of ['Atletas ativos', 'Cadastros pendentes', 'Presença média', 'Em aberto']) {
+    await expect(resumo.getByText(rotulo, { exact: true })).toBeVisible();
+  }
+  await expect(descricaoDoSeletor(paginaAdmin, 'masc_comp')).toHaveText(
+    `${textoAtletasAtivos(linha.atletasAtivos)} e ${textoPendencias(linha.pendingTotal)}`,
+  );
+  if (linha.pendingTotal > 0) {
+    await expect(badgeDaCategoria(paginaAdmin, linha.nome)).toHaveText(
+      String(linha.pendingTotal),
+    );
+  } else {
+    await expect(badgeDaCategoria(paginaAdmin, linha.nome)).toHaveCount(0);
+  }
+  const fila = await lerFilaApi(paginaAdmin, 'masc_comp');
+  expect(fila.length).toBe(linha.cadastrosPendentes);
+
+  const lancar = paginaAdmin.locator('section[aria-labelledby="lancar-titulo"]');
+  await expect(lancar.getByRole('heading', { name: 'Lançar', exact: true })).toBeVisible();
+  const atalhos = [
+    { href: '/admin/treinos', rotulo: 'Novo treino' },
+    { href: '/admin/etapas', rotulo: 'Lançar etapa' },
+    { href: '/admin/financeiro/nova-cobranca', rotulo: 'Nova cobrança' },
+    { href: '/admin/agenda/novo-evento', rotulo: 'Novo evento' },
+  ] as const;
+  const caixasDosAtalhos: number[] = [];
+  for (const atalho of atalhos) {
+    const link = lancar.locator(`a[href="${atalho.href}"]`);
+    await expect(link).toBeVisible();
+    await expect(link).toContainText(atalho.rotulo);
+    const caixa = await link.boundingBox();
+    expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
+    caixasDosAtalhos.push(Math.round(caixa?.y ?? -1));
+  }
+  expect(new Set(caixasDosAtalhos).size).toBe(1);
+
+  const proximos = paginaAdmin.locator('section[aria-labelledby="proximos-titulo"]');
+  await expect(
+    proximos.getByRole('heading', { name: `Próximos da ${linha.nome}`, exact: true }),
+  ).toBeVisible();
+  await expect(proximos.getByRole('link', { name: 'Agenda de eventos', exact: true })).toHaveAttribute(
+    'href',
+    '/admin/agenda?category_id=masc_comp',
+  );
+  const esperados = painel.proximosCompromissos
+    .filter((item) => item.categoriaId === 'masc_comp' || item.categoriaId === 'all')
+    .slice(0, 3);
+  if (esperados.length === 0) {
+    await expect(
+      proximos.getByText(`Nenhum compromisso próximo para ${linha.nome}.`),
+    ).toBeVisible();
+  } else {
+    const itens = proximos.locator('.siena-fade-slide > div');
+    await expect(itens).toHaveCount(esperados.length);
+    const rotulosTipo: Record<string, string> = {
+      treino: 'Treino',
+      evento: 'Evento',
+      etapa: 'Etapa',
+    };
+    for (const [indice, item] of esperados.entries()) {
+      const cartao = itens.nth(indice);
+      await expect(cartao.getByText(item.titulo, { exact: true })).toBeVisible();
+      const inicioELocal = `${formatarInicioDoPainel(item.inicio)}${item.local ? ` · ${item.local}` : ''}`;
+      const inicioNaTela = await cartao.locator('span.tabular-nums').innerText();
+      expect(normalizarTexto(inicioNaTela)).toBe(normalizarTexto(inicioELocal));
+      await expect(
+        cartao.getByText(rotulosTipo[item.tipo] ?? 'Compromisso', { exact: true }),
+      ).toBeVisible();
+    }
+  }
+});
+
+test('cadastros 3.4 B02 fila fiel ao Stitch preservando recuperação e abas', async ({
+  paginaAdmin,
+}) => {
+  await paginaAdmin.setViewportSize({ width: 390, height: 844 });
+  const painel = await lerPainelCompletoApi(paginaAdmin);
+  const masc = linhaDoPainel(painel.categorias, 'masc_comp');
+  const fem = linhaDoPainel(painel.categorias, 'fem_comp');
+  const pendenteMasc = pendenteDaMassa(
+    await lerFilaApi(paginaAdmin, 'masc_comp'),
+    'mascCompPendente',
+  );
+  const pendenteFem = pendenteDaMassa(
+    await lerFilaApi(paginaAdmin, 'fem_comp'),
+    'femCompPendente',
+  );
+  const recusadaMasc = cadastroPorUsuario(
+    await lerFilaApi(paginaAdmin, undefined, 'rejected'),
+    CONTAS.mascCompRecusado.id,
+  );
+
+  await paginaAdmin.goto('/admin/cadastros?category_id=masc_comp');
+  await aguardarB02(paginaAdmin, masc.nome);
+  await expect(
+    paginaAdmin.getByRole('heading', { name: 'Buscar conta', exact: true }),
+  ).toBeVisible();
+  const campoBusca = paginaAdmin.getByLabel('E-mail ou telefone');
+  await expect(campoBusca).toBeVisible();
+  await expect(paginaAdmin.getByRole('button', { name: 'Buscar', exact: true })).toBeVisible();
+  const filtros = paginaAdmin.getByRole('group', { name: 'Filtros da fila' });
+  await expect(filtros).toBeVisible();
+  const pendentesTab = filtros.getByRole('button', { name: 'Pendentes', exact: true });
+  const recusadasTab = filtros.getByRole('button', { name: 'Contas recusadas', exact: true });
+  await expect(pendentesTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(recusadasTab).toHaveAttribute('aria-pressed', 'false');
+  const cartao = cartaoDoCadastro(paginaAdmin, pendenteMasc.name);
+  await expect(cartao).toBeVisible();
+  await expect(cartao.getByText(`Declarou: ${masc.nome}`)).toBeVisible();
+  for (const acao of ['Alterar', 'Aprovar', 'Recusar', 'Recuperar acesso']) {
+    await expect(cartao.getByRole('button', { name: acao, exact: true })).toBeVisible();
+  }
+
+  await campoBusca.fill(CONTAS.mascCompPendente.identificador);
+  await paginaAdmin.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const resultado = resultadoDaBuscaDeConta(paginaAdmin);
+  await expect(resultado.getByText(pendenteMasc.name, { exact: true })).toBeVisible();
+  await expect(resultado.getByText('Aguardando aprovação')).toBeVisible();
+  const gatilhoRecuperar = resultado.getByRole('button', { name: 'Recuperar acesso' });
+  await gatilhoRecuperar.click();
+  const dialogo = paginaAdmin.getByRole('dialog', { name: 'Recuperar acesso' });
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo.getByText(/30 minutos/).first()).toBeVisible();
+  await expect(
+    dialogo.getByRole('button', { name: 'Gerar link de recuperação' }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      paginaAdmin.evaluate(() => {
+        const aberto = document.querySelector('[role="dialog"]');
+        return aberto !== null && aberto.contains(document.activeElement);
+      }),
+    )
+    .toBe(true);
+  await paginaAdmin.keyboard.press('Escape');
+  await expect(dialogo).toBeHidden();
+  await expect(gatilhoRecuperar).toBeFocused();
+
+  await recusadasTab.click();
+  await expect(recusadasTab).toHaveAttribute('aria-pressed', 'true');
+  await expect(pendentesTab).toHaveAttribute('aria-pressed', 'false');
+  await expect(paginaAdmin.getByRole('heading', { name: /contas recusadas/ })).toBeVisible();
+  const cartaoRecusada = cartaoDoCadastro(paginaAdmin, recusadaMasc.name);
+  await expect(cartaoRecusada).toBeVisible();
+  await expect(
+    cartaoRecusada.getByRole('button', { name: 'Liberar', exact: true }),
+  ).toBeVisible();
+  await expect(
+    cartaoRecusada.getByRole('button', { name: 'Recuperar acesso', exact: true }),
+  ).toBeVisible();
+
+  const abaB01 = await paginaAdmin.context().newPage();
+  try {
+    await abaB01.goto('/admin');
+    await aguardarPainelB01(abaB01);
+    await botaoDaCategoria(abaB01, fem.nome).click();
+    await expect(recusadasTab).toHaveAttribute('aria-pressed', 'true');
+    await expect(pendentesTab).toHaveAttribute('aria-pressed', 'false');
+    await expect(cartaoRecusada).toBeVisible();
+  } finally {
+    await abaB01.close();
+  }
+
+  await pendentesTab.click();
+  await expect(pendentesTab).toHaveAttribute('aria-pressed', 'true');
+  await aguardarB02(paginaAdmin, fem.nome);
+  await expect(botaoDaCategoria(paginaAdmin, fem.nome)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cartaoDoCadastro(paginaAdmin, pendenteFem.name)).toBeVisible();
+  await expect(cartaoDoCadastro(paginaAdmin, pendenteMasc.name)).toBeHidden();
 });
 
 test('cadastros 3.4 revisão de comprovante atualiza a contagem do painel ao recuperar foco', async ({

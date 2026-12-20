@@ -6,36 +6,28 @@
   "rotaApp": "/admin/cadastros?category_id=masc_comp",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (revisão visual do lote 3.4)",
-    "data": "2026-12-15",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
     "sha256Html": "ecc21f8085d045c7e9ef1503bea62e044a8875ad1d1e6b5c7077ac038be4e9c0",
     "revisaoGit": "não identificada (HEAD ilegível)",
-    "sha256ReferenciaPng": "03721222ccea4ca197a9b1b4972ef9a759e31398c46f8295e39ce0f9ffcfe7ac",
-    "sha256AppPng": "908e7f542121c60998b0e878d55300bde6855dbc2bd51502e9ab02089983e448",
-    "sha256Mascaras": "daae41d181f6c6c225429207b4d1b3f589f11e399cc43ae7dc3496be5a2c3afd",
+    "sha256ReferenciaPng": "d7502176a004d2cf08b0f80690424980d8b2144eb6ea229676675e3b36957e2f",
+    "sha256AppPng": "835651be1f5377e88b379ad0677034ccddbdf26962e2171a2debe6d697b23a16",
+    "sha256Mascaras": "a6b85322d6996af18b4837fb94220a06ac26ee946060b47cab7feb9d86cebc6e",
     "navegador": "160.0.8195.19",
-    "decisao": "Registrar o par como baseline de regressão do lote 3.4 com as contagens e a fila mutável mascaradas. Levar as diferenças de composição e estilo à conferência de fidelidade da tela."
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
   },
   "mascaras": [
-    "contagem de atletas e badge de pendências de cada botão do seletor fixo de categoria, inclusive a categoria sem elegíveis (dados mutáveis por contas descartáveis)",
-    "título com a contagem de aguardando aprovação e toda a região da fila de cartões de contas descartáveis até a borda inferior"
+    "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)",
+    "título com contagem de aguardando aprovação e lista de cartões da fila (contas descartáveis de outros lotes)"
   ],
   "divergencias": [
     {
-      "tipo": "estado",
-      "descricao": "O app lista também Categoria E2E Sem Elegíveis no seletor e exibe 1 aguardando aprovação na fila de Masculino Competição da massa, enquanto a referência mostra quatro categorias e 3 cartões; título e fila estão mascarados."
-    },
-    {
       "tipo": "regra-vigente",
-      "descricao": "Antes da fila o app traz o cartão Buscar conta (recuperação de acesso de A20), a legenda A categoria selecionada também vale para o Painel., as abas Pendentes e Contas recusadas e o subtítulo Fila de Masculino Competição; a referência parte direto do título para os cartões."
+      "descricao": "O app mantém o cartão \"Buscar conta\" para recuperação de A20 e as abas Pendentes/Contas recusadas antes da fila; o protótipo Stitch vai direto aos cartões."
     },
     {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "O app usa cartões, abas e campos arredondados, com o seletor de cinco categorias mais alto e a fila deslocada para baixo; a referência tem cartões retangulares e três cartões visíveis. Cabeçalho, seletor e controles de recorte foram conferidos."
-    },
-    {
-      "tipo": "mascarada",
-      "descricao": "Contagens e badges do seletor e o título com a contagem mais a fila de cartões variam com as contas descartáveis de outros lotes; os retângulos medidos constam em b02-admin-cadastros--mascaras.json."
+      "tipo": "estado",
+      "descricao": "A fila e as contagens variam com as contas descartáveis da execução e são mascaradas na comparação."
     }
   ]
 }

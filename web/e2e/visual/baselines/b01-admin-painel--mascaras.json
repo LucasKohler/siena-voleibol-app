@@ -6,85 +6,99 @@
       "rotulo": "contagem de atletas do seletor (Masculino Competição)",
       "x": 24,
       "y": 121,
-      "width": 86,
+      "width": 92,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Masculino Competição)",
-      "x": 51,
+      "x": 57,
       "y": 89,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Masculino Base)",
-      "x": 109,
+      "x": 119,
       "y": 121,
-      "width": 86,
+      "width": 82,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Masculino Base)",
-      "x": 137,
+      "x": 142,
       "y": 89,
-      "width": 62,
+      "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Feminino Competição)",
-      "x": 195,
+      "x": 204,
       "y": 121,
-      "width": 86,
+      "width": 88,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Feminino Competição)",
-      "x": 222,
+      "x": 233,
       "y": 89,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Feminino Base)",
-      "x": 280,
+      "x": 295,
       "y": 121,
-      "width": 86,
+      "width": 76,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Feminino Base)",
-      "x": 308,
+      "x": 312,
       "y": 89,
-      "width": 62,
+      "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
-      "x": 24,
-      "y": 181,
-      "width": 86,
-      "height": 19
+      "x": 374,
+      "y": 121,
+      "width": 16,
+      "height": 20
     },
     {
       "rotulo": "número do resumo do painel (1)",
       "x": 0,
-      "y": 297,
+      "y": 243,
       "width": 272,
       "height": 42
     },
     {
       "rotulo": "número do resumo do painel (2)",
       "x": 118,
-      "y": 297,
+      "y": 243,
+      "width": 272,
+      "height": 42
+    },
+    {
+      "rotulo": "número do resumo do painel (3)",
+      "x": 0,
+      "y": 432,
+      "width": 272,
+      "height": 76
+    },
+    {
+      "rotulo": "número do resumo do painel (4)",
+      "x": 118,
+      "y": 432,
       "width": 272,
       "height": 42
     },
     {
       "rotulo": "texto do atalho de cadastros pendentes (quantidade)",
       "x": 13,
-      "y": 440,
+      "y": 608,
       "width": 377,
-      "height": 30
+      "height": 29
     }
   ]
 }

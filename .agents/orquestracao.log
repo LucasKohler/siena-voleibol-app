@@ -461,3 +461,7 @@
 2026-12-20 | 10.6 | aceita | ok (testar-e2e.ps1 54/54 + verificar.mjs 0 erros + validar.ps1 -Parte web 888) | - | 1 | pi ctx_57e7f5f990a0 | agy
 2026-12-20 | 10.7 | aceita | ok (jornada-continua 1/1 + verificar.mjs 0 erros + --auto-teste 21/21 + validar.ps1 -Parte web 888) | - | 1 | pi ctx_bd53013771e1 | agy
 2026-12-20 | 7.5-fix-lock-treinos | assumida | ok (validar.ps1 com Postgres e SeaweedFS: 5/5) | correção pequena | 1 | - | agy
+2026-12-20 | R3-A | aceita | ok (testar-e2e.ps1 81/81 + validar.ps1 -Parte web 888) | - | 1 | pi ctx_37dd93a42e4b | agy
+2026-12-20 | R3-B | aceita | ok (visual-agenda 3/3 + verificar.mjs 0 erros + validar.ps1 -Parte web 893) | - | 1 | pi ctx_5746c378bbb6 | agy
+2026-12-20 | revisão pós-Stitch R1: 7 achados, 7 corrigidos, 0 justificados | revisão | ok (validar.ps1 5/5 + R3-A 81/81 + R3-B 3/3) | - | 1 | codex ctx_61845a3ba1d2 | agy
+2026-12-20 | revisão pós-Stitch R2: 6 achados, 0 corrigidos, 0 justificados (pendente lote 12) | revisão | ok (R3-A 81/81 + R3-B 3/3 + validar.ps1 -Parte web 893) | - | 2 | codex ctx_e46ffb49491a | agy

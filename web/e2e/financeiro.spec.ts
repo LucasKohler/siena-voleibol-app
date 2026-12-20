@@ -35,6 +35,7 @@ import {
   listarCobrancasAdministrativas,
   listarCobrancasDoAtleta,
   type CobrancaAdministrativaDaApi,
+  type ListaAdministrativaDaApi,
   listarFilaDaCategoria,
   nomeDaCategoria,
   pedirJson,
@@ -176,27 +177,36 @@ function executarSqlNoPostgresDescartavel(sql: string): string {
   return resultado.stdout ?? '';
 }
 
-// Mês civil corrente pelo relógio do banco e o ano-mês, em America/Sao_Paulo,
-// do reviewed_at real de cada confirmação de cobrança paga da categoria.
-function revisoesConfirmadasDaCategoria(categoria: string): {
+// Mês civil corrente pelo relógio do banco e, direto do PostgreSQL
+// descartável, todas as cobranças pagas da categoria com revisão confirmada
+// (meses civis de America/Sao_Paulo do reviewed_at real). O recebido esperado
+// é calculado só com esses dados, sem depender da listagem da API.
+function lerRecebidoDaCategoriaNoBanco(categoria: string): {
   anoMesCorrente: string;
-  mesesPorCobranca: Map<string, string[]>;
+  pagasConfirmadas: Array<{ id: string; valorCentavos: number; mesesConfirmados: string[] }>;
 } {
   if (!/^[a-z0-9_]+$/.test(categoria)) {
-    throw new Error(`[5.1] categoria inválida para consulta de revisões: ${categoria}`);
+    throw new Error(`[5.1] categoria inválida para consulta de recebido: ${categoria}`);
   }
   const sql = `
 SELECT 'M|' || to_char(now() AT TIME ZONE '${FUSO_DE_NEGOCIO}', 'YYYY-MM')
 UNION ALL
-SELECT 'R|' || c.id::text || '|' || to_char(r.reviewed_at AT TIME ZONE '${FUSO_DE_NEGOCIO}', 'YYYY-MM')
+SELECT 'P|' || c.id::text || '|' || c.amount_cents::text || '|' || COALESCE((
+  SELECT string_agg(DISTINCT to_char(r.reviewed_at AT TIME ZONE '${FUSO_DE_NEGOCIO}', 'YYYY-MM'), ',')
+  FROM charge_receipts r
+  WHERE r.charge_id = c.id
+    AND r.review_outcome = 'confirmed'
+), '')
 FROM charges c
-JOIN charge_receipts r ON r.charge_id = c.id
 WHERE c.category_id = '${categoria}'
   AND c.status = 'paid'
-  AND r.review_outcome = 'confirmed'
 ORDER BY 1;`;
   let anoMesCorrente: string | null = null;
-  const mesesPorCobranca = new Map<string, string[]>();
+  const pagasConfirmadas: Array<{
+    id: string;
+    valorCentavos: number;
+    mesesConfirmados: string[];
+  }> = [];
   for (const linha of executarSqlNoPostgresDescartavel(sql).split(/\r?\n/)) {
     if (linha === '') continue;
     const partes = linha.split('|');
@@ -204,17 +214,25 @@ ORDER BY 1;`;
       anoMesCorrente = partes[1];
       continue;
     }
-    if (partes[0] === 'R' && partes.length === 3) {
-      const [, cobrancaId, mes] = partes;
-      mesesPorCobranca.set(cobrancaId, [...(mesesPorCobranca.get(cobrancaId) ?? []), mes]);
+    if (partes[0] === 'P' && partes.length === 4) {
+      const [, cobrancaId, valor, meses] = partes;
+      const valorCentavos = Number(valor);
+      if (!/^\d+$/.test(valor) || !Number.isSafeInteger(valorCentavos)) {
+        throw new Error(`[5.1] valor inesperado na consulta de recebido: ${valor}`);
+      }
+      pagasConfirmadas.push({
+        id: cobrancaId,
+        valorCentavos,
+        mesesConfirmados: meses === '' ? [] : meses.split(',').sort(),
+      });
       continue;
     }
-    throw new Error(`[5.1] linha inesperada na consulta de revisões: ${linha}`);
+    throw new Error(`[5.1] linha inesperada na consulta de recebido: ${linha}`);
   }
   if (anoMesCorrente === null) {
-    throw new Error('[5.1] consulta de revisões não retornou o mês corrente do banco');
+    throw new Error('[5.1] consulta de recebido não retornou o mês corrente do banco');
   }
-  return { anoMesCorrente, mesesPorCobranca };
+  return { anoMesCorrente, pagasConfirmadas };
 }
 
 function resumoDaMassa(categoria: string): {
@@ -242,16 +260,57 @@ function resumoDaMassa(categoria: string): {
 // reviewed_at no mesmo mês civil corrente de America/Sao_Paulo do relógio do
 // banco — cobrindo a massa e qualquer cobrança sintética de execuções anteriores.
 function recebidoEsperadoNoMes(
-  cobrancasApi: CobrancaAdministrativaDaApi[],
-  revisoes: ReturnType<typeof revisoesConfirmadasDaCategoria>,
+  recebido: ReturnType<typeof lerRecebidoDaCategoriaNoBanco>,
 ): number {
-  return cobrancasApi
-    .filter(
-      (item) =>
-        item.status === 'paid' &&
-        (revisoes.mesesPorCobranca.get(item.id) ?? []).includes(revisoes.anoMesCorrente),
-    )
-    .reduce((total, item) => total + Number(item.valor_centavos), 0);
+  return recebido.pagasConfirmadas
+    .filter((paga) => paga.mesesConfirmados.includes(recebido.anoMesCorrente))
+    .reduce((total, paga) => total + paga.valorCentavos, 0);
+}
+
+// Toda cobrança paga confirmada no mês corrente precisa aparecer na listagem
+// administrativa com o mesmo status e valor; omitir uma da lista não pode
+// passar despercebido só porque o resumo também a omitiu.
+function conferirPagasConfirmadasNaListagem(
+  cobrancasApi: CobrancaAdministrativaDaApi[],
+  recebido: ReturnType<typeof lerRecebidoDaCategoriaNoBanco>,
+): void {
+  const porId = new Map(cobrancasApi.map((item) => [item.id, item]));
+  for (const paga of recebido.pagasConfirmadas.filter((item) =>
+    item.mesesConfirmados.includes(recebido.anoMesCorrente),
+  )) {
+    const item = porId.get(paga.id);
+    expect(
+      item,
+      `cobrança paga ${paga.id} confirmada em ${recebido.anoMesCorrente} ausente da listagem administrativa`,
+    ).toBeTruthy();
+    expect(item!.status, `status da cobrança paga ${paga.id} na listagem`).toBe('paid');
+    expect(Number(item!.valor_centavos), `valor da cobrança paga ${paga.id} na listagem`).toBe(
+      paga.valorCentavos,
+    );
+  }
+}
+
+// Lê o mês/valores no banco ANTES da API e confere o mês DEPOIS; se a virada
+// de mês acontecer no meio, descarta a resposta e refaz a leitura da API uma
+// única vez para o mês corrente, comparando com o banco desse mesmo mês.
+async function listarCobrancasAdministrativasNoMesDoBanco(
+  pagina: Page,
+  categoria: string,
+): Promise<{
+  recebido: ReturnType<typeof lerRecebidoDaCategoriaNoBanco>;
+  lista: ListaAdministrativaDaApi;
+}> {
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    const antes = lerRecebidoDaCategoriaNoBanco(categoria);
+    const lista = await listarCobrancasAdministrativas(pagina, categoria);
+    const depois = lerRecebidoDaCategoriaNoBanco(categoria);
+    if (antes.anoMesCorrente === depois.anoMesCorrente) {
+      return { recebido: antes, lista };
+    }
+  }
+  throw new Error(
+    `[5.1] o mês civil de ${FUSO_DE_NEGOCIO} mudou nas duas tentativas de leitura de ${categoria}; refaça a execução`,
+  );
 }
 
 type AvisoDaCaixa = {
@@ -652,19 +711,21 @@ test.describe('financeiro 5.1', () => {
   test('Resumo mensal no topo de B06', async ({ abrirPaginaDe }) => {
     const admin = await abrirPaginaDe('adminPrincipal');
     const pagina = admin.pagina;
+    const { recebido: recebidoMasc, lista: masc } =
+      await listarCobrancasAdministrativasNoMesDoBanco(pagina, CATEGORIA_DO_FINANCEIRO);
     const nomeMasc = await nomeDaCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
-    const masc = await listarCobrancasAdministrativas(pagina, CATEGORIA_DO_FINANCEIRO);
     const massaMasc = resumoDaMassa(CATEGORIA_DO_FINANCEIRO);
     expect(massaMasc).toEqual({
       emAbertoCentavos: 27000,
       pendentesRevisao: 1,
     });
-    const revisoesMasc = revisoesConfirmadasDaCategoria(CATEGORIA_DO_FINANCEIRO);
     expect(
-      revisoesMasc.mesesPorCobranca.get(COBRANCAS[3].id),
+      recebidoMasc.pagasConfirmadas.find((paga) => paga.id === COBRANCAS[3].id)
+        ?.mesesConfirmados,
       'reviewed_at real da cobrança paga da massa lido do PostgreSQL',
     ).toEqual([expect.stringMatching(/^\d{4}-\d{2}$/)]);
-    const recebidoEsperadoMasc = recebidoEsperadoNoMes(masc.cobrancas, revisoesMasc);
+    const recebidoEsperadoMasc = recebidoEsperadoNoMes(recebidoMasc);
+    conferirPagasConfirmadasNaListagem(masc.cobrancas, recebidoMasc);
     expect(masc.resumo_mensal.recebido_centavos).toBe(recebidoEsperadoMasc);
     expect(masc.resumo_mensal.em_aberto_centavos).toBe(massaMasc.emAbertoCentavos);
     expect(masc.resumo_mensal.pendentes_revisao_quantidade).toBe(massaMasc.pendentesRevisao);
@@ -677,17 +738,18 @@ test.describe('financeiro 5.1', () => {
       masc.cobrancas.filter((item) => item.status === 'receipt_under_review'),
     ).toHaveLength(masc.resumo_mensal.pendentes_revisao_quantidade);
 
-    const fem = await listarCobrancasAdministrativas(
-      pagina,
-      CATEGORIA_DE_PUBLICACAO_EM_LOTE,
-    );
+    const { recebido: recebidoFem, lista: fem } =
+      await listarCobrancasAdministrativasNoMesDoBanco(
+        pagina,
+        CATEGORIA_DE_PUBLICACAO_EM_LOTE,
+      );
     const massaFem = resumoDaMassa(CATEGORIA_DE_PUBLICACAO_EM_LOTE);
     expect(massaFem).toEqual({
       emAbertoCentavos: 5000,
       pendentesRevisao: 2,
     });
-    const revisoesFem = revisoesConfirmadasDaCategoria(CATEGORIA_DE_PUBLICACAO_EM_LOTE);
-    const recebidoEsperadoFem = recebidoEsperadoNoMes(fem.cobrancas, revisoesFem);
+    const recebidoEsperadoFem = recebidoEsperadoNoMes(recebidoFem);
+    conferirPagasConfirmadasNaListagem(fem.cobrancas, recebidoFem);
     expect(fem.resumo_mensal).toEqual({
       recebido_centavos: recebidoEsperadoFem,
       em_aberto_centavos: massaFem.emAbertoCentavos,

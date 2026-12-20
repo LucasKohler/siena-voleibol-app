@@ -1364,7 +1364,16 @@ if ($OrdemInvertida) { $partesSelecao += '-OrdemInvertida' }
 if ($SimularFalhaDePreparacao) { $partesSelecao += '-SimularFalhaDePreparacao' }
 if ($SimularFalhaEvidencias) { $partesSelecao += '-SimularFalhaEvidencias' }
 if ($ArgumentosRestantes) { $partesSelecao += @($ArgumentosRestantes) }
-$selecaoTexto = if ($partesSelecao.Count -gt 0) { $partesSelecao -join ' ' } else { 'suíte completa (sem filtro)' }
+$ignorarVisuais = $env:SIENA_E2E_IGNORAR_VISUAIS -eq '1'
+$sufixoVisuais = if ($ignorarVisuais) { '(sem specs visuais: SIENA_E2E_IGNORAR_VISUAIS=1)' } else { '' }
+if ($partesSelecao.Count -gt 0) {
+    $selecaoTexto = $partesSelecao -join ' '
+    if ($ignorarVisuais) { $selecaoTexto = "$selecaoTexto $sufixoVisuais" }
+} elseif ($ignorarVisuais) {
+    $selecaoTexto = "suíte funcional, responsiva e PWA $sufixoVisuais"
+} else {
+    $selecaoTexto = 'suíte completa (sem filtro)'
+}
 
 try {
     # Nunca deixa um pacote anterior no destino público: mesmo se a execução

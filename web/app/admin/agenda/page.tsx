@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useCategoriaDoAdmin } from '@/components/admin/categoria-compartilhada';
@@ -50,14 +51,12 @@ type ListaCarregada = {
 // intervalo é descartada em vez de apresentada na categoria nova. Cada
 // abertura recebe um `acaoId` novo e só essa ação vigente pode concluir,
 // perder acesso ou fechar o formulário.
-type FormularioAberto =
-  | { modo: 'criar'; categoria: string; acaoId: number }
-  | {
-      modo: 'editar';
-      categoria: string;
-      evento: EventoDoAdmin;
-      acaoId: number;
-    };
+type FormularioAberto = {
+  modo: 'editar';
+  categoria: string;
+  evento: EventoDoAdmin;
+  acaoId: number;
+};
 
 type CancelamentoAberto = {
   categoria: string;
@@ -419,15 +418,6 @@ function ConteudoDaAgenda() {
     setTentativa((valor) => valor + 1);
   }
 
-  function abrirCriacao() {
-    if (categoriaDaPagina === null) {
-      return;
-    }
-    const acaoId = novaAcaoVigente();
-    setCancelamento(null);
-    setFormulario({ modo: 'criar', categoria: categoriaDaPagina, acaoId });
-  }
-
   function abrirEdicao(evento: EventoDoAdmin) {
     if (categoriaDaPagina === null) {
       return;
@@ -541,7 +531,6 @@ function ConteudoDaAgenda() {
               variante="secundario"
               type="button"
               onClick={tentarNovamentePainel}
-              className="rounded"
             >
               Tentar novamente
             </Botao>
@@ -576,15 +565,13 @@ function ConteudoDaAgenda() {
             )}
 
             {categoriaPronta && categoriaDaPagina !== null && (
-              <Botao
-                variante="primario"
-                type="button"
-                icone="add"
-                onClick={abrirCriacao}
-                className="w-full rounded"
+              <Link
+                href="/admin/agenda/novo-evento"
+                className="siena-press inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md bg-carmim-600 px-space-4 font-label text-label-lg text-on-primary"
               >
+                <Icone nome="add" className="text-[18px]" />
                 Novo evento
-              </Botao>
+              </Link>
             )}
 
             {erroDaListaDaCategoria && (
@@ -599,7 +586,6 @@ function ConteudoDaAgenda() {
                   variante="secundario"
                   type="button"
                   onClick={tentarNovamente}
-                  className="rounded"
                 >
                   Tentar novamente
                 </Botao>
@@ -699,7 +685,7 @@ function ConteudoDaAgenda() {
                             icone="edit"
                             aria-label={`Editar evento ${evento.titulo}`}
                             onClick={() => abrirEdicao(evento)}
-                            className="w-full rounded"
+                            className="w-full"
                           >
                             Editar evento
                           </Botao>
@@ -709,7 +695,7 @@ function ConteudoDaAgenda() {
                             icone="cancel"
                             aria-label={`Cancelar evento ${evento.titulo}`}
                             onClick={() => abrirCancelamento(evento)}
-                            className="w-full rounded text-carmim-600"
+                            className="w-full text-carmim-600"
                           >
                             Cancelar evento
                           </Botao>
@@ -729,24 +715,18 @@ function ConteudoDaAgenda() {
           </>
         )}
 
-        <BotaoSair className="w-full rounded" />
+        <BotaoSair className="w-full" />
       </main>
 
       {formulario !== null &&
         categoriaDaPagina !== null &&
         formulario.categoria === categoriaDaPagina && (
           <FormularioDeEvento
-            key={
-              formulario.modo === 'editar'
-                ? `editar-${formulario.evento.id}`
-                : `criar-${formulario.categoria}`
-            }
+            key={`editar-${formulario.evento.id}`}
             categorias={categorias}
             categoriaInicial={formulario.categoria}
             nomeDaCategoriaInicial={nomeDaCategoria(formulario.categoria)}
-            evento={
-              formulario.modo === 'editar' ? formulario.evento : undefined
-            }
+            evento={formulario.evento}
             aoFechar={() => fecharFormulario(formulario.acaoId)}
             aoAtualizar={() => atualizarDepoisDeRetorno(formulario.acaoId)}
             aoConcluir={(resultado) =>

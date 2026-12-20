@@ -16,6 +16,7 @@ import {
   dataCivilDe,
   horaCivilDe,
 } from '../components/admin/etapas/formato';
+import { horaIsoParaHoraBR, isoParaDataBR } from '../lib/formato-data-hora';
 
 // Regressões do formulário de B04: revisão capturada na abertura (conflito
 // 409 sem regravação sozinho), conversão civil de São Paulo independente do
@@ -460,10 +461,10 @@ function preencherGrupo(
 ) {
   const grupo = within(formulario).getByRole('group', { name: titulo });
   fireEvent.change(within(grupo).getByLabelText('Data'), {
-    target: { value: data },
+    target: { value: isoParaDataBR(data) },
   });
   fireEvent.change(within(grupo).getByLabelText('Hora'), {
-    target: { value: hora },
+    target: { value: horaIsoParaHoraBR(hora) },
   });
 }
 
@@ -577,10 +578,10 @@ describe('B04 · formulário de etapa', () => {
     });
     expect(
       (within(grupoInicio).getByLabelText('Data') as HTMLInputElement).value,
-    ).toBe(dataCivilDe(ETAPA_A.inicio));
+    ).toBe(isoParaDataBR(dataCivilDe(ETAPA_A.inicio) ?? ''));
     expect(
       (within(grupoInicio).getByLabelText('Hora') as HTMLInputElement).value,
-    ).toBe('19:30');
+    ).toBe(horaIsoParaHoraBR(horaCivilDe(ETAPA_A.inicio) ?? ''));
 
     const campoLocal = within(formulario).getByLabelText('Local');
     await usuario.clear(campoLocal);

@@ -8,7 +8,8 @@ import PaginaCadastroDados from '../app/cadastro/dados/page';
 // contrato esperado de 9.2 em web/app/cadastro/dados/page.tsx:
 //
 //   - a página exporta o componente cliente de A04, com "Conte quem é você",
-//     "Nome completo", "Data de nascimento" (input date em YYYY-MM-DD),
+//     "Nome completo", "Data de nascimento" (CampoDataBR: input type=text com
+//     inputMode=numeric, digitada em dd/mm/aaaa e enviada como ISO YYYY-MM-DD),
 //     "Posição principal", "Posição secundária (opcional)", "Número da camisa
 //     (opcional)" e a ação "Continuar";
 //   - ao montar, consulta GET /api/cadastro/rascunho e prefere o nome do
@@ -131,10 +132,10 @@ describe('Cadastro A04 · dados', () => {
 
     const nome = await screen.findByLabelText('Nome completo');
     expect(nome).toHaveValue('Atleta Google Cadastro');
-    expect(screen.getByLabelText('Data de nascimento')).toHaveAttribute(
-      'type',
-      'date',
-    );
+    const dataNascimento = screen.getByLabelText('Data de nascimento');
+    expect(dataNascimento).toHaveAttribute('type', 'text');
+    expect(dataNascimento).toHaveAttribute('inputmode', 'numeric');
+    expect(dataNascimento).toHaveAttribute('placeholder', 'dd/mm/aaaa');
     expect(
       screen.getByLabelText('Posição principal'),
     ).toBeInTheDocument();
@@ -175,9 +176,9 @@ describe('Cadastro A04 · dados', () => {
     const usuario = userEvent.setup();
     await screen.findByLabelText('Nome completo');
 
-    fireEvent.change(screen.getByLabelText('Data de nascimento'), {
-      target: { value: '1998-03-14' },
-    });
+    const dataNascimento = screen.getByLabelText('Data de nascimento');
+    await usuario.type(dataNascimento, '14031998');
+    expect(dataNascimento).toHaveValue('14/03/1998');
     await usuario.selectOptions(
       screen.getByLabelText('Posição principal'),
       'Levantador',
@@ -222,9 +223,10 @@ describe('Cadastro A04 · dados', () => {
     const usuario = userEvent.setup();
     await screen.findByLabelText('Nome completo');
 
-    fireEvent.change(screen.getByLabelText('Data de nascimento'), {
-      target: { value: '2000-01-31' },
-    });
+    await usuario.type(
+      screen.getByLabelText('Data de nascimento'),
+      '31012000',
+    );
     await usuario.selectOptions(
       screen.getByLabelText('Posição principal'),
       'Líbero',
@@ -235,10 +237,12 @@ describe('Cadastro A04 · dados', () => {
     const corpo = JSON.parse(
       String(chamadasDoPost()[0].init?.body),
     ) as {
+      birth_date: string;
       primary_position: string;
       secondary_position?: string | null;
       jersey_number?: number | null;
     };
+    expect(corpo.birth_date).toBe('2000-01-31');
     expect(corpo.primary_position).toBe('Líbero');
     expect(corpo.secondary_position ?? '').toBe('');
     expect(corpo.jersey_number ?? null).toBeNull();
@@ -255,9 +259,10 @@ describe('Cadastro A04 · dados', () => {
       const usuario = userEvent.setup();
       await screen.findByLabelText('Nome completo');
 
-      fireEvent.change(screen.getByLabelText('Data de nascimento'), {
-        target: { value: '1998-03-14' },
-      });
+      await usuario.type(
+        screen.getByLabelText('Data de nascimento'),
+        '14031998',
+      );
       await usuario.selectOptions(
         screen.getByLabelText('Posição principal'),
         'Levantador',
@@ -311,9 +316,10 @@ describe('Cadastro A04 · dados', () => {
     const usuario = userEvent.setup();
     await screen.findByLabelText('Nome completo');
 
-    fireEvent.change(screen.getByLabelText('Data de nascimento'), {
-      target: { value: '1997-12-01' },
-    });
+    await usuario.type(
+      screen.getByLabelText('Data de nascimento'),
+      '01121997',
+    );
     await usuario.selectOptions(
       screen.getByLabelText('Posição principal'),
       'Ponteiro',

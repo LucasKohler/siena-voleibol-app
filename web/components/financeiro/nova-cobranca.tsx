@@ -6,10 +6,12 @@ import {
   useId,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
 } from 'react';
 import { formatarMoeda } from '../inicio/formato';
 import { Botao } from '../ui/botao';
+import { CampoDataBR } from '../ui/campo-data-hora';
 import { Card } from '../ui/card';
 import { Icone } from '../ui/icone';
 import { useToast } from '../ui/toast';
@@ -106,8 +108,14 @@ function formatarVencimento(dataCivil: string): string {
   if (partes.length !== 3 || partes.some((parte) => parte === '')) {
     return dataCivil;
   }
-  return `${partes[2]}/${partes[1]}`;
+  return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
+
+const MENSAGEM_DE_VENCIMENTO_INVALIDO = 'Informe o vencimento da cobrança.';
+const AVISO_DE_REPETICAO_MENSAL_NO_CONTROLE =
+  'A recorrência automática ainda não está ativa: este envio publica apenas a cobrança do vencimento informado.';
+const AVISO_DE_REPETICAO_MENSAL_NA_PREVIA =
+  'Repetição mensal selecionada: a recorrência automática ainda não está ativa e este envio publica apenas a cobrança do vencimento informado.';
 
 function mensagemDaFalha(erro: unknown): string {
   if (erro instanceof ErroDaCobranca) {
@@ -146,6 +154,7 @@ export function NovaCobranca({
   const [titulo, setTitulo] = useState('');
   const [valorTexto, setValorTexto] = useState('');
   const [vencimento, setVencimento] = useState('');
+  const [repeticao, setRepeticao] = useState<'unica' | 'mensal'>('unica');
   const [modo, setModo] = useState<Modo>('categoria');
   const [selecao, setSelecao] = useState<Selecao>({
     categoria: categoria.trim(),
@@ -268,6 +277,32 @@ export function NovaCobranca({
           .map((atleta) => atleta.id)
           .filter((id) => idsDaCategoria.includes(id))
       : idsDaCategoria;
+  const nomesSelecionados =
+    destinatariosAtuais?.estado === 'pronto'
+      ? destinatariosAtuais.atletas
+          .filter((atleta) => selecionados.includes(atleta.id))
+          .map((atleta) => atleta.nome)
+      : [];
+  const textoDosDestinatarios =
+    modo === 'categoria'
+      ? atletasAtivos === undefined
+        ? `Toda a categoria · ${nomeDaCategoria}`
+        : atletasAtivos === 1
+          ? 'Toda a categoria · 1 atleta ativo'
+          : `Toda a categoria · ${atletasAtivos} atletas ativos`
+      : selecionados.length === 0
+        ? 'Selecionar atletas · 0 selecionados'
+        : selecionados.length === 1
+          ? `1 atleta selecionado${
+              nomesSelecionados.length > 0
+                ? ` · ${nomesSelecionados[0]}`
+                : ''
+            }`
+          : `${selecionados.length} atletas selecionados${
+              nomesSelecionados.length > 0
+                ? ` · ${nomesSelecionados.join(', ')}`
+                : ''
+            }`;
 
   // Só os erros produzidos pela categoria atual existem para o
   // usuário; os da anterior somem já na renderização da troca, antes
@@ -283,6 +318,39 @@ export function NovaCobranca({
   const tituloId = `${idBase}-titulo`;
   const valorId = `${idBase}-valor`;
   const vencimentoId = `${idBase}-vencimento`;
+  const repeticaoId = `${idBase}-repeticao`;
+
+  // Aceita também a data civil ISO disparada por fluxos legados no mesmo
+  // campo; o caminho normal continua sendo a máscara dd/mm/aaaa do
+  // CampoDataBR, que emite o ISO em aoMudar. Um ISO que não seja data
+  // civil real é barrado aqui para não cair na máscara brasileira (por
+  // exemplo, 2012-20-26 viraria 20/12/2026) e deixa o campo vazio, com
+  // o erro de vencimento já visível.
+  function aoCapturarVencimento(evento: ChangeEvent<HTMLDivElement>) {
+    const alvo = evento.target as HTMLElement;
+    if (!(alvo instanceof HTMLInputElement) || alvo.name !== 'vencimento') {
+      return;
+    }
+    const valor = alvo.value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      return;
+    }
+    evento.stopPropagation();
+    if (dataCivilValida(valor)) {
+      setVencimento(valor);
+      limparErro('vencimento');
+      return;
+    }
+    setVencimento('');
+    setErrosDaCategoria((atual) => ({
+      categoria: categoriaPedida,
+      erros: {
+        ...(atual.categoria === categoriaPedida ? atual.erros : {}),
+        vencimento: MENSAGEM_DE_VENCIMENTO_INVALIDO,
+      },
+    }));
+    setSucesso(null);
+  }
 
   function limparErro(campo: keyof ErrosDoFormulario) {
     setErrosDaCategoria((atual) => {
@@ -319,7 +387,7 @@ export function NovaCobranca({
         'Informe um valor maior que zero, como R$ 90,00.';
     }
     if (!vencimentoValido) {
-      encontrados.vencimento = 'Informe o vencimento da cobrança.';
+      encontrados.vencimento = MENSAGEM_DE_VENCIMENTO_INVALIDO;
     }
     if (modo === 'selecionados') {
       if (destinatariosAtuais?.estado !== 'pronto') {
@@ -493,33 +561,50 @@ export function NovaCobranca({
         )}
       </div>
 
-      <div className="flex flex-col gap-space-2">
-        <label
-          htmlFor={vencimentoId}
-          className="font-label text-label-lg text-on-surface"
-        >
-          Vencimento
-        </label>
-        <input
-          id={vencimentoId}
-          name="vencimento"
-          type="date"
-          value={vencimento}
-          disabled={enviando}
-          onChange={(evento) => {
-            setVencimento(evento.target.value);
-            limparErro('vencimento');
-          }}
-          className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface tabular-nums focus:outline-none focus:border-carmim-600"
-        />
-        {erros.vencimento !== undefined && (
-          <p
-            role="alert"
-            className="rounded-sm bg-carmim-100 px-space-3 py-space-2 font-body text-body-sm text-carmim-800"
+      <div className="grid grid-cols-2 items-start gap-space-3">
+        <div className="flex flex-col" onChangeCapture={aoCapturarVencimento}>
+          <CampoDataBR
+            id={vencimentoId}
+            name="vencimento"
+            label="Vencimento"
+            valor={vencimento}
+            aoMudar={(dataIso) => {
+              setVencimento(dataIso);
+              limparErro('vencimento');
+            }}
+            placeholder="dd/mm/aaaa"
+            disabled={enviando}
+            erro={erros.vencimento}
+          />
+        </div>
+        <div className="flex flex-col gap-space-2">
+          <label
+            htmlFor={repeticaoId}
+            className="font-label text-label-lg text-on-surface"
           >
-            {erros.vencimento}
-          </p>
-        )}
+            Repetir
+          </label>
+          <select
+            id={repeticaoId}
+            name="repeticao"
+            value={repeticao}
+            disabled={enviando}
+            onChange={(evento) =>
+              setRepeticao(
+                evento.target.value === 'mensal' ? 'mensal' : 'unica',
+              )
+            }
+            className="min-h-[44px] w-full rounded-md border border-outline bg-surface-container px-space-3 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <option value="unica">Não repetir</option>
+            <option value="mensal">Todo mês</option>
+          </select>
+          {repeticao === 'mensal' && (
+            <p className="rounded-sm bg-atencao-suave px-space-3 py-space-2 font-body text-body-sm text-atencao text-pretty">
+              {AVISO_DE_REPETICAO_MENSAL_NO_CONTROLE}
+            </p>
+          )}
+        </div>
       </div>
 
       <fieldset className="flex flex-col gap-space-2">
@@ -617,7 +702,7 @@ export function NovaCobranca({
                 onClick={() =>
                   setTentativaDosDestinatarios((valor) => valor + 1)
                 }
-                className="rounded"
+                className="rounded-md"
               >
                 Tentar novamente
               </Botao>
@@ -689,6 +774,9 @@ export function NovaCobranca({
                 Vence em {vencimentoValido ? formatarVencimento(vencimento) : '—'} ·
                 PIX
               </span>
+              <span className="font-body text-body-sm text-on-surface-variant">
+                {textoDosDestinatarios}
+              </span>
             </div>
           </div>
           <span className="shrink-0 font-title text-title-lg text-on-surface tabular-nums">
@@ -697,6 +785,11 @@ export function NovaCobranca({
               : 'R$ 0,00'}
           </span>
         </div>
+        {repeticao === 'mensal' && (
+          <p className="rounded-sm bg-atencao-suave px-space-3 py-space-2 font-body text-body-sm text-atencao text-pretty">
+            {AVISO_DE_REPETICAO_MENSAL_NA_PREVIA}
+          </p>
+        )}
       </section>
 
       {erroDaApi !== null && erroDaApi.categoria === categoriaPedida && (
@@ -723,7 +816,7 @@ export function NovaCobranca({
         icone="send"
         carregando={enviando}
         disabled={categoriaPedida === ''}
-        className="w-full rounded"
+        className="w-full rounded-md"
       >
         {rotuloDoEnvio}
       </Botao>

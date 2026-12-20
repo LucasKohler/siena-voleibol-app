@@ -1,3 +1,4 @@
+import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
 import type { EtapaDoAdmin } from '../admin/etapas/etapa-admin-api';
@@ -8,11 +9,12 @@ import { formatarDataEHora, formatarDiaMes } from './formato';
 // (com ou sem resposta): a lista ainda não saiu, a previsão de publicação
 // vem do detalhe e a resposta do titular aparece com a opção de alterar
 // somente enquanto a janela estiver aberta. O botão "Lembrar quando
-// publicar" do protótipo fica fora: a assinatura de lembrete não faz parte
-// do fluxo aprovado desta tela (decisão 4); a publicação entra na Central
-// dos convocados independentemente de preferência — a preferência de liga
-// e cobranças é só de push: ela decide se o aviso do convocado também vira
-// push (com inscrição elegível), nunca se o aviso aparece na Central.
+// publicar" do protótipo tem feedback local acessível (aria-pressed e
+// aviso na cor de sucesso) sem criar assinatura no servidor; o estado do
+// lembrete é elevado à página por etapa para não se perder ao alternar as
+// abas. A publicação continua entrando na Central dos convocados
+// independentemente de preferência — a preferência de liga e cobranças é
+// só de push.
 
 type Props = {
   etapa: EtapaDoAdmin;
@@ -20,6 +22,8 @@ type Props = {
   podeAlterar: boolean;
   erro: string | null;
   aoAlterar: () => void;
+  lembreteAtivado: boolean;
+  aoAlternarLembrete: () => void;
 };
 
 export function EstadoEmBreve({
@@ -28,10 +32,18 @@ export function EstadoEmBreve({
   podeAlterar,
   erro,
   aoAlterar,
+  lembreteAtivado,
+  aoAlternarLembrete,
 }: Props) {
   const previsao = formatarDataEHora(etapa.previsaoPublicacao);
+  const diaDaPrevisao = formatarDiaMes(etapa.previsaoPublicacao);
   const diaDoPrazo = formatarDiaMes(etapa.prazoDisponibilidade);
   const disponivel = disponibilidade?.disponivel ?? null;
+  const textoDoLembrete = lembreteAtivado
+    ? diaDaPrevisao !== null
+      ? `Lembrete ativado para ${diaDaPrevisao}`
+      : 'Lembrete ativado'
+    : 'Lembrar quando publicar';
 
   let textoDaResposta: string;
   if (disponivel === null) {
@@ -44,7 +56,10 @@ export function EstadoEmBreve({
 
   let textoDoPrazo: string;
   if (podeAlterar && diaDoPrazo !== null) {
-    textoDoPrazo = `Pode alterar até ${diaDoPrazo}`;
+    textoDoPrazo =
+      disponivel === null
+        ? `Responda até ${diaDoPrazo}`
+        : `Pode alterar até ${diaDoPrazo}`;
   } else if (disponivel === null) {
     textoDoPrazo = 'O prazo para responder encerrou.';
   } else {
@@ -58,7 +73,7 @@ export function EstadoEmBreve({
           <Icone nome="campaign" className="text-[40px] text-carmim-600" />
         </div>
         <span className="rounded-full bg-noite px-space-3 py-1 font-label text-[11px] font-extrabold tracking-wider text-on-secondary uppercase">
-          Em breve
+          Lista em breve
         </span>
         <div className="flex flex-col gap-space-2">
           <h2 className="font-headline text-headline-md text-on-surface">
@@ -125,6 +140,29 @@ export function EstadoEmBreve({
           )}
         </div>
       </div>
+
+      <Botao
+        variante="secundario"
+        formato="bloco"
+        type="button"
+        icone={lembreteAtivado ? 'notifications_active' : 'notifications'}
+        aria-pressed={lembreteAtivado}
+        onClick={aoAlternarLembrete}
+        className={cx(
+          'w-full',
+          lembreteAtivado &&
+            'border-sucesso! bg-sucesso-suave! text-sucesso!',
+        )}
+      >
+        {textoDoLembrete}
+      </Botao>
+      <span role="status" className="sr-only">
+        {lembreteAtivado
+          ? diaDaPrevisao !== null
+            ? `Lembrete local ativado para ${diaDaPrevisao}.`
+            : 'Lembrete local ativado.'
+          : ''}
+      </span>
     </>
   );
 }

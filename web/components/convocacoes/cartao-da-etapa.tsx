@@ -8,10 +8,11 @@ import {
 
 // Cartão da etapa selecionada, do protótipo de A15: faixa escura com liga,
 // título e linha do evento (data, hora e local), e o corpo com o prazo de
-// resposta e a previsão de publicação. É o mesmo cartão nas telas A15 e
-// A17 e nos estados preparados de publicada/cancelada — só o conteúdo
-// abaixo dele muda. `mostrarPrazo` recebe a resposta já derivada na página
-// (aberta no servidor e ainda antes do prazo no relógio local).
+// resposta e a previsão de publicação. É o mesmo cartão nas telas A15,
+// A16 e A17 e nos estados preparados de publicada/cancelada — só o
+// conteúdo abaixo dele muda. `respostaAberta` recebe a resposta já
+// derivada na página (aberta no servidor e ainda antes do prazo no relógio
+// local).
 
 type Props = {
   etapa: EtapaDoAdmin;
@@ -61,7 +62,7 @@ export function CartaoDaEtapa({
         )}
       </div>
 
-      <div className="flex flex-col gap-space-2 p-space-4">
+      <div className="flex flex-col gap-space-3 p-space-4">
         <p
           className={
             respostaAberta

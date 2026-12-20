@@ -6,11 +6,11 @@ import { useEffect, useState } from 'react';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
-import { cx } from '@/lib/cx';
 import { iniciaisDoNome } from '@/components/treinos/formato';
 import {
   ErroDaConsultaDaAgenda,
   listarAniversarios,
+  type Aniversariante,
   type Aniversarios,
 } from './agenda-do-atleta-api';
 import { CabecalhoDaAgenda } from './cabecalho-da-agenda';
@@ -25,6 +25,18 @@ import { nomeDoMes } from './formato';
 // destaque quando o dia corrente é de fato 29.
 
 type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao';
+
+function textoDeCategoriaEPosicao(
+  aniversariante: Aniversariante,
+): string | null {
+  const partes = [
+    aniversariante.categoriaNome,
+    aniversariante.posicaoPrincipal,
+  ].filter((parte): parte is string =>
+    typeof parte === 'string' ? parte.trim() !== '' : false,
+  );
+  return partes.length === 0 ? null : partes.join(' · ');
+}
 
 export function PaginaAniversarios() {
   const router = useRouter();
@@ -111,6 +123,29 @@ export function PaginaAniversarios() {
     );
   }
 
+  const aniversariantes = dados?.aniversariantes ?? [];
+  const aniversariantesDeHoje =
+    dados === null
+      ? []
+      : aniversariantes.filter(
+          (aniversariante) =>
+            aniversariante.dia === dados.hoje &&
+            aniversariante.mes === dados.mes,
+        );
+  const aniversariantesDoMes =
+    dados === null
+      ? []
+      : aniversariantes.filter(
+          (aniversariante) =>
+            !(
+              aniversariante.dia === dados.hoje &&
+              aniversariante.mes === dados.mes
+            ),
+        );
+  const mesSeguinte = dados?.mesSeguinte ?? [];
+  const proximoMes =
+    dados === null ? 1 : dados.mes === 12 ? 1 : dados.mes + 1;
+
   return (
     <main className="mx-auto flex w-full max-w-[390px] flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
       <CabecalhoDaAgenda aba="aniversarios" />
@@ -176,57 +211,138 @@ export function PaginaAniversarios() {
               </p>
             </Card>
           ) : (
-            <ul
-              aria-label="Aniversariantes do mês"
-              className="flex flex-col divide-y divide-outline rounded-lg border border-outline bg-surface-container px-space-3"
+            <>
+              {aniversariantesDeHoje.length > 0 && (
+                <section
+                  aria-label="Aniversariantes de hoje"
+                  className="flex flex-col gap-space-3 rounded-lg border border-ouro/25 bg-ouro-suave p-space-4"
+                >
+                  {aniversariantesDeHoje.map((aniversariante, indice) => {
+                    const meta = textoDeCategoriaEPosicao(aniversariante);
+                    return (
+                      <div
+                        key={`hoje-${aniversariante.dia}-${aniversariante.nome}-${indice}`}
+                        className="flex items-center gap-space-3"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-carmim-600 font-headline text-headline-md text-on-primary ring-2 ring-ouro"
+                        >
+                          {iniciaisDoNome(aniversariante.nome)}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex flex-wrap items-center gap-space-1 font-label text-label-sm font-bold uppercase tracking-wide text-ouro">
+                            <span>Hoje</span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {aniversariante.dia} de{' '}
+                              {nomeDoMes(aniversariante.mes)}
+                            </span>
+                          </span>
+                          <span className="truncate font-title text-title-lg text-on-surface">
+                            {aniversariante.nome}
+                          </span>
+                          {meta !== null && (
+                            <span className="truncate font-body text-body-sm text-on-surface-variant">
+                              {meta}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+
+              {aniversariantesDoMes.length > 0 && (
+                <ul
+                  aria-label="Aniversariantes do mês"
+                  className="flex flex-col divide-y divide-outline rounded-lg border border-outline bg-surface-container px-space-3"
+                >
+                  {aniversariantesDoMes.map((aniversariante, indice) => {
+                    const meta = textoDeCategoriaEPosicao(aniversariante);
+                    return (
+                      <li
+                        key={`${aniversariante.dia}-${aniversariante.nome}-${indice}`}
+                        className="flex min-h-[56px] items-center gap-space-3 py-space-2"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-low font-label text-label-lg font-bold text-on-surface-variant"
+                        >
+                          {iniciaisDoNome(aniversariante.nome)}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate font-label text-label-lg text-on-surface">
+                            {aniversariante.nome}
+                          </span>
+                          <span className="truncate font-body text-body-sm text-on-surface-variant">
+                            {aniversariante.dia} de{' '}
+                            {nomeDoMes(aniversariante.mes)}
+                          </span>
+                          {meta !== null && (
+                            <span className="truncate font-body text-body-sm text-on-surface-variant">
+                              {meta}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+
+          {mesSeguinte.length > 0 && (
+            <section
+              aria-label="Aniversariantes do mês seguinte"
+              className="flex flex-col gap-space-2"
             >
-              {dados.aniversariantes.map((aniversariante, indice) => {
-                const eHoje =
-                  aniversariante.dia === dados.hoje &&
-                  aniversariante.mes === dados.mes;
-                return (
-                  <li
-                    key={`${aniversariante.dia}-${aniversariante.nome}-${indice}`}
-                    className={cx(
-                      'flex min-h-[56px] items-center gap-space-3 py-space-2',
-                      eHoje && '-mx-space-3 rounded-sm bg-carmim-100 px-space-3',
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cx(
-                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-label text-label-lg font-bold',
-                        eHoje
-                          ? 'bg-carmim-600 text-on-primary'
-                          : 'bg-surface-container-low text-on-surface-variant',
-                      )}
+              <div className="flex flex-col gap-space-1">
+                <span className="font-label text-label-sm font-bold uppercase tracking-wide text-on-surface-variant">
+                  Mês seguinte
+                </span>
+                <h3 className="font-headline text-headline-md text-on-surface">
+                  Aniversariantes de {nomeDoMes(proximoMes)}
+                </h3>
+              </div>
+              <ul
+                aria-label="Aniversariantes do mês seguinte"
+                className="flex flex-col divide-y divide-outline rounded-lg border border-outline bg-surface-container px-space-3"
+              >
+                {mesSeguinte.map((aniversariante, indice) => {
+                  const meta = textoDeCategoriaEPosicao(aniversariante);
+                  return (
+                    <li
+                      key={`seguinte-${aniversariante.dia}-${aniversariante.nome}-${indice}`}
+                      className="flex min-h-[56px] items-center gap-space-3 py-space-2"
                     >
-                      {iniciaisDoNome(aniversariante.nome)}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-label text-label-lg text-on-surface">
-                        {aniversariante.nome}
+                      <span
+                        aria-hidden="true"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container-low font-label text-label-lg font-bold text-on-surface-variant"
+                      >
+                        {iniciaisDoNome(aniversariante.nome)}
                       </span>
-                      <span className="truncate font-body text-body-sm text-on-surface-variant">
-                        {aniversariante.dia} de {nomeDoMes(aniversariante.mes)}
-                        {eHoje && (
-                          <span className="sr-only">
-                            {' '}
-                            (aniversário hoje)
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-label text-label-lg text-on-surface">
+                          {aniversariante.nome}
+                        </span>
+                        <span className="truncate font-body text-body-sm text-on-surface-variant">
+                          {aniversariante.dia} de{' '}
+                          {nomeDoMes(aniversariante.mes)}
+                        </span>
+                        {meta !== null && (
+                          <span className="truncate font-body text-body-sm text-on-surface-variant">
+                            {meta}
                           </span>
                         )}
                       </span>
-                    </span>
-                    {eHoje && (
-                      <span className="inline-flex shrink-0 items-center gap-space-1 rounded-full bg-carmim-600 px-space-2 py-space-1 font-label text-[11px] font-bold tracking-wide text-on-primary">
-                        <Icone nome="cake" className="text-[14px]" />
-                        Hoje
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
         </>
       )}

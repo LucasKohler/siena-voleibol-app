@@ -158,6 +158,20 @@ describe('Cards da Home', () => {
     );
   });
 
+  it('Cobranças: pendência usa a faixa destacada bg-carmim-100 / border-carmim-200 com link para /cobrancas', () => {
+    render(
+      <CardDeCobrancas
+        estado={{ estado: 'disponivel', dados: COBRANCAS_EM_ABERTO_E_ATRASADAS }}
+      />,
+    );
+    expect(
+      screen.getByText('Há pendências em seu nome'),
+    ).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Cobranças' });
+    expect(link).toHaveAttribute('href', '/cobrancas');
+    expect(link).toHaveClass('bg-carmim-100', 'border-carmim-200');
+  });
+
   it('Cobranças: só atrasada não é "Tudo em dia" nem mostra linha em aberto', () => {
     render(
       <CardDeCobrancas
@@ -199,7 +213,9 @@ describe('Cards da Home', () => {
         estado={{ estado: 'disponivel', dados: TREINO }}
       />,
     );
-    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/18\/11\/2026 · 19h30 – 21h30/),
+    ).toBeInTheDocument();
     expect(screen.getByText('Ginásio Siena · Quadra 1')).toBeInTheDocument();
     expect(screen.getByText('Confirmado')).toBeInTheDocument();
     expect(
@@ -218,6 +234,68 @@ describe('Cards da Home', () => {
     expect(tentarNovamente).toHaveBeenCalledTimes(1);
   });
 
+  it('Próximo treino: pendente oferece as ações rápidas Eu vou e Não vou no card', () => {
+    render(
+      <CardDoProximoTreino
+        estado={{
+          estado: 'disponivel',
+          dados: {
+            ...TREINO,
+            inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+            fim: null,
+            resposta: 'pending' as const,
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeEnabled();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO.id}`);
+  });
+
+  it.each([
+    {
+      caso: 'prazo_resposta vencido',
+      dados: {
+        prazoResposta: new Date(Date.now() - 60 * 1000).toISOString(),
+      },
+    },
+    {
+      caso: 'prazo derivado de início − 3h vencido sem prazo_resposta',
+      dados: {
+        prazoResposta: undefined,
+        inicio: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      },
+    },
+    { caso: 'resposta_aberta false', dados: { respostaAberta: false } },
+  ])(
+    'Próximo treino: $caso mostra Prazo encerrado e desabilita as ações rápidas',
+    ({ dados }) => {
+      render(
+        <CardDoProximoTreino
+          estado={{
+            estado: 'disponivel',
+            dados: {
+              ...TREINO,
+              inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+              fim: null,
+              resposta: 'pending' as const,
+              ...dados,
+            },
+          }}
+          aoConfirmarPresenca={vi.fn()}
+          aoAbrirAusencia={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('Prazo encerrado')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+    },
+  );
+
   it('Etapa aberta: vazio, disponível com fixture e indisponível', async () => {
     const { rerender } = render(
       <CardDaEtapaAberta estado={{ estado: 'vazio' }} />,
@@ -233,9 +311,11 @@ describe('Cards da Home', () => {
       />,
     );
     expect(screen.getByText('Liga Gaúcha · Etapa 3')).toBeInTheDocument();
-    expect(screen.getByText(/Canoas · 22\/11 · 10h00/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Responda até 20\/11 · 20h59/),
+      screen.getByText(/Canoas · 22\/11\/2026 · 10h00/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Responda até 20\/11\/2026 · 20h59/),
     ).toBeInTheDocument();
     expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
     expect(
@@ -328,6 +408,34 @@ describe('Cards da Home', () => {
     );
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Agenda: itens em meses diferentes usam o título Próximos no Siena', () => {
+    render(
+      <CardDaAgenda
+        estado={{
+          estado: 'disponivel',
+          dados: {
+            itens: [
+              {
+                ...AGENDA.itens[0],
+                inicio: '2026-11-30T22:30:00Z',
+              },
+              {
+                ...AGENDA.itens[1],
+                inicio: '2026-12-02T12:00:00Z',
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Próximos no Siena' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Novembro no Siena' }),
+    ).toBeNull();
   });
 
   it('Agenda: lista limitada aos três primeiros itens, com Ver agenda', () => {

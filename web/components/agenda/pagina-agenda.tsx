@@ -55,6 +55,24 @@ function lerEventoDaUrl(): string | null {
   return valor !== null && valor.trim() !== '' ? valor : null;
 }
 
+function normalizarParaBusca(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function itemCombinaComBusca(item: ItemDaAgenda, termo: string): boolean {
+  if (termo === '') {
+    return true;
+  }
+  const conteudo = normalizarParaBusca(
+    `${item.titulo} ${item.local} ${rotuloDoItem(item)} ${item.tipo}`,
+  );
+  return conteudo.includes(termo);
+}
+
 export function PaginaAgenda() {
   const router = useRouter();
   const parametrosDaUrl = useSearchParams();
@@ -70,6 +88,7 @@ export function PaginaAgenda() {
   const [carregandoLista, setCarregandoLista] = useState(false);
   const [erroDaLista, setErroDaLista] = useState(false);
   const [tentativaDaLista, setTentativaDaLista] = useState(0);
+  const [busca, setBusca] = useState('');
   const [diaSelecionado, setDiaSelecionado] = useState<string | null>(null);
   const [eventoSelecionado, setEventoSelecionado] = useState<string | null>(
     eventoDaUrl,
@@ -349,16 +368,52 @@ export function PaginaAgenda() {
   }
 
   const mesCorrente = mesAtualCivil();
+  const termoDaBusca = normalizarParaBusca(busca);
+  const itensFiltrados =
+    itens === null
+      ? null
+      : itens.filter((item) => itemCombinaComBusca(item, termoDaBusca));
   const itensDoDia =
-    itens === null || diaSelecionado === null
-      ? itens
-      : itens.filter(
+    itensFiltrados === null || diaSelecionado === null
+      ? itensFiltrados
+      : itensFiltrados.filter(
           (item) => dataCivilDoInstante(item.inicio) === diaSelecionado,
         );
+  const buscaSemResultados =
+    termoDaBusca !== '' &&
+    itens !== null &&
+    itens.length > 0 &&
+    itensFiltrados !== null &&
+    itensFiltrados.length === 0;
 
   return (
     <main className="mx-auto flex w-full max-w-[390px] flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
       <CabecalhoDaAgenda aba="calendario" />
+
+      <div className="flex items-center gap-space-2 rounded-full border border-outline bg-surface-container px-space-3">
+        <Icone
+          nome="search"
+          className="shrink-0 text-[20px] text-on-surface-variant"
+        />
+        <input
+          type="search"
+          aria-label="Buscar evento"
+          placeholder="Buscar evento"
+          value={busca}
+          onChange={(evento) => setBusca(evento.target.value)}
+          className="min-h-[44px] min-w-0 flex-1 bg-transparent font-body text-body-lg text-on-surface outline-none placeholder:text-on-surface-variant"
+        />
+        {busca !== '' && !buscaSemResultados && (
+          <button
+            type="button"
+            aria-label="Limpar busca"
+            onClick={() => setBusca('')}
+            className="siena-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+          >
+            <Icone nome="close" className="text-[20px]" />
+          </button>
+        )}
+      </div>
 
       <div className="flex items-center justify-between gap-space-2">
         <button
@@ -430,7 +485,7 @@ export function PaginaAgenda() {
         <>
           <CalendarioDoMes
             mes={mes}
-            itens={itens}
+            itens={itensFiltrados ?? []}
             diaSelecionado={diaSelecionado}
             hoje={hojeCivil()}
             aoSelecionarDia={selecionarDia}
@@ -452,22 +507,45 @@ export function PaginaAgenda() {
             </div>
           )}
 
-          {itensDoDia !== null && itensDoDia.length === 0 ? (
-            <Card className="flex flex-col items-center gap-space-3 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
-                <Icone nome="calendar_today" className="text-[26px]" />
-              </div>
-              <h2 className="font-title text-title-lg text-on-surface">
-                {diaSelecionado === null
-                  ? 'Nenhum item neste mês'
-                  : 'Nenhum item neste dia'}
-              </h2>
-              <p className="font-body text-body-lg text-pretty text-on-surface-variant">
-                {diaSelecionado === null
-                  ? 'Quando houver evento, treino ou competição neste mês, ele aparece aqui.'
-                  : 'Nenhum evento, treino ou competição nesta data.'}
-              </p>
-            </Card>
+          {itensDoDia !== null &&
+          (buscaSemResultados || itensDoDia.length === 0) ? (
+            buscaSemResultados ? (
+              <Card className="flex flex-col items-center gap-space-3 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
+                  <Icone nome="search" className="text-[26px]" />
+                </div>
+                <h2 className="font-title text-title-lg text-on-surface">
+                  Nenhum evento encontrado para essa busca
+                </h2>
+                <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+                  Tente outro termo ou limpe a busca para ver todos os itens
+                  do mês.
+                </p>
+                <Botao
+                  variante="secundario"
+                  type="button"
+                  onClick={() => setBusca('')}
+                >
+                  Limpar busca
+                </Botao>
+              </Card>
+            ) : (
+              <Card className="flex flex-col items-center gap-space-3 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
+                  <Icone nome="calendar_today" className="text-[26px]" />
+                </div>
+                <h2 className="font-title text-title-lg text-on-surface">
+                  {diaSelecionado === null
+                    ? 'Nenhum item neste mês'
+                    : 'Nenhum item neste dia'}
+                </h2>
+                <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+                  {diaSelecionado === null
+                    ? 'Quando houver evento, treino ou competição neste mês, ele aparece aqui.'
+                    : 'Nenhum evento, treino ou competição nesta data.'}
+                </p>
+              </Card>
+            )
           ) : (
             <ul
               aria-label={
@@ -493,8 +571,20 @@ export function PaginaAgenda() {
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-label text-label-lg text-on-surface">
-                        {item.titulo}
+                      <span className="flex flex-wrap items-center gap-space-2">
+                        <span className="truncate font-label text-label-lg text-on-surface">
+                          {item.titulo}
+                        </span>
+                        {item.origem === 'liga' &&
+                          item.convocacaoAberta === true && (
+                            <span className="inline-flex shrink-0 items-center gap-space-1 rounded-full bg-info-suave px-space-2 py-space-1 font-label text-[11px] font-bold tracking-wide text-info">
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 rounded-full bg-info"
+                              />
+                              Convocação aberta
+                            </span>
+                          )}
                       </span>
                       <span className="truncate font-body text-body-sm text-on-surface-variant">
                         {rotuloDoItem(item)}

@@ -55,6 +55,11 @@ type ResumoDaHome = {
     jersey_number: number | null;
   };
   category: CategoriaDaHome;
+  frequencia_treinos_percentual?: number | null;
+  charges?: {
+    open: { count: number; total_cents: number };
+    overdue: { count: number; total_cents: number };
+  };
 };
 
 type Chamada = { url: string; init?: RequestInit };
@@ -136,6 +141,7 @@ const TREINO_DA_HOME = {
   fim: '2026-11-19T00:30:00Z',
   local: 'Ginásio Siena · Quadra 1',
   resposta: 'pending' as const,
+  prazo_resposta: '2099-11-18T19:30:00Z',
 };
 
 const ITEM_TREINO_DA_AGENDA = {
@@ -232,6 +238,10 @@ const cenario = vi.hoisted(() => ({
   resposta: undefined as unknown,
   proximoStatus: 200,
   proximoResposta: null as unknown,
+  proximoAdiado: false,
+  respostaStatus: 200,
+  respostaAdiada: false,
+  respostaCorpo: undefined as unknown,
   agendaStatus: 200,
   agendaResposta: undefined as unknown,
   notificacoesStatus: 200,
@@ -242,6 +252,9 @@ const cenario = vi.hoisted(() => ({
   disponibilidadeFechadaNoDetalhe: {} as Record<string, boolean>,
   chamadas: [] as Chamada[],
 }));
+
+let liberarProximoAdiado: (() => void) | null = null;
+let liberarRespostaAdiada: (() => void) | null = null;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -290,6 +303,10 @@ beforeEach(() => {
   cenario.resposta = responderHome(CATEGORIAS[0].categoria);
   cenario.proximoStatus = 200;
   cenario.proximoResposta = null;
+  cenario.proximoAdiado = false;
+  cenario.respostaStatus = 200;
+  cenario.respostaAdiada = false;
+  cenario.respostaCorpo = undefined;
   cenario.agendaStatus = 200;
   cenario.agendaResposta = { itens: [] };
   cenario.notificacoesStatus = 200;
@@ -299,6 +316,8 @@ beforeEach(() => {
   cenario.etapasStatus = 200;
   cenario.disponibilidadeFechadaNoDetalhe = {};
   cenario.chamadas.length = 0;
+  liberarProximoAdiado = null;
+  liberarRespostaAdiada = null;
 
   vi.stubGlobal(
     'fetch',
@@ -318,6 +337,24 @@ beforeEach(() => {
       }
 
       if (url.pathname === '/api/atleta/treinos/proximo' && metodo === 'GET') {
+        if (cenario.proximoAdiado) {
+          cenario.proximoAdiado = false;
+          return new Promise<Response>((resolve) => {
+            liberarProximoAdiado = () => {
+              resolve(
+                new Response(
+                  cenario.proximoStatus === 200
+                    ? JSON.stringify(cenario.proximoResposta)
+                    : null,
+                  {
+                    status: cenario.proximoStatus,
+                    headers: { 'Content-Type': 'application/json' },
+                  },
+                ),
+              );
+            };
+          });
+        }
         return new Response(
           cenario.proximoStatus === 200
             ? JSON.stringify(cenario.proximoResposta)
@@ -327,6 +364,42 @@ beforeEach(() => {
             headers: { 'Content-Type': 'application/json' },
           },
         );
+      }
+
+      if (
+        /^\/api\/atleta\/treinos\/[^/]+\/resposta$/.test(url.pathname) &&
+        metodo === 'PUT'
+      ) {
+        if (cenario.respostaStatus !== 200) {
+          return new Response(null, { status: cenario.respostaStatus });
+        }
+        const corpo = JSON.parse(String(init?.body ?? '{}')) as {
+          estado?: string;
+          motivo?: string;
+          observacao?: string;
+        };
+        const montarResposta = () =>
+          new Response(
+            JSON.stringify(
+              cenario.respostaCorpo ?? {
+                estado: corpo.estado,
+                revisao: 1,
+                motivo: corpo.motivo ?? null,
+                observacao: corpo.observacao ?? null,
+              },
+            ),
+            {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        if (cenario.respostaAdiada) {
+          cenario.respostaAdiada = false;
+          return new Promise<Response>((resolve) => {
+            liberarRespostaAdiada = () => resolve(montarResposta());
+          });
+        }
+        return montarResposta();
       }
 
       if (url.pathname === '/api/atleta/agenda/proximos' && metodo === 'GET') {
@@ -453,6 +526,73 @@ describe('A07/A08 · Início', () => {
     },
   );
 
+  it('cartão herói mostra barra e percentual de frequência quando o campo vem no resumo', async () => {
+    cenario.resposta = {
+      ...responderHome(CATEGORIAS[0].categoria),
+      frequencia_treinos_percentual: 86,
+    };
+    const { container } = render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    const heroi = container.querySelector('[data-variante]');
+    expect(heroi).not.toBeNull();
+    expect(heroi).toHaveClass('bg-noite');
+    expect(screen.getByText('Frequência em treinos')).toBeInTheDocument();
+    expect(screen.getByText('86%')).toBeInTheDocument();
+    const barra = screen.getByRole('progressbar', {
+      name: 'Frequência em treinos',
+    });
+    expect(barra).toHaveAttribute('aria-valuenow', '86');
+    const preenchimento = barra.querySelector('.siena-bar-fill');
+    expect(preenchimento).not.toBeNull();
+    expect(preenchimento).toHaveStyle({ width: '86%' });
+  });
+
+  it.each([
+    { caso: 'nulo', frequencia: null },
+    { caso: 'ausente', frequencia: undefined },
+  ])(
+    'cartão herói omite a frequência com fallback limpo quando o campo é $caso',
+    async ({ frequencia }) => {
+      const base = responderHome(CATEGORIAS[0].categoria);
+      cenario.resposta =
+        frequencia === undefined
+          ? base
+          : { ...base, frequencia_treinos_percentual: frequencia };
+      const { container } = render(<PaginaInicio />);
+      await screen.findByText('Rafael Moura');
+
+      const heroi = container.querySelector('[data-variante]');
+      expect(heroi).not.toBeNull();
+      expect(heroi?.textContent).not.toContain('%');
+      expect(screen.queryByText('Frequência em treinos')).toBeNull();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    },
+  );
+
+  it('faixa de cobrança pendente destaca bg-carmim-100 / border-carmim-200 e abre /cobrancas', async () => {
+    cenario.resposta = {
+      ...responderHome(CATEGORIAS[0].categoria),
+      charges: {
+        open: { count: 2, total_cents: 14000 },
+        overdue: { count: 1, total_cents: 5000 },
+      },
+    };
+    render(<PaginaInicio />);
+    await screen.findByText('Rafael Moura');
+
+    expect(
+      screen.getByText('Há pendências em seu nome'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2 cobranças em aberto')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*140,00 em aberto/)).toBeInTheDocument();
+    expect(screen.getByText('1 cobrança atrasada')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*50,00 em atraso/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Cobranças' });
+    expect(link).toHaveAttribute('href', '/cobrancas');
+    expect(link).toHaveClass('bg-carmim-100', 'border-carmim-200');
+  });
+
   it('pede o resumo de mesma origem, sem categoria no pedido e sem cache', async () => {
     render(<PaginaInicio />);
     await screen.findByText('Rafael Moura');
@@ -515,7 +655,7 @@ describe('A07/A08 · Início', () => {
     render(<PaginaInicio />);
 
     expect(
-      await screen.findByText(/18\/11 · 19h30 – 21h30/),
+      await screen.findByText(/18\/11\/2026 · 19h30 – 21h30/),
     ).toBeInTheDocument();
     expect(screen.getByText('Ginásio Siena · Quadra 1')).toBeInTheDocument();
     expect(screen.getByText('Aguardando resposta')).toBeInTheDocument();
@@ -570,7 +710,7 @@ describe('A07/A08 · Início', () => {
     );
 
     expect(
-      await screen.findByText(/18\/11 · 19h30 – 21h30/),
+      await screen.findByText(/18\/11\/2026 · 19h30 – 21h30/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Próximo treino' }),
@@ -578,6 +718,357 @@ describe('A07/A08 · Início', () => {
     expect(chamadasPara('/api/atleta/inicio')).toHaveLength(resumosAntes);
     expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
   });
+
+  it('Próximo treino: "Eu vou" responde direto no card e mostra toast', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Eu vou' }),
+    );
+
+    const caminhoDaResposta = `/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`;
+    await waitFor(() => {
+      expect(chamadasPara(caminhoDaResposta)).toHaveLength(1);
+    });
+    const chamada = chamadasPara(caminhoDaResposta)[0];
+    expect(chamada?.init?.method).toBe('PUT');
+    expect(JSON.parse(String(chamada?.init?.body))).toEqual({
+      estado: 'going',
+      revisao: 0,
+    });
+    expect(
+      await screen.findByText('Presença confirmada'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Eu vou' })).toBeNull();
+  });
+
+  it('Próximo treino: "Não vou" justifica a ausência no card e mostra toast', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Não vou' }),
+    );
+    const folha = await screen.findByRole('dialog', {
+      name: 'Justificar ausência',
+    });
+
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+    );
+    expect(
+      await within(folha).findByText(
+        'Escolha um motivo para justificar a ausência.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+    ).toHaveLength(0);
+
+    await usuario.click(within(folha).getByRole('button', { name: 'Saúde' }));
+    await usuario.type(
+      within(folha).getByLabelText('Detalhes (opcional)'),
+      'Consulta médica',
+    );
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+    );
+
+    const caminhoDaResposta = `/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`;
+    await waitFor(() => {
+      expect(chamadasPara(caminhoDaResposta)).toHaveLength(1);
+    });
+    const chamada = chamadasPara(caminhoDaResposta)[0];
+    expect(chamada?.init?.method).toBe('PUT');
+    expect(JSON.parse(String(chamada?.init?.body))).toEqual({
+      estado: 'absent',
+      revisao: 0,
+      motivo: 'saude',
+      observacao: 'Consulta médica',
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(
+      await screen.findByText('Ausência justificada'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Não vou')).toBeInTheDocument();
+  });
+
+  it('Próximo treino: a folha de ausência congela o treino aberto quando a revalidação troca o próximo', async () => {
+    const treinoA = {
+      ...TREINO_DA_HOME,
+      revisao: 3,
+      prazo_resposta: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    };
+    const treinoB = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      inicio: '2026-11-20T22:30:00Z',
+      fim: '2026-11-21T00:30:00Z',
+      local: 'Ginásio Siena · Quadra 2',
+      resposta: 'pending' as const,
+    };
+    cenario.proximoResposta = treinoA;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Não vou' }),
+    );
+    const folha = await screen.findByRole('dialog', {
+      name: 'Justificar ausência',
+    });
+    expect(
+      within(folha).getByText(/18\/11 · 19h30/),
+    ).toBeInTheDocument();
+
+    // A revalidação troca o próximo treino para B enquanto a folha segue
+    // aberta; o alvo da folha precisa continuar sendo A.
+    cenario.proximoResposta = treinoB;
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: 'Próximo treino' }),
+      ).toHaveAttribute('href', `/treino?treino=${treinoB.id}`);
+    });
+    expect(
+      within(folha).getByText(/18\/11 · 19h30/),
+    ).toBeInTheDocument();
+    expect(within(folha).queryByText(/20\/11/)).toBeNull();
+
+    await usuario.click(within(folha).getByRole('button', { name: 'Saúde' }));
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+    );
+
+    const caminhoDeA = `/api/atleta/treinos/${treinoA.id}/resposta`;
+    const caminhoDeB = `/api/atleta/treinos/${treinoB.id}/resposta`;
+    await waitFor(() => {
+      expect(chamadasPara(caminhoDeA)).toHaveLength(1);
+    });
+    expect(chamadasPara(caminhoDeB)).toHaveLength(0);
+    expect(
+      JSON.parse(String(chamadasPara(caminhoDeA)[0]?.init?.body)),
+    ).toEqual({
+      estado: 'absent',
+      revisao: 3,
+      motivo: 'saude',
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('Próximo treino: revalidação durante o PUT não troca o card por indisponível', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    cenario.respostaAdiada = true;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Eu vou' }),
+    );
+    await waitFor(() => {
+      expect(liberarRespostaAdiada).not.toBeNull();
+    });
+    const consultasAntes = chamadasPara('/api/atleta/treinos/proximo').length;
+
+    // A revalidação por foco acontece durante o PUT e o GET responderia 503
+    // antes da gravação terminar; ela precisa ser ignorada.
+    cenario.proximoStatus = 503;
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(
+      consultasAntes,
+    );
+    expect(
+      screen.queryByText('Não foi possível carregar este card agora.'),
+    ).toBeNull();
+
+    await act(async () => {
+      liberarRespostaAdiada?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${TREINO_DA_HOME.id}`);
+    expect(
+      screen.queryByText('Não foi possível carregar este card agora.'),
+    ).toBeNull();
+  });
+
+  it('Próximo treino: GET anterior ao "Eu vou" não sobrescreve a resposta confirmada', async () => {
+    cenario.proximoResposta = TREINO_DA_HOME;
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    const euVou = await screen.findByRole('button', { name: 'Eu vou' });
+    expect(await screen.findByText('Aguardando resposta')).toBeInTheDocument();
+
+    // Uma revalidação começa antes do PUT e só responde depois dele, com o
+    // estado antigo `pending`.
+    cenario.proximoAdiado = true;
+    cenario.proximoResposta = {
+      ...TREINO_DA_HOME,
+      resposta: 'pending' as const,
+    };
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await waitFor(() => {
+      expect(chamadasPara('/api/atleta/treinos/proximo')).toHaveLength(2);
+    });
+    expect(liberarProximoAdiado).not.toBeNull();
+
+    await usuario.click(euVou);
+    expect(await screen.findByText('Confirmado')).toBeInTheDocument();
+    const consultaAntiga = chamadasPara('/api/atleta/treinos/proximo')[1];
+    expect(consultaAntiga?.init?.signal).toBeDefined();
+    expect(consultaAntiga?.init?.signal?.aborted).toBe(true);
+
+    await act(async () => {
+      liberarProximoAdiado?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText('Confirmado')).toBeInTheDocument();
+    expect(screen.queryByText('Aguardando resposta')).toBeNull();
+  });
+
+  it('Próximo treino: prazo encerrado desabilita as ações rápidas e mostra Prazo encerrado', async () => {
+    cenario.proximoResposta = {
+      ...TREINO_DA_HOME,
+      inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+      fim: null,
+      prazo_resposta: new Date(Date.now() - 60 * 1000).toISOString(),
+    };
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Prazo encerrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+    await usuario.click(screen.getByRole('button', { name: 'Não vou' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+    ).toHaveLength(0);
+  });
+
+  it('Próximo treino: sem prazo_resposta, início em menos de 3h encerra o prazo e bloqueia ações', async () => {
+    cenario.proximoResposta = {
+      id: TREINO_DA_HOME.id,
+      inicio: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      fim: null,
+      local: TREINO_DA_HOME.local,
+      resposta: 'pending' as const,
+    };
+    const usuario = userEvent.setup();
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Prazo encerrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+    await usuario.click(screen.getByRole('button', { name: 'Não vou' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+    ).toHaveLength(0);
+  });
+
+  it('Próximo treino: resposta_aberta false encerra o prazo mesmo com início futuro', async () => {
+    cenario.proximoResposta = {
+      id: TREINO_DA_HOME.id,
+      inicio: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+      fim: null,
+      local: TREINO_DA_HOME.local,
+      resposta: 'pending' as const,
+      resposta_aberta: false,
+    };
+    render(<PaginaInicio />);
+
+    expect(await screen.findByText('Prazo encerrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eu vou' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Não vou' })).toBeDisabled();
+  });
+
+  it('Próximo treino: prazo que vence com a folha aberta desabilita Enviar justificativa', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-11-10T15:00:00.000Z'));
+      cenario.proximoResposta = {
+        ...TREINO_DA_HOME,
+        inicio: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+        fim: null,
+        prazo_resposta: new Date(Date.now() + 30 * 1000).toISOString(),
+      };
+      const usuario = userEvent.setup();
+      render(<PaginaInicio />);
+
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Não vou' }),
+      );
+      const folha = await screen.findByRole('dialog', {
+        name: 'Justificar ausência',
+      });
+      await usuario.click(
+        within(folha).getByRole('button', { name: 'Saúde' }),
+      );
+      expect(
+        within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+      ).toBeEnabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      expect(
+        within(folha).getByRole('button', { name: 'Enviar justificativa' }),
+      ).toBeDisabled();
+      expect(
+        within(folha).getByText('O prazo para responder terminou.'),
+      ).toBeInTheDocument();
+      expect(
+        chamadasPara(`/api/atleta/treinos/${TREINO_DA_HOME.id}/resposta`),
+      ).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(CATEGORIAS.filter(({ variante }) => variante === 'base'))(
+    'categoria Base ($categoria.name) omite etapa aberta e não consulta etapas de liga',
+    async ({ categoria }) => {
+      cenario.resposta = responderHome(categoria);
+      cenario.etapas = [
+        etapaBruta(ETAPA_MENOR_ID, 'Etapa De Liga Que Não Deve Aparecer'),
+      ];
+      cenario.disponibilidades = { [ETAPA_MENOR_ID]: null };
+      render(<PaginaInicio />);
+
+      expect(await screen.findByText('Rafael Moura')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Nenhum treino para mostrar.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Etapa aberta' }),
+      ).toBeNull();
+      expect(screen.queryByText(/Etapa De Liga/)).toBeNull();
+      expect(
+        screen.queryByText('Nenhuma etapa aberta para mostrar.'),
+      ).toBeNull();
+      expect(chamadasPara('/api/atleta/etapas')).toHaveLength(0);
+    },
+  );
 
   it('Próximo treino: revalida ao voltar do treino e atualiza a resposta do mesmo ID', async () => {
     cenario.proximoResposta = TREINO_DA_HOME;
@@ -791,7 +1282,7 @@ describe('A07/A08 · Início', () => {
         `/convocacoes?etapa=${ETAPA_QUE_FECHA_ID}`,
       );
       expect(
-        await screen.findByText(/18\/11 · 19h30 – 21h30/),
+        await screen.findByText(/18\/11\/2026 · 19h30 – 21h30/),
       ).toBeInTheDocument();
       const listasAntes = chamadasPara('/api/atleta/etapas').length;
       expect(listasAntes).toBeGreaterThanOrEqual(1);
@@ -822,7 +1313,7 @@ describe('A07/A08 · Início', () => {
       expect(
         screen.getByText('Cobranças ainda indisponíveis.'),
       ).toBeInTheDocument();
-      expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+      expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
       expect(
         screen.getByText('Nenhum evento para mostrar.'),
       ).toBeInTheDocument();
@@ -870,7 +1361,7 @@ describe('A07/A08 · Início', () => {
       );
 
       expect(screen.getByText('Rafael Moura')).toBeInTheDocument();
-      expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+      expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
       expect(
         screen.getByText('Nenhum evento para mostrar.'),
       ).toBeInTheDocument();
@@ -979,7 +1470,7 @@ describe('A07/A08 · Início', () => {
       await screen.findByText('Não foi possível carregar este card agora.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Cobranças ainda indisponíveis.')).toBeInTheDocument();
-    expect(screen.getByText(/18\/11 · 19h30 – 21h30/)).toBeInTheDocument();
+    expect(screen.getByText(/18\/11\/2026 · 19h30 – 21h30/)).toBeInTheDocument();
     expect(
       screen.getByText('Nenhuma etapa aberta para mostrar.'),
     ).toBeInTheDocument();
@@ -1082,22 +1573,23 @@ describe('A07/A08 · Início', () => {
   });
 
   it.each([
-    { naoLidas: 0, rotulo: 'Notificações', badge: null },
-    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', badge: '1' },
-    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', badge: '3' },
+    { naoLidas: 0, rotulo: 'Notificações', ponto: false },
+    { naoLidas: 1, rotulo: 'Notificações, 1 não lida', ponto: true },
+    { naoLidas: 3, rotulo: 'Notificações, 3 não lidas', ponto: true },
   ])(
     'o sino reflete $naoLidas não lidas sem simular pendência',
-    async ({ naoLidas, rotulo, badge }) => {
+    async ({ naoLidas, rotulo, ponto }) => {
       cenario.naoLidas = naoLidas;
       render(<PaginaInicio />);
       await screen.findByText('Rafael Moura');
 
       const sino = await screen.findByRole('link', { name: rotulo });
       expect(sino).toHaveAttribute('href', '/notificacoes');
-      if (badge === null) {
-        expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+      if (ponto) {
+        expect(within(sino).getByTestId('ponto-de-nao-lidas')).toBeInTheDocument();
       } else {
-        expect(within(sino).getByText(badge)).toBeInTheDocument();
+        expect(within(sino).queryByTestId('ponto-de-nao-lidas')).toBeNull();
       }
     },
   );
@@ -1129,6 +1621,7 @@ describe('A07/A08 · Início', () => {
     const sino = await screen.findByRole('link', { name: 'Notificações' });
     expect(sino).toHaveAttribute('href', '/notificacoes');
     expect(within(sino).queryByText(/^\d+$/)).toBeNull();
+    expect(within(sino).queryByTestId('ponto-de-nao-lidas')).toBeNull();
   });
 
   it('sessão recusada volta ao login sem renderizar a Home', async () => {

@@ -189,7 +189,7 @@ export function AbasDePresenca({ detalhe }: { detalhe: DetalheDoTreino }) {
       <div
         role="group"
         aria-label="Presença no treino"
-        className="grid grid-cols-3 gap-1 rounded-full border border-outline bg-surface-container-low p-1"
+        className="grid w-full min-w-0 max-w-full grid-cols-3 gap-1 rounded-full border border-outline bg-surface-container-low p-1"
       >
         {abas.map((item) => (
           <button
@@ -197,7 +197,7 @@ export function AbasDePresenca({ detalhe }: { detalhe: DetalheDoTreino }) {
             type="button"
             aria-pressed={aba === item.chave}
             onClick={() => setAba(item.chave)}
-            className={`siena-press min-h-[44px] rounded-full font-label text-label-lg ${
+            className={`siena-press min-h-[44px] min-w-0 rounded-full px-2 leading-tight font-label text-label-lg ${
               aba === item.chave
                 ? 'bg-surface-container text-on-surface shadow-sm'
                 : 'text-on-surface-variant'

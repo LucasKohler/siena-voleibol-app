@@ -106,7 +106,7 @@ export function PaginaDaNovaCobranca() {
 
   return (
     <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
-      <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+      <main className="siena-fade-slide flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-24">
         <header className="flex items-center justify-between">
           <Link
             href="/admin/financeiro"
@@ -172,7 +172,7 @@ export function PaginaDaNovaCobranca() {
                 setTela('carregando');
                 setTentativa((valor) => valor + 1);
               }}
-              className="rounded"
+              className="rounded-md"
             >
               Tentar novamente
             </Botao>

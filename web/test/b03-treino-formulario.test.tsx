@@ -11,6 +11,7 @@ import PaginaAdminTreinos from '../app/admin/treinos/page';
 import { chaveDaCategoriaDoAdmin } from '../components/admin/categoria-compartilhada';
 import { ProvedorDoAdmin } from '../components/admin/contexto-admin';
 import { dataCivilDe, horaCivilDe } from '../components/admin/treinos/formato';
+import { horaIsoParaHoraBR, isoParaDataBR } from '../lib/formato-data-hora';
 import {
   criarCenario,
   detalheDoTreinoA,
@@ -89,10 +90,10 @@ async function preencherNovoTreino(
     'Treino de quinta',
   );
   fireEvent.change(within(formulario).getByLabelText('Data'), {
-    target: { value: '2026-12-10' },
+    target: { value: '10/12/2026' },
   });
   fireEvent.change(within(formulario).getByLabelText('Início'), {
-    target: { value: '19:30' },
+    target: { value: '19h30' },
   });
   await usuario.type(
     within(formulario).getByLabelText('Local'),
@@ -120,13 +121,13 @@ describe('B03 · formulário de treino', () => {
       'Treino de quinta',
     );
     fireEvent.change(within(formulario).getByLabelText('Data'), {
-      target: { value: '2026-12-10' },
+      target: { value: '10/12/2026' },
     });
     fireEvent.change(within(formulario).getByLabelText('Início'), {
-      target: { value: '19:30' },
+      target: { value: '19h30' },
     });
     fireEvent.change(within(formulario).getByLabelText('Término (opcional)'), {
-      target: { value: '21:30' },
+      target: { value: '21h30' },
     });
     await usuario.type(
       within(formulario).getByLabelText('Local'),
@@ -134,7 +135,7 @@ describe('B03 · formulário de treino', () => {
     );
     fireEvent.change(
       within(formulario).getByLabelText('Repetir semanalmente até (opcional)'),
-      { target: { value: '2026-12-24' } },
+      { target: { value: '24/12/2026' } },
     );
 
     await usuario.click(
@@ -177,10 +178,10 @@ describe('B03 · formulário de treino', () => {
       'Treino inválido',
     );
     fireEvent.change(within(formulario).getByLabelText('Data'), {
-      target: { value: '2026-12-10' },
+      target: { value: '10/12/2026' },
     });
     fireEvent.change(within(formulario).getByLabelText('Início'), {
-      target: { value: '19:30' },
+      target: { value: '19h30' },
     });
     await usuario.type(
       within(formulario).getByLabelText('Local'),
@@ -188,7 +189,7 @@ describe('B03 · formulário de treino', () => {
     );
     fireEvent.change(
       within(formulario).getByLabelText('Repetir semanalmente até (opcional)'),
-      { target: { value: '2026-12-09' } },
+      { target: { value: '09/12/2026' } },
     );
     await usuario.click(
       within(formulario).getByRole('button', { name: 'Criar treino' }),
@@ -207,7 +208,7 @@ describe('B03 · formulário de treino', () => {
     );
     fireEvent.change(
       within(formulario).getByLabelText('Término (opcional)'),
-      { target: { value: '19:30' } },
+      { target: { value: '19h30' } },
     );
     await usuario.click(
       within(formulario).getByRole('button', { name: 'Criar treino' }),
@@ -245,17 +246,17 @@ describe('B03 · formulário de treino', () => {
     ).toBe(TREINO_A.titulo);
     expect(
       (within(formulario).getByLabelText('Data') as HTMLInputElement).value,
-    ).toBe(dataCivilDe(TREINO_A.inicio));
+    ).toBe(isoParaDataBR(dataCivilDe(TREINO_A.inicio) ?? ''));
     expect(
       (within(formulario).getByLabelText('Início') as HTMLInputElement).value,
-    ).toBe(horaCivilDe(TREINO_A.inicio));
+    ).toBe(horaIsoParaHoraBR(horaCivilDe(TREINO_A.inicio) ?? ''));
     expect(
       (
         within(formulario).getByLabelText(
           'Término (opcional)',
         ) as HTMLInputElement
       ).value,
-    ).toBe(horaCivilDe(TREINO_A.fim ?? ''));
+    ).toBe(horaIsoParaHoraBR(horaCivilDe(TREINO_A.fim ?? '') ?? ''));
 
     const campoLocal = within(formulario).getByLabelText('Local');
     await usuario.clear(campoLocal);

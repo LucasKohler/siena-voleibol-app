@@ -14,11 +14,13 @@ const caminhoDoPainelB01 = "/api/admin/painel"
 
 // consultarPainelB01 devolve as quatro categorias do catálogo na ordem
 // publicada, inclusive as sem contas, com os atletas ativos, os cadastros
-// pendentes e os comprovantes em análise de cada uma. A identidade validada
-// pelo ExigirAdmin acompanha a consulta, que relê a conta do admin na mesma
-// visão das contagens: uma revogação concorrente responde 401 e a perda do
-// papel ativo responde 403. O total do badge soma cadastros e comprovantes;
-// a contagem do atalho de B02 continua sendo só pending_registrations.
+// pendentes e os comprovantes em análise de cada uma, além dos indicadores
+// opcionais de presença média, valor em aberto e próximos compromissos. A
+// identidade validada pelo ExigirAdmin acompanha a consulta, que relê a conta
+// do admin na mesma visão das contagens: uma revogação concorrente responde
+// 401 e a perda do papel ativo responde 403. O total do badge soma cadastros
+// e comprovantes; a contagem do atalho de B02 continua sendo só
+// pending_registrations.
 func consultarPainelB01(servico *cadastro.Servico) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		estado, ok := estadoAdminDoContexto(r.Context())

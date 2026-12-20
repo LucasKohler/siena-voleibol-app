@@ -193,8 +193,8 @@ export default function PaginaRecuperarSenha() {
 
   return (
     <main className="min-h-dvh w-full max-w-[390px] mx-auto px-space-5 py-space-5 flex flex-col justify-between gap-space-6 bg-surface">
-      <div className="flex flex-col gap-space-6">
-        <header className="flex items-center">
+      <div className="flex flex-col gap-space-6 siena-stagger">
+        <header className="flex items-center justify-between">
           <Link
             href="/login"
             aria-label="Voltar ao login"
@@ -202,6 +202,22 @@ export default function PaginaRecuperarSenha() {
           >
             <Icone nome="chevron_left" className="text-[20px]" />
           </Link>
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span
+              className={`h-1.5 rounded-full transition-all duration-padrao ${
+                segredo === '' && sucesso === null
+                  ? 'w-6 bg-carmim-600'
+                  : 'w-2.5 bg-outline-variant'
+              }`}
+            />
+            <span
+              className={`h-1.5 rounded-full transition-all duration-padrao ${
+                segredo !== '' || sucesso !== null
+                  ? 'w-6 bg-carmim-600'
+                  : 'w-2.5 bg-outline-variant'
+              }`}
+            />
+          </div>
         </header>
 
         <div className="flex flex-col gap-space-4">
@@ -242,11 +258,11 @@ export default function PaginaRecuperarSenha() {
               <p className="font-body text-body-lg text-on-surface-variant text-pretty">
                 O clube confere a identidade do titular pelos meios que já usa
                 antes de emitir o link. O link vale por 30 minutos, é de uso
-                único e não é enviado automaticamente por e-mail ou WhatsApp.
+                único e não é enviado automaticamente por e-mail.
               </p>
               <Link
                 href="/login"
-                className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-carmim-600"
+                className="siena-press min-h-[52px] w-full rounded-md border border-outline bg-surface-container text-carmim-600 flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
               >
                 Voltar ao login
               </Link>
@@ -347,7 +363,7 @@ export default function PaginaRecuperarSenha() {
 
               <Link
                 href="/login"
-                className="siena-press min-h-[44px] inline-flex items-center justify-center font-label text-label-lg text-on-surface-variant"
+                className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-on-surface-variant"
               >
                 Voltar ao login
               </Link>
@@ -368,7 +384,7 @@ export default function PaginaRecuperarSenha() {
               </p>
               <Link
                 href="/login"
-                className="siena-press min-h-[44px] inline-flex items-center justify-center font-label text-label-lg text-carmim-600"
+                className="siena-press min-h-[52px] w-full rounded-md bg-carmim-600 hover:bg-carmim-800 text-on-primary flex items-center justify-center gap-space-2 px-space-5 font-label text-label-lg"
               >
                 Voltar ao login
               </Link>
@@ -380,7 +396,7 @@ export default function PaginaRecuperarSenha() {
       <footer className="pt-space-6 pb-space-2 text-center">
         <Link
           href="/login"
-          className="siena-press min-h-[44px] inline-flex items-center font-label text-label-lg text-on-surface-variant"
+          className="siena-press min-h-[44px] w-full rounded-md inline-flex items-center justify-center font-label text-label-lg text-on-surface-variant"
         >
           Lembrei minha senha ·{' '}
           <span className="text-carmim-600 ml-1">Voltar ao login</span>

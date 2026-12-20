@@ -1,12 +1,11 @@
 # Notas de orquestração: cobertura-e2e-integral
 Sessão 10 | agy | 2026-12-20 | ADE: Orca | branch: LucasKohler/cobertura-e2e-integral
-Próxima tarefa: 10.1–10.6 (onda paralela pós-Stitch; lançar até 2 workers E2E simultâneos por vez na Run run_9e004abdc2f8)
+Próxima tarefa: Aguardar 10.1 e 10.3; ao concluir cada uma, preencher vaga com 10.4–10.6 antes do gate 3 (lote 10: 1/5 aceitas)
 
 ## Decisões (com o porquê)
-- Sessão 10 (agy): base E2E (b10cf30) integrada sobre origin/dev pós-Stitch (eec9d4a) no commit f978f34. Conflito em orca.yaml resolvido mantendo preparo vigente da dev; sessao.go, convocacao.go, barra-inferior.tsx e orquestracao.log conferidos; proposal.md atualizado para Orquestrador: agy · Revisor: Codex.
-- Validação pós-merge: api (go vet + go test) OK, web (lint + typecheck + 888 testes) OK. Matriz estrutural: 30 telas, 251 cenários antigos com 0 órfãos e exatamente 35 erros CENARIO_SEM_MATRIZ dos novos cenários Stitch.
-- Diagnóstico E2E inicial em f978f34 (siena-e2e-23800-c45c4cc5, limpeza 0/0): 132/195 passaram, 63 falharam (31 visuais das 30 telas, 1 matriz, 12 agenda/B08, 7 home-clube-perfil, 6 responsividade-navegacao, 2 ligas, 2 treinos, 1 financeiro, 1 jornada-continua). Resumo em scratch/run_9e004abdc2f8/diagnostico-base-f978f34/resumo-falhas.txt. Nota: caminhos longos em -DiretorioEvidencias estouram MAX_PATH no Windows; usar nomes curtos.
-- Plano plano-retomada-pos-stitch.md traduzido em Seção 10 do tasks.md: 6 fatias paralelas de domínio (10.1–10.6) sem disputa de ALVOS, seguidas por 10.7 (jornada-continua, telas.json, manifesto.json, CI) e revalidação final + revisão Codex em 7.5. Preservada a Run run_9e004abdc2f8 e os aceites anteriores (37/38).
+- Sessão 10 (agy): base E2E (b10cf30) integrada sobre origin/dev pós-Stitch (eec9d4a) no commit f978f34. Validação pós-merge: api OK, web OK (888 testes), matriz 35 erros CENARIO_SEM_MATRIZ e 0 órfãos. Diagnóstico inicial: 132/195 passaram, 63 falharam.
+- 10.2 aceita (pi ctx_96a8f618e2e7) e integrada na branch: Home/Clube/Perfil + visuais A01/A07/A08/A14/A18/A19/A22 pós-Stitch, 32/32 E2E no worker, validar.ps1 -Parte web OK (888 testes), matriz caiu de 35 para 27 erros estruturais e 0 órfãos. Incluído web/e2e/visual/capturar.ts nos ALVOS (esperarHomeEstavel 3 cards Base + data BR).
+- 10.1 (ctx_ba53bcd8c9f9) ficou 57 min sem sinal: enviado lembrete de status (msg_35b196758a16). Vaga da 10.2 preenchida com 10.3 Agenda (pi ctx_cb0582c9d58d em e2e-10-3). Limite de 2 E2E simultâneos mantido.
 
 ## Preferências e correções do Lucas
 - Seguir lotes sem confirmação. Sem push e sem PR sem autorização.
@@ -16,7 +15,9 @@ Próxima tarefa: 10.1–10.6 (onda paralela pós-Stitch; lançar até 2 workers 
 - Histórico completo das sessões 1–9 preservado em b10cf30 e no log .agents/orquestracao.log.
 
 ## Pendências e dúvidas abertas
-- Usar stacks separadas para e2e/integridade.spec.ts e e2e/zz-contrato-tempo.spec.ts com -RelogioControlado. Limite de 2 E2E simultâneos na máquina (trava no runner).
-- 7.5 aberta até concluir 10.1–10.7, revalidar todos os perfis (padrão direto/invertido, OAuth, Push, -SemPix, tempo, integridade, validar.ps1 com banco obrigatório e SeaweedFS), revisar com Codex e entregar HTML navegável e ZIP sanitizado na Run. Exceções aprovadas por Lucas: Google OAuth real e Web Push real.
+- Usar stacks separadas para e2e/integridade.spec.ts e e2e/zz-contrato-tempo.spec.ts com -RelogioControlado. Limite de 2 E2E simultâneos na máquina.
+- 7.5 aberta até concluir 10.1–10.7, revalidar todos os perfis, revisar com Codex e entregar HTML navegável e ZIP sanitizado na Run. Exceções aprovadas por Lucas: Google OAuth real e Web Push real.
 
 ## Workers em andamento (dispatch: tarefa)
+- pi ctx_ba53bcd8c9f9: 10.1 (e2e-10-1, lembrete enviado)
+- pi ctx_cb0582c9d58d: 10.3 (e2e-10-3)

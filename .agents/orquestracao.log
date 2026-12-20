@@ -454,3 +454,4 @@
 2026-12-16 | 8.5 Jornada e Treinos visuais: isolamento e teclado A14 | aceita | ok (ordem alternativa 22/22, Push local 12/12, validar.ps1 5/5 com banco obrigatório) | - | 1 | pi | codex
 2026-12-16 | 8.5 estabilização A09 e B08 após navegação | aceita | ok (Agenda focada 21/21 e padrão principal 195/195) | - | 1 | pi | codex
 2026-12-20 | cobertura-e2e-integral 10.2 Home, Clube, Perfil e visual.spec.ts pós-Stitch | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web; worker E2E 32/32; matriz 8/8 sem órfãos) | - | 1 | pi ctx_96a8f618e2e7 | agy
+2026-12-20 | cobertura-e2e-integral 10.1 Entrada e admin inicial pós-Stitch | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web; worker E2E 47/47; matriz 6/6 sem órfãos) | - | 1 | pi ctx_ba53bcd8c9f9 | agy

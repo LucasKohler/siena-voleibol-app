@@ -196,6 +196,104 @@
           "observacao": "Quatro estados conferidos via API; as telas são dos lotes 4.2/6.1."
         }
       ]
+    },
+    {
+      "id": "ligas-e-convocacao-fidelidade-visual-de-convocacoes-do-atleta-a15-a16-e-a17",
+      "titulo": "Fidelidade visual de Convocações do atleta (A15, A16 e A17)",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Fidelidade visual de Convocações do atleta (A15, A16 e A17)",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "A15",
+        "A16",
+        "A17"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Abas Disponibilidade e Convocados em A15–A17",
+        "Lista publicada completa em A16",
+        "Estado em breve com ação de lembrete em A17"
+      ],
+      "testes": [
+        {
+          "cenario": "Abas Disponibilidade e Convocados em A15–A17",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 A17: abas, estado em breve e lembrete local preservado entre Disponibilidade e Convocados"
+        },
+        {
+          "cenario": "Abas Disponibilidade e Convocados em A15–A17",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A15: disponibilidade da etapa em 390x844 confere com as referências revisadas"
+        },
+        {
+          "cenario": "Abas Disponibilidade e Convocados em A15–A17",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A16: lista publicada de convocados em 390x844 confere com as referências revisadas"
+        },
+        {
+          "cenario": "Lista publicada completa em A16",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa"
+        },
+        {
+          "cenario": "Lista publicada completa em A16",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A16: lista publicada de convocados em 390x844 confere com as referências revisadas"
+        },
+        {
+          "cenario": "Estado em breve com ação de lembrete em A17",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 A17: abas, estado em breve e lembrete local preservado entre Disponibilidade e Convocados"
+        },
+        {
+          "cenario": "Estado em breve com ação de lembrete em A17",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 A17: resposta registrada e lista em breve em 390x844 confere com as referências revisadas"
+        }
+      ]
+    },
+    {
+      "id": "ligas-e-convocacao-fidelidade-visual-da-gestao-de-etapas-e-convocacoes-b04-e-b05",
+      "titulo": "Fidelidade visual da gestão de etapas e convocações (B04 e B05)",
+      "moduloSpec": "ligas-e-convocacao",
+      "requisito": "Fidelidade visual da gestão de etapas e convocações (B04 e B05)",
+      "spec": "openspec/specs/ligas-e-convocacao/spec.md",
+      "telas": [
+        "B04",
+        "B05"
+      ],
+      "papel": "admin ativo / atleta da categoria",
+      "categoria": "categoria da etapa",
+      "lote": "4.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Composição visual fiel em B04 e B05"
+      ],
+      "testes": [
+        {
+          "cenario": "Composição visual fiel em B04 e B05",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B04 cadastro e autorização: admin lança etapa, atleta não administra e categoria recorta"
+        },
+        {
+          "cenario": "Composição visual fiel em B04 e B05",
+          "arquivo": "e2e/ligas.spec.ts",
+          "titulo": "4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa"
+        },
+        {
+          "cenario": "Composição visual fiel em B04 e B05",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 B04: gestão de etapas do admin em 390x844 confere com as referências revisadas"
+        },
+        {
+          "cenario": "Composição visual fiel em B04 e B05",
+          "arquivo": "e2e/visual-ligas.spec.ts",
+          "titulo": "visual 4.2 B05: montagem de convocação do admin em 390x844 confere com as referências revisadas"
+        }
+      ]
     }
   ]
 }

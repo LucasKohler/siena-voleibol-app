@@ -177,6 +177,17 @@ export function horaCivilSP(horas: number): string {
     .replace(':', ':');
 }
 
+// Formatos mascarados dos campos de B04 (dd/mm/aaaa e HHhMM no fuso do clube).
+// A API continua recebendo o instante civil ISO pelas mesmas fixtures.
+export function dataCivilBRSP(horas: number): string {
+  const [ano, mes, dia] = dataCivilSP(horas).split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+export function horaCivilBRSP(horas: number): string {
+  return horaCivilSP(horas).replace(':', 'h');
+}
+
 export function tituloDaEtapa(rotulo: string): string {
   return `Etapa 4.2 ${rotulo} ${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 }

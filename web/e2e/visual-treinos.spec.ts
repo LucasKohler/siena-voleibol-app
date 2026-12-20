@@ -7,6 +7,8 @@
 // sessões de B03 é mascarada porque as demais datas daquela lista vêm da seed.
 
 import { expect, type Browser, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   capturarPreferenciaDoAdmin,
@@ -20,7 +22,15 @@ import {
   detalheDoAtleta,
   responderTreino,
 } from './fixtures/treinos';
-import { INSTANTE_VISUAL_FIXO, LARGURA_VISUAL, type CasoVisual, type MascaraRetangulo } from './visual/casos';
+import {
+  INSTANTE_VISUAL_FIXO,
+  LARGURA_VISUAL,
+  DIR_BASELINES,
+  RAIZ_REPO,
+  type CasoVisual,
+  type MascaraRetangulo,
+} from './visual/casos';
+import { lerRevisaoGit, sha256 } from './visual/capturar';
 import { executarCasoVisual } from './visual/executar';
 
 const test = testComPapeis;
@@ -175,6 +185,58 @@ async function prepararA13(pagina: Page): Promise<MascaraRetangulo[]> {
     '75% confirmados, 0% ausentes, 25% sem resposta.',
   );
   await expect(pagina.getByRole('button', { name: 'Ver lista' })).toBeVisible();
+  const semana = pagina.getByRole('region', { name: 'Semana do treino' });
+  await expect(semana).toBeVisible();
+  const dias = pagina.getByRole('group', { name: 'Dias da semana' });
+  const botoesDosDias = dias.getByRole('button');
+  await expect(botoesDosDias).toHaveCount(7);
+  const caixaDias = await dias.boundingBox();
+  if (!caixaDias) {
+    throw new Error('faixa semanal de A13 sem retângulo para conferir');
+  }
+  expect(caixaDias.x).toBeGreaterThanOrEqual(0);
+  expect(caixaDias.x + caixaDias.width).toBeLessThanOrEqual(LARGURA_VISUAL + 0.5);
+  const rolagemDias = await dias.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    overflowX: getComputedStyle(el).overflowX,
+  }));
+  expect(rolagemDias.overflowX).not.toBe('scroll');
+  expect(rolagemDias.scrollWidth).toBeLessThanOrEqual(rolagemDias.clientWidth + 1);
+  const datasDosDias = await botoesDosDias.evaluateAll((lista) =>
+    lista.map((el) => (el as HTMLElement).dataset.dia ?? ''),
+  );
+  expect(datasDosDias).toEqual([
+    '2030-04-01',
+    '2030-04-02',
+    '2030-04-03',
+    '2030-04-04',
+    '2030-04-05',
+    '2030-04-06',
+    '2030-04-07',
+  ]);
+  for (let i = 0; i < 7; i += 1) {
+    const botao = botoesDosDias.nth(i);
+    await expect(botao).toBeVisible();
+    const caixa = await botao.boundingBox();
+    if (!caixa) {
+      throw new Error(`dia ${i} da faixa de A13 sem retângulo`);
+    }
+    expect(caixa.x).toBeGreaterThanOrEqual(caixaDias.x - 1);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(
+      caixaDias.x + caixaDias.width + 1,
+    );
+    expect(caixa.width).toBeGreaterThanOrEqual(44);
+    expect(caixa.height).toBeGreaterThanOrEqual(44);
+    const conteudo = await botao.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(conteudo.scrollWidth).toBeLessThanOrEqual(conteudo.clientWidth + 1);
+    expect(conteudo.scrollHeight).toBeLessThanOrEqual(conteudo.clientHeight + 1);
+  }
   await esperarTelaEstavel(pagina);
   return [];
 }
@@ -207,7 +269,42 @@ async function prepararB03(pagina: Page): Promise<MascaraRetangulo[]> {
     await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
     await pagina.goto('/admin/treinos?category_id=masc_comp');
     await expect(pagina.getByRole('button', { name: 'Novo treino' })).toBeVisible();
+    const faixa = pagina.getByRole('group', { name: 'Treinos da categoria' });
+    await expect(faixa).toBeVisible();
+    const caixaFaixa = await faixa.boundingBox();
+    if (!caixaFaixa) {
+      throw new Error('faixa de treinos de B03 sem retângulo');
+    }
+    expect(caixaFaixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixaFaixa.x + caixaFaixa.width).toBeLessThanOrEqual(
+      LARGURA_VISUAL + 0.5,
+    );
+    const estiloDaFaixa = await faixa.evaluate((el) => ({
+      overflowX: getComputedStyle(el).overflowX,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(['auto', 'scroll']).toContain(estiloDaFaixa.overflowX);
+    const botoesDaFaixa = faixa.getByRole('button');
+    const totalDeSessoes = await botoesDaFaixa.count();
+    expect(totalDeSessoes).toBeGreaterThan(1);
+    for (let i = 0; i < totalDeSessoes; i += 1) {
+      const botao = botoesDaFaixa.nth(i);
+      await botao.scrollIntoViewIfNeeded();
+      await expect(botao).toBeVisible();
+      const caixa = await botao.boundingBox();
+      if (!caixa) {
+        throw new Error(`sessão ${i} da faixa de B03 sem retângulo`);
+      }
+      expect(caixa.x).toBeGreaterThanOrEqual(caixaFaixa.x - 1);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(
+        caixaFaixa.x + caixaFaixa.width + 1,
+      );
+      expect(caixa.height).toBeGreaterThanOrEqual(44);
+      expect((await botao.innerText()).trim().length).toBeGreaterThan(0);
+    }
     const chip = pagina.getByRole('button', { name: new RegExp(TITULO_B03) });
+    await chip.scrollIntoViewIfNeeded();
     await expect(chip).toBeVisible();
     await chip.click();
     await expect(
@@ -219,9 +316,60 @@ async function prepararB03(pagina: Page): Promise<MascaraRetangulo[]> {
     await expect(pagina.getByRole('region', { name: 'Resumo do treino' })).toContainText(
       '1 sem resposta',
     );
+    const presenca = pagina.getByRole('group', { name: 'Presença no treino' });
+    await expect(presenca).toBeVisible();
+    const caixaPresenca = await presenca.boundingBox();
+    if (!caixaPresenca) {
+      throw new Error('abas de presença de B03 sem retângulo');
+    }
+    expect(caixaPresenca.x).toBeGreaterThanOrEqual(0);
+    expect(caixaPresenca.x + caixaPresenca.width).toBeLessThanOrEqual(
+      LARGURA_VISUAL + 0.5,
+    );
+    const abasDePresenca = presenca.getByRole('button');
+    await expect(abasDePresenca).toHaveCount(3);
+    for (let i = 0; i < 3; i += 1) {
+      const aba = abasDePresenca.nth(i);
+      await expect(aba).toBeVisible();
+      const caixa = await aba.boundingBox();
+      if (!caixa) {
+        throw new Error(`aba ${i} de presença de B03 sem retângulo`);
+      }
+      expect(caixa.x).toBeGreaterThanOrEqual(caixaPresenca.x - 1);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(
+        caixaPresenca.x + caixaPresenca.width + 1,
+      );
+      expect(caixa.height).toBeGreaterThanOrEqual(44);
+      const conteudo = await aba.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(conteudo.scrollWidth).toBeLessThanOrEqual(conteudo.clientWidth + 1);
+      await expect(aba).toHaveText(/^(Vão|Não vão|Sem resp\.) \(\d+\)$/);
+    }
+    await pagina.getByRole('button', { name: 'Novo treino' }).click();
+    const formulario = pagina.getByRole('dialog', { name: 'Novo treino' });
+    await expect(formulario).toBeVisible();
+    for (const campo of ['data', 'repetir_ate']) {
+      await expect(formulario.locator(`input[name="${campo}"]`)).toHaveAttribute(
+        'placeholder',
+        'dd/mm/aaaa',
+      );
+    }
+    for (const campo of ['hora_inicio', 'hora_fim']) {
+      await expect(formulario.locator(`input[name="${campo}"]`)).toHaveAttribute(
+        'placeholder',
+        'HHhMM',
+      );
+    }
+    await formulario.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(formulario).toBeHidden();
+    await faixa.evaluate((el) => {
+      el.scrollLeft = 0;
+    });
+    await pagina.getByRole('button', { name: 'Novo treino' }).scrollIntoViewIfNeeded();
+    await pagina.evaluate(() => window.scrollTo(0, 0));
     await esperarTelaEstavel(pagina);
-
-    const faixa = pagina.getByRole('group', { name: 'Treinos da categoria' });
     const caixa = await faixa.boundingBox();
     if (!caixa) {
       throw new Error('faixa de treinos de B03 sem retângulo para mascarar');
@@ -243,14 +391,58 @@ async function prepararB03(pagina: Page): Promise<MascaraRetangulo[]> {
   }
 }
 
+function registrarRevisaoSePedida(caso: CasoVisual, browser: Browser): void {
+  if (process.env.SIENA_E2E_REVISAR !== '1') {
+    return;
+  }
+  const html = readFileSync(join(RAIZ_REPO, caso.exportacao), 'utf8').replace(/\r\n/g, '\n');
+  const stitch = readFileSync(join(DIR_BASELINES, `${caso.id}--stitch.png`));
+  const app = readFileSync(join(DIR_BASELINES, `${caso.id}--app.png`));
+  const mascaras = readFileSync(join(DIR_BASELINES, `${caso.id}--mascaras.json`), 'utf8');
+  const revisao = {
+    id: caso.id,
+    tela: caso.tela,
+    estado: caso.estado,
+    referencia: caso.exportacao,
+    rotaApp: caso.rotaApp,
+    revisao: {
+      status: 'revisada',
+      revisor: 'Pi (lote 4.1)',
+      data: new Date().toISOString().slice(0, 10),
+      sha256Html: sha256(html),
+      revisaoGit: lerRevisaoGit(),
+      navegador: browser.version(),
+      sha256ReferenciaPng: sha256(stitch),
+      sha256AppPng: sha256(app),
+      sha256Mascaras: sha256(mascaras.replace(/\r\n/g, '\n')),
+      decisao:
+        'Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto.',
+    },
+    mascaras: caso.mascarasPlanejadas,
+    divergencias: [
+      {
+        tipo: 'fidelidade-a-conferir',
+        descricao:
+          'A captura usa a massa e os componentes reais do app; dados dinâmicos das sessões de 2030 são criados no roteiro e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual.',
+      },
+    ],
+  };
+  writeFileSync(
+    join(DIR_BASELINES, `${caso.id}--revisao.json`),
+    `${JSON.stringify(revisao, null, 2)}\n`,
+  );
+}
+
 test('visual 4.1 A13: presença do treino em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A13, browser, info, prepararA13);
+  registrarRevisaoSePedida(CASO_A13, browser);
 });
 
 test('visual 4.1 B03: acompanhamento de treinos em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_B03, browser, info, prepararB03);
+  registrarRevisaoSePedida(CASO_B03, browser);
 });

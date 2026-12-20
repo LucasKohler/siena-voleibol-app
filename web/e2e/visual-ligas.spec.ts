@@ -140,9 +140,9 @@ async function prepararEtapaDescartavelA15(browser: Browser): Promise<{
 // frente; o texto renderizado permanece idêntico em qualquer execução. Os
 // prazos seguem no passado porque a baseline mostra apenas "Prazo de
 // disponibilidade encerrado". A etapa descartável em fem_comp é criada pela
-// API real, publica a mesma atleta convocada (131, grupo oposto) e no finally
-// é cancelada e tem os avisos da etapa marcados como lidos nas duas contas
-// ativas da categoria, preservando o aviso não lido da seed da atleta 131.
+// API real, convoca as duas atletas ativas da categoria (131 em oposto e 132
+// em líbero) e no finally é cancelada e tem os avisos da etapa marcados como
+// lidos nas duas contas ativas, preservando o aviso não lido da seed da 131.
 const INSTANTE_A16_PRAZO = '2020-01-01T00:00:00.000Z';
 const INSTANTE_A16_PREVISAO = '2020-01-02T00:00:00.000Z';
 const TITULO_A16 = 'Etapa E2E Publicada Fem Comp';
@@ -195,7 +195,6 @@ async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
 }> {
   const inicio = calcularInicioA16();
   const admin = await abrirSessao(browser, 'adminPrincipal');
-  let atleta: Awaited<ReturnType<typeof abrirSessao>> | null = null;
   let etapaId: string | null = null;
   try {
     const criada = await criarEtapa(
@@ -208,7 +207,7 @@ async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
           outside_hitter: 0,
           middle_blocker: 0,
           opposite: 1,
-          libero: 0,
+          libero: 1,
           unassigned: 0,
         },
       }),
@@ -217,19 +216,23 @@ async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
     expect(criada.estado).toBe('open_availability');
     expect(criada.revisao).toBe(1);
 
-    atleta = await abrirSessao(browser, 'femCompTitular');
-    const disponibilidade = await responderDisponibilidade(
-      atleta.pagina,
-      criada.id,
-      true,
-      0,
-    );
-    expect(
-      disponibilidade.status,
-      JSON.stringify(disponibilidade.corpo),
-    ).toBe(200);
-    await atleta.contexto.close();
-    atleta = null;
+    for (const chave of ['femCompTitular', 'femCompSegunda'] as const) {
+      const sessaoDaAtleta = await abrirSessao(browser, chave);
+      try {
+        const disponibilidade = await responderDisponibilidade(
+          sessaoDaAtleta.pagina,
+          criada.id,
+          true,
+          0,
+        );
+        expect(
+          disponibilidade.status,
+          JSON.stringify(disponibilidade.corpo),
+        ).toBe(200);
+      } finally {
+        await sessaoDaAtleta.contexto.close();
+      }
+    }
 
     const atual = await detalharEtapaDoAdmin(admin.pagina, criada.id);
     const ajustada = await editarEtapa(admin.pagina, atual, {
@@ -241,6 +244,7 @@ async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
 
     const convocados = [
       { atleta_id: CONTAS.femCompTitular.id, grupo: 'opposite' as const },
+      { atleta_id: CONTAS.femCompSegunda.id, grupo: 'libero' as const },
     ];
     let publicacao = await publicarEtapa(
       admin.pagina,
@@ -272,9 +276,12 @@ async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
       estado: 'published',
     });
     expect(Date.parse(publicacao.corpo.etapa.inicio)).toBe(Date.parse(inicio));
-    expect(publicacao.corpo.convocados.map((item) => item.id)).toEqual([
-      CONTAS.femCompTitular.id,
-    ]);
+    expect(publicacao.corpo.convocados).toHaveLength(2);
+    expect(
+      new Set(publicacao.corpo.convocados.map((item) => item.id)),
+    ).toEqual(
+      new Set([CONTAS.femCompTitular.id, CONTAS.femCompSegunda.id]),
+    );
 
     return {
       etapaId: criada.id,
@@ -296,9 +303,6 @@ async function prepararEtapaDescartavelA16(browser: Browser): Promise<{
       },
     };
   } catch (erro) {
-    if (atleta !== null) {
-      await atleta.contexto.close().catch(() => undefined);
-    }
     if (etapaId !== null) {
       await cancelarSeAtiva(admin.pagina, etapaId).catch(() => undefined);
       await marcarAvisosDaEtapaComoLidosSemTocarNaSeed(browser, etapaId, [
@@ -355,18 +359,18 @@ const CASO_B05: CasoVisual = {
 };
 
 // Evidência R1 — limites das máscaras amplas (viewport 390x844 = 329160 px).
-// As baselines e os JSONs de máscara ficam intactos; os números abaixo
-// registram o que a comparação de pixels deixa de ver em cada caso e o que
-// segue coberto por asserções de DOM/API nos próprios roteiros:
-// - A15 mascara 126016 px (38,3%): cartão selecionado e seletor de etapas.
+// As baselines e os JSONs de máscara foram regenerados com o layout pós-Stitch;
+// os números abaixo registram o que a comparação de pixels deixa de ver em
+// cada caso e o que segue coberto por asserções de DOM/API nos próprios roteiros:
+// - A15 mascara 100956 px (30,7%): cartão selecionado e faixa horizontal do seletor de etapas.
 //   A comparação direta cobre título da página, formulário, navegação; DOM e
 //   API conferem etapa real, disponibilidade null/aberta e textos mascarados.
-// - A16 mascara 107758 px (32,7%): banner pessoal e seletor de etapas.
-//   Cartão, lista publicada e navegação seguem comparados; DOM e API conferem
-//   banner, seletor e lista.
-// - A17 mascara 146140 px (44,4%): cartão, seletor, previsão e prazo.
-// - B04 mascara 186518 px (56,7%): lista de etapas e detalhe da etapa.
-// - B05 mascara 207998 px (63,2%): lista de etapas e contexto da etapa; fora
+// - A16 mascara 47972 px (14,6%): banner pessoal de convocação.
+//   Seletor, cartão, lista publicada e navegação seguem comparados; DOM e API
+//   conferem banner, seletor e lista.
+// - A17 mascara 114636 px (34,8%): cartão, previsão e prazo.
+// - B04 mascara 202986 px (61,7%): lista de etapas e detalhe da etapa.
+// - B05 mascara 227330 px (69,1%): lista de etapas e contexto da etapa; fora
 //   das máscaras só ficam cabeçalho, seletor de categoria, descrição e
 //   navegação. DOM confere lista, contexto e título da seleção; a folha de
 //   confirmação é coberta no funcional 4.2 (teclado, Escape e retorno de foco).
@@ -465,6 +469,30 @@ test('visual 4.2 A15: disponibilidade da etapa em 390x844 confere com as referê
         pagina.getByRole('heading', { name: 'Você estará disponível para esta etapa?' }),
       ).toBeVisible();
       await expect(pagina.getByText(/^Sua resposta:/)).toHaveCount(0);
+      const abas = pagina.getByRole('tablist', { name: 'Seções de convocações' });
+      await expect(abas).toBeVisible();
+      const caixaAbas = await abas.boundingBox();
+      expect(caixaAbas).not.toBeNull();
+      expect(caixaAbas!.x).toBeGreaterThanOrEqual(0);
+      expect(caixaAbas!.x + caixaAbas!.width).toBeLessThanOrEqual(390.5);
+      const abaDisponibilidade = abas.getByRole('tab', { name: 'Disponibilidade' });
+      const abaConvocados = abas.getByRole('tab', { name: 'Convocados' });
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'false');
+      await abaConvocados.click();
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+      ).toBeVisible();
+      await expect(pagina.getByText('Sua resposta: não registrada')).toBeVisible();
+      await expect(
+        pagina.getByRole('button', { name: 'Lembrar quando publicar', exact: true }),
+      ).toBeVisible();
+      await abaDisponibilidade.click();
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        pagina.getByRole('heading', { name: 'Você estará disponível para esta etapa?' }),
+      ).toBeVisible();
       await expect(pagina.getByLabel('Etapa selecionada')).toContainText(TITULO_A15);
       await expect(pagina.getByLabel('Etapas da sua categoria')).toContainText(
         TITULO_A15,
@@ -523,13 +551,64 @@ test('visual 4.2 A16: lista publicada de convocados em 390x844 confere com as re
       const lista = (await respostaLista.json()) as {
         etapa?: { id?: string; estado?: string };
         convocado?: boolean;
+        convocados?: Array<{ nome?: string; grupo?: string }>;
       };
       expect(lista.etapa).toMatchObject({
         id: descartavel.etapaId,
         estado: 'published',
       });
       expect(lista.convocado).toBe(true);
+      expect(lista.convocados?.map((convocado) => convocado.nome).sort()).toEqual(
+        ['Beatriz Lima Duarte', 'María Clara Rodrigues de Almeida Santos'].sort(),
+      );
 
+      const abas = pagina.getByRole('tablist', { name: 'Seções de convocações' });
+      await expect(abas).toBeVisible();
+      const caixaAbas = await abas.boundingBox();
+      expect(caixaAbas).not.toBeNull();
+      expect(caixaAbas!.x).toBeGreaterThanOrEqual(0);
+      expect(caixaAbas!.x + caixaAbas!.width).toBeLessThanOrEqual(390.5);
+      const abaDisponibilidade = abas.getByRole('tab', { name: 'Disponibilidade' });
+      const abaConvocados = abas.getByRole('tab', { name: 'Convocados' });
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'false');
+      const listaConvocados = pagina.getByLabel('Convocados da etapa');
+      await expect(listaConvocados).toBeVisible();
+      const infoDaEtapa = listaConvocados.locator('xpath=preceding-sibling::div[1]');
+      await expect(infoDaEtapa).toContainText('Início');
+      await expect(infoDaEtapa).toContainText('14h11');
+      const linkTaxa = infoDaEtapa
+        .locator('a[href="/cobrancas"]')
+        .filter({ hasText: 'Taxa' });
+      await expect(linkTaxa).toBeVisible();
+      await expect(linkTaxa).toContainText('Ver cobranças');
+      await expect(listaConvocados).toContainText('2 convocados');
+      await expect(listaConvocados).toContainText('Previsão 01/01/2020');
+      for (const nome of [
+        'María Clara Rodrigues de Almeida Santos',
+        'Beatriz Lima Duarte',
+      ]) {
+        const nomeEl = listaConvocados.getByText(nome, { exact: true });
+        await expect(nomeEl).toBeVisible();
+        const caixaNome = await nomeEl.boundingBox();
+        expect(caixaNome).not.toBeNull();
+        expect(caixaNome!.x).toBeGreaterThanOrEqual(0);
+        expect(caixaNome!.x + caixaNome!.width).toBeLessThanOrEqual(390.5);
+        const estilo = await nomeEl.evaluate((el) => {
+          const computado = getComputedStyle(el);
+          return {
+            overflow: computado.overflow,
+            textOverflow: computado.textOverflow,
+            whiteSpace: computado.whiteSpace,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+          };
+        });
+        expect(estilo.overflow).not.toBe('hidden');
+        expect(estilo.textOverflow).not.toBe('ellipsis');
+        expect(estilo.whiteSpace).toBe('normal');
+        expect(estilo.scrollWidth).toBeLessThanOrEqual(estilo.clientWidth + 1);
+      }
       await expect(
         pagina.getByRole('heading', { name: 'Você foi convocado!' }),
       ).toBeVisible();
@@ -553,6 +632,20 @@ test('visual 4.2 A16: lista publicada de convocados em 390x844 confere com as re
       await expect(pagina.getByLabel('Etapas da sua categoria')).toContainText(
         'Lista publicada',
       );
+      await abaDisponibilidade.click();
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        pagina.getByRole('heading', { name: 'Disponibilidade encerrada' }),
+      ).toBeVisible();
+      await expect(
+        pagina.getByText('Sua resposta registrada: disponível'),
+      ).toBeVisible();
+      await abaConvocados.click();
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        pagina.getByRole('heading', { name: 'Você foi convocado!' }),
+      ).toBeVisible();
+      await expect(listaConvocados).toContainText('2 convocados');
       return finalizarCaptura(pagina, [
         [pagina.getByLabel('Etapas da sua categoria'), 'seletor de etapas'],
         [banner, 'banner pessoal de convocação'],
@@ -569,10 +662,64 @@ test('visual 4.2 A17: resposta registrada e lista em breve em 390x844 confere co
 }, info) => {
   await executarCasoVisual(CASO_A17, browser, info, async (pagina, caso) => {
     await prepararPagina(pagina, 'mascCompTitular', caso.rotaApp);
+    const abas = pagina.getByRole('tablist', { name: 'Seções de convocações' });
+    await expect(abas).toBeVisible();
+    const caixaAbas = await abas.boundingBox();
+    expect(caixaAbas).not.toBeNull();
+    expect(caixaAbas!.x).toBeGreaterThanOrEqual(0);
+    expect(caixaAbas!.x + caixaAbas!.width).toBeLessThanOrEqual(390.5);
+    const abaDisponibilidade = abas.getByRole('tab', { name: 'Disponibilidade' });
+    const abaConvocados = abas.getByRole('tab', { name: 'Convocados' });
+    await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+    await expect(abaConvocados).toHaveAttribute('aria-selected', 'false');
     await expect(
       pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
     ).toBeVisible();
     await expect(pagina.getByText('Sua resposta: disponível')).toBeVisible();
+    const lembrar = pagina.getByRole('button', {
+      name: 'Lembrar quando publicar',
+      exact: true,
+    });
+    await expect(lembrar).toBeVisible();
+    await expect(lembrar).toHaveAttribute('aria-pressed', 'false');
+    await abaConvocados.click();
+    await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeVisible();
+    await expect(pagina.getByText('Sua resposta: disponível')).toBeVisible();
+    await expect(lembrar).toBeVisible();
+    await lembrar.click();
+    const ativado = pagina.getByRole('button', {
+      name: /^Lembrete ativado para \d{2}\/\d{2}$/,
+    });
+    await expect(ativado).toBeVisible();
+    await expect(ativado).toHaveAttribute('aria-pressed', 'true');
+    const recado = pagina.locator('span[role="status"].sr-only');
+    await expect(recado).toHaveText(/^Lembrete local ativado para \d{2}\/\d{2}\.$/);
+    await abaDisponibilidade.click();
+    await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+    await expect(ativado).toHaveAttribute('aria-pressed', 'true');
+    await expect(recado).toHaveText(/^Lembrete local ativado para \d{2}\/\d{2}\.$/);
+    await abaDisponibilidade.focus();
+    await pagina.keyboard.press('ArrowRight');
+    await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+    await expect(abaConvocados).toBeFocused();
+    await expect(ativado).toHaveAttribute('aria-pressed', 'true');
+    await ativado.click();
+    const lembrarDesativado = pagina.getByRole('button', {
+      name: 'Lembrar quando publicar',
+      exact: true,
+    });
+    await expect(lembrarDesativado).toHaveAttribute('aria-pressed', 'false');
+    await expect(recado).toHaveText('');
+    await abaDisponibilidade.click();
+    await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeVisible();
+    await expect(pagina.getByText('Sua resposta: disponível')).toBeVisible();
+    await expect(lembrarDesativado).toBeVisible();
     return finalizarCaptura(pagina, [
       [pagina.getByLabel('Etapas da sua categoria'), 'seletor de etapas'],
       [pagina.getByLabel('Etapa selecionada'), 'cartão da etapa selecionada'],
@@ -600,6 +747,27 @@ test('visual 4.2 B04: gestão de etapas do admin em 390x844 confere com as refer
     const detalhe = pagina.getByLabel('Detalhe da etapa');
     await expect(detalhe).toBeVisible();
     await expect(detalhe).toContainText('Etapa E2E');
+    await pagina.getByRole('button', { name: 'Lançar etapa' }).click();
+    const formulario = pagina.getByRole('dialog', { name: 'Lançar etapa' });
+    await expect(formulario).toBeVisible();
+    for (const campo of ['inicio_data', 'prazo_data', 'previsao_data']) {
+      await expect(formulario.locator(`input[name="${campo}"]`)).toHaveAttribute(
+        'placeholder',
+        'dd/mm/aaaa',
+      );
+    }
+    for (const campo of ['inicio_hora', 'prazo_hora', 'previsao_hora']) {
+      await expect(formulario.locator(`input[name="${campo}"]`)).toHaveAttribute(
+        'placeholder',
+        'HHhMM',
+      );
+    }
+    const caixaFormulario = await formulario.boundingBox();
+    expect(caixaFormulario).not.toBeNull();
+    expect(caixaFormulario!.x).toBeGreaterThanOrEqual(0);
+    expect(caixaFormulario!.x + caixaFormulario!.width).toBeLessThanOrEqual(390.5);
+    await formulario.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(formulario).toBeHidden();
     return finalizarCaptura(pagina, [
       [lista, 'lista de etapas da categoria'],
       [detalhe, 'detalhe da etapa selecionada'],
@@ -621,6 +789,18 @@ test('visual 4.2 B05: montagem de convocação do admin em 390x844 confere com a
     await expect(lista).toContainText('Etapa E2E Fechada Masc Comp');
     await expect(contexto).toContainText('Etapa E2E Fechada Masc Comp');
     await expect(contexto).toContainText('Aguardando lista');
+    const grupos = pagina.locator('section[aria-label^="Grupo "]');
+    await expect(grupos).toHaveCount(6);
+    const publicar = pagina.getByRole('button', { name: /^Publicar \(\d+\)$/ });
+    await expect(publicar).toBeVisible();
+    const caixaContexto = await contexto.boundingBox();
+    expect(caixaContexto).not.toBeNull();
+    expect(caixaContexto!.x).toBeGreaterThanOrEqual(0);
+    expect(caixaContexto!.x + caixaContexto!.width).toBeLessThanOrEqual(390.5);
+    const caixaPublicar = await publicar.boundingBox();
+    expect(caixaPublicar).not.toBeNull();
+    expect(caixaPublicar!.x).toBeGreaterThanOrEqual(0);
+    expect(caixaPublicar!.x + caixaPublicar!.width).toBeLessThanOrEqual(390.5);
     return finalizarCaptura(pagina, [
       [lista, 'lista de etapas da categoria'],
       [contexto, 'contexto da etapa'],

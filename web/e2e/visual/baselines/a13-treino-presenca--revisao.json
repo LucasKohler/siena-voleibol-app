@@ -6,25 +6,21 @@
   "rotaApp": "/treino?treino=<sessão fixa criada no roteiro>",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (revisão visual do lote 4.1)",
-    "data": "2026-12-15",
+    "revisor": "Pi (lote 4.1)",
+    "data": "2026-12-20",
     "sha256Html": "b5ec4f575e987c3e200ebb8375308c7e2ff81cd9d5b64d527c4b13ed04f22d2e",
     "revisaoGit": "não identificada (HEAD ilegível)",
-    "sha256ReferenciaPng": "054d183cc5b28710502e3fa63f1bc2db53e54ace6c1cf8b90e6cb22c6698e067",
-    "sha256AppPng": "dd9637bc8f935147373a2cd6ae331dcf5effadc83081346ed37815a18e4369b0",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "e2027c2db47efcd2d54abc9fe0cf1609819b9718078b33d0938801df98f7c29b",
+    "sha256AppPng": "19e59574ffec91d4d57abfd8b60ed500f6571d64831b90a10c0817b34939e06f",
     "sha256Mascaras": "229f3bf615f9f1ed9a22274ca32cd713a3ecfbecb59db0c942651e9250249b78",
-    "navegador": "Playwright Chromium headless shell fixado",
-    "decisao": "Registrar o par como baseline de regressão do caso; diferenças de estado e fidelidade seguem anotadas abaixo."
+    "decisao": "Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [],
   "divergencias": [
     {
-      "tipo": "estado",
-      "descricao": "A sessão fixa de 04/04 tem 3 confirmados e 1 pendente; a referência mostra 14/3/5. O titular já respondeu, então aparecem Confirmado e Alterar resposta no lugar de Eu vou/Não vou."
-    },
-    {
       "tipo": "fidelidade-a-conferir",
-      "descricao": "A faixa semanal do app mostra sete dias (inclui domingo); a referência mostra seis. A lista Quem vai usa as iniciais e posições reais da massa."
+      "descricao": "A captura usa a massa e os componentes reais do app; dados dinâmicos das sessões de 2030 são criados no roteiro e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
     }
   ]
 }

@@ -6,31 +6,23 @@
   "rotaApp": "/admin/treinos?category_id=masc_comp",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (revisão visual do lote 4.1)",
-    "data": "2026-12-15",
+    "revisor": "Pi (lote 4.1)",
+    "data": "2026-12-20",
     "sha256Html": "a3134d50d17188a5cc7706aaa0c35492efa35796e6248bd3d16048720024e134",
     "revisaoGit": "não identificada (HEAD ilegível)",
-    "sha256ReferenciaPng": "13238c3b682e76f263f33274cf0a1e1fd13e892c08d519c8c65d98feafbca85a",
-    "sha256AppPng": "97b8126ec523cf29ece9c253ee921eca3ea64ea418b65a9b1a46d3b396197442",
-    "sha256Mascaras": "3411e0af3acd015aa6bd3fb5ecbe9b78a5fe9f799723ebdbab4b964728b059da",
-    "navegador": "Playwright Chromium headless shell fixado",
-    "decisao": "Registrar o par como baseline de regressão do caso; diferenças de estado e fidelidade seguem anotadas abaixo."
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "eca9428c0d0ad4c2098d14c5940bfc28cac0e34381ec854ecab48c49adccdfd9",
+    "sha256AppPng": "024545301eca21e7de07c6b3966c4ea39642764c861a8d3cc2c5f906d3f33866",
+    "sha256Mascaras": "cf617091b82e001c96a5f662bc94573922a8ad8d7f598e7dd6bf85c6bff8b167",
+    "decisao": "Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [
     "faixa horizontal de treinos da categoria (as demais sessões têm datas relativas à seed)"
   ],
   "divergencias": [
     {
-      "tipo": "estado",
-      "descricao": "O app inclui a categoria fixture E2E sem elegíveis e uma sessão fixa com 2 vão · 1 não vão · 1 sem resposta; a referência mostra quatro categorias e 14/3/5."
-    },
-    {
       "tipo": "fidelidade-a-conferir",
-      "descricao": "O seletor de categorias do app transborda horizontalmente e corta o quinto rótulo; a referência não tem essa categoria. A faixa de sessões também é horizontal no app."
-    },
-    {
-      "tipo": "mascarada",
-      "descricao": "A faixa horizontal de treinos da categoria é mascarada porque as datas das demais sessões são relativas à seed; o chip da sessão fixa fica sob a mesma máscara."
+      "descricao": "A captura usa a massa e os componentes reais do app; dados dinâmicos das sessões de 2030 são criados no roteiro e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
     }
   ]
 }

@@ -5,16 +5,16 @@
     {
       "rotulo": "seletor de etapas",
       "x": 16,
-      "y": 728,
+      "y": 802,
       "width": 358,
-      "height": 116
+      "height": 42
     },
     {
       "rotulo": "cartão da etapa selecionada",
       "x": 16,
-      "y": 76,
+      "y": 146,
       "width": 358,
-      "height": 236
+      "height": 240
     }
   ]
 }

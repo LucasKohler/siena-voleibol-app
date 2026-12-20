@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { CONTAS } from './fixtures/dados';
+import { CONTAS, ETAPAS } from './fixtures/dados';
 import { executarCicloControlado } from './fixtures/financeiro';
 import { testComPapeis } from './fixtures/papeis';
 import {
@@ -8,11 +8,11 @@ import {
   cancelarSeAtiva,
   corpoDeEtapa,
   criarEtapa,
-  dataCivilSP,
+  dataCivilBRSP,
   detalharEtapaDoAdmin,
   detalharEtapaDoAtleta,
   editarEtapa,
-  horaCivilSP,
+  horaCivilBRSP,
   lerAgendaNoIntervalo,
   lerCaixa,
   lerListaPublicada,
@@ -58,13 +58,31 @@ testComPapeis(
 
       await formulario.locator('input[name="liga"]').fill('Liga E2E 4.2');
       await formulario.locator('input[name="titulo"]').fill(titulo);
-      await formulario.locator('input[name="inicio_data"]').fill(dataCivilSP(96));
-      await formulario.locator('input[name="inicio_hora"]').fill(horaCivilSP(96));
+      const inicioData = formulario.locator('input[name="inicio_data"]');
+      const inicioHora = formulario.locator('input[name="inicio_hora"]');
+      const prazoData = formulario.locator('input[name="prazo_data"]');
+      const prazoHora = formulario.locator('input[name="prazo_hora"]');
+      const previsaoData = formulario.locator('input[name="previsao_data"]');
+      const previsaoHora = formulario.locator('input[name="previsao_hora"]');
+      for (const campoData of [inicioData, prazoData, previsaoData]) {
+        await expect(campoData).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+      }
+      for (const campoHora of [inicioHora, prazoHora, previsaoHora]) {
+        await expect(campoHora).toHaveAttribute('placeholder', 'HHhMM');
+      }
+      await inicioData.fill(dataCivilBRSP(96));
+      await inicioHora.fill(horaCivilBRSP(96));
+      await expect(inicioData).toHaveValue(dataCivilBRSP(96));
+      await expect(inicioHora).toHaveValue(horaCivilBRSP(96));
       await formulario.locator('input[name="local"]').fill(local);
-      await formulario.locator('input[name="prazo_data"]').fill(dataCivilSP(48));
-      await formulario.locator('input[name="prazo_hora"]').fill(horaCivilSP(48));
-      await formulario.locator('input[name="previsao_data"]').fill(dataCivilSP(72));
-      await formulario.locator('input[name="previsao_hora"]').fill(horaCivilSP(72));
+      await prazoData.fill(dataCivilBRSP(48));
+      await prazoHora.fill(horaCivilBRSP(48));
+      await previsaoData.fill(dataCivilBRSP(72));
+      await previsaoHora.fill(horaCivilBRSP(72));
+      await expect(prazoData).toHaveValue(dataCivilBRSP(48));
+      await expect(prazoHora).toHaveValue(horaCivilBRSP(48));
+      await expect(previsaoData).toHaveValue(dataCivilBRSP(72));
+      await expect(previsaoHora).toHaveValue(horaCivilBRSP(72));
 
       const vagas = vagasPadrao({ unassigned: 0 });
       for (const [grupo, quantidade] of Object.entries(vagas)) {
@@ -152,7 +170,21 @@ testComPapeis(
       const segunda = await abrirPaginaDe('femBaseSegundoTelefone');
       paginaSegunda = segunda.pagina;
       await pagina.goto(`/convocacoes?etapa=${criada.id}`);
+      const abas = pagina.getByRole('tablist', { name: 'Seções de convocações' });
+      const abaDisponibilidade = abas.getByRole('tab', { name: 'Disponibilidade' });
+      const abaConvocados = abas.getByRole('tab', { name: 'Convocados' });
+      await expect(abas).toBeVisible();
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'false');
 
+      await abaConvocados.click();
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+      ).toBeVisible();
+      await expect(pagina.getByText('Sua resposta: não registrada')).toBeVisible();
+      await abaDisponibilidade.click();
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
       await expect(
         pagina.getByRole('heading', { name: 'Você estará disponível para esta etapa?' }),
       ).toBeVisible();
@@ -165,6 +197,16 @@ testComPapeis(
       await expect(pagina.getByText('Sua resposta: indisponível')).toBeVisible();
       await expect(pagina.getByText(new RegExp(`A comissão publica os convocados de ${escaparRegex(titulo)} com previsão para`))).toBeVisible();
       await expect(pagina.getByText(/^Pode alterar até /)).toBeVisible();
+      await expect(pagina.getByRole('button', { name: 'Alterar' })).toBeVisible();
+
+      await abaConvocados.click();
+      await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+      ).toBeVisible();
+      await expect(pagina.getByText('Sua resposta: indisponível')).toBeVisible();
+      await abaDisponibilidade.click();
+      await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
       await expect(pagina.getByRole('button', { name: 'Alterar' })).toBeVisible();
 
       const aposNegativa = await detalharEtapaDoAtleta(pagina, criada.id);
@@ -241,6 +283,79 @@ testComPapeis(
   },
 );
 
+testComPapeis(
+  '4.2 A17: abas, estado em breve e lembrete local preservado entre Disponibilidade e Convocados',
+  async ({ abrirPaginaDe }) => {
+    const atleta = await abrirPaginaDe('mascCompTitular');
+    const pagina = atleta.pagina;
+    await pagina.setViewportSize({ width: 390, height: 844 });
+    await pagina.goto(`/convocacoes?etapa=${ETAPAS.abertaMascComp}`);
+    const abas = pagina.getByRole('tablist', { name: 'Seções de convocações' });
+    await expect(abas).toBeVisible();
+    const caixaAbas = await abas.boundingBox();
+    expect(caixaAbas).not.toBeNull();
+    expect(caixaAbas!.x).toBeGreaterThanOrEqual(0);
+    expect(caixaAbas!.x + caixaAbas!.width).toBeLessThanOrEqual(390.5);
+    const abaDisponibilidade = abas.getByRole('tab', { name: 'Disponibilidade' });
+    const abaConvocados = abas.getByRole('tab', { name: 'Convocados' });
+    await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+    await expect(abaConvocados).toHaveAttribute('aria-selected', 'false');
+    for (const aba of [abaDisponibilidade, abaConvocados]) {
+      const caixa = await aba.boundingBox();
+      expect(caixa).not.toBeNull();
+      expect(caixa!.x).toBeGreaterThanOrEqual(caixaAbas!.x - 1);
+      expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(
+        caixaAbas!.x + caixaAbas!.width + 1,
+      );
+      expect(caixa!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await expect(
+      pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeVisible();
+    await expect(pagina.getByText('Sua resposta: disponível')).toBeVisible();
+    const lembrar = pagina.getByRole('button', {
+      name: 'Lembrar quando publicar',
+      exact: true,
+    });
+    await expect(lembrar).toBeVisible();
+    await expect(lembrar).toHaveAttribute('aria-pressed', 'false');
+    await lembrar.click();
+    const ativado = pagina.getByRole('button', {
+      name: /^Lembrete ativado para \d{2}\/\d{2}$/,
+    });
+    await expect(ativado).toBeVisible();
+    await expect(ativado).toHaveAttribute('aria-pressed', 'true');
+    const recado = pagina.locator('span[role="status"].sr-only');
+    await expect(recado).toHaveText(/^Lembrete local ativado para \d{2}\/\d{2}\.$/);
+
+    await abaConvocados.click();
+    await expect(abaConvocados).toHaveAttribute('aria-selected', 'true');
+    await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'false');
+    await expect(
+      pagina.getByRole('heading', { name: 'Lista ainda não publicada' }),
+    ).toBeVisible();
+    await expect(pagina.getByText('Sua resposta: disponível')).toBeVisible();
+    await expect(ativado).toBeVisible();
+    await expect(ativado).toHaveAttribute('aria-pressed', 'true');
+
+    await abaConvocados.focus();
+    await pagina.keyboard.press('ArrowLeft');
+    await expect(abaDisponibilidade).toHaveAttribute('aria-selected', 'true');
+    await expect(abaDisponibilidade).toBeFocused();
+    await expect(ativado).toHaveAttribute('aria-pressed', 'true');
+    await expect(pagina.getByText('Sua resposta: disponível')).toBeVisible();
+    await ativado.click();
+    await expect(
+      pagina.getByRole('button', {
+        name: 'Lembrar quando publicar',
+        exact: true,
+      }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    await expect(recado).toHaveText('');
+  },
+);
+
 async function aguardarEncerramentoDaDisponibilidade(
   paginaAdmin: Page,
   etapaId: string,
@@ -296,10 +411,13 @@ testComPapeis(
       expect(respSegunda.status, JSON.stringify(respSegunda.corpo)).toBe(200);
 
       await titular.pagina.goto('/inicio');
-      const cardAberto = titular.pagina.locator('a[data-card="etapa-aberta"]');
-      await expect(cardAberto).toBeVisible();
-      await expect(cardAberto).toContainText(titulo);
-      await expect(cardAberto).toHaveAttribute('href', `/convocacoes?etapa=${criada.id}`);
+      // Em A08 (Base) o bloco de liga não existe no layout pós-Stitch: a
+      // etapa de fem_base não projeta card na Home, mas segue na agenda e nas
+      // telas de convocações da categoria.
+      await expect(
+        titular.pagina.getByRole('heading', { name: 'Etapa aberta' }),
+      ).toHaveCount(0);
+      await expect(titular.pagina.locator('[data-card="etapa-aberta"]')).toHaveCount(0);
 
       const inicioConsulta = somarHoras(80);
       const fimConsulta = somarHoras(112);
@@ -447,6 +565,26 @@ testComPapeis(
       await expect(convocados).toContainText('1 convocado');
       await expect(convocados).toContainText('Base Titular Fem');
       await expect(convocados).not.toContainText('Base Segundo Fem Telefone');
+      const abasA16 = titular.pagina.getByRole('tablist', {
+        name: 'Seções de convocações',
+      });
+      await expect(abasA16).toBeVisible();
+      await expect(abasA16.getByRole('tab', { name: 'Convocados' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(
+        abasA16.getByRole('tab', { name: 'Disponibilidade' }),
+      ).toHaveAttribute('aria-selected', 'false');
+      const infoDaEtapa = convocados.locator('xpath=preceding-sibling::div[1]');
+      await expect(infoDaEtapa).toContainText('Início');
+      await expect(infoDaEtapa).toContainText(/\d{2}h\d{2}/);
+      const linkTaxa = infoDaEtapa
+        .locator('a[href="/cobrancas"]')
+        .filter({ hasText: 'Taxa' });
+      await expect(linkTaxa).toBeVisible();
+      await expect(linkTaxa).toContainText('Ver cobranças');
+      await expect(convocados).toContainText(/Previsão \d{2}\/\d{2}\/\d{4}/);
 
       await segunda.pagina.goto(`/convocacoes?etapa=${criada.id}`);
       await expect(
@@ -519,9 +657,10 @@ testComPapeis(
 
       await titular.pagina.goto('/inicio');
       await expect(titular.pagina.locator('a[data-card="etapa-aberta"]')).toHaveCount(0);
-      await expect(titular.pagina.locator('[data-card="etapa-aberta"]')).not.toContainText(
-        titulo,
-      );
+      await expect(titular.pagina.locator('[data-card="etapa-aberta"]')).toHaveCount(0);
+      await expect(
+        titular.pagina.getByRole('heading', { name: 'Etapa aberta' }),
+      ).toHaveCount(0);
       const agendaSemEtapa = await lerAgendaNoIntervalo(
         titular.pagina,
         inicioConsulta,

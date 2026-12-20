@@ -5,16 +5,16 @@
     {
       "rotulo": "lista de etapas da categoria",
       "x": 16,
-      "y": 255,
+      "y": 201,
       "width": 358,
       "height": 276
     },
     {
       "rotulo": "contexto da etapa",
       "x": 16,
-      "y": 539,
+      "y": 485,
       "width": 358,
-      "height": 305
+      "height": 359
     }
   ]
 }

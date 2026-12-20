@@ -467,10 +467,11 @@ async function esperarHomeEstavel(pagina: Page): Promise<void> {
   await pagina.waitForFunction(
     () => {
       const resumo = document.querySelector('section[data-variante]');
+      if (resumo === null) return false;
+      const esperados = resumo.getAttribute('data-variante') === 'base' ? 3 : 4;
       const cards = [...document.querySelectorAll('[data-card]')];
       return (
-        resumo !== null &&
-        cards.length === 4 &&
+        cards.length === esperados &&
         cards.every((c) => !(c.textContent ?? '').includes('Carregando'))
       );
     },
@@ -480,11 +481,12 @@ async function esperarHomeEstavel(pagina: Page): Promise<void> {
 }
 
 /**
- * A07/A08 (3.3): Home da categoria do titular, com os quatro cards fora do
- * carregamento. As datas relativas ao instante da seed (próximo treino,
- * etapa aberta e itens da agenda) são medidas como máscaras no instante da
- * foto; o restante — resumo, variante, cobranças e estados vazios — fica
- * fora das máscaras, como em A14.
+ * A07/A08 (3.3): Home da categoria do titular, sem carregamento. A variante
+ * base (A08) omite a etapa de liga e tem três cards; a de competição (A07)
+ * tem quatro. As datas relativas ao instante da seed (próximo treino, etapa
+ * aberta e itens da agenda) são medidas como máscaras no instante da foto;
+ * o restante — resumo, variante, cobranças e estados vazios — fica fora das
+ * máscaras, como em A14.
  */
 async function abrirInicio(
   pagina: Page,
@@ -504,7 +506,7 @@ async function abrirInicio(
     ...(await medirSeVisivel(
       pagina
         .locator('[data-card="proximo-treino"] span')
-        .filter({ hasText: /\d{2}\/\d{2} · \d{2}h\d{2}/ })
+        .filter({ hasText: /\d{2}\/\d{2}\/\d{4} · \d{2}h\d{2}/ })
         .first(),
       'data e horário do próximo treino (relativos ao instante da seed)',
     )),
@@ -513,7 +515,7 @@ async function abrirInicio(
     ...(await medirSeVisivel(
       pagina
         .locator('[data-card="etapa-aberta"] span')
-        .filter({ hasText: /\d{2}\/\d{2} · \d{2}h\d{2}/ })
+        .filter({ hasText: /\d{2}\/\d{2}\/\d{4} · \d{2}h\d{2}/ })
         .first(),
       'data e horário da etapa aberta (relativos ao instante da seed)',
     )),

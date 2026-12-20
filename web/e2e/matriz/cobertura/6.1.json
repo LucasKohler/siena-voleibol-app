@@ -255,6 +255,90 @@
           "titulo": "Acesso à gestão e abertura de novo evento"
         }
       ]
+    },
+    {
+      "id": "agenda-fidelidade-visual-da-agenda-do-atleta-a09",
+      "titulo": "Fidelidade visual da Agenda do atleta (A09)",
+      "moduloSpec": "agenda",
+      "requisito": "Fidelidade visual da Agenda do atleta (A09)",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "A09"
+      ],
+      "papel": "atleta ativo",
+      "categoria": "categoria aprovada do atleta",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Semana inicia no domingo e aba chama Competições",
+        "Selo de convocação aberta no item da agenda"
+      ],
+      "testes": [
+        {
+          "cenario": "Semana inicia no domingo e aba chama Competições",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Semana inicia no domingo e aba chama Competições"
+        },
+        {
+          "cenario": "Selo de convocação aberta no item da agenda",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Selo de convocação aberta no item da agenda"
+        }
+      ]
+    },
+    {
+      "id": "agenda-fidelidade-visual-de-aniversarios-com-privacidade-a10",
+      "titulo": "Fidelidade visual de Aniversários com privacidade (A10)",
+      "moduloSpec": "agenda",
+      "requisito": "Fidelidade visual de Aniversários com privacidade (A10)",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "A10"
+      ],
+      "papel": "atleta ativo",
+      "categoria": "todas as categorias ativas",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Aniversariante de hoje com cartão dourado e sem idade",
+        "Seção do mês seguinte visível"
+      ],
+      "testes": [
+        {
+          "cenario": "Aniversariante de hoje com cartão dourado e sem idade",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Aniversariante de hoje com cartão dourado e sem idade"
+        },
+        {
+          "cenario": "Seção do mês seguinte visível",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Seção do mês seguinte visível"
+        }
+      ]
+    },
+    {
+      "id": "agenda-formulario-de-novo-evento-em-pagina-inteira-b08",
+      "titulo": "Formulário de Novo Evento em página inteira (B08)",
+      "moduloSpec": "agenda",
+      "requisito": "Formulário de Novo Evento em página inteira (B08)",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "B08"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada ou todas as categorias",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Formulário de novo evento em página inteira"
+      ],
+      "testes": [
+        {
+          "cenario": "Formulário de novo evento em página inteira",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Formulário de novo evento em página inteira"
+        }
+      ]
     }
   ]
 }

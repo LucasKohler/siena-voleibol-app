@@ -10,10 +10,12 @@
 import { expect, type Page } from '@playwright/test';
 
 import {
+  atualizarNascimentoDoAtleta,
   cancelarEventoDoAdmin,
   criarEventoDoAdmin,
   dataCivilNoFuso,
   dataDoMes,
+  deslocarMes,
   editarEventoDoAdmin,
   esperarAgendaCarregada,
   esperarB08Pronta,
@@ -22,6 +24,7 @@ import {
   lerEventosDoAdmin,
   lerItensDoMes,
   lerJsonAgenda,
+  lerPerfilDoAtleta,
   marcarAvisosDaAgendaComoLidos,
   mesCorrenteNoNavegador,
   mesCorrenteDoServidor,
@@ -42,20 +45,13 @@ type TipoDoEvento = PedidoDeCriacaoDeEvento['tipo'];
 
 const CATEGORIA_FIXTURE = 'e2e_sem_elegiveis';
 
-interface PerfilApiAgenda {
-  athlete: {
-    name: string;
-    birth_date: string;
-    primary_position: string;
-    secondary_position: string | null;
-    jersey_number: number | null;
-    contact_phone: string | null;
-  };
-  preferences: {
-    push_training_reminders: boolean;
-    push_league_and_billing: boolean;
-  };
-  revision: number;
+function dataBRDeIso(data: string): string {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+function horaBRDeHora(hora: string): string {
+  return hora.replace(':', 'h');
 }
 
 const NOME_DA_CATEGORIA: Record<string, string> = {
@@ -105,7 +101,7 @@ async function publicarSerie(
 }
 
 async function preencherEvento(
-  dialogo: ReturnType<Page['getByRole']>,
+  formulario: ReturnType<Page['getByRole']>,
   dados: {
     titulo: string;
     data: string;
@@ -116,26 +112,34 @@ async function preencherEvento(
     audiencia?: string;
   },
 ): Promise<void> {
-  await dialogo.getByLabel('Título').fill(dados.titulo);
-  await dialogo.getByLabel('Data', { exact: true }).fill(dados.data);
-  await dialogo.getByLabel('Horário').fill(dados.hora);
-  await dialogo.getByLabel('Local').fill(dados.local);
+  await formulario.getByLabel('Título').fill(dados.titulo);
+  await formulario.getByLabel('Data', { exact: true }).fill(dataBRDeIso(dados.data));
+  await formulario.getByLabel('Horário').fill(horaBRDeHora(dados.hora));
+  await formulario.getByLabel('Local').fill(dados.local);
   if (dados.descricao !== undefined) {
-    await dialogo.getByLabel('Descrição (opcional)').fill(dados.descricao);
+    await formulario.getByLabel('Descrição (opcional)').fill(dados.descricao);
   }
   if (dados.repetirAte !== undefined) {
-    await dialogo.getByLabel('Repetir semanalmente até (opcional)').fill(dados.repetirAte);
+    await formulario
+      .getByLabel('Repetir semanalmente até (opcional)')
+      .fill(dataBRDeIso(dados.repetirAte));
   }
   if (dados.audiencia !== undefined) {
-    await dialogo.getByLabel('Mostrar para').selectOption(dados.audiencia);
+    await formulario.getByLabel('Mostrar para').selectOption(dados.audiencia);
   }
 }
 
 async function abrirNovoEvento(pagina: Page) {
-  await pagina.getByRole('button', { name: 'Novo evento' }).click();
-  const dialogo = pagina.getByRole('dialog', { name: 'Novo evento' });
-  await expect(dialogo).toBeVisible();
-  return dialogo;
+  const link = pagina.getByRole('link', { name: 'Novo evento' });
+  await expect(link).toBeVisible();
+  await link.click();
+  await pagina.waitForURL((url) => url.pathname === '/admin/agenda/novo-evento');
+  const formulario = pagina.getByRole('form', { name: 'Novo evento' });
+  await expect(formulario).toBeVisible();
+  await expect(
+    pagina.getByRole('region', { name: 'Formulário de novo evento' }),
+  ).toBeVisible();
+  return formulario;
 }
 
 // ---------------------------------------------------------------------------
@@ -779,6 +783,72 @@ test('Consulta ao calendário com três origens', async ({ abrirPaginaDe }) => {
   }
 });
 
+test('Semana inicia no domingo e aba chama Competições', async ({ abrirPaginaDe }) => {
+  const { pagina: atleta } = await abrirPaginaDe('mascCompTitular');
+  const mes = await mesCorrenteDoServidor(atleta);
+  await atleta.goto('/agenda');
+  await esperarAgendaCarregada(atleta);
+
+  const abas = atleta.getByRole('navigation', { name: 'Seções da agenda' });
+  const competicoes = abas.getByRole('link', { name: 'Competições' });
+  await expect(competicoes).toHaveAttribute('aria-current', 'page');
+  await expect(competicoes).toHaveAttribute('href', '/agenda');
+  await expect(abas.getByRole('link', { name: 'Calendário' })).toHaveCount(0);
+  await expect(abas.getByRole('link', { name: 'Aniversários' })).toHaveAttribute(
+    'href',
+    '/agenda/aniversarios',
+  );
+  await expect(atleta.getByRole('heading', { name: rotuloDoMes(mes) })).toBeVisible();
+
+  const calendario = atleta.getByRole('region', { name: 'Calendário do mês' });
+  await expect(calendario).toBeVisible();
+  await expect(
+    calendario.locator('div[aria-hidden="true"]').first().locator('span'),
+  ).toHaveText(['D', 'S', 'T', 'Q', 'Q', 'S', 'S']);
+
+  const busca = atleta.getByRole('searchbox', { name: 'Buscar evento' });
+  await expect(busca).toBeVisible();
+  await busca.fill('Evento Geral E2E');
+  await expect(atleta.getByRole('link', { name: /Evento Geral E2E/ })).toBeVisible();
+  await expect(
+    atleta.getByRole('link', { name: /Treino E2E Distribuicao Masc Comp/ }),
+  ).toHaveCount(0);
+  await busca.fill('termo-sem-resultado-e2e');
+  await expect(
+    atleta.getByText('Nenhum evento encontrado para essa busca'),
+  ).toBeVisible();
+  await busca.fill('');
+});
+
+test('Selo de convocação aberta no item da agenda', async ({ abrirPaginaDe }) => {
+  const { pagina: atleta } = await abrirPaginaDe('mascCompTitular');
+  const mes = await mesCorrenteDoServidor(atleta);
+  const dados = await lerItensDoMes(atleta, mes);
+  const etapa = dados.itens.find((item) => item.id === ETAPAS.abertaMascComp);
+  const evento = dados.itens.find((item) => item.id === EVENTOS.geral);
+  expect(etapa?.origem).toBe('liga');
+  expect(etapa?.convocacao_aberta).toBe(true);
+  expect(evento?.origem).toBe('evento');
+  expect(evento?.convocacao_aberta ?? false).toBe(false);
+
+  await atleta.goto('/agenda');
+  await esperarAgendaCarregada(atleta);
+  const linkDaEtapa = atleta.getByRole('link', {
+    name: new RegExp(etapa?.titulo ?? '^$'),
+  });
+  await expect(linkDaEtapa).toBeVisible();
+  await expect(
+    linkDaEtapa.getByText('Convocação aberta', { exact: true }),
+  ).toBeVisible();
+  const linkDoEvento = atleta.getByRole('link', {
+    name: new RegExp(evento?.titulo ?? '^$'),
+  });
+  await expect(linkDoEvento).toBeVisible();
+  await expect(
+    linkDoEvento.getByText('Convocação aberta', { exact: true }),
+  ).toHaveCount(0);
+});
+
 test('Limite civil do mês e destinos', async ({ paginaAdmin, abrirPaginaDe }) => {
   const mes = await mesCorrenteNoNavegador(paginaAdmin);
   const proximo = mesSeguinte(mes);
@@ -939,16 +1009,51 @@ test('Aniversários entre categorias', async ({ abrirPaginaDe }) => {
   const { pagina: atleta } = await abrirPaginaDe('mascCompTitular');
   const aniversarios = await lerAniversarios(atleta);
 
-  expect(Object.keys(aniversarios).sort()).toEqual(['aniversariantes', 'hoje', 'mes']);
+  expect(Object.keys(aniversarios).sort()).toEqual([
+    'aniversariantes',
+    'hoje',
+    'mes',
+    'mes_seguinte',
+  ]);
+  expect(Array.isArray(aniversarios.mes_seguinte)).toBe(true);
+  for (const item of [
+    ...aniversarios.aniversariantes,
+    ...(aniversarios.mes_seguinte ?? []),
+  ]) {
+    expect(Object.keys(item).sort()).toEqual([
+      'categoria_nome',
+      'dia',
+      'mes',
+      'nome',
+      'posicao_principal',
+    ]);
+  }
   for (const item of aniversarios.aniversariantes) {
-    expect(Object.keys(item).sort()).toEqual(['dia', 'mes', 'nome']);
     expect(item.mes).toBe(aniversarios.mes);
   }
   expect(aniversarios.aniversariantes).toEqual(
     expect.arrayContaining([
-      { nome: 'José María Fernández de los Ángeles Júnior', dia: 5, mes: aniversarios.mes },
-      { nome: 'Base Titular Masc', dia: 12, mes: aniversarios.mes },
-      { nome: 'Base Titular Fem', dia: 20, mes: aniversarios.mes },
+      {
+        nome: 'José María Fernández de los Ángeles Júnior',
+        dia: 5,
+        mes: aniversarios.mes,
+        categoria_nome: 'Masculino Competição',
+        posicao_principal: 'Ponta',
+      },
+      {
+        nome: 'Base Titular Masc',
+        dia: 12,
+        mes: aniversarios.mes,
+        categoria_nome: 'Masculino Base',
+        posicao_principal: 'Levantador',
+      },
+      {
+        nome: 'Base Titular Fem',
+        dia: 20,
+        mes: aniversarios.mes,
+        categoria_nome: 'Feminino Base',
+        posicao_principal: 'Central',
+      },
     ]),
   );
   for (const ausente of [
@@ -972,80 +1077,168 @@ test('Aniversários entre categorias', async ({ abrirPaginaDe }) => {
       name: `Aniversariantes de ${nomeDoMes(aniversarios.mes)}`,
     }),
   ).toBeVisible();
-  const lista = atleta.getByRole('list', { name: 'Aniversariantes do mês' });
-  await expect(lista.getByRole('listitem')).toHaveCount(aniversarios.aniversariantes.length);
+  const deHoje = aniversarios.aniversariantes.filter(
+    (item) => item.dia === aniversarios.hoje && item.mes === aniversarios.mes,
+  );
+  const doMes = aniversarios.aniversariantes.filter(
+    (item) => !(item.dia === aniversarios.hoje && item.mes === aniversarios.mes),
+  );
+  const destaque = atleta.getByRole('region', { name: 'Aniversariantes de hoje' });
+  if (deHoje.length > 0) {
+    await expect(destaque).toBeVisible();
+    await expect(destaque).toContainText('Hoje');
+    for (const item of deHoje) {
+      await expect(destaque).toContainText(item.nome);
+      await expect(destaque).toContainText(`${item.dia} de ${nomeDoMes(item.mes)}`);
+      if (item.categoria_nome && item.posicao_principal) {
+        await expect(destaque).toContainText(
+          `${item.categoria_nome} · ${item.posicao_principal}`,
+        );
+      }
+    }
+  } else {
+    await expect(destaque).toHaveCount(0);
+  }
+  const lista = atleta.getByRole('list', {
+    name: 'Aniversariantes do mês',
+    exact: true,
+  });
+  await expect(lista.getByRole('listitem')).toHaveCount(doMes.length);
   await expect(atleta.locator('main')).not.toContainText(/\b(19|20)\d{2}\b/);
   await expect(atleta.locator('main')).not.toContainText(/\b\d{1,3} anos\b/);
 
-  for (const item of aniversarios.aniversariantes) {
+  for (const item of doMes) {
     const linha = lista.getByRole('listitem').filter({ hasText: item.nome });
     await expect(linha).toContainText(`${item.dia} de ${nomeDoMes(item.mes)}`);
+    await expect(linha.getByText('Hoje', { exact: true })).toHaveCount(0);
   }
-  const aniversariantesDeHoje = aniversarios.aniversariantes.filter(
-    (item) => item.dia === aniversarios.hoje,
-  );
-  await expect(lista.getByText('Hoje', { exact: true })).toHaveCount(
-    aniversariantesDeHoje.length,
-  );
-  for (const item of aniversarios.aniversariantes) {
-    const linha = lista.getByRole('listitem').filter({ hasText: item.nome });
-    if (item.dia === aniversarios.hoje) {
-      await expect(linha.getByText('Hoje', { exact: true })).toBeVisible();
-    } else {
-      await expect(linha.getByText('Hoje', { exact: true })).toHaveCount(0);
-    }
-  }
-  await expect(atleta.getByRole('link', { name: 'Calendário' })).toHaveAttribute(
+  await expect(atleta.getByRole('link', { name: 'Competições' })).toHaveAttribute(
     'href',
     '/agenda',
   );
 });
 
+test('Aniversariante de hoje com cartão dourado e sem idade', async ({
+  browser,
+  abrirPaginaDe,
+}) => {
+  const { pagina: atleta } = await abrirPaginaDe('mascCompTitular');
+  const base = await lerAniversarios(atleta);
+  const nascimentoHoje = `2000-${String(base.mes).padStart(2, '0')}-${String(base.hoje).padStart(2, '0')}`;
+  const alvo = await abrirSessao(browser, 'femCompSegunda');
+  const original = (await lerPerfilDoAtleta(alvo.pagina)).athlete.birth_date;
+  try {
+    await atualizarNascimentoDoAtleta(alvo.pagina, nascimentoHoje);
+    const aniversarios = await lerAniversarios(atleta);
+    const deHoje = aniversarios.aniversariantes.find(
+      (item) =>
+        item.nome === 'Beatriz Lima Duarte' &&
+        item.dia === aniversarios.hoje &&
+        item.mes === aniversarios.mes,
+    );
+    expect(deHoje).toBeTruthy();
+    expect(deHoje?.categoria_nome).toBe('Feminino Competição');
+    expect(deHoje?.posicao_principal).toBe('Líbero');
+
+    await atleta.goto('/agenda/aniversarios');
+    await expect(
+      atleta.getByRole('heading', {
+        name: `Aniversariantes de ${nomeDoMes(aniversarios.mes)}`,
+      }),
+    ).toBeVisible();
+    const destaque = atleta.getByRole('region', { name: 'Aniversariantes de hoje' });
+    await expect(destaque).toBeVisible();
+    await expect(destaque).toContainText('Beatriz Lima Duarte');
+    await expect(destaque).toContainText(
+      `${aniversarios.hoje} de ${nomeDoMes(aniversarios.mes)}`,
+    );
+    await expect(destaque).toContainText('Feminino Competição · Líbero');
+    await expect(destaque).toContainText('Hoje');
+    await expect(destaque).toHaveClass(/bg-ouro-suave/);
+    await expect(atleta.locator('main')).not.toContainText(/\b(19|20)\d{2}\b/);
+    await expect(atleta.locator('main')).not.toContainText(/\b\d{1,3} anos\b/);
+  } finally {
+    await atualizarNascimentoDoAtleta(alvo.pagina, original);
+    await alvo.contexto.close();
+  }
+});
+
+test('Seção do mês seguinte visível', async ({ browser, abrirPaginaDe }) => {
+  const { pagina: atleta } = await abrirPaginaDe('mascCompTitular');
+  const base = await lerAniversarios(atleta);
+  const proximo = base.mes === 12 ? 1 : base.mes + 1;
+  const nascimento = `2001-${String(proximo).padStart(2, '0')}-15`;
+  const alvo = await abrirSessao(browser, 'mascBaseSegundo');
+  const original = (await lerPerfilDoAtleta(alvo.pagina)).athlete.birth_date;
+  try {
+    await atualizarNascimentoDoAtleta(alvo.pagina, nascimento);
+    const aniversarios = await lerAniversarios(atleta);
+    const seguinte = aniversarios.mes_seguinte ?? [];
+    const item = seguinte.find(
+      (aniversariante) => aniversariante.nome === 'Base Segundo Masc',
+    );
+    expect(item).toMatchObject({
+      nome: 'Base Segundo Masc',
+      dia: 15,
+      mes: proximo,
+      categoria_nome: 'Masculino Base',
+      posicao_principal: 'Central',
+    });
+
+    await atleta.goto('/agenda/aniversarios');
+    await expect(
+      atleta.getByRole('heading', { name: `Aniversariantes de ${nomeDoMes(proximo)}` }),
+    ).toBeVisible();
+    const secao = atleta.getByRole('region', {
+      name: 'Aniversariantes do mês seguinte',
+    });
+    await expect(secao).toBeVisible();
+    await expect(secao).toContainText('Mês seguinte');
+    await expect(secao).toContainText('Base Segundo Masc');
+    await expect(secao).toContainText(`15 de ${nomeDoMes(proximo)}`);
+    await expect(secao).toContainText('Masculino Base · Central');
+    await expect(atleta.locator('main')).not.toContainText(/\b(19|20)\d{2}\b/);
+    await expect(atleta.locator('main')).not.toContainText(/\b\d{1,3} anos\b/);
+  } finally {
+    await atualizarNascimentoDoAtleta(alvo.pagina, original);
+    await alvo.contexto.close();
+  }
+});
+
 test('Atualização do cadastro', async ({ abrirPaginaDe }) => {
   const { pagina: referencia } = await abrirPaginaDe('mascCompTitular');
-  const mesAtual = (await lerAniversarios(referencia)).mes;
+  const referenciaAniversarios = await lerAniversarios(referencia);
+  const mesAtual = referenciaAniversarios.mes;
+  const diaAtual = referenciaAniversarios.hoje === 15 ? 16 : 15;
   const outroMes = mesAtual === 1 ? 2 : 1;
   const nascimentoOutro = `2002-${String(outroMes).padStart(2, '0')}-15`;
-  const nascimentoAtual = `2002-${String(mesAtual).padStart(2, '0')}-15`;
+  const nascimentoAtual = `2002-${String(mesAtual).padStart(2, '0')}-${String(diaAtual).padStart(2, '0')}`;
 
   const { pagina: atleta } = await abrirPaginaDe('mascBaseSegundo');
-  const perfilInicial = await lerJsonAgenda<PerfilApiAgenda>(
-    atleta,
-    'GET',
-    '/api/atleta/meu-perfil',
-  );
-  expect(perfilInicial.status).toBe(200);
-  const nome = perfilInicial.corpo.athlete.name;
-  const nascimentoOriginal = perfilInicial.corpo.athlete.birth_date;
-
-  const atualizarNascimento = async (nascimento: string): Promise<void> => {
-    const perfil = await lerJsonAgenda<PerfilApiAgenda>(atleta, 'GET', '/api/atleta/meu-perfil');
-    expect(perfil.status).toBe(200);
-    const alteracao = await lerJsonAgenda(atleta, 'PATCH', '/api/atleta/meu-perfil', {
-      revision: perfil.corpo.revision,
-      name: perfil.corpo.athlete.name,
-      birth_date: nascimento,
-      primary_position: perfil.corpo.athlete.primary_position,
-      secondary_position: perfil.corpo.athlete.secondary_position,
-      jersey_number: perfil.corpo.athlete.jersey_number,
-      contact_phone: perfil.corpo.athlete.contact_phone,
-      push_training_reminders: perfil.corpo.preferences.push_training_reminders,
-      push_league_and_billing: perfil.corpo.preferences.push_league_and_billing,
-    });
-    expect(alteracao.status, `PATCH /api/atleta/meu-perfil (${nascimento})`).toBe(200);
-  };
+  const perfilInicial = await lerPerfilDoAtleta(atleta);
+  const nome = perfilInicial.athlete.name;
+  const nascimentoOriginal = perfilInicial.athlete.birth_date;
 
   try {
-    await atualizarNascimento(nascimentoOutro);
+    await atualizarNascimentoDoAtleta(atleta, nascimentoOutro);
     await atleta.goto('/agenda/aniversarios');
-    await expect(atleta.getByText(nome)).toHaveCount(0);
+    await expect(
+      atleta
+        .getByRole('list', { name: 'Aniversariantes do mês', exact: true })
+        .getByText(nome),
+    ).toHaveCount(0);
+    await expect(
+      atleta
+        .getByRole('region', { name: 'Aniversariantes de hoje' })
+        .getByText(nome),
+    ).toHaveCount(0);
     expect(
       (await lerAniversarios(atleta)).aniversariantes.some((item) => item.nome === nome),
     ).toBe(false);
 
     await atleta.goto('/meu-perfil');
     await expect(atleta.locator('#perfil-nascimento')).toBeVisible();
-    await atleta.locator('#perfil-nascimento').fill(nascimentoAtual);
+    await atleta.locator('#perfil-nascimento').fill(dataBRDeIso(nascimentoAtual));
     const salvamento = atleta.waitForResponse(
       (resposta) =>
         resposta.request().method() === 'PATCH' &&
@@ -1059,10 +1252,11 @@ test('Atualização do cadastro', async ({ abrirPaginaDe }) => {
       atleta.getByRole('heading', { name: `Aniversariantes de ${nomeDoMes(mesAtual)}` }),
     ).toBeVisible();
     const linha = atleta
-      .getByRole('list', { name: 'Aniversariantes do mês' })
+      .getByRole('list', { name: 'Aniversariantes do mês', exact: true })
       .getByRole('listitem')
       .filter({ hasText: nome });
-    await expect(linha).toContainText(`15 de ${nomeDoMes(mesAtual)}`);
+    await expect(linha).toContainText(`${diaAtual} de ${nomeDoMes(mesAtual)}`);
+    await expect(linha).toContainText('Masculino Base · Central');
     await expect(atleta.locator('main')).not.toContainText(/\b(19|20)\d{2}\b/);
     await expect(atleta.locator('main')).not.toContainText(/\b\d{1,3} anos\b/);
 
@@ -1070,12 +1264,24 @@ test('Atualização do cadastro', async ({ abrirPaginaDe }) => {
     const item = depois.aniversariantes.find(
       (aniversariante) => aniversariante.nome === nome,
     );
-    expect(item).toEqual({ nome, dia: 15, mes: mesAtual });
-    expect(Object.keys(item ?? {})).toEqual(['nome', 'dia', 'mes']);
+    expect(item).toMatchObject({
+      nome,
+      dia: diaAtual,
+      mes: mesAtual,
+      categoria_nome: 'Masculino Base',
+      posicao_principal: 'Central',
+    });
+    expect(Object.keys(item ?? {}).sort()).toEqual([
+      'categoria_nome',
+      'dia',
+      'mes',
+      'nome',
+      'posicao_principal',
+    ]);
   } finally {
     // Devolve a conta da seed ao nascimento original: a verificação da massa
     // e os pilotos de A10 continuam lendo a massa intacta.
-    await atualizarNascimento(nascimentoOriginal);
+    await atualizarNascimentoDoAtleta(atleta, nascimentoOriginal);
   }
 });
 
@@ -1083,11 +1289,13 @@ test('Dia 29 de fevereiro', async ({ abrirPaginaDe }) => {
   const { pagina: atleta } = await abrirPaginaDe('mascCompTitular');
   const real = await lerAniversarios(atleta);
   if (real.mes === 2) {
-    expect(real.aniversariantes).toContainEqual({
-      nome: 'María Clara Rodrigues de Almeida Santos',
-      dia: 29,
-      mes: 2,
-    });
+    expect(real.aniversariantes).toContainEqual(
+      expect.objectContaining({
+        nome: 'María Clara Rodrigues de Almeida Santos',
+        dia: 29,
+        mes: 2,
+      }),
+    );
   }
 
   let hoje = 15;
@@ -1101,13 +1309,17 @@ test('Dia 29 de fevereiro', async ({ abrirPaginaDe }) => {
         aniversariantes: [
           { nome: 'María Clara Rodrigues de Almeida Santos', dia: 29, mes: 2 },
         ],
+        mes_seguinte: [],
       } satisfies AniversariosApi),
     });
   });
 
   await atleta.goto('/agenda/aniversarios');
   await expect(atleta.getByRole('heading', { name: 'Aniversariantes de fevereiro' })).toBeVisible();
-  const lista = atleta.getByRole('list', { name: 'Aniversariantes do mês' });
+  const lista = atleta.getByRole('list', {
+    name: 'Aniversariantes do mês',
+    exact: true,
+  });
   const linha = lista.getByRole('listitem').filter({
     hasText: 'María Clara Rodrigues de Almeida Santos',
   });
@@ -1119,12 +1331,14 @@ test('Dia 29 de fevereiro', async ({ abrirPaginaDe }) => {
   hoje = 29;
   await atleta.reload();
   await expect(atleta.getByRole('heading', { name: 'Aniversariantes de fevereiro' })).toBeVisible();
+  const destaque = atleta.getByRole('region', { name: 'Aniversariantes de hoje' });
+  await expect(destaque).toBeVisible();
+  await expect(destaque).toContainText('María Clara Rodrigues de Almeida Santos');
+  await expect(destaque).toContainText('Hoje');
+  await expect(destaque).toContainText('29 de fevereiro');
   await expect(
-    atleta
-      .getByRole('list', { name: 'Aniversariantes do mês' })
-      .getByRole('listitem')
-      .filter({ hasText: 'María Clara Rodrigues de Almeida Santos' }),
-  ).toContainText('Hoje');
+    atleta.getByRole('list', { name: 'Aniversariantes do mês', exact: true }),
+  ).toHaveCount(0);
   await atleta.unroute('**/api/atleta/agenda/aniversarios');
 });
 
@@ -1155,14 +1369,19 @@ test('Acesso sem aprovação e mês sem aniversários', async ({
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ mes: 2, hoje: 15, aniversariantes: [] } satisfies AniversariosApi),
+      body: JSON.stringify({
+        mes: 2,
+        hoje: 15,
+        aniversariantes: [],
+        mes_seguinte: [],
+      } satisfies AniversariosApi),
     });
   });
   await atleta.goto('/agenda/aniversarios');
   await expect(atleta.getByRole('heading', { name: 'Aniversariantes de fevereiro' })).toBeVisible();
   await expect(atleta.getByText('Nenhum aniversariante neste mês')).toBeVisible();
   await expect(
-    atleta.getByRole('list', { name: 'Aniversariantes do mês' }),
+    atleta.getByRole('list', { name: 'Aniversariantes do mês', exact: true }),
   ).toHaveCount(0);
   await atleta.unroute('**/api/atleta/agenda/aniversarios');
 });
@@ -1207,4 +1426,105 @@ test('Acesso à gestão e abertura de novo evento', async ({ paginaAdmin }) => {
   // casos não foi publicado neste fluxo.
   const lista = await lerEventosDoAdmin(paginaAdmin, 'masc_base');
   expect(lista.every((evento) => evento.category_id === 'masc_base' || evento.category_id === 'all')).toBe(true);
+});
+
+test('Formulário de novo evento em página inteira', async ({
+  paginaAdmin,
+  abrirPaginaDe,
+}) => {
+  const mes = await mesCorrenteNoNavegador(paginaAdmin);
+  const mesDoEvento = deslocarMes(mes, 2);
+  const data = dataDoMes(mesDoEvento, 10);
+  const dataBR = dataBRDeIso(data);
+  const tituloAgenda = tituloUnico('Pagina inteira agenda');
+
+  // A partir do painel administrativo (B01 → B08), pelo atalho da grade Lançar.
+  await paginaAdmin.goto('/admin');
+  const seletor = paginaAdmin.getByRole('group', { name: 'Categorias' });
+  await seletor.getByRole('button', { name: 'Masculino Base' }).click();
+  await expect(
+    seletor.getByRole('button', { name: 'Masculino Base' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  const abrirDoPainel = paginaAdmin
+    .getByRole('region', { name: 'Lançar' })
+    .getByRole('link', { name: 'Novo evento' });
+  await expect(abrirDoPainel).toHaveAttribute('href', '/admin/agenda/novo-evento');
+  await abrirDoPainel.click();
+  await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda/novo-evento');
+  await expect(
+    paginaAdmin.getByRole('heading', { name: 'Novo evento', level: 1 }),
+  ).toBeVisible();
+  const formularioDoPainel = paginaAdmin.getByRole('form', { name: 'Novo evento' });
+  await expect(formularioDoPainel).toBeVisible();
+  await expect(paginaAdmin.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    paginaAdmin.getByRole('region', { name: 'Formulário de novo evento' }),
+  ).toBeVisible();
+  await expect(formularioDoPainel.getByLabel('Mostrar para')).toHaveValue('masc_base');
+  for (const tipo of ['Jogo', 'Amistoso', 'Seletiva', 'Confraternização']) {
+    await expect(
+      formularioDoPainel.getByRole('button', { name: tipo, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(formularioDoPainel.getByLabel('Descrição (opcional)')).toBeVisible();
+  const voltar = paginaAdmin.getByRole('link', { name: 'Voltar para a agenda' });
+  await expect(voltar).toHaveAttribute('href', '/admin/agenda');
+  await voltar.click();
+  await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda');
+  await esperarB08Pronta(paginaAdmin);
+
+  // A partir da Agenda, por teclado, conferindo o foco de chegada e o retorno.
+  const abrir = paginaAdmin.getByRole('link', { name: 'Novo evento' });
+  await abrir.focus();
+  await expect(abrir).toBeFocused();
+  await paginaAdmin.keyboard.press('Enter');
+  await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda/novo-evento');
+  await expect(paginaAdmin.getByRole('form', { name: 'Novo evento' })).toBeVisible();
+  const voltarPeloTeclado = paginaAdmin.getByRole('link', {
+    name: 'Voltar para a agenda',
+  });
+  await expect(voltarPeloTeclado).toBeVisible();
+  await paginaAdmin.keyboard.press('Tab');
+  await expect(voltarPeloTeclado).toBeFocused();
+  await paginaAdmin.keyboard.press('Enter');
+  await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda');
+  await esperarB08Pronta(paginaAdmin);
+
+  // Publicação a partir da Agenda, com audiência explícita e data/hora BR.
+  const formulario = await abrirNovoEvento(paginaAdmin);
+  const campoData = formulario.getByLabel('Data', { exact: true });
+  const campoHora = formulario.getByLabel('Horário');
+  await expect(campoData).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+  await expect(campoHora).toHaveAttribute('placeholder', 'HHhMM');
+  await preencherEvento(formulario, {
+    titulo: tituloAgenda,
+    data,
+    hora: '09:15',
+    local: 'Ginásio página inteira E2E',
+    descricao: 'Publicado na página inteira dedicada.',
+    audiencia: 'all',
+  });
+  await expect(campoData).toHaveValue(dataBR);
+  await expect(campoHora).toHaveValue('09h15');
+  await expect(formulario.getByLabel('Mostrar para')).toHaveValue('all');
+  await formulario.getByRole('button', { name: 'Publicar na agenda' }).click();
+  await expect(paginaAdmin.getByText('Evento publicado na agenda.')).toBeVisible();
+  await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda');
+  await esperarB08Pronta(paginaAdmin);
+  await expect(
+    paginaAdmin.getByRole('article', { name: tituloAgenda, exact: true }),
+  ).toBeVisible();
+
+  const lista = await lerEventosDoAdmin(paginaAdmin, 'all');
+  const criado = lista.find((evento) => evento.titulo === tituloAgenda);
+  expect(criado?.category_id).toBe('all');
+  expect(criado?.cancelado_em).toBeNull();
+  expect(criado ? dataCivilNoFuso(criado.inicio) : null).toBe(data);
+  expect(criado ? horaCivilNoFuso(criado.inicio) : null).toBe('09:15');
+
+  const { pagina: atleta } = await abrirPaginaDe('femCompTitular');
+  const itensDaAtleta = await lerItensDoMes(atleta, mesDoEvento);
+  expect(
+    itensDaAtleta.itens.some((item) => item.titulo === tituloAgenda),
+  ).toBe(true);
 });

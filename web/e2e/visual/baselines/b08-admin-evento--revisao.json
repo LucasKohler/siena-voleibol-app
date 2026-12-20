@@ -1,34 +1,34 @@
 {
   "id": "b08-admin-evento",
   "tela": "B08",
-  "estado": "formulário de novo evento aberto a partir da gestão, tipo Jogo, campos do par e audiência geral explícita",
+  "estado": "formulário de novo evento em página inteira dedicada, tipo Jogo, data/hora BR e audiência geral explícita",
   "referencia": "screens/b08-admin-evento/AdminEvento.html",
-  "rotaApp": "/admin/agenda?category_id=masc_comp",
+  "rotaApp": "/admin/agenda/novo-evento",
   "revisao": {
     "status": "revisada",
     "revisor": "Pi (worker do lote 6.1)",
-    "data": "2026-12-15",
+    "data": "2026-12-20",
     "sha256Html": "361d9764860b78242d5ce47dc529d028499cdd13c00e2da87a32bcdcb7884e4a",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "fac946c35b103e9125bc895e9eab520ed2bc9782e92e3ded6f72f1978a5e50fe",
-    "sha256AppPng": "53c92dacf8132ce58864f07a8027337dbd9d842b24bfb8a6984ee11af019849c",
+    "sha256AppPng": "d54b62723c7c82dbbc85347c3b7ba47787d094dd21f337fdbfe984c3c091fef2",
     "sha256Mascaras": "406e73ff277fabbbc3a407436c618e81f677e32602324442f5d017650f9bd352",
-    "decisao": "Registrar como baseline de regressão do lote 6.1. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+    "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [],
   "divergencias": [
     {
-      "tipo": "regra-vigente",
-      "descricao": "O app usa os tipos publicados Jogo, Amistoso, Seletiva e Confraternização e exige escolher a audiência em um select (Todas as categorias neste caso); o Stitch rotula Competição, Amistoso, Treino extra e Social e mostra Comp. Fem + Comp. Masc como resumo."
+      "tipo": "dados-reais",
+      "descricao": "A captura preenche o formulário com categorias e eventos lidos das APIs reais da stack descartável, sem respostas sintéticas; a referência Stitch usa textos e seleção ilustrativos."
     },
     {
       "tipo": "estado",
-      "descricao": "O app abre o formulário como folha inferior sobre a gestão escurecida, com Descrição (opcional) e aviso de audiência, e o botão publicar fica abaixo da primeira dobra; o Stitch mostra a página do formulário sem fundo e sem descrição."
+      "descricao": "O app pós-Stitch apresenta o formulário em página inteira dedicada, com link Voltar para a agenda, tipos Jogo/Amistoso/Seletiva/Confraternização, descrição opcional, select explícito Mostrar para e barra inferior; a referência mostra um bottom sheet com Competição/Amistoso/Treino extra/Social e sem descrição."
     },
     {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "Os campos nativos de data e hora aparecem em formato en-US (11/22/2026 e 08:00 AM) na captura, contra 22/11/2026 e 08h00 no Stitch; o aviso de aniversariantes e o cartão de audiência do Stitch não aparecem no app. Ícones, espaçamento e bordas diferem."
+      "tipo": "regra-vigente",
+      "descricao": "O app preserva os quatro tipos vigentes da API, a audiência explícita e os campos de data/hora brasileiros (dd/mm/aaaa e HHhMM); a referência usa rótulos antigos de tipo e campos nativos."
     }
   ]
 }

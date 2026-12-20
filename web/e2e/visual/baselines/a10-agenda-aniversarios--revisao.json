@@ -1,34 +1,34 @@
 {
   "id": "a10-agenda-aniversarios",
   "tela": "A10",
-  "estado": "aniversariantes de novembro com o destaque do dia 18 e a lista do mês, sem ano nem idade",
+  "estado": "aniversariante de hoje com cartão dourado, lista do mês e seção do mês seguinte, sem idade nem ano de nascimento",
   "referencia": "screens/a10-agenda-aniversarios/AgendaAniversarios.html",
   "rotaApp": "/agenda/aniversarios",
   "revisao": {
     "status": "revisada",
     "revisor": "Pi (worker do lote 6.1)",
-    "data": "2026-12-15",
+    "data": "2026-12-20",
     "sha256Html": "940a67b1d7580b98fd52c09ac11d19b5421ea135f7c0af4926d5513a70b82876",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "05c5370e1201c87bc0ed1e054d2c3b956c0bb8e6d9d8be4942f24bc577948703",
-    "sha256AppPng": "dc17e7ba70df24fa4204c85605a6e6f5e518347f4c35356253f310c0a1c3c6e9",
+    "sha256AppPng": "b9f76664c8e1fbfb32cf4616a7272d61bc727aa7258faeb36a4e6ed618a2d6c5",
     "sha256Mascaras": "7f1fc3bcf12a22e00d363d9ae941022e903796c302150eca1686cb2a23f70615",
-    "decisao": "Registrar como baseline de regressão do lote 6.1. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+    "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [],
   "divergencias": [
     {
-      "tipo": "regra-vigente",
-      "descricao": "O app não mostra idade, ano, categoria nem posição e lista somente os aniversariantes do mês corrente, com destaque para o dia de hoje. O Stitch exibe Ana Lima faz 24 anos, a idade de cada atleta e uma seção de dezembro; a API de aniversários devolve apenas nome, dia e mês, por privacidade."
+      "tipo": "dados-reais",
+      "descricao": "A captura usa as APIs reais com aniversariantes preparados e restaurados pelo teste para o dia atual e o mês seguinte, sem respostas sintéticas; a referência Stitch ilustra novembro com nomes e datas fictícios."
     },
     {
       "tipo": "estado",
-      "descricao": "O Stitch usa um cartão de destaque com iniciais e texto de hoje e lista o mês em cartões; o app mostra o título Aniversariantes de novembro, a lista do mês e o selo Hoje na linha da Ana Lima."
+      "descricao": "O app pós-Stitch mostra o cartão dourado com iniciais e selo Hoje (na captura, dois aniversariantes do dia), a lista do mês com categoria e posição e a seção do mês seguinte, com barra inferior; a referência ilustra um único aniversariante do dia e idade em cada linha."
     },
     {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "A referência tem busca no cabeçalho e a aba Competições; o app não tem busca e usa Calendário. Espaçamento, tipografia, tamanho dos cartões e tratamento do destaque de hoje diferem do HTML."
+      "tipo": "regra-vigente",
+      "descricao": "A privacidade da agenda mantém a ausência de idade e ano de nascimento; cartão dourado, categoria/posição e seção do mês seguinte vêm da API real, enquanto o Stitch ainda ilustra idade."
     }
   ]
 }

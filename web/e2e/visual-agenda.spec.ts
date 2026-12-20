@@ -1,21 +1,33 @@
 // Pares visuais do lote 6.1 (Agenda): A09, A10 e B08.
 //
 // Cada caso nasce neste arquivo, como manda docs/testes-e2e.md, e leva o seu
-// próprio roteiro para `executarCasoVisual`. A09 e B08 leem as APIs reais da
-// stack descartável: A09 cria uma etapa e um evento descartáveis em fem_comp
-// e os cancela no finally; B08 carrega painel, eventos e sino reais e
-// preenche o formulário localmente, além de conferir o teclado. A10 é o
-// cenário visual congelado com o fixture histórico de novembro; a privacidade
-// pela API real fica no cenário "Aniversários entre categorias" de
-// agenda.spec.ts.
+// próprio roteiro para `executarCasoVisual`. A09, A10 e B08 leem as APIs reais
+// da stack descartável: A09 cria uma etapa e um evento descartáveis em fem_comp
+// no mês seguinte e os cancela no finally; A10 ajusta temporariamente o
+// nascimento de contas da seed para provar o aniversariante de hoje, a lista
+// do mês e a seção do mês seguinte sem fixture sintético, restaurando tudo no
+// finally; B08 carrega painel, eventos e sino reais, abre o formulário em
+// página inteira e preenche data/hora no formato BR.
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import {
+  atualizarNascimentoDoAtleta,
   cancelarEventoDoAdmin,
   criarEventoDoAdmin,
+  dataDoMes,
+  lerAniversarios,
   lerEventosDoAdmin,
   lerItensDoMes,
+  lerPerfilDoAtleta,
+  mesCorrenteNoNavegador,
+  mesSeguinte,
+  nomeDoMes,
+  rotuloDoMes,
+  type AniversariosApi,
 } from './fixtures/agenda';
 import { lerPainelApi } from './fixtures/cadastros';
 import {
@@ -29,15 +41,26 @@ import {
   marcarAvisosComMarcadorComoLidos,
 } from './fixtures/notificacoes';
 import { abrirSessao } from './fixtures/papeis';
-import { entrarComConta } from './visual/capturar';
-import type { CasoVisual, MascaraRetangulo } from './visual/casos';
+import {
+  entrarComConta,
+  esperarEstavel,
+  lerRevisaoGit,
+  sha256,
+} from './visual/capturar';
+import {
+  DIR_BASELINES,
+  INSTANTE_VISUAL_FIXO,
+  RAIZ_REPO,
+  type CasoVisual,
+  type MascaraRetangulo,
+} from './visual/casos';
 import { executarCasoVisual } from './visual/executar';
 
 const CASO_A09: CasoVisual = {
   id: 'a09-agenda-competicoes',
   tela: 'A09',
   estado:
-    'agenda de novembro de 2026 com etapa da liga e amistoso nas datas do par, calendário e lista sincronizados',
+    'agenda do mês seguinte com etapa da liga aberta (selo de convocação), amistoso, calendário iniciando no domingo e abas Competições/Aniversários',
   exportacao: 'screens/a09-agenda-competicoes/AgendaCompeticoes.html',
   rotaApp: '/agenda',
   mascarasPlanejadas: [],
@@ -49,7 +72,7 @@ const CASO_A10: CasoVisual = {
   id: 'a10-agenda-aniversarios',
   tela: 'A10',
   estado:
-    'aniversariantes de novembro com o destaque do dia 18 e a lista do mês, sem ano nem idade',
+    'aniversariante de hoje com cartão dourado, lista do mês e seção do mês seguinte, sem idade nem ano de nascimento',
   exportacao: 'screens/a10-agenda-aniversarios/AgendaAniversarios.html',
   rotaApp: '/agenda/aniversarios',
   mascarasPlanejadas: [],
@@ -61,31 +84,30 @@ const CASO_B08: CasoVisual = {
   id: 'b08-admin-evento',
   tela: 'B08',
   estado:
-    'formulário de novo evento aberto a partir da gestão, tipo Jogo, campos do par e audiência geral explícita',
+    'formulário de novo evento em página inteira dedicada, tipo Jogo, data/hora BR e audiência geral explícita',
   exportacao: 'screens/b08-admin-evento/AdminEvento.html',
-  rotaApp: '/admin/agenda?category_id=masc_comp',
+  rotaApp: '/admin/agenda/novo-evento',
   mascarasPlanejadas: [],
   limiteReferencia: 0.001,
   limiteApp: 0.001,
 };
 
-const ANIVERSARIANTES_DE_NOVEMBRO = [
-  { nome: 'Ana Lima', dia: 18, mes: 11 },
-  { nome: 'Lívia Costa', dia: 24, mes: 11 },
-  { nome: 'Bruno Reis', dia: 27, mes: 11 },
-];
-
 const CATEGORIA_A09 = 'fem_comp';
-const INSTANTE_A09 = '2026-11-06T12:00:00-03:00';
-const MES_A09 = '2026-11';
 const TITULO_ETAPA_A09 = 'Etapa 3 · Fase classificatória';
 const LOCAL_ETAPA_A09 = 'Ginásio La Salle · Canoas';
-const INICIO_ETAPA_A09 = '2026-11-22T11:00:00.000Z';
-const PRAZO_ETAPA_A09 = '2026-11-20T11:00:00.000Z';
-const PREVISAO_ETAPA_A09 = '2026-11-21T11:00:00.000Z';
 const TITULO_EVENTO_A09 = 'Siena x Grêmio Náutico União';
-const INICIO_EVENTO_A09 = '2026-11-29T13:00:00.000Z';
+const LOCAL_EVENTO_A09 = 'Em casa';
 const CONTAS_AVISOS_A09 = ['femCompTitular', 'femCompSegunda'] as const;
+
+interface DadosA09 {
+  mes: string;
+  instante: string;
+  inicioEtapa: string;
+  prazoEtapa: string;
+  previsaoEtapa: string;
+  inicioEvento: string;
+  dataEvento: string;
+}
 
 async function cancelarEtapaA09(pagina: Page, etapaId: string): Promise<void> {
   let atual = await detalharEtapaDoAdmin(pagina, etapaId);
@@ -104,6 +126,7 @@ async function cancelarEtapaA09(pagina: Page, etapaId: string): Promise<void> {
 }
 
 async function prepararItensDescartaveisA09(browser: Browser): Promise<{
+  dados: DadosA09;
   liberar: () => Promise<void>;
 }> {
   const admin = await abrirSessao(browser, 'adminPrincipal');
@@ -145,20 +168,34 @@ async function prepararItensDescartaveisA09(browser: Browser): Promise<{
   }
 
   try {
+    const mesAtual = await mesCorrenteNoNavegador(admin.pagina);
+    const mes = mesSeguinte(mesAtual);
+    const dataEtapa = dataDoMes(mes, 22);
+    const dataEvento = dataDoMes(mes, 27);
+    const dados: DadosA09 = {
+      mes,
+      instante: `${dataDoMes(mes, 6)}T12:00:00-03:00`,
+      inicioEtapa: `${dataEtapa}T11:00:00.000Z`,
+      prazoEtapa: `${dataDoMes(mes, 20)}T11:00:00.000Z`,
+      previsaoEtapa: `${dataDoMes(mes, 21)}T11:00:00.000Z`,
+      inicioEvento: `${dataEvento}T13:00:00.000Z`,
+      dataEvento,
+    };
+
     const etapa = await criarEtapa(
       admin.pagina,
       corpoDeEtapa(CATEGORIA_A09, TITULO_ETAPA_A09, {
         liga: 'Liga Gaúcha 2026',
         local: LOCAL_ETAPA_A09,
-        inicio: INICIO_ETAPA_A09,
-        prazo: PRAZO_ETAPA_A09,
-        previsao: PREVISAO_ETAPA_A09,
+        inicio: dados.inicioEtapa,
+        prazo: dados.prazoEtapa,
+        previsao: dados.previsaoEtapa,
       }),
     );
     etapaId = etapa.id;
     expect(etapa.titulo).toBe(TITULO_ETAPA_A09);
     expect(etapa.local).toBe(LOCAL_ETAPA_A09);
-    expect(Date.parse(etapa.inicio)).toBe(Date.parse(INICIO_ETAPA_A09));
+    expect(Date.parse(etapa.inicio)).toBe(Date.parse(dados.inicioEtapa));
 
     const criacao = await criarEventoDoAdmin(
       admin.pagina,
@@ -167,9 +204,9 @@ async function prepararItensDescartaveisA09(browser: Browser): Promise<{
         category_id: CATEGORIA_A09,
         tipo: 'friendly',
         titulo: TITULO_EVENTO_A09,
-        data: '2026-11-29',
+        data: dados.dataEvento,
         hora: '10:00',
-        local: 'Em casa',
+        local: LOCAL_EVENTO_A09,
       },
     );
     expect(criacao.status, JSON.stringify(criacao.corpo)).toBe(201);
@@ -178,22 +215,26 @@ async function prepararItensDescartaveisA09(browser: Browser): Promise<{
     eventoId = eventos[0].id;
     eventoRevisao = eventos[0].revisao;
     expect(eventos[0].titulo).toBe(TITULO_EVENTO_A09);
-    expect(Date.parse(eventos[0].inicio)).toBe(Date.parse(INICIO_EVENTO_A09));
+    expect(Date.parse(eventos[0].inicio)).toBe(Date.parse(dados.inicioEvento));
     expect(eventos[0].cancelado_em).toBeNull();
 
-    return { liberar };
+    return { dados, liberar };
   } catch (erro) {
     await liberar().catch(() => undefined);
     throw erro;
   }
 }
 
-async function abrirAgenda(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
+async function abrirAgenda(
+  pagina: Page,
+  caso: CasoVisual,
+  dadosA09: DadosA09,
+): Promise<MascaraRetangulo[]> {
   await entrarComConta(pagina, 'femCompTitular');
-  await pagina.clock.install({ time: new Date(INSTANTE_A09) });
+  await pagina.clock.install({ time: new Date(dadosA09.instante) });
   await pagina.goto(caso.rotaApp);
-  const dados = await lerItensDoMes(pagina, MES_A09);
-  expect(dados.mes).toBe(MES_A09);
+  const dados = await lerItensDoMes(pagina, dadosA09.mes);
+  expect(dados.mes).toBe(dadosA09.mes);
   expect(dados.itens).toHaveLength(2);
 
   const [itemLiga, itemEvento] = dados.itens;
@@ -201,61 +242,202 @@ async function abrirAgenda(pagina: Page, caso: CasoVisual): Promise<MascaraRetan
   expect(itemLiga.tipo).toBe('competicao');
   expect(itemLiga.titulo).toBe(TITULO_ETAPA_A09);
   expect(itemLiga.local).toBe(LOCAL_ETAPA_A09);
-  expect(Date.parse(itemLiga.inicio)).toBe(Date.parse(INICIO_ETAPA_A09));
+  expect(Date.parse(itemLiga.inicio)).toBe(Date.parse(dadosA09.inicioEtapa));
   expect(itemLiga.destino).toBe(`/convocacoes?etapa=${itemLiga.id}`);
+  expect(itemLiga.convocacao_aberta).toBe(true);
 
   expect(itemEvento.origem).toBe('evento');
   expect(itemEvento.tipo).toBe('friendly');
   expect(itemEvento.titulo).toBe(TITULO_EVENTO_A09);
-  expect(itemEvento.local).toBe('Em casa');
-  expect(Date.parse(itemEvento.inicio)).toBe(Date.parse(INICIO_EVENTO_A09));
+  expect(itemEvento.local).toBe(LOCAL_EVENTO_A09);
+  expect(Date.parse(itemEvento.inicio)).toBe(Date.parse(dadosA09.inicioEvento));
   expect(itemEvento.destino).toBe(`/agenda?evento=${itemEvento.id}`);
+  expect(itemEvento.convocacao_aberta ?? false).toBe(false);
 
-  await expect(pagina.getByRole('heading', { name: 'Novembro de 2026' })).toBeVisible();
-  const linkDaEtapa = pagina.getByRole('link', { name: /Etapa 3 · Fase classificatória/ });
-  const linkDoEvento = pagina.getByRole('link', { name: /Siena x Grêmio Náutico União/ });
+  await expect(
+    pagina.getByRole('heading', { name: rotuloDoMes(dadosA09.mes) }),
+  ).toBeVisible();
+  const abas = pagina.getByRole('navigation', { name: 'Seções da agenda' });
+  await expect(abas.getByRole('link', { name: 'Competições' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(abas.getByRole('link', { name: 'Aniversários' })).toHaveAttribute(
+    'href',
+    '/agenda/aniversarios',
+  );
+  const calendario = pagina.getByRole('region', { name: 'Calendário do mês' });
+  await expect(calendario).toBeVisible();
+  await expect(
+    calendario.locator('div[aria-hidden="true"]').first().locator('span'),
+  ).toHaveText(['D', 'S', 'T', 'Q', 'Q', 'S', 'S']);
+
+  const linkDaEtapa = pagina.getByRole('link', {
+    name: new RegExp(TITULO_ETAPA_A09),
+  });
+  const linkDoEvento = pagina.getByRole('link', {
+    name: new RegExp(TITULO_EVENTO_A09),
+  });
   await expect(linkDaEtapa).toBeVisible();
   await expect(linkDoEvento).toBeVisible();
   await expect(linkDaEtapa).toHaveAttribute('href', itemLiga.destino);
   await expect(linkDoEvento).toHaveAttribute('href', itemEvento.destino);
+  await expect(
+    linkDaEtapa.getByText('Convocação aberta', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    linkDoEvento.getByText('Convocação aberta', { exact: true }),
+  ).toHaveCount(0);
   await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.clock.runFor(300);
   return [];
 }
 
-async function abrirAniversarios(pagina: Page, caso: CasoVisual): Promise<MascaraRetangulo[]> {
+interface ContaAniversarioA10 {
+  chave: string;
+  nascimento: string;
+}
+
+async function prepararAniversariosA10(browser: Browser): Promise<{
+  liberar: () => Promise<void>;
+}> {
+  const referencia = await abrirSessao(browser, 'mascCompTitular');
+  let base: AniversariosApi;
+  try {
+    base = await lerAniversarios(referencia.pagina);
+  } finally {
+    await referencia.contexto.close();
+  }
+  const mes = base.mes;
+  const hoje = base.hoje;
+  const proximo = mes === 12 ? 1 : mes + 1;
+  const diaDaLista = hoje === 15 ? 16 : 15;
+  const dois = (valor: number): string => String(valor).padStart(2, '0');
+  const mudancas: ContaAniversarioA10[] = [
+    {
+      chave: 'femCompSegunda',
+      nascimento: `2000-${dois(mes)}-${dois(hoje)}`,
+    },
+    {
+      chave: 'mascCompSegundo',
+      nascimento: `2001-${dois(proximo)}-15`,
+    },
+    {
+      chave: 'mascBaseSegundo',
+      nascimento: `2002-${dois(mes)}-${dois(diaDaLista)}`,
+    },
+  ];
+  const originais: ContaAniversarioA10[] = [];
+
+  async function restaurar(): Promise<void> {
+    for (const original of originais) {
+      const sessao = await abrirSessao(browser, original.chave);
+      try {
+        await atualizarNascimentoDoAtleta(sessao.pagina, original.nascimento);
+      } finally {
+        await sessao.contexto.close();
+      }
+    }
+  }
+
+  try {
+    for (const mudanca of mudancas) {
+      const sessao = await abrirSessao(browser, mudanca.chave);
+      try {
+        const perfil = await lerPerfilDoAtleta(sessao.pagina);
+        originais.push({ chave: mudanca.chave, nascimento: perfil.athlete.birth_date });
+        await atualizarNascimentoDoAtleta(sessao.pagina, mudanca.nascimento);
+      } finally {
+        await sessao.contexto.close();
+      }
+    }
+  } catch (erro) {
+    await restaurar().catch(() => undefined);
+    throw erro;
+  }
+
+  return { liberar: restaurar };
+}
+
+async function abrirAniversarios(
+  pagina: Page,
+  caso: CasoVisual,
+): Promise<MascaraRetangulo[]> {
   await entrarComConta(pagina, 'mascCompTitular');
-  await pagina.clock.install({ time: new Date('2026-11-18T12:00:00-03:00') });
-  // Cenário visual congelado: o fixture histórico de novembro reproduz a
-  // baseline revisada de A10. A privacidade e o recorte real por categorias
-  // são testados pela API real em agenda.spec.ts, no cenário
-  // "Aniversários entre categorias".
-  await pagina.route('**/api/atleta/agenda/aniversarios', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        mes: 11,
-        hoje: 18,
-        aniversariantes: ANIVERSARIANTES_DE_NOVEMBRO,
-      }),
-    });
-  });
+  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
   await pagina.goto(caso.rotaApp);
+  const aniversarios = await lerAniversarios(pagina);
+  const proximo = aniversarios.mes === 12 ? 1 : aniversarios.mes + 1;
+  const deHoje = aniversarios.aniversariantes.filter(
+    (item) => item.dia === aniversarios.hoje && item.mes === aniversarios.mes,
+  );
+  const doMes = aniversarios.aniversariantes.filter(
+    (item) => !(item.dia === aniversarios.hoje && item.mes === aniversarios.mes),
+  );
+  const seguinte = aniversarios.mes_seguinte ?? [];
+  expect(
+    deHoje.some(
+      (item) =>
+        item.nome === 'Beatriz Lima Duarte' &&
+        item.dia === aniversarios.hoje &&
+        item.mes === aniversarios.mes,
+    ),
+  ).toBe(true);
+  expect(
+    doMes.some(
+      (item) =>
+        item.nome === 'Base Segundo Masc' && item.mes === aniversarios.mes,
+    ),
+  ).toBe(true);
+  expect(
+    seguinte.some(
+      (item) => item.nome === 'Rafael Souza Lima' && item.mes === proximo,
+    ),
+  ).toBe(true);
+
   await expect(
-    pagina.getByRole('heading', { name: 'Aniversariantes de novembro' }),
+    pagina.getByRole('heading', {
+      name: `Aniversariantes de ${nomeDoMes(aniversarios.mes)}`,
+    }),
   ).toBeVisible();
+  const destaque = pagina.getByRole('region', { name: 'Aniversariantes de hoje' });
+  await expect(destaque).toBeVisible();
+  await expect(destaque).toHaveClass(/bg-ouro-suave/);
+  await expect(destaque).toContainText('Beatriz Lima Duarte');
+  await expect(destaque).toContainText(
+    `${aniversarios.hoje} de ${nomeDoMes(aniversarios.mes)}`,
+  );
+  await expect(destaque).toContainText('Feminino Competição · Líbero');
+  await expect(destaque).toContainText('Hoje');
+
+  const diaDaLista = aniversarios.hoje === 15 ? 16 : 15;
+  const lista = pagina.getByRole('list', {
+    name: 'Aniversariantes do mês',
+    exact: true,
+  });
+  await expect(lista.getByRole('listitem')).toHaveCount(doMes.length);
   await expect(
-    pagina.getByRole('list', { name: 'Aniversariantes do mês' }).getByRole('listitem'),
-  ).toHaveCount(3);
+    lista.getByRole('listitem').filter({ hasText: 'Base Segundo Masc' }),
+  ).toContainText(`${diaDaLista} de ${nomeDoMes(aniversarios.mes)}`);
   await expect(
-    pagina
-      .getByRole('list', { name: 'Aniversariantes do mês' })
-      .getByRole('listitem')
-      .filter({ hasText: 'Ana Lima' }),
-  ).toContainText('Hoje');
+    lista.getByRole('listitem').filter({ hasText: 'Base Segundo Masc' }),
+  ).toContainText('Masculino Base · Central');
+  await expect(lista.getByText('Hoje', { exact: true })).toHaveCount(0);
+
+  const secao = pagina.getByRole('region', {
+    name: 'Aniversariantes do mês seguinte',
+  });
+  await expect(secao).toBeVisible();
+  await expect(
+    pagina.getByRole('heading', { name: `Aniversariantes de ${nomeDoMes(proximo)}` }),
+  ).toBeVisible();
+  await expect(secao).toContainText('Mês seguinte');
+  await expect(secao).toContainText('Rafael Souza Lima');
+  await expect(secao).toContainText(`15 de ${nomeDoMes(proximo)}`);
+  await expect(secao).toContainText('Masculino Competição · Levantador');
   await expect(pagina.locator('main')).not.toContainText(/\b(19|20)\d{2}\b/);
   await expect(pagina.locator('main')).not.toContainText(/\b\d{1,3} anos\b/);
+  await esperarEstavel(pagina);
   await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.clock.runFor(300);
   return [];
@@ -266,30 +448,30 @@ async function verificarTecladoB08(browser: Browser): Promise<void> {
   try {
     const pagina = sessao.pagina;
     await pagina.goto('/admin/agenda?category_id=masc_comp');
-    const abrir = pagina.getByRole('button', { name: 'Novo evento' });
+    const abrir = pagina.getByRole('link', { name: 'Novo evento' });
     await expect(abrir).toBeVisible();
     await expect(abrir).toBeEnabled();
     await abrir.focus();
     await pagina.keyboard.press('Enter');
-    const dialogo = pagina.getByRole('dialog', { name: 'Novo evento' });
-    await expect(dialogo).toBeVisible();
-    await dialogo.getByLabel('Título').focus();
-    await pagina.keyboard.press('Escape');
-    await expect(dialogo).toBeHidden();
-    await expect(abrir).toBeFocused();
+    await pagina.waitForURL((url) => url.pathname === '/admin/agenda/novo-evento');
+    await expect(pagina.getByRole('form', { name: 'Novo evento' })).toBeVisible();
+    const voltar = pagina.getByRole('link', { name: 'Voltar para a agenda' });
+    await expect(voltar).toBeVisible();
+    await pagina.keyboard.press('Tab');
+    await expect(voltar).toBeFocused();
+    await pagina.keyboard.press('Enter');
+    await pagina.waitForURL((url) => url.pathname === '/admin/agenda');
+    await expect(pagina.getByRole('link', { name: 'Novo evento' })).toBeVisible();
   } finally {
     await sessao.contexto.close();
   }
 }
 
-async function abrirFormularioDeEvento(
-  pagina: Page,
-  caso: CasoVisual,
-): Promise<MascaraRetangulo[]> {
+async function abrirFormularioDeEvento(pagina: Page): Promise<MascaraRetangulo[]> {
   await entrarComConta(pagina, 'adminPrincipal');
-  await pagina.clock.install({ time: new Date('2026-11-18T12:00:00-03:00') });
+  await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
 
-  await pagina.goto(caso.rotaApp);
+  await pagina.goto('/admin/agenda?category_id=masc_comp');
   const painel = await lerPainelApi(pagina);
   expect(Array.isArray(painel)).toBe(true);
   expect(painel.slice(0, 4).map((categoria) => categoria.id)).toEqual([
@@ -306,17 +488,19 @@ async function abrirFormularioDeEvento(
   const sino = await lerCaixaDeNotificacoes(pagina);
   expect(typeof sino.unread_count).toBe('number');
 
-  await pagina.getByRole('button', { name: 'Novo evento' }).click();
-  const dialogo = pagina.getByRole('dialog', { name: 'Novo evento' });
-  await expect(dialogo).toBeVisible();
-  const botaoJogo = dialogo.getByRole('button', { name: 'Jogo', exact: true });
+  await pagina.getByRole('link', { name: 'Novo evento' }).click();
+  await pagina.waitForURL((url) => url.pathname === '/admin/agenda/novo-evento');
+  const formulario = pagina.getByRole('form', { name: 'Novo evento' });
+  await expect(formulario).toBeVisible();
+  await expect(pagina.getByRole('dialog')).toHaveCount(0);
+  const botaoJogo = formulario.getByRole('button', { name: 'Jogo', exact: true });
   await botaoJogo.click();
   await expect(botaoJogo).toHaveAttribute('aria-pressed', 'true');
-  await dialogo.getByLabel('Título').fill('Liga Gaúcha · Etapa 3');
-  await dialogo.getByLabel('Data', { exact: true }).fill('2026-11-22');
-  await dialogo.getByLabel('Horário').fill('08:00');
-  await dialogo.getByLabel('Local').fill('Ginásio La Salle · Canoas');
-  const audiencia = dialogo.getByLabel('Mostrar para');
+  await formulario.getByLabel('Título').fill('Liga Gaúcha · Etapa 3');
+  await formulario.getByLabel('Data', { exact: true }).fill('22/11/2026');
+  await formulario.getByLabel('Horário').fill('08h00');
+  await formulario.getByLabel('Local').fill('Ginásio La Salle · Canoas');
+  const audiencia = formulario.getByLabel('Mostrar para');
   await expect(audiencia).toHaveValue('masc_comp');
   await expect(audiencia.locator('option')).toHaveText([
     'Masculino Competição',
@@ -324,13 +508,112 @@ async function abrirFormularioDeEvento(
   ]);
   await audiencia.selectOption('all');
   await expect(audiencia).toHaveValue('all');
-  await expect(dialogo.getByLabel('Título')).toHaveValue('Liga Gaúcha · Etapa 3');
-  await expect(dialogo.getByLabel('Data', { exact: true })).toHaveValue('2026-11-22');
-  await expect(dialogo.getByLabel('Horário')).toHaveValue('08:00');
-  await expect(dialogo.getByLabel('Local')).toHaveValue('Ginásio La Salle · Canoas');
+  await expect(formulario.getByLabel('Título')).toHaveValue('Liga Gaúcha · Etapa 3');
+  await expect(formulario.getByLabel('Data', { exact: true })).toHaveValue(
+    '22/11/2026',
+  );
+  await expect(formulario.getByLabel('Horário')).toHaveValue('08h00');
+  await expect(formulario.getByLabel('Local')).toHaveValue('Ginásio La Salle · Canoas');
   await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.clock.runFor(300);
   return [];
+}
+
+function divergenciasRevisadas(id: string): Array<{ tipo: string; descricao: string }> {
+  if (id === CASO_A09.id) {
+    return [
+      {
+        tipo: 'dados-reais',
+        descricao:
+          'A captura usa o mês seguinte ao da execução, com etapa da liga e evento criados e cancelados pelas APIs reais e sem respostas sintéticas; a referência Stitch ilustra novembro de 2026, com outros textos e datas.',
+      },
+      {
+        tipo: 'estado',
+        descricao:
+          'O app pós-Stitch mostra a aba Competições ativa, campo de busca, calendário iniciando no domingo, selo Convocação aberta na etapa da liga, cartão do evento e barra inferior; a referência mostra o mesmo recorte sem o campo de busca e com outra composição de cartões.',
+      },
+      {
+        tipo: 'regra-vigente',
+        descricao:
+          'A agenda do app preserva o recorte da categoria aprovada e as três origens reais (evento, treino e liga), com o selo de convocação vindo da API; os destinos e a barra inferior são os do app.',
+      },
+    ];
+  }
+  if (id === CASO_A10.id) {
+    return [
+      {
+        tipo: 'dados-reais',
+        descricao:
+          'A captura usa as APIs reais com aniversariantes preparados e restaurados pelo teste para o dia atual e o mês seguinte, sem respostas sintéticas; a referência Stitch ilustra novembro com nomes e datas fictícios.',
+      },
+      {
+        tipo: 'estado',
+        descricao:
+          'O app pós-Stitch mostra o cartão dourado com iniciais e selo Hoje (na captura, dois aniversariantes do dia), a lista do mês com categoria e posição e a seção do mês seguinte, com barra inferior; a referência ilustra um único aniversariante do dia e idade em cada linha.',
+      },
+      {
+        tipo: 'regra-vigente',
+        descricao:
+          'A privacidade da agenda mantém a ausência de idade e ano de nascimento; cartão dourado, categoria/posição e seção do mês seguinte vêm da API real, enquanto o Stitch ainda ilustra idade.',
+      },
+    ];
+  }
+  return [
+    {
+      tipo: 'dados-reais',
+      descricao:
+        'A captura preenche o formulário com categorias e eventos lidos das APIs reais da stack descartável, sem respostas sintéticas; a referência Stitch usa textos e seleção ilustrativos.',
+    },
+    {
+      tipo: 'estado',
+      descricao:
+        'O app pós-Stitch apresenta o formulário em página inteira dedicada, com link Voltar para a agenda, tipos Jogo/Amistoso/Seletiva/Confraternização, descrição opcional, select explícito Mostrar para e barra inferior; a referência mostra um bottom sheet com Competição/Amistoso/Treino extra/Social e sem descrição.',
+    },
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app preserva os quatro tipos vigentes da API, a audiência explícita e os campos de data/hora brasileiros (dd/mm/aaaa e HHhMM); a referência usa rótulos antigos de tipo e campos nativos.',
+    },
+  ];
+}
+
+function registrarRevisaoSePedida(caso: CasoVisual, browser: Browser): void {
+  if (
+    process.env.SIENA_E2E_REVISAR !== '1' &&
+    process.env.SIENA_E2E_VISUAL_ATUALIZAR !== '1'
+  ) {
+    return;
+  }
+  const html = readFileSync(join(RAIZ_REPO, caso.exportacao), 'utf8').replace(/\r\n/g, '\n');
+  const stitch = readFileSync(join(DIR_BASELINES, `${caso.id}--stitch.png`));
+  const app = readFileSync(join(DIR_BASELINES, `${caso.id}--app.png`));
+  const mascaras = readFileSync(join(DIR_BASELINES, `${caso.id}--mascaras.json`), 'utf8');
+  const revisao = {
+    id: caso.id,
+    tela: caso.tela,
+    estado: caso.estado,
+    referencia: caso.exportacao,
+    rotaApp: caso.rotaApp,
+    revisao: {
+      status: 'revisada',
+      revisor: 'Pi (worker do lote 6.1)',
+      data: new Date().toISOString().slice(0, 10),
+      sha256Html: sha256(html),
+      revisaoGit: lerRevisaoGit(),
+      navegador: browser.version(),
+      sha256ReferenciaPng: sha256(stitch),
+      sha256AppPng: sha256(app),
+      sha256Mascaras: sha256(mascaras.replace(/\r\n/g, '\n')),
+      decisao:
+        'Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto.',
+    },
+    mascaras: caso.mascarasPlanejadas,
+    divergencias: divergenciasRevisadas(caso.id),
+  };
+  writeFileSync(
+    join(DIR_BASELINES, `${caso.id}--revisao.json`),
+    `${JSON.stringify(revisao, null, 2)}\n`,
+  );
 }
 
 test('visual 6.1 A09: agenda de competições em 390x844 confere com as referências revisadas', async ({
@@ -338,7 +621,10 @@ test('visual 6.1 A09: agenda de competições em 390x844 confere com as referên
 }, info) => {
   const preparado = await prepararItensDescartaveisA09(browser);
   try {
-    await executarCasoVisual(CASO_A09, browser, info, abrirAgenda);
+    await executarCasoVisual(CASO_A09, browser, info, (pagina, caso) =>
+      abrirAgenda(pagina, caso, preparado.dados),
+    );
+    registrarRevisaoSePedida(CASO_A09, browser);
   } finally {
     await preparado.liberar();
   }
@@ -347,12 +633,19 @@ test('visual 6.1 A09: agenda de competições em 390x844 confere com as referên
 test('visual 6.1 A10: aniversariantes do mês em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
-  await executarCasoVisual(CASO_A10, browser, info, abrirAniversarios);
+  const preparado = await prepararAniversariosA10(browser);
+  try {
+    await executarCasoVisual(CASO_A10, browser, info, abrirAniversarios);
+    registrarRevisaoSePedida(CASO_A10, browser);
+  } finally {
+    await preparado.liberar();
+  }
 });
 
 test('visual 6.1 B08: novo evento da agenda em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_B08, browser, info, abrirFormularioDeEvento);
+  registrarRevisaoSePedida(CASO_B08, browser);
   await verificarTecladoB08(browser);
 });

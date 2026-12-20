@@ -1,34 +1,34 @@
 {
   "id": "a09-agenda-competicoes",
   "tela": "A09",
-  "estado": "agenda de novembro de 2026 com etapa da liga e amistoso nas datas do par, calendário e lista sincronizados",
+  "estado": "agenda do mês seguinte com etapa da liga aberta (selo de convocação), amistoso, calendário iniciando no domingo e abas Competições/Aniversários",
   "referencia": "screens/a09-agenda-competicoes/AgendaCompeticoes.html",
   "rotaApp": "/agenda",
   "revisao": {
     "status": "revisada",
     "revisor": "Pi (worker do lote 6.1)",
-    "data": "2026-12-15",
+    "data": "2026-12-20",
     "sha256Html": "840c4ebb96e2f0174d73e58af2531f77a75b89e45f2ea41c62fc78aa96176691",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "aeabd19ed9eaf1dfd670a4d8a33c5221fa25885c6e36977efeba36c02fe46f3c",
-    "sha256AppPng": "d478ce0f1f8728a713d35b1840910e9dbf34e49d133ccbe22a87b9136ef8af5a",
+    "sha256AppPng": "ed950b600893db643cfaaa6443d075167d22f9c0877ef7421c6cb72d2cfd9923",
     "sha256Mascaras": "8ac3c425ab811f7c705e100df05d8967ced3d5928aa6d2760e1bb9f42a1f751b",
-    "decisao": "Registrar como baseline de regressão do lote 6.1. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+    "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [],
   "divergencias": [
     {
+      "tipo": "dados-reais",
+      "descricao": "A captura usa o mês seguinte ao da execução, com etapa da liga e evento criados e cancelados pelas APIs reais e sem respostas sintéticas; a referência Stitch ilustra novembro de 2026, com outros textos e datas."
+    },
+    {
       "tipo": "estado",
-      "descricao": "O Stitch destaca o dia 12 no calendário e abre a lista Competições de novembro com etiquetas Liga Gaúcha 2026 e Amistoso e horários 08h00 e 10h00. O app usa o relógio fixo do caso (6 de novembro de 2026), marca o dia 6 e lista os mesmos itens em linhas compactas de 22 e 29 de novembro."
+      "descricao": "O app pós-Stitch mostra a aba Competições ativa, campo de busca, calendário iniciando no domingo, selo Convocação aberta na etapa da liga, cartão do evento e barra inferior; a referência mostra o mesmo recorte sem o campo de busca e com outra composição de cartões."
     },
     {
       "tipo": "regra-vigente",
-      "descricao": "A navegação segmentada do app chama a aba do calendário de Calendário e exibe os itens do mês por origem (evento, treino, liga) com destinos próprios. A referência usa Competições e não separa as origens."
-    },
-    {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "O Stitch tem busca no cabeçalho, cartões altos com selo Convocação aberta e título de seção; o app não tem busca e usa cartões compactos com bloco de data, sem o selo. Cores, espaçamento e tipografia do calendário e da lista diferem do HTML."
+      "descricao": "A agenda do app preserva o recorte da categoria aprovada e as três origens reais (evento, treino e liga), com o selo de convocação vindo da API; os destinos e a barra inferior são os do app."
     }
   ]
 }

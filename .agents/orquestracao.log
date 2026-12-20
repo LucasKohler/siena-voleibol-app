@@ -465,3 +465,6 @@
 2026-12-20 | R3-B | aceita | ok (visual-agenda 3/3 + verificar.mjs 0 erros + validar.ps1 -Parte web 893) | - | 1 | pi ctx_5746c378bbb6 | agy
 2026-12-20 | revisão pós-Stitch R1: 7 achados, 7 corrigidos, 0 justificados | revisão | ok (validar.ps1 5/5 + R3-A 81/81 + R3-B 3/3) | - | 1 | codex ctx_61845a3ba1d2 | agy
 2026-12-20 | revisão pós-Stitch R2: 6 achados, 0 corrigidos, 0 justificados (pendente lote 12) | revisão | ok (R3-A 81/81 + R3-B 3/3 + validar.ps1 -Parte web 893) | - | 2 | codex ctx_e46ffb49491a | agy
+2026-12-20 | R3.2-A | aceita | ok (validar.ps1 -Parte web; testar-e2e.ps1 e2e/financeiro.spec.ts 23/23) | - | 1 | pi ctx_26596cea4773 | agy
+2026-12-20 | R3.2-B | aceita | ok (validar.ps1 -Parte web 894/894; testar-e2e.ps1 e2e/visual-agenda.spec.ts 3/3) | - | 1 | pi ctx_282d05b521eb | agy
+2026-12-20 | R3.2-C | aceita | ok (validar.ps1 -Parte web 894/894; testar-e2e.ps1 financeiro-reflexos + financeiro 26/26) | - | 1 | pi ctx_18b930dd1e10 | agy

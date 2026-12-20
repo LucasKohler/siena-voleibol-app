@@ -12,6 +12,8 @@
 // publicação de agenda dependem dos lotes de Treinos, Ligas, Financeiro e
 // Agenda e ficam parciais na matriz (ver web/e2e/matriz/cobertura/).
 
+import { spawnSync } from 'node:child_process';
+
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { limparContasDescartaveisCriadas, registrarContaDescartavel } from './fixtures/cadastros';
@@ -97,25 +99,26 @@ function corpoDeEdicao(perfil: PerfilApi, extras: Record<string, unknown> = {}):
   };
 }
 
-/** Vai a /inicio e espera o resumo e os quatro cards fora do carregamento. */
-async function irParaInicio(pagina: Page): Promise<void> {
+/** Vai a /inicio e espera o resumo e os cards da variante fora do carregamento. */
+async function irParaInicio(pagina: Page, quantidadeDeCards = 4): Promise<void> {
   await pagina.goto('/inicio');
   await expect(pagina.locator('section[data-variante]')).toBeVisible();
   await pagina.waitForFunction(
-    () => {
+    (esperados) => {
       const cards = [...document.querySelectorAll('[data-card]')];
-      return cards.length === 4 && cards.every((c) => !(c.textContent ?? '').includes('Carregando'));
+      return cards.length === esperados && cards.every((c) => !(c.textContent ?? '').includes('Carregando'));
     },
-    undefined,
+    quantidadeDeCards,
     { timeout: 20_000 },
   );
 }
 
-/** Mesmo período que formatarPeriodo da Home (dd/MM · HHhMM – HHhMM em SP). */
+/** Mesmo período que formatarPeriodo da Home (dd/MM/aaaa · HHhMM – HHhMM em SP). */
 function formatarPeriodoTeste(inicio: string, fim: string | null): string {
   const dia = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
     month: '2-digit',
+    year: 'numeric',
     timeZone: 'America/Sao_Paulo',
   });
   const hora = new Intl.DateTimeFormat('pt-BR', {
@@ -171,14 +174,114 @@ const TELEFONES_DESCARTAVEIS_33: Record<string, string> = {
   validacao: '+5551960000002',
   concorrente: '+5551960000003',
   preferencias: '+5551960000004',
+  'heroi-frequencia': '+5551960000005',
+  'presenca-card': '+5551960000006',
+  'layout-perfil': '+5551960000007',
+  'ficha-indicadores': '+5551960000008',
 };
+
+const UUID_DESCARTAVEL = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Executa SQL apenas no PostgreSQL descartável da execução (mesma trava do preparo 6.2). */
+function executarSqlDescartavel(sql: string): void {
+  const bruto = process.env.DATABASE_URL;
+  if (!bruto) {
+    throw new Error('preparo 3.3: DATABASE_URL ausente; rode pelo scripts/testar-e2e.ps1');
+  }
+  const url = new URL(bruto);
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname) || !url.port) {
+    throw new Error('preparo 3.3: DATABASE_URL precisa apontar para o PostgreSQL descartável de loopback');
+  }
+  const usuario = decodeURIComponent(url.username);
+  const banco = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  if (!/^[A-Za-z0-9_]+$/.test(usuario) || !/^[A-Za-z0-9_]+$/.test(banco)) {
+    throw new Error('preparo 3.3: usuário ou banco inesperado em DATABASE_URL');
+  }
+  const publicacao = `127.0.0.1:${url.port}->5432/tcp`;
+  const listagem = spawnSync(
+    'docker',
+    [
+      'ps',
+      '--filter',
+      'label=com.docker.compose.service=postgres',
+      '--filter',
+      'label=com.docker.compose.project',
+      '--format',
+      '{{.ID}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.service"}}\t{{.Ports}}',
+    ],
+    { encoding: 'utf8', timeout: 30_000, windowsHide: true },
+  );
+  if (listagem.error || listagem.status !== 0) {
+    throw new Error(`preparo 3.3: falha ao inspecionar contêineres (${listagem.error?.message ?? listagem.stderr})`);
+  }
+  const candidatos: string[] = [];
+  for (const linha of listagem.stdout.split(/\r?\n/)) {
+    if (linha.trim() === '') continue;
+    const campos = linha.split('\t').map((campo) => campo.trim());
+    if (campos.length !== 4) throw new Error('preparo 3.3: saída inesperada do Docker');
+    const [id, projeto, servico, portas] = campos;
+    if (servico !== 'postgres' || !/^siena-e2e-\d+-[0-9a-f]{8}$/.test(projeto)) continue;
+    if (!portas.split(',').map((item) => item.trim()).includes(publicacao)) continue;
+    if (!/^[0-9a-f]+$/i.test(id)) {
+      throw new Error('preparo 3.3: contêiner PostgreSQL descartável com ID inválido');
+    }
+    candidatos.push(id);
+  }
+  if (candidatos.length !== 1) {
+    throw new Error(`preparo 3.3: esperado um PostgreSQL descartável em ${publicacao}, achados ${candidatos.length}`);
+  }
+  const resultado = spawnSync(
+    'docker',
+    ['exec', '-i', candidatos[0], 'psql', '-X', '-q', '-At', '-U', usuario, '-d', banco, '--no-password', '-v', 'ON_ERROR_STOP=1'],
+    { encoding: 'utf8', input: sql, timeout: 30_000, windowsHide: true },
+  );
+  if (resultado.error || resultado.status !== 0) {
+    const detalhe = (resultado.stderr || resultado.stdout || resultado.error?.message || '').trim();
+    throw new Error(`preparo 3.3: psql falhou (${String(resultado.status)}): ${detalhe}`);
+  }
+}
+
+/** Prepara uma sessão encerrada recente com presença confirmada só na conta descartável. */
+function prepararFrequenciaDeTreinos(usuarioID: string, email: string): void {
+  if (!UUID_DESCARTAVEL.test(usuarioID)) {
+    throw new Error('preparo 3.3: usuarioID descartável inválido');
+  }
+  if (email.includes('\u0000') || email.includes("'")) {
+    throw new Error('preparo 3.3: e-mail descartável inválido');
+  }
+  executarSqlDescartavel(`
+DO $$
+DECLARE v_id uuid;
+BEGIN
+  SELECT u.id INTO v_id
+    FROM users u
+    JOIN athlete_profiles p ON p.user_id = u.id
+   WHERE u.id = '${usuarioID}'::uuid
+     AND u.email = '${email}'
+     AND u.role = 'athlete'
+     AND u.status = 'active'
+     AND p.category_id = 'fem_comp';
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'conta descartável 3.3 não elegível para frequência';
+  END IF;
+  UPDATE users SET created_at = now() - interval '30 days' WHERE id = v_id;
+  INSERT INTO training_attendance (training_id, athlete_id, status, reason, note, revision)
+  VALUES ('e2000000-0000-4000-8000-000000000407'::uuid, v_id, 'going', NULL, NULL, 1)
+  ON CONFLICT (training_id, athlete_id) DO UPDATE
+     SET status = 'going', reason = NULL, note = NULL,
+         revision = training_attendance.revision + 1, updated_at = now();
+END $$;
+`);
+}
 
 function identidadeDa33(rotulo: string): IdentidadeDescartavel {
   const telefone = TELEFONES_DESCARTAVEIS_33[rotulo];
   if (!telefone) {
     throw new Error(`3.3: rótulo sem telefone sintético reservado: ${rotulo}`);
   }
-  return { ...novaIdentidade(rotulo), telefone };
+  // O A04 pós-Stitch usa data mascarada dd/mm/aaaa; a fixture central ainda
+  // entrega ISO para APIs, então o cadastro pela UI recebe a forma BR.
+  return { ...novaIdentidade(rotulo), telefone, nascimento: '15/03/2002' };
 }
 
 /**
@@ -246,12 +349,247 @@ const TITULARES = [
 ] as const;
 
 test.describe('home, clube e perfil 3.3', () => {
+  test('3.3 A01 fidelidade da primeira dobra: escudo, apresentação e ações em 390x844', async ({
+    paginaVisitante,
+  }) => {
+    const pagina = paginaVisitante;
+    await pagina.setViewportSize({ width: 390, height: 844 });
+    await pagina.goto('/');
+    const titulo = pagina.getByRole('heading', { name: 'Seu time inteiro na palma da mão.' });
+    await expect(titulo).toBeVisible();
+
+    const escudo = pagina.getByRole('img', { name: 'Escudo do A.E. Siena Voleibol' });
+    await expect(escudo).toBeVisible();
+    const dadosEscudo = await escudo.evaluate((img) => {
+      const elemento = img as HTMLImageElement;
+      const caixa = elemento.getBoundingClientRect();
+      return {
+        completo: elemento.complete,
+        naturalWidth: elemento.naturalWidth,
+        naturalHeight: elemento.naturalHeight,
+        largura: caixa.width,
+        altura: caixa.height,
+        topo: caixa.top,
+        base: caixa.bottom,
+        centroX: caixa.left + caixa.width / 2,
+      };
+    });
+    expect(dadosEscudo.completo).toBe(true);
+    expect(dadosEscudo.naturalWidth).toBeGreaterThanOrEqual(64);
+    expect(dadosEscudo.naturalWidth / dadosEscudo.naturalHeight).toBeCloseTo(1, 1);
+    expect(dadosEscudo.largura).toBeGreaterThanOrEqual(128);
+    expect(Math.abs(dadosEscudo.largura - dadosEscudo.altura)).toBeLessThanOrEqual(1);
+    expect(Math.abs(dadosEscudo.centroX - 195)).toBeLessThanOrEqual(12);
+    expect(dadosEscudo.topo).toBeGreaterThanOrEqual(0);
+    expect(dadosEscudo.base).toBeLessThanOrEqual(844);
+
+    const apresentacao = pagina.getByText('A.E. Siena · desde 2000', { exact: true });
+    const chamada = pagina.getByText(
+      'Treinos, convocações, agenda e cobranças do Siena Voleibol em um só lugar.',
+      { exact: true },
+    );
+    await expect(apresentacao).toBeVisible();
+    await expect(chamada).toBeVisible();
+
+    const entrar = pagina.getByRole('link', { name: 'Entrar', exact: true });
+    const google = pagina.getByRole('button', { name: 'Continuar com Google', exact: true });
+    const criar = pagina.getByRole('link', { name: 'Criar conta', exact: true });
+    await expect(entrar).toHaveAttribute('href', '/login');
+    await expect(criar).toHaveAttribute('href', '/cadastro/acesso');
+    await expect(google).toBeVisible();
+    expect(
+      await google.evaluate((botao) => {
+        const formulario = botao.closest('form');
+        return { action: formulario?.getAttribute('action') ?? null, method: formulario?.getAttribute('method') ?? null };
+      }),
+    ).toEqual({ action: '/api/auth/google/start', method: 'post' });
+
+    const posicoes: Record<string, { topo: number; base: number; esquerda: number; direita: number; altura: number }> = {};
+    for (const [nome, alvo] of [
+      ['escudo', escudo],
+      ['apresentacao', apresentacao],
+      ['titulo', titulo],
+      ['chamada', chamada],
+      ['entrar', entrar],
+      ['google', google],
+      ['criar', criar],
+    ] as const) {
+      const caixa = await alvo.boundingBox();
+      expect(caixa, `${nome} com caixa visível`).not.toBeNull();
+      if (caixa === null) continue;
+      posicoes[nome] = {
+        topo: caixa.y,
+        base: caixa.y + caixa.height,
+        esquerda: caixa.x,
+        direita: caixa.x + caixa.width,
+        altura: caixa.height,
+      };
+      expect(caixa.x, `${nome} dentro da largura`).toBeGreaterThanOrEqual(-0.5);
+      expect(caixa.x + caixa.width, `${nome} dentro da largura`).toBeLessThanOrEqual(390.5);
+      expect(caixa.y, `${nome} na primeira dobra`).toBeGreaterThanOrEqual(0);
+      expect(caixa.y + caixa.height, `${nome} na primeira dobra`).toBeLessThanOrEqual(844.5);
+      if (nome !== 'escudo' && nome !== 'titulo' && nome !== 'chamada' && nome !== 'apresentacao') {
+        expect(caixa.width, `${nome} em formato bloco`).toBeGreaterThanOrEqual(300);
+        expect(caixa.height).toBeGreaterThanOrEqual(44);
+        const raio = await alvo.evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return Number.parseFloat(cs.borderTopLeftRadius);
+        });
+        expect(raio, `${nome} com raio moderado`).toBeGreaterThanOrEqual(8);
+        expect(raio, `${nome} com raio moderado`).toBeLessThanOrEqual(20);
+      }
+    }
+    expect(posicoes.apresentacao.topo).toBeGreaterThanOrEqual(posicoes.escudo.base - 1);
+    expect(posicoes.titulo.topo).toBeGreaterThanOrEqual(posicoes.apresentacao.base - 1);
+    expect(posicoes.chamada.topo).toBeGreaterThanOrEqual(posicoes.titulo.base - 1);
+    expect(posicoes.entrar.topo).toBeGreaterThanOrEqual(posicoes.chamada.base - 1);
+    expect(posicoes.google.topo).toBeGreaterThanOrEqual(posicoes.entrar.base + 4);
+    expect(posicoes.criar.topo).toBeGreaterThanOrEqual(posicoes.google.base + 4);
+
+    const iconeGoogle = google.locator('svg');
+    await expect(iconeGoogle).toBeVisible();
+    const caixaIcone = await iconeGoogle.boundingBox();
+    expect(caixaIcone).not.toBeNull();
+    if (caixaIcone !== null) {
+      expect(caixaIcone.width).toBeGreaterThanOrEqual(18);
+      expect(caixaIcone.width).toBeLessThanOrEqual(24);
+      expect(Math.abs(caixaIcone.width - caixaIcone.height)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('3.3 A07 herói: frequência de treinos aparece com barra e percentual', async ({
+    page,
+    paginaAdmin,
+  }) => {
+    const { identidade, usuarioID } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'heroi-frequencia',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await irParaInicio(page);
+    const semFrequencia = page.locator('section[data-variante]');
+    await expect(semFrequencia).toHaveClass(/bg-noite/);
+    await expect(semFrequencia).toContainText(identidade.nome);
+    await expect(semFrequencia).toContainText('Ponteiro · Líbero · #7');
+    await expect(semFrequencia).toContainText('Competição · Feminino');
+    await expect(semFrequencia.getByRole('progressbar', { name: 'Frequência em treinos' })).toHaveCount(0);
+    await expect(semFrequencia.getByText('Frequência em treinos')).toHaveCount(0);
+
+    prepararFrequenciaDeTreinos(usuarioID, identidade.email);
+    await irParaInicio(page);
+    const heroi = page.locator('section[data-variante]');
+    await expect(heroi).toHaveClass(/bg-noite/);
+    await expect(heroi).toContainText(identidade.nome);
+    await expect(heroi).toContainText('Ponteiro · Líbero · #7');
+    await expect(heroi).toContainText('Competição · Feminino');
+    await expect(heroi.getByText('Frequência em treinos', { exact: true })).toBeVisible();
+    const barra = heroi.getByRole('progressbar', { name: 'Frequência em treinos' });
+    await expect(barra).toBeVisible();
+    await expect(barra).toHaveAttribute('aria-valuenow', '100');
+    await expect(barra).toHaveAttribute('aria-valuetext', '100%');
+    await expect(heroi.getByText('100%', { exact: true })).toBeVisible();
+    expect(
+      await barra.locator('div').evaluate((el) => getComputedStyle(el).width),
+    ).not.toBe('0px');
+    const inicio = await lerJson<{ frequencia_treinos_percentual: number }>(page, 'GET', '/api/atleta/inicio');
+    expect(inicio.status).toBe(200);
+    expect(inicio.corpo.frequencia_treinos_percentual).toBe(100);
+  });
+
+  test('3.3 A07 cobrança em aberto: faixa colorida com resumo e link direto a /cobrancas', async ({
+    abrirPaginaDe,
+  }) => {
+    const sessao = await abrirPaginaDe('mascCompTitular');
+    const pagina = sessao.pagina;
+    await pagina.setViewportSize({ width: 390, height: 844 });
+    await irParaInicio(pagina);
+    const cobrancas = pagina.locator('[data-card="cobrancas"]');
+    await expect(cobrancas).toHaveClass(/bg-carmim-100/);
+    await expect(cobrancas).toHaveClass(/border-carmim-200/);
+    await expect(cobrancas).toHaveAttribute('href', '/cobrancas');
+    await expect(cobrancas).toContainText('Há pendências em seu nome');
+    await expect(cobrancas).toContainText('1 cobrança em aberto');
+    await expect(cobrancas).toContainText('150,00');
+    const estilo = await cobrancas.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { fundo: cs.backgroundColor, borda: cs.borderTopColor };
+    });
+    expect(estilo.fundo).not.toBe('rgba(0, 0, 0, 0)');
+    expect(estilo.fundo).not.toBe(estilo.borda);
+  });
+
+  test('3.3 A07 presença: Eu vou e Não vou respondem direto no card do próximo treino', async ({
+    page,
+    paginaAdmin,
+    browser,
+  }) => {
+    const { identidade } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'presenca-card',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
+    await irParaInicio(page);
+    const treino = page.locator('[data-card="proximo-treino"]');
+    await expect(treino).toContainText('Ginásio E2E');
+    await expect(treino).toContainText('Aguardando resposta');
+    await expect(treino.getByRole('button', { name: 'Eu vou', exact: true })).toBeVisible();
+    const naoVou = treino.getByRole('button', { name: 'Não vou', exact: true });
+    await expect(naoVou).toBeVisible();
+    await naoVou.click();
+    const folha = page.getByRole('dialog', { name: 'Justificar ausência' });
+    await expect(folha).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(folha).toHaveCount(0);
+
+    await treino.getByRole('button', { name: 'Eu vou', exact: true }).click();
+    await expect(page.getByText('Presença confirmada', { exact: true })).toBeVisible();
+    await expect(treino).toContainText('Confirmado');
+    await expect(treino.getByRole('button', { name: 'Eu vou', exact: true })).toHaveCount(0);
+    await expect(treino.getByRole('link', { name: 'Alterar' })).toBeVisible();
+    const leitura = await lerJson<{ id: string; resposta: string }>(page, 'GET', '/api/atleta/treinos/proximo');
+    expect(leitura.status).toBe(200);
+    expect(leitura.corpo.resposta).toBe('going');
+
+    const novaSessao = await abrirSessaoComCredenciais(browser, identidade.email, identidade.senha);
+    try {
+      await irParaInicio(novaSessao.pagina);
+      const treinoNovo = novaSessao.pagina.locator('[data-card="proximo-treino"]');
+      await expect(treinoNovo).toContainText('Confirmado');
+      await expect(treinoNovo.getByRole('button', { name: 'Eu vou', exact: true })).toHaveCount(0);
+    } finally {
+      await novaSessao.contexto.close();
+    }
+  });
+
+  test('3.3 A08 base: Home omite o bloco de etapa de liga e mantém os demais cards', async ({
+    abrirPaginaDe,
+  }) => {
+    const sessao = await abrirPaginaDe('mascBaseTitular');
+    const pagina = sessao.pagina;
+    await irParaInicio(pagina, 3);
+    const resumo = pagina.locator('section[data-variante]');
+    await expect(resumo).toHaveAttribute('data-variante', 'base');
+    await expect(resumo).toContainText('Base · Masculino');
+    const cartoes = await pagina.locator('[data-card]').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-card')),
+    );
+    expect(cartoes).toEqual(['cobrancas', 'proximo-treino', 'agenda']);
+    await expect(pagina.locator('[data-card="etapa-aberta"]')).toHaveCount(0);
+    await expect(pagina.getByRole('heading', { name: 'Etapa aberta' })).toHaveCount(0);
+    const texto = await pagina.evaluate(() => document.body.innerText);
+    expect(texto).not.toContain('Etapa aberta');
+    expect(texto).not.toContain('Etapa E2E');
+  });
   test('3.3 Home nas quatro categorias: resumo próprio, categoria da sessão e variante visual', async ({
     abrirPaginaDe,
   }) => {
     for (const titular of TITULARES) {
       const sessao = await abrirPaginaDe(titular.chave);
-      await irParaInicio(sessao.pagina);
+      const ehBase = titular.variante === 'base';
+      await irParaInicio(sessao.pagina, ehBase ? 3 : 4);
 
       const resumo = sessao.pagina.locator('section[data-variante]');
       await expect(resumo).toHaveAttribute('data-variante', titular.variante);
@@ -259,8 +597,15 @@ test.describe('home, clube e perfil 3.3', () => {
       await expect(resumo).toContainText(titular.posicoes);
       await expect(resumo).toContainText(titular.rotulo);
 
-      for (const titulo of ['Cobranças', 'Próximo treino', 'Etapa aberta', 'Agenda']) {
+      const titulosEsperados = ehBase
+        ? ['Cobranças', 'Próximo treino', 'Agenda']
+        : ['Cobranças', 'Próximo treino', 'Etapa aberta', 'Agenda'];
+      for (const titulo of titulosEsperados) {
         await expect(sessao.pagina.getByRole('heading', { name: titulo })).toBeVisible();
+      }
+      if (ehBase) {
+        await expect(sessao.pagina.getByRole('heading', { name: 'Etapa aberta' })).toHaveCount(0);
+        await expect(sessao.pagina.locator('[data-card="etapa-aberta"]')).toHaveCount(0);
       }
 
       const inicio = await lerJson<{
@@ -316,7 +661,9 @@ test.describe('home, clube e perfil 3.3', () => {
     );
     expect(proximo.corpo).not.toBeNull();
     expect([TREINO_DISTRIBUICAO.distribuicaoId, ...TREINO_DISTRIBUICAO.serieIds]).not.toContain(proximo.corpo?.id);
-    await expect(pagina.locator('[data-card="proximo-treino"]')).toHaveAttribute(
+    await expect(
+      pagina.locator('[data-card="proximo-treino"]').getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute(
       'href',
       `/treino?treino=${proximo.corpo?.id}`,
     );
@@ -404,7 +751,10 @@ test.describe('home, clube e perfil 3.3', () => {
     expect([TREINO_DISTRIBUICAO.distribuicaoId, TREINO_DISTRIBUICAO.serieIds[0]]).toContain(proximo.corpo.id);
     expect(proximo.corpo).toMatchObject({ local: 'Ginásio E2E', resposta: 'going' });
     const treino = pagina.locator('[data-card="proximo-treino"]');
-    await expect(treino).toHaveAttribute('href', `/treino?treino=${proximo.corpo.id}`);
+    await expect(treino.getByRole('link', { name: 'Próximo treino' })).toHaveAttribute(
+      'href',
+      `/treino?treino=${proximo.corpo.id}`,
+    );
     await expect(treino).toContainText(formatarPeriodoTeste(proximo.corpo.inicio, proximo.corpo.fim));
     await expect(treino).toContainText('Ginásio E2E');
     await expect(treino).toContainText('Confirmado');
@@ -449,37 +799,46 @@ test.describe('home, clube e perfil 3.3', () => {
     abrirPaginaDe,
   }) => {
     const mascBase = await abrirPaginaDe('mascBaseTitular');
-    await irParaInicio(mascBase.pagina);
+    await irParaInicio(mascBase.pagina, 3);
     const proximo = await lerJson<unknown>(mascBase.pagina, 'GET', '/api/atleta/treinos/proximo');
     expect(proximo.corpo).toBeNull();
     await expect(mascBase.pagina.locator('[data-card="proximo-treino"]')).toContainText(
       'Nenhum treino para mostrar.',
     );
-    await expect(mascBase.pagina.locator('[data-card="etapa-aberta"]')).toContainText(
-      'Nenhuma etapa aberta para mostrar.',
-    );
+    await expect(mascBase.pagina.locator('[data-card="etapa-aberta"]')).toHaveCount(0);
+    await expect(mascBase.pagina.getByRole('heading', { name: 'Etapa aberta' })).toHaveCount(0);
     await expect(mascBase.pagina.locator('[data-card="cobrancas"]')).toContainText('Tudo em dia');
     await conferirAgendaContraApi(mascBase.pagina);
 
     const femBase = await abrirPaginaDe('femBaseTitular');
-    await irParaInicio(femBase.pagina);
-    await expect(femBase.pagina.locator('[data-card="etapa-aberta"]')).toContainText(
-      'Nenhuma etapa aberta para mostrar.',
-    );
+    await irParaInicio(femBase.pagina, 3);
+    await expect(femBase.pagina.locator('[data-card="etapa-aberta"]')).toHaveCount(0);
+    await expect(femBase.pagina.getByRole('heading', { name: 'Etapa aberta' })).toHaveCount(0);
     const proximoFem = await lerJson<{ id: string }>(femBase.pagina, 'GET', '/api/atleta/treinos/proximo');
     expect(proximoFem.corpo.id).toBeTruthy();
-    await expect(femBase.pagina.locator('[data-card="proximo-treino"]')).toHaveAttribute(
+    await expect(
+      femBase.pagina
+        .locator('[data-card="proximo-treino"]')
+        .getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute(
       'href',
       `/treino?treino=${proximoFem.corpo.id}`,
     );
     await expect(femBase.pagina.locator('[data-card="proximo-treino"]')).toContainText('Confirmado');
     await conferirAgendaContraApi(femBase.pagina);
+
+    // Fora da Base (A07), o card da etapa continua existindo e mostra o vazio próprio.
+    const femComp = await abrirPaginaDe('femCompTitular');
+    await irParaInicio(femComp.pagina);
+    await expect(femComp.pagina.locator('[data-card="etapa-aberta"]')).toContainText(
+      'Nenhuma etapa aberta para mostrar.',
+    );
   });
 
   test('3.3 Home falha por card: indisponibilidade com nova tentativa não vira vazio', async ({
     abrirPaginaDe,
   }) => {
-    const sessao = await abrirPaginaDe('mascBaseTitular');
+    const sessao = await abrirPaginaDe('mascCompTitular');
     const pagina = sessao.pagina;
 
     const abortar = async (route: Route) => route.abort('failed');
@@ -495,7 +854,7 @@ test.describe('home, clube e perfil 3.3', () => {
         await expect(card.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
       }
       // O resumo e o card de cobranças não são derrubados pela falha alheia.
-      await expect(pagina.locator('[data-card="cobrancas"]')).toContainText('Tudo em dia');
+      await expect(pagina.locator('[data-card="cobrancas"]')).toContainText('1 cobrança em aberto');
       await expect(pagina.locator('[data-card="agenda"]').getByRole('link', { name: 'Ver agenda' })).toHaveCount(0);
     } finally {
       await pagina.unroute('**/api/atleta/treinos/proximo', abortar);
@@ -504,9 +863,18 @@ test.describe('home, clube e perfil 3.3', () => {
     }
 
     await pagina.locator('[data-card="proximo-treino"]').getByRole('button', { name: 'Tentar novamente' }).click();
-    await expect(pagina.locator('[data-card="proximo-treino"]')).toContainText('Nenhum treino para mostrar.');
+    const proximo = await lerJson<{ id: string }>(pagina, 'GET', '/api/atleta/treinos/proximo');
+    expect(proximo.status).toBe(200);
+    await expect(
+      pagina
+        .locator('[data-card="proximo-treino"]')
+        .getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute(
+      'href',
+      `/treino?treino=${proximo.corpo.id}`,
+    );
     await pagina.locator('[data-card="etapa-aberta"]').getByRole('button', { name: 'Tentar novamente' }).click();
-    await expect(pagina.locator('[data-card="etapa-aberta"]')).toContainText('Nenhuma etapa aberta para mostrar.');
+    await expect(pagina.locator('[data-card="etapa-aberta"]')).toContainText('Etapa E2E Aberta Masc Comp');
     await pagina.locator('[data-card="agenda"]').getByRole('button', { name: 'Tentar novamente' }).click();
     await expect(pagina.locator('[data-card="agenda"]')).not.toContainText('Não foi possível carregar este card agora.');
     await conferirAgendaContraApi(pagina);
@@ -541,7 +909,6 @@ test.describe('home, clube e perfil 3.3', () => {
     const pagina = sessao.pagina;
     await pagina.goto('/clube');
     await expect(pagina.getByText('Comissão técnica')).toBeVisible();
-
     const comissao = pagina.locator('section[aria-labelledby="titulo-comissao"]');
     await expect(comissao).toContainText('Comissão E2E Compartilhada');
     await expect(comissao).toContainText('Auxiliar técnico');
@@ -584,20 +951,109 @@ test.describe('home, clube e perfil 3.3', () => {
     await expect(pagina.getByText('4 de 4')).toBeVisible();
   });
 
+  test('3.3 A18 cabeçalho institucional e nomes completos legíveis em 390x844', async ({ abrirPaginaDe }) => {
+    const sessao = await abrirPaginaDe('mascCompTitular');
+    const pagina = sessao.pagina;
+    await pagina.setViewportSize({ width: 390, height: 844 });
+    await pagina.goto('/clube');
+    await expect(pagina.getByText('Comissão técnica')).toBeVisible();
+
+    const leitura = await lerJson<{
+      cidade: string;
+      ano_fundacao: number;
+      total_membros_clube: number;
+      athletes: Array<{ name: string }>;
+      staff: Array<{ name: string }>;
+    }>(pagina, 'GET', '/api/atleta/clube/membros');
+    expect(leitura.status).toBe(200);
+    expect(leitura.corpo.cidade).toBe('Porto Alegre');
+    expect(leitura.corpo.ano_fundacao).toBe(2000);
+    const total = leitura.corpo.total_membros_clube;
+    expect(total).toBeGreaterThan(0);
+    const textoInstitucional = `${leitura.corpo.cidade} · desde ${leitura.corpo.ano_fundacao} · ${total} ${
+      total === 1 ? 'membro' : 'membros'
+    }`;
+    await expect(pagina.locator('header')).toContainText(textoInstitucional);
+    await expect(pagina.locator('header').getByRole('heading', { name: 'A.E. Siena Voleibol' })).toBeVisible();
+    await expect(pagina.locator('header')).toContainText('Categoria atual · Masculino Competição');
+
+    const secoes = [
+      {
+        nome: 'atletas',
+        secao: pagina.locator('section[aria-labelledby="titulo-atletas"]'),
+        nomes: leitura.corpo.athletes.map((membro) => membro.name),
+      },
+      {
+        nome: 'comissão',
+        secao: pagina.locator('section[aria-labelledby="titulo-comissao"]'),
+        nomes: leitura.corpo.staff.map((membro) => membro.name),
+      },
+    ];
+    for (const grupo of secoes) {
+      expect(grupo.nomes.length, `${grupo.nome} com membros na API`).toBeGreaterThan(0);
+      for (const nome of grupo.nomes) {
+        const alvo = grupo.secao.getByText(nome, { exact: true }).first();
+        await expect(alvo, `${nome} visível em ${grupo.nome}`).toBeVisible();
+        const medidas = await alvo.evaluate((el) => {
+          const cs = getComputedStyle(el);
+          const caixa = el.getBoundingClientRect();
+          const intervalo = document.createRange();
+          intervalo.selectNodeContents(el);
+          const retangulos = [...intervalo.getClientRects()]
+            .filter((r) => r.width > 0 && r.height > 0)
+            .map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }));
+          return {
+            texto: el.textContent,
+            whiteSpace: cs.whiteSpace,
+            textOverflow: cs.textOverflow,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+            caixa: { left: caixa.left, right: caixa.right, top: caixa.top, bottom: caixa.bottom },
+            retangulos,
+          };
+        });
+        expect(medidas.texto, `${nome} completo no DOM`).toBe(nome);
+        expect(medidas.whiteSpace, `${nome} sem nowrap`).not.toBe('nowrap');
+        expect(medidas.textOverflow, `${nome} sem elipse`).not.toBe('ellipsis');
+        expect(medidas.scrollWidth, `${nome} sem corte horizontal`).toBeLessThanOrEqual(medidas.clientWidth + 1);
+        expect(medidas.scrollHeight, `${nome} sem corte vertical`).toBeLessThanOrEqual(medidas.clientHeight + 1);
+        expect(medidas.caixa.left, `${nome} dentro da tela`).toBeGreaterThanOrEqual(-0.5);
+        expect(medidas.caixa.right, `${nome} dentro da tela`).toBeLessThanOrEqual(390.5);
+        expect(medidas.retangulos.length, `${nome} com glifos medidos`).toBeGreaterThan(0);
+        for (const retangulo of medidas.retangulos) {
+          expect(retangulo.left, `${nome} sem corte à esquerda`).toBeGreaterThanOrEqual(-0.5);
+          expect(retangulo.right, `${nome} sem corte à direita`).toBeLessThanOrEqual(390.5);
+          expect(retangulo.right, `${nome} dentro do bloco`).toBeLessThanOrEqual(medidas.caixa.right + 1);
+          expect(retangulo.bottom, `${nome} dentro do bloco`).toBeLessThanOrEqual(medidas.caixa.bottom + 1);
+        }
+        if (nome === 'José María Fernández de los Ángeles Júnior') {
+          const linhas = new Set(medidas.retangulos.map((r) => Math.round(r.top)));
+          expect(linhas.size, 'nome longo quebra em linhas em vez de truncar').toBeGreaterThan(1);
+        }
+      }
+    }
+  });
+
   test('3.3 A19 ficha: campos limitados por tipo e 404 uniforme fora do recorte', async ({ abrirPaginaDe }) => {
     const sessao = await abrirPaginaDe('mascCompTitular');
     const pagina = sessao.pagina;
     await pagina.goto('/clube');
     await expect(pagina.getByText('Comissão técnica')).toBeVisible();
 
-    await pagina.getByRole('link', { name: /Caio Menezes Rocha/ }).click();
-    await pagina.waitForURL(`**/clube/membros/atleta/${CONTAS.mascCompTelefone.id}`);
-    await expect(pagina.getByRole('heading', { name: 'Caio Menezes Rocha' })).toBeVisible();
-    await expect(pagina.locator('main')).toContainText('Masculino Competição');
-    await expect(pagina.locator('main')).toContainText('Central · Oposto');
-    await expect(pagina.locator('main').getByText('Camisa')).toBeVisible();
-    await expect(pagina.locator('main').getByText('12', { exact: true })).toBeVisible();
-    await expect(pagina.getByText('Aniversário em 02/11')).toBeVisible();
+    const gatilhoCaio = pagina.getByRole('link', { name: /Caio Menezes Rocha/ });
+    await gatilhoCaio.focus();
+    await gatilhoCaio.click();
+    const dialogoCaio = pagina.getByRole('dialog', { name: 'Ficha do membro' });
+    await expect(dialogoCaio).toBeVisible();
+    await expect(pagina).toHaveURL(/\/clube$/);
+    await expect(dialogoCaio.getByRole('heading', { name: 'Caio Menezes Rocha' })).toBeVisible();
+    await expect(dialogoCaio).toContainText('Masculino Competição');
+    await expect(dialogoCaio).toContainText('Central · Oposto');
+    await expect(dialogoCaio.getByText('Camisa')).toBeVisible();
+    await expect(dialogoCaio.getByText('12', { exact: true })).toBeVisible();
+    await expect(dialogoCaio.getByText('Aniversário em 02/11')).toBeVisible();
 
     const ficha = await lerJson<{ member: Record<string, unknown> }>(
       pagina,
@@ -616,6 +1072,9 @@ test.describe('home, clube e perfil 3.3', () => {
         'name',
         'primary_position',
         'secondary_position',
+        'frequencia_treinos_percentual',
+        'total_convocacoes',
+        'ano_entrada',
       ].sort(),
     );
     const bruto = JSON.stringify(ficha.corpo);
@@ -625,13 +1084,21 @@ test.describe('home, clube e perfil 3.3', () => {
     expect(bruto).not.toContain('999990113');
     expect(bruto).not.toContain('wa.me');
 
-    await pagina.goto('/clube');
+    await pagina.keyboard.press('Escape');
+    await expect(dialogoCaio).toHaveCount(0);
+    await expect(gatilhoCaio).toBeFocused();
     await expect(pagina.getByText('Comissão técnica')).toBeVisible();
-    await pagina.getByRole('link', { name: /Comissão E2E Compartilhada/ }).click();
-    await expect(pagina.locator('main')).toContainText('Função');
-    await expect(pagina.locator('main')).toContainText('Técnico');
-    await expect(pagina.getByText(/Aniversário em/)).toHaveCount(0);
-    await expect(pagina.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0);
+
+    const gatilhoComissao = pagina.getByRole('link', { name: /Comissão E2E Compartilhada/ });
+    await gatilhoComissao.click();
+    const dialogoComissao = pagina.getByRole('dialog', { name: 'Ficha do membro' });
+    await expect(dialogoComissao).toBeVisible();
+    await expect(dialogoComissao).toContainText('Função');
+    await expect(dialogoComissao).toContainText('Técnico');
+    await expect(dialogoComissao.getByText(/Aniversário em/)).toHaveCount(0);
+    await expect(dialogoComissao.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0);
+    await pagina.keyboard.press('Escape');
+    await expect(dialogoComissao).toHaveCount(0);
 
     await pagina.goto(`/clube/membros/atleta/${CONTAS.mascCompSegundo.id}`);
     await expect(pagina.locator('main')).not.toContainText('Camisa');
@@ -713,6 +1180,152 @@ test.describe('home, clube e perfil 3.3', () => {
     }
   });
 
+  test('3.3 A19 folha: ficha abre em bottom sheet sobre o diretório com foco preso e Escape devolve ao card', async ({
+    abrirPaginaDe,
+  }) => {
+    const sessao = await abrirPaginaDe('mascCompTitular');
+    const pagina = sessao.pagina;
+    await pagina.setViewportSize({ width: 390, height: 844 });
+    await pagina.goto('/clube');
+    await expect(pagina.getByText('Comissão técnica')).toBeVisible();
+    const gatilho = pagina.getByRole('link', { name: /Caio Menezes Rocha/ });
+    await expect(gatilho).toBeVisible();
+    await gatilho.focus();
+    await gatilho.click();
+
+    const dialogo = pagina.getByRole('dialog', { name: 'Ficha do membro' });
+    await expect(dialogo).toBeVisible();
+    await expect(pagina).toHaveURL(/\/clube$/);
+    await expect(dialogo.getByRole('heading', { name: 'Caio Menezes Rocha' })).toBeVisible();
+    await expect(pagina.locator('section[aria-labelledby="titulo-atletas"]')).toBeVisible();
+    await expect
+      .poll(
+        async () => {
+          const caixa = await dialogo.boundingBox();
+          return caixa === null ? Number.POSITIVE_INFINITY : caixa.y + caixa.height;
+        },
+        { message: 'folha assentada na base da viewport' },
+      )
+      .toBeLessThanOrEqual(844.5);
+    const caixa = await dialogo.boundingBox();
+    expect(caixa, 'folha com caixa visível').not.toBeNull();
+    if (caixa !== null) {
+      expect(caixa.width, 'folha ocupa a largura mobile').toBeGreaterThanOrEqual(380);
+      expect(caixa.y + caixa.height, 'folha encostada na base').toBeGreaterThanOrEqual(843);
+      expect(caixa.y + caixa.height, 'folha dentro da viewport').toBeLessThanOrEqual(844.5);
+      expect(caixa.y, 'folha cobre a parte inferior').toBeGreaterThan(0);
+    }
+    expect(await pagina.evaluate(() => document.body.style.overflow)).toBe('hidden');
+
+    const focoDentroDoDialogo = () =>
+      pagina.evaluate(() => {
+        const painel = document.querySelector('[role="dialog"]');
+        const ativo = document.activeElement;
+        return painel !== null && ativo !== null && painel.contains(ativo);
+      });
+    await expect.poll(focoDentroDoDialogo).toBe(true);
+    await expect(dialogo.getByRole('button', { name: 'Fechar' })).toBeFocused();
+    await pagina.keyboard.press('Shift+Tab');
+    await expect(dialogo.getByRole('button', { name: 'Voltar ao diretório' })).toBeFocused();
+    expect(await focoDentroDoDialogo()).toBe(true);
+    await pagina.keyboard.press('Tab');
+    await expect(dialogo.getByRole('button', { name: 'Fechar' })).toBeFocused();
+
+    await pagina.keyboard.press('Escape');
+    await expect(dialogo).toHaveCount(0);
+    await expect(pagina).toHaveURL(/\/clube$/);
+    await expect(gatilho).toBeFocused();
+    expect(await pagina.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+
+    await pagina.goto(`/clube/membros/atleta/${CONTAS.mascCompTelefone.id}`);
+    await expect(pagina.getByRole('heading', { name: 'Caio Menezes Rocha' })).toBeVisible();
+    await expect(pagina.getByRole('dialog')).toHaveCount(0);
+    await expect(pagina.getByRole('link', { name: 'Voltar ao diretório' })).toHaveAttribute('href', '/clube');
+  });
+
+  test('3.3 A19 indicadores: frequência, convocações e ano de entrada aparecem sem expor nascimento ou contato', async ({
+    page,
+    paginaAdmin,
+  }) => {
+    const { identidade, usuarioID } = await criarAtletaAprovado(
+      page,
+      paginaAdmin,
+      'ficha-indicadores',
+      CATEGORIA_DESCARTAVEIS_33,
+    );
+    prepararFrequenciaDeTreinos(usuarioID, identidade.email);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/clube');
+    await expect(page.getByText('Comissão técnica')).toBeVisible();
+    const link = page.getByRole('link').filter({ hasText: identidade.nome }).first();
+    await expect(link).toBeVisible();
+    await link.click();
+
+    const dialogo = page.getByRole('dialog', { name: 'Ficha do membro' });
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo.getByRole('heading', { name: identidade.nome })).toBeVisible();
+    const leitura = await lerJson<{
+      member: {
+        name: string;
+        category: { name: string };
+        primary_position: string;
+        secondary_position: string | null;
+        jersey_number: number | null;
+        birth_day: number;
+        birth_month: number;
+        has_whatsapp_contact: boolean;
+        frequencia_treinos_percentual: number | null;
+        total_convocacoes: number | null;
+        ano_entrada: number | null;
+      };
+    }>(page, 'GET', `/api/atleta/clube/membros/atleta/${usuarioID}`);
+    expect(leitura.status).toBe(200);
+    const membro = leitura.corpo.member;
+    expect(membro).toMatchObject({
+      name: identidade.nome,
+      primary_position: 'Ponteiro',
+      secondary_position: 'Líbero',
+      jersey_number: 7,
+      birth_day: 15,
+      birth_month: 3,
+      has_whatsapp_contact: true,
+      frequencia_treinos_percentual: 100,
+      total_convocacoes: 0,
+    });
+    expect(membro.ano_entrada).toEqual(expect.any(Number));
+    expect(membro.ano_entrada).toBeGreaterThanOrEqual(2025);
+
+    await expect(dialogo).toContainText(membro.category.name);
+    await expect(dialogo).toContainText('Ponteiro · Líbero');
+    await expect(dialogo.getByText('Camisa', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('7', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('Aniversário em 15/03', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('100%', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('Frequência', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('Convocações', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('0', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText(String(membro.ano_entrada), { exact: true })).toBeVisible();
+    await expect(dialogo.getByText('No Siena desde', { exact: true })).toBeVisible();
+    await expect(dialogo.getByRole('link', { name: 'Mandar mensagem no WhatsApp' })).toBeVisible();
+
+    const texto = await dialogo.innerText();
+    expect(texto).not.toContain('2002');
+    expect(texto).not.toContain('15/03/2002');
+    expect(texto).not.toContain(identidade.email);
+    expect(texto).not.toContain(identidade.telefone);
+    const html = await dialogo.evaluate((el) => el.innerHTML);
+    const digitosDoTelefone = identidade.telefone.replace(/\D/g, '');
+    expect(html).not.toContain(identidade.telefone);
+    expect(html).not.toContain(digitosDoTelefone);
+    expect(html).not.toContain(digitosDoTelefone.slice(-9));
+    const bruto = JSON.stringify(leitura.corpo);
+    expect(bruto).not.toContain('birth_date');
+    expect(bruto).not.toContain('2002-03-15');
+    expect(bruto).not.toContain('email');
+    expect(bruto).not.toContain(identidade.telefone);
+    expect(bruto).not.toContain('@siena.invalid');
+  });
+
   test('3.3 A22 edição válida: persiste em nova sessão e projeta na Home e na ficha do Clube', async ({
     page,
     paginaAdmin,
@@ -737,10 +1350,12 @@ test.describe('home, clube e perfil 3.3', () => {
     expect(antes.athlete.contact_phone, 'contato inicial copiado do telefone do cadastro').toBe(
       identidade.telefone,
     );
+    await expect(page.locator('#perfil-nascimento')).toHaveValue('15/03/2002');
+    await expect(page.locator('#perfil-nascimento')).toHaveAttribute('placeholder', 'dd/mm/aaaa');
 
     const novoNome = `${identidade.nome} Editado`;
     await page.locator('#perfil-nome').fill(novoNome);
-    await page.locator('#perfil-nascimento').fill('2001-07-20');
+    await page.locator('#perfil-nascimento').fill('20/07/2001');
     await page.locator('#perfil-contato').fill('(51) 98888-0777');
     await page.locator('#perfil-posicao-principal').selectOption({ label: 'Central' });
     await page.locator('#perfil-posicao-secundaria').selectOption({ label: 'Oposto' });
@@ -767,6 +1382,7 @@ test.describe('home, clube e perfil 3.3', () => {
     try {
       await novaSessao.pagina.goto('/meu-perfil');
       await expect(novaSessao.pagina.locator('#perfil-nome')).toHaveValue(novoNome);
+      await expect(novaSessao.pagina.locator('#perfil-nascimento')).toHaveValue('20/07/2001');
       await expect(novaSessao.pagina.locator('#perfil-contato')).toHaveValue('(51) 98888-0777');
       await expect(novaSessao.pagina.locator('#perfil-camisa')).toHaveValue('21');
 
@@ -811,7 +1427,19 @@ test.describe('home, clube e perfil 3.3', () => {
     await expect(page.locator('#erro-perfil-camisa')).toContainText('Informe um número de camisa entre 0 e 99.');
 
     await page.locator('#perfil-camisa').fill('7');
+    await page.locator('#perfil-nascimento').fill('31/02/2000');
     await page.locator('#perfil-nome').fill('Nome Não Deve Gravar E2E');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await expect(page.locator('#perfil-nascimento-erro')).toContainText(
+      'Informe uma data de nascimento válida.',
+    );
+    await expect(page.locator('#perfil-nascimento')).toHaveAttribute('aria-invalid', 'true');
+    const preservadoData = await lerMeuPerfil(page);
+    expect(preservadoData.athlete.birth_date).toBe(original.athlete.birth_date);
+    expect(preservadoData.athlete.name).toBe(original.athlete.name);
+    expect(preservadoData.revision).toBe(original.revision);
+
+    await page.locator('#perfil-nascimento').fill('15/03/2002');
     await page.locator('#perfil-contato').fill('123');
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
     await expect(page.locator('#erro-perfil-contato')).toContainText('Informe um celular válido com DDD.');
@@ -914,6 +1542,64 @@ test.describe('home, clube e perfil 3.3', () => {
       await sessaoA.contexto.close();
       await sessaoB.contexto.close();
     }
+  });
+
+  test('3.3 A22 layout: preferências e Sair da conta ficam acima da barra inferior em 390x844', async ({
+    page,
+    paginaAdmin,
+  }) => {
+    await criarAtletaAprovado(page, paginaAdmin, 'layout-perfil', CATEGORIA_DESCARTAVEIS_33);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('#perfil-nome')).toBeVisible();
+    await expect(page.locator('#perfil-nascimento')).toHaveValue('15/03/2002');
+    await expect(page.locator('#perfil-nascimento')).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() =>
+      page.evaluate(
+        () => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1,
+      ),
+    ).toBe(true);
+    const nav = page.getByRole('navigation', { name: 'Navegação principal' });
+    await expect(nav).toBeVisible();
+    const caixaNav = await nav.boundingBox();
+    expect(caixaNav, 'barra inferior visível').not.toBeNull();
+    if (caixaNav === null) return;
+    expect(caixaNav.y + caixaNav.height, 'barra inferior no rodapé da viewport').toBeGreaterThanOrEqual(842);
+    expect(caixaNav.y + caixaNav.height, 'barra inferior dentro da viewport').toBeLessThanOrEqual(844.5);
+
+    const controles = [
+      ['Lembretes de treino', page.locator('#perfil-lembrete-treino')],
+      ['Liga e cobranças', page.locator('#perfil-liga-cobranca')],
+      ['Sair da conta', page.getByRole('button', { name: 'Sair da conta' })],
+    ] as const;
+    for (const [nome, controle] of controles) {
+      await expect(controle, `${nome} visível`).toBeVisible();
+      const caixa = await controle.boundingBox();
+      expect(caixa, `${nome} com caixa`).not.toBeNull();
+      if (caixa === null) continue;
+      expect(caixa.y, `${nome} dentro da viewport`).toBeGreaterThanOrEqual(0);
+      expect(caixa.y + caixa.height, `${nome} acima da barra inferior`).toBeLessThanOrEqual(caixaNav.y + 0.5);
+      const recebeClique = await controle.evaluate((el) => {
+        const caixaEl = el.getBoundingClientRect();
+        const alvo = document.elementFromPoint(
+          caixaEl.left + caixaEl.width / 2,
+          caixaEl.top + caixaEl.height / 2,
+        );
+        return alvo === el || (alvo !== null && (el.contains(alvo) || alvo.contains(el)));
+      });
+      expect(recebeClique, `${nome} recebe toque acima da barra`).toBe(true);
+    }
+    await expect(page.locator('label[for="perfil-lembrete-treino"]')).toContainText('Lembretes de treino');
+    await expect(page.locator('label[for="perfil-liga-cobranca"]')).toContainText('Liga e cobranças');
+    await expect(page.getByRole('button', { name: 'Sair da conta' })).toBeEnabled();
+
+    const lembrete = page.locator('#perfil-lembrete-treino');
+    await expect(lembrete).not.toBeChecked();
+    await lembrete.click();
+    await expect(lembrete).toBeChecked();
+    await lembrete.click();
+    await expect(lembrete).not.toBeChecked();
   });
 
   test('3.3 A22 preferências: lembretes de treino e liga persistem em outra sessão sem inscrever o dispositivo', async ({

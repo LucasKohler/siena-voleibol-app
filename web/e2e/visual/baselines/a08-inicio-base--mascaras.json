@@ -11,17 +11,17 @@
     },
     {
       "rotulo": "item da agenda (título e data relativos ao instante da seed)",
-      "x": 33,
-      "y": 731,
-      "width": 324,
-      "height": 66
+      "x": 17,
+      "y": 623,
+      "width": 356,
+      "height": 89
     },
     {
       "rotulo": "item da agenda (título e data relativos ao instante da seed)",
-      "x": 33,
-      "y": 788,
-      "width": 324,
-      "height": 56
+      "x": 17,
+      "y": 704,
+      "width": 356,
+      "height": 88
     }
   ]
 }

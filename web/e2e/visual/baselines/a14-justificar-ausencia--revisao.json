@@ -10,9 +10,9 @@
     "data": "2026-12-14",
     "sha256Html": "d85f2c7243652ae0b4a038ab40df0a05b8078dd043f0c80ffea4f087c1abd56b",
     "revisaoGit": "não identificada (HEAD ilegível)",
-    "sha256ReferenciaPng": "a17bb7828f86fdd6a46023571a3551b4ed0c3d254c857d668e4415c779e56976",
-    "sha256AppPng": "bf2c91134ef02ab2c3b1cfc67283bbf98081aebd4937b4bbdc19f38d2f57b943",
-    "sha256Mascaras": "b5a2658ee16d20ab95dab09ca34a2c2d4f77d65e36966bd98bcfea11d78ce389",
+    "sha256ReferenciaPng": "0cb9092876633a3484e2e219db11fdb0c8ffae0dc4a048aa644fdca407075d4c",
+    "sha256AppPng": "e8154b942853507e597d2842903bb62411bcce9e73a51d64f5ad9cb6214aff90",
+    "sha256Mascaras": "0aeb1774c2ec3b4aa9ac9c1125e38ec2b2eb25b1241f24808fd2008eb01fa737",
     "navegador": "160.0.8195.19",
     "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
   },

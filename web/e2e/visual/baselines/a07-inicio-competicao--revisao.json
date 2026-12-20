@@ -12,8 +12,8 @@
     "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "812e2d5e56fb82b72449c6ad22add90cb38c6db3a4d462e14a8f582b4e18117f",
-    "sha256AppPng": "0e359f2f8cbf9f115873c3c3200349b5ddf3f3445269680d8e0e6f3333fc3983",
-    "sha256Mascaras": "d5b8b78e0a7a6219d4ef08e8dd8d543ed0e61bc5cc3d0042f7be45de6cd9d064",
+    "sha256AppPng": "b7dec532fc13c08168e83a54a3f2c46a2bdbf100a395508b7753e88766147303",
+    "sha256Mascaras": "2c1648b60dc298a9daf7f39f7edf2755569c7bfb7719250b253f85eec44509a0",
     "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
   },
   "mascaras": [

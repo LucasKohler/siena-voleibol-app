@@ -6,7 +6,7 @@
       "titulo": "Resultado reproduzível e auditável",
       "moduloSpec": "verificacao-ponta-a-ponta",
       "requisito": "Resultado reproduzível e auditável",
-      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "spec": "openspec/specs/verificacao-ponta-a-ponta/spec.md",
       "telas": [],
       "papel": "atleta e admin nas jornadas",
       "categoria": "todas",

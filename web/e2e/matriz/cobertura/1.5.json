@@ -6,7 +6,7 @@
       "titulo": "Cobertura rastreável de telas e regras",
       "moduloSpec": "verificacao-ponta-a-ponta",
       "requisito": "Cobertura rastreável de telas e regras",
-      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "spec": "openspec/specs/verificacao-ponta-a-ponta/spec.md",
       "telas": [],
       "papel": "atleta e admin nas jornadas",
       "categoria": "todas",

@@ -3,11 +3,32 @@
   "viewport": "390x844",
   "mascaras": [
     {
-      "rotulo": "linha de vencimento relativa ao instante da seed",
-      "x": 113,
-      "y": 86,
-      "width": 150,
-      "height": 27
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 10
+    },
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 0,
+      "y": 66,
+      "width": 390,
+      "height": 16
+    },
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 0,
+      "y": 10,
+      "width": 96,
+      "height": 56
+    },
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 294,
+      "y": 10,
+      "width": 96,
+      "height": 56
     }
   ]
 }

@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 import {
   lerPainelApi,
@@ -16,8 +16,11 @@ import {
 import { COBRANCAS, CONTAS } from './fixtures/dados';
 import {
   CATEGORIA_DO_FINANCEIRO,
+  formatarReais,
   lerDestinatarios,
   lerPix,
+  listarCobrancasAdministrativas,
+  listarCobrancasDoAtleta,
   listarFilaDaCategoria,
   selecionarCategoria,
   type PixDaApi,
@@ -45,7 +48,8 @@ import { executarCasoVisual } from './visual/executar';
 const CASO_A11: CasoVisual = {
   id: 'a11-cobrancas',
   tela: 'A11',
-  estado: 'lista do titular de masc_comp com cobrança em aberto e comprovante em análise',
+  estado:
+    'lista do titular de masc_comp com resumo em aberto, chave PIX copiável, cobrança em aberto e comprovante em análise',
   exportacao: 'screens/a11-cobrancas/Cobrancas.html',
   rotaApp: '/cobrancas',
   mascarasPlanejadas: ['linhas de vencimento relativas ao instante da seed'],
@@ -56,10 +60,13 @@ const CASO_A11: CasoVisual = {
 const CASO_A12: CasoVisual = {
   id: 'a12-cobrancas-pix',
   tela: 'A12',
-  estado: 'cobrança atrasada com QR e valor, código PIX copiado com toast',
+  estado:
+    'cobrança atrasada em bottom sheet sobre a lista, com QR e escudo, código PIX copiado e toast',
   exportacao: 'screens/a12-cobrancas-pix/CobrancasPix.html',
-  rotaApp: `/cobrancas/${COBRANCAS[1].id}`,
-  mascarasPlanejadas: ['linha de vencimento relativa ao instante da seed'],
+  rotaApp: '/cobrancas',
+  mascarasPlanejadas: [
+    'fundo da lista e da barra do app atrás do bottom sheet (conteúdo mutável de outros casos)',
+  ],
   limiteReferencia: 0.001,
   limiteApp: 0.001,
 };
@@ -78,10 +85,12 @@ const CASO_A12_SEM_CODIGO: CasoVisual = {
 const CASO_B06: CasoVisual = {
   id: 'b06-admin-financeiro',
   tela: 'B06',
-  estado: 'fila de revisão de masc_comp com comprovante em análise e PIX do clube',
+  estado:
+    'resumo mensal no topo de masc_comp, fila de revisão com comprovante em análise e PIX do clube',
   exportacao: 'screens/b06-admin-financeiro/AdminFinanceiro.html',
   rotaApp: '/admin/financeiro',
   mascarasPlanejadas: [
+    'valor recebido do resumo mensal relativo às confirmações de outros casos',
     'atualização do PIX relativa ao instante da seed',
     'datas de vencimento e envio dos comprovantes relativas à seed',
     'contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)',
@@ -93,7 +102,8 @@ const CASO_B06: CasoVisual = {
 const CASO_B07: CasoVisual = {
   id: 'b07-admin-cobranca',
   tela: 'B07',
-  estado: 'nova cobrança para toda a categoria masc_comp com valor e vencimento preenchidos',
+  estado:
+    'nova cobrança para toda a categoria masc_comp com repetição mensal, valor, vencimento BR e prévia preenchidos',
   exportacao: 'screens/b07-admin-cobranca/AdminCobranca.html',
   rotaApp: '/admin/financeiro/nova-cobranca',
   mascarasPlanejadas: [
@@ -418,6 +428,95 @@ COMMIT;
   };
 }
 
+function retanguloNoViewport(
+  rotulo: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): MascaraRetangulo | null {
+  const esquerda = Math.max(0, Math.floor(x));
+  const topo = Math.max(0, Math.floor(y));
+  const direita = Math.min(LARGURA_VISUAL, Math.ceil(x + width));
+  const baixo = Math.min(ALTURA_VISUAL, Math.ceil(y + height));
+  if (direita <= esquerda || baixo <= topo) {
+    return null;
+  }
+  return { rotulo, x: esquerda, y: topo, width: direita - esquerda, height: baixo - topo };
+}
+
+/**
+ * A12 em folha cobre a lista com o bottom sheet; o fundo (lista, barra e
+ * scrim) muda com os casos anteriores, então só ele é mascarado. O toast de
+ * sucesso fica acima do painel e é preservado na captura.
+ */
+async function mascarasDoFundoDaFolha(pagina: Page): Promise<MascaraRetangulo[]> {
+  const painel = pagina.getByRole('dialog', { name: 'Pagar com PIX' });
+  const caixaPainel = await painel.boundingBox();
+  if (caixaPainel === null) {
+    throw new Error('[5.3 A12] bottom sheet sem caixa para medir as máscaras');
+  }
+  const topoDoPainel = Math.max(0, Math.floor(caixaPainel.y) - 2);
+  const toast = pagina.locator('.siena-toast');
+  const caixaToast = (await toast.count()) > 0 ? await toast.first().boundingBox() : null;
+  const rotulo = 'fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)';
+  const mascaras: MascaraRetangulo[] = [];
+  const adicionar = (x: number, y: number, width: number, height: number) => {
+    const mascara = retanguloNoViewport(rotulo, x, y, width, height);
+    if (mascara !== null) {
+      mascaras.push(mascara);
+    }
+  };
+  if (caixaToast === null) {
+    adicionar(0, 0, LARGURA_VISUAL, topoDoPainel);
+    return mascaras;
+  }
+  const esquerdaToast = Math.max(0, Math.floor(caixaToast.x) - 6);
+  const direitaToast = Math.min(LARGURA_VISUAL, Math.ceil(caixaToast.x + caixaToast.width + 6));
+  const topoToast = Math.max(0, Math.floor(caixaToast.y) - 6);
+  const baseToast = Math.min(ALTURA_VISUAL, Math.ceil(caixaToast.y + caixaToast.height + 6));
+  adicionar(0, 0, LARGURA_VISUAL, topoToast);
+  adicionar(0, baseToast, LARGURA_VISUAL, topoDoPainel - baseToast);
+  adicionar(0, topoToast, esquerdaToast, baseToast - topoToast);
+  adicionar(direitaToast, topoToast, LARGURA_VISUAL - direitaToast, baseToast - topoToast);
+  return mascaras;
+}
+
+async function medirRecebidoMensal(
+  resumo: Locator,
+  valorRecebido: Locator,
+  valorEmAberto: Locator,
+): Promise<MascaraRetangulo[]> {
+  const caixaResumo = await resumo.boundingBox();
+  const caixaValor = await valorRecebido.boundingBox();
+  const caixaEmAberto = await valorEmAberto.boundingBox();
+  if (caixaResumo === null || caixaValor === null || caixaEmAberto === null) {
+    return [];
+  }
+  // O valor recebido cresce de largura quando outros casos confirmam
+  // comprovantes; a máscara cobre toda a coluna esquerda até antes do
+  // valor "Em aberto" (estável), em vez de só a largura da seed.
+  const esquerda = Math.max(0, Math.floor(caixaResumo.x + 16));
+  const direita = Math.floor(caixaEmAberto.x - 12);
+  const topo = Math.max(0, Math.floor(caixaValor.y - 3));
+  const base = Math.min(
+    ALTURA_VISUAL,
+    Math.ceil(caixaValor.y + caixaValor.height + 3),
+  );
+  if (direita <= esquerda || base <= topo) {
+    return [];
+  }
+  return [
+    {
+      rotulo: 'valor recebido do resumo mensal relativo às confirmações de outros casos',
+      x: esquerda,
+      y: topo,
+      width: direita - esquerda,
+      height: base - topo,
+    },
+  ];
+}
+
 async function finalizarCaptura(
   pagina: Page,
   medir: () => Promise<MascaraRetangulo[]>,
@@ -476,6 +575,30 @@ test('visual 5.3 A11: lista de cobranças em 390x844 confere com as referências
   await executarCasoVisual(CASO_A11, browser, info, async (pagina, caso) => {
     await prepararPagina(pagina, 'mascCompTitular', caso.rotaApp);
     await expect(pagina.getByRole('heading', { name: 'Cobranças' })).toBeVisible();
+    const cobrancas = await listarCobrancasDoAtleta(pagina);
+    const emAberto = cobrancas.filter(
+      (item) => item.status === 'open' || item.status === 'overdue',
+    );
+    const totalEmAberto = emAberto.reduce(
+      (total, item) => total + Number(item.valor_centavos),
+      0,
+    );
+    const pix = await lerPix(pagina);
+    await expect(
+      pagina.getByRole('link', { name: 'Abrir O Clube' }).locator('img'),
+    ).toBeVisible();
+    const resumo = pagina.locator('section').filter({ hasText: 'Total em aberto' });
+    await expect(resumo).toBeVisible();
+    await expect(resumo).toContainText(formatarReais(totalEmAberto));
+    await expect(resumo.getByRole('button', { name: 'Pagar tudo' })).toBeVisible();
+    if (pix.codigo_pix === null) {
+      await expect(
+        pagina.getByText('Código PIX indisponível: o clube ainda não configurou o PIX.'),
+      ).toBeVisible();
+    } else {
+      await expect(pagina.getByLabel('Chave PIX do clube')).toHaveValue(pix.codigo_pix);
+      await expect(pagina.getByRole('button', { name: 'Copiar chave PIX' })).toBeVisible();
+    }
     const lista = pagina.getByRole('list', { name: 'Suas cobranças' });
     await expect(lista).toBeVisible();
     await expect(lista.locator('li')).toHaveCount(2);
@@ -508,24 +631,28 @@ test('visual 5.3 A12: pagamento com PIX e cópia em 390x844 confere com as refer
     });
     await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
     await pagina.goto(caso.rotaApp);
-    await expect(pagina.getByRole('heading', { name: 'Pagar com PIX' })).toBeVisible();
-    await expect(pagina.locator('[aria-label="QR Code PIX"]')).toBeVisible();
-    const manual = pagina.getByLabel('Código PIX para cópia manual');
+    await expect(pagina.getByRole('heading', { name: 'Cobranças' })).toBeVisible();
+    const gatilho = pagina.locator(`a[href="/cobrancas/${COBRANCAS[1].id}"]`);
+    await gatilho.focus();
+    await gatilho.press('Enter');
+    const folha = pagina.getByRole('dialog', { name: 'Pagar com PIX' });
+    await expect(folha).toBeVisible();
+    await expect(pagina).toHaveURL(/\/cobrancas$/);
+    await expect(folha.getByRole('heading', { name: 'Pagar com PIX' })).toBeVisible();
+    const qr = folha.locator('[aria-label="QR Code PIX"]');
+    await expect(qr).toBeVisible();
+    await expect(qr.locator('xpath=..').locator('img')).toBeVisible();
+    const manual = folha.getByLabel('Código PIX para cópia manual');
     const codigo = await manual.inputValue();
     expect(codigo.length).toBeGreaterThan(0);
-    await pagina.getByRole('button', { name: 'Copiar código PIX' }).click();
+    await folha.getByRole('button', { name: 'Copiar código PIX' }).click();
     await expect(pagina.getByText('Código PIX copiado', { exact: true })).toBeVisible();
-    await expect(pagina.getByRole('button', { name: 'Código PIX copiado!' })).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Código PIX copiado!' })).toBeVisible();
     const copiado = await pagina.evaluate(
       () => (window as Window & { __pixCopiado?: string }).__pixCopiado,
     );
     expect(copiado).toBe(codigo);
-    return finalizarCaptura(pagina, async () => [
-      ...(await medirSeVisivel(
-        pagina.getByText(/^Venceu em /),
-        'linha de vencimento relativa ao instante da seed',
-      )),
-    ]);
+    return finalizarCaptura(pagina, async () => mascarasDoFundoDaFolha(pagina));
   });
   registrarRevisaoSePedida(CASO_A12, browser);
 });
@@ -596,6 +723,12 @@ test('visual 5.3 B06: revisão de comprovantes em 390x844 confere com as referê
     await entrarComConta(pagina, 'adminPrincipal');
     const linhas = await lerPainelApi(pagina);
     const fila = await listarFilaDaCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
+    const administrativa = await listarCobrancasAdministrativas(
+      pagina,
+      CATEGORIA_DO_FINANCEIRO,
+    );
+    expect(administrativa.resumo_mensal.em_aberto_centavos).toBe(27000);
+    expect(administrativa.resumo_mensal.pendentes_revisao_quantidade).toBe(fila.length);
     expect(fila, 'fila real de masc_comp da seed').toHaveLength(1);
     expect(fila[0]).toMatchObject({
       cobranca_id: COBRANCAS[2].id,
@@ -611,12 +744,39 @@ test('visual 5.3 B06: revisão de comprovantes em 390x844 confere com as referê
     await expect(pagina.getByRole('heading', { name: 'Financeiro' })).toBeVisible();
     await conferirSeletorComPainel(pagina, linhas);
     await selecionarCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
+    const resumo = pagina.getByRole('region', { name: 'Resumo mensal' });
+    await expect(resumo).toBeVisible();
+    await expect(resumo).toContainText(
+      formatarReais(administrativa.resumo_mensal.recebido_centavos),
+    );
+    await expect(resumo).toContainText(
+      formatarReais(administrativa.resumo_mensal.em_aberto_centavos),
+    );
+    const pendentes = resumo
+      .getByText('Pendentes de revisão', { exact: true })
+      .locator('xpath=following-sibling::span');
+    await expect(pendentes).toHaveText(
+      String(administrativa.resumo_mensal.pendentes_revisao_quantidade),
+    );
+    const pix = pagina.getByLabel('PIX copia e cola');
+    await expect(pix).toBeVisible();
+    const caixaResumo = await resumo.boundingBox();
+    const caixaPix = await pix.boundingBox();
+    expect(
+      caixaResumo !== null && caixaPix !== null && caixaResumo.y < caixaPix.y,
+      'resumo mensal acima da configuração do PIX',
+    ).toBe(true);
     const lista = pagina.getByRole('list', { name: 'Fila de revisão' });
     await expect(lista).toBeVisible();
     await expect(lista.locator('li')).toHaveCount(fila.length);
     await expect(lista).toContainText(fila[0].titulo);
     await expect(lista).toContainText(fila[0].atleta_nome);
     return finalizarCaptura(pagina, async () => [
+      ...(await medirRecebidoMensal(
+        resumo,
+        resumo.getByText('Recebido', { exact: true }).locator('xpath=following-sibling::span'),
+        resumo.getByText('Em aberto', { exact: true }).locator('xpath=following-sibling::span'),
+      )),
       ...(await medirSeVisivel(
         pagina.getByText(/^Atualizado em /),
         'atualização do PIX relativa ao instante da seed',
@@ -653,9 +813,24 @@ test('visual 5.3 B07: nova cobrança em 390x844 confere com as referências revi
     await expect(pagina.getByRole('heading', { name: 'Nova cobrança' })).toBeVisible();
     await conferirSeletorComPainel(pagina, linhas);
     await selecionarCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
+    const repetir = pagina.getByLabel('Repetir');
+    await expect(repetir).toBeVisible();
+    await expect(repetir).toHaveValue('unica');
+    const previa = pagina.getByRole('region', { name: 'Prévia no app do atleta' });
+    await expect(previa).toBeVisible();
     await pagina.getByLabel('Título da cobrança').fill('Mensalidade dez.');
     await pagina.getByLabel('Valor por atleta').fill('90,00');
-    await pagina.getByLabel('Vencimento').fill('2030-12-10');
+    const vencimento = pagina.getByLabel('Vencimento');
+    await expect(vencimento).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+    await vencimento.fill('10/12/2030');
+    await expect(vencimento).toHaveValue('10/12/2030');
+    await repetir.selectOption('mensal');
+    await expect(previa).toContainText('Mensalidade dez.');
+    await expect(previa).toContainText('R$ 90,00');
+    await expect(previa).toContainText('Vence em 10/12/2030 · PIX');
+    await expect(previa).toContainText(
+      'Repetição mensal selecionada: a recorrência automática ainda não está ativa e este envio publica apenas a cobrança do vencimento informado.',
+    );
     const atletasTexto =
       linha.atletasAtivos === 1
         ? '1 atleta ativo'

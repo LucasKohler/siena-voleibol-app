@@ -4,16 +4,16 @@
   "mascaras": [
     {
       "rotulo": "linhas de vencimento relativas ao instante da seed",
-      "x": 33,
-      "y": 135,
-      "width": 231,
-      "height": 26
+      "x": 89,
+      "y": 393,
+      "width": 175,
+      "height": 44
     },
     {
       "rotulo": "linhas de vencimento relativas ao instante da seed",
-      "x": 33,
-      "y": 254,
-      "width": 145,
+      "x": 89,
+      "y": 530,
+      "width": 175,
       "height": 26
     }
   ]

@@ -6,69 +6,69 @@
       "rotulo": "contagem de atletas do seletor (Masculino Competição)",
       "x": 24,
       "y": 108,
-      "width": 86,
+      "width": 92,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Masculino Competição)",
-      "x": 51,
+      "x": 57,
       "y": 76,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Masculino Base)",
-      "x": 109,
+      "x": 119,
       "y": 108,
-      "width": 86,
+      "width": 82,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Masculino Base)",
-      "x": 137,
+      "x": 142,
       "y": 76,
-      "width": 62,
+      "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Feminino Competição)",
-      "x": 195,
+      "x": 204,
       "y": 108,
-      "width": 86,
+      "width": 88,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Feminino Competição)",
-      "x": 222,
+      "x": 233,
       "y": 76,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Feminino Base)",
-      "x": 280,
+      "x": 295,
       "y": 108,
-      "width": 86,
+      "width": 76,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Feminino Base)",
-      "x": 308,
+      "x": 312,
       "y": 76,
-      "width": 62,
+      "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
-      "x": 24,
-      "y": 168,
-      "width": 86,
-      "height": 19
+      "x": 374,
+      "y": 108,
+      "width": 16,
+      "height": 20
     },
     {
       "rotulo": "contagem de atletas ativos da categoria selecionada (dados mutáveis por contas descartáveis)",
       "x": 59,
-      "y": 604,
+      "y": 686,
       "width": 297,
       "height": 26
     }

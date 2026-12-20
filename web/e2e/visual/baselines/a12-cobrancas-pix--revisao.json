@@ -1,23 +1,23 @@
 {
   "id": "a12-cobrancas-pix",
   "tela": "A12",
-  "estado": "cobrança atrasada com QR e valor, código PIX copiado com toast",
+  "estado": "cobrança atrasada em bottom sheet sobre a lista, com QR e escudo, código PIX copiado e toast",
   "referencia": "screens/a12-cobrancas-pix/CobrancasPix.html",
-  "rotaApp": "/cobrancas/e2000000-0000-4000-8000-000000000202",
+  "rotaApp": "/cobrancas",
   "revisao": {
     "status": "revisada",
     "revisor": "Pi (lote 5.3)",
-    "data": "2026-12-15",
+    "data": "2026-12-20",
     "sha256Html": "11d66b77449749eaea2d8b4b8879d3727dffbeccfea36d1e769a2e968f0e2147",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "30c9234b33e8d35f3018750b2c800f18cf3498d194b9d3d8b46ab2908180df1a",
-    "sha256AppPng": "59cc37119208d2b4f62482b65e2235f2e9132364850d26b1135204f1089ae98b",
-    "sha256Mascaras": "dabff65230383f90925928342488f5a6eb35b0823d1ad58c7a4913dea1bea178",
+    "sha256AppPng": "c44c30754a858021a4be833eb7a82c27991fda32baf349de43f93f333ecc0dd0",
+    "sha256Mascaras": "8f53c0456583c2bbf902047749e0273fd3bdd0072e80269899edd7be388325c3",
     "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [
-    "linha de vencimento relativa ao instante da seed"
+    "fundo da lista e da barra do app atrás do bottom sheet (conteúdo mutável de outros casos)"
   ],
   "divergencias": [
     {

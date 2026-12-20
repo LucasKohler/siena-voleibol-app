@@ -30,7 +30,7 @@ services:
   # anônima configurada, o bucket nasce privado, como no compose de dev.
   s3:
     image: chrislusf/seaweedfs:3.97
-    command: server -dir=/data -s3 -s3.port=8333
+    command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=64 -volume.minFreeSpacePercent=1
     environment:
       AWS_ACCESS_KEY_ID: siena_e2e
       AWS_SECRET_ACCESS_KEY: ${SIENA_E2E_S3_SECRET_KEY:?defina SIENA_E2E_S3_SECRET_KEY no env-file da execução}

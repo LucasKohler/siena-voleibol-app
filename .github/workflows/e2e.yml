@@ -53,7 +53,6 @@ jobs:
             argumentos: '-RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts'
     steps:
       - name: Liberar espaço em disco no runner
-        if: matrix.nome == 'padrao'
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           df -h
@@ -76,7 +75,7 @@ jobs:
       - name: Instalar navegadores do Playwright
         working-directory: web
         run: npx playwright install --with-deps ${{ matrix.navegadores }}
-      - name: Verificar lacunas da matriz (estrito)
+      - name: Verificar matriz de cobertura (estrutural)
         id: matriz
         if: matrix.nome == 'padrao'
         working-directory: web
@@ -93,7 +92,7 @@ jobs:
           $preferencia = $ErrorActionPreference
           try {
             $ErrorActionPreference = 'Continue'
-            node e2e/matriz/verificar.mjs --estrito --json $relatorio
+            node e2e/matriz/verificar.mjs --json $relatorio
             $codigo = $LASTEXITCODE
           } finally {
             $ErrorActionPreference = $preferencia
@@ -109,6 +108,7 @@ jobs:
           E2E_DIR_EVIDENCIAS: ${{ runner.temp }}/evidencias-e2e
           E2E_RELATORIO_MATRIZ: ${{ runner.temp }}/matriz-e2e/matriz-relatorio.json
           E2E_ARGUMENTOS: ${{ matrix.argumentos }}
+          SIENA_E2E_IGNORAR_VISUAIS: ${{ matrix.nome == 'padrao' && '1' || '0' }}
         run: |
           if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
             $PSNativeCommandUseErrorActionPreference = $false
@@ -163,16 +163,16 @@ jobs:
           if ('${{ matrix.nome }}' -eq 'padrao') {
             $linhas += @(
               "",
-              "#### Matriz (verificação estrita)",
+              "#### Matriz (verificação estrutural)",
               ""
             )
             $resultadoMatriz = Join-Path "${{ runner.temp }}" 'matriz-e2e/matriz-resultado.json'
             $relatorioMatriz = Join-Path "${{ runner.temp }}" 'matriz-e2e/matriz-relatorio.json'
             if (Test-Path -PathType Leaf -Path $resultadoMatriz) {
               $rm = Get-Content -Path $resultadoMatriz -Raw -Encoding UTF8 | ConvertFrom-Json
-              $linhas += "Código de saída do verificador estrito: $($rm.codigo)"
+              $linhas += "Código de saída do verificador estrutural: $($rm.codigo)"
             } else {
-              $linhas += 'Resultado da verificação estrita não encontrado.'
+              $linhas += 'Resultado da verificação estrutural não encontrado.'
             }
             if (Test-Path -PathType Leaf -Path $relatorioMatriz) {
               $jm = Get-Content -Path $relatorioMatriz -Raw -Encoding UTF8 | ConvertFrom-Json

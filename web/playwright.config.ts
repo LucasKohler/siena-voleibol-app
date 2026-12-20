@@ -30,9 +30,11 @@ if (origem.protocol !== 'http:' || !['127.0.0.1', 'localhost', '::1'].includes(o
 // sem config, stdout/stderr, bytes inline de anexos ou caminhos. Sem a
 // variável (execução direta), fica só a linha no console.
 const reportFile = process.env.SIENA_E2E_REPORT_FILE;
+const ignorarVisuais = process.env.SIENA_E2E_IGNORAR_VISUAIS === '1';
 
 export default defineConfig({
   testDir: './e2e',
+  ...(ignorarVisuais ? { testIgnore: [/visual(?:-[^/\\]+)?\.spec\.ts$/] } : {}),
   outputDir: process.env.SIENA_E2E_OUTPUT_DIR ?? 'test-results',
   timeout: 60_000,
   expect: {

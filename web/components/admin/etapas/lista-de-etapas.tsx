@@ -7,7 +7,10 @@ import {
   rotuloDoEstadoEfetivo,
   type EtapaDoAdmin,
 } from './etapa-admin-api';
-import { formatarInicioDaEtapa } from './formato';
+import {
+  formatarDataEHoraAbsoluta,
+  formatarInicioDaEtapa,
+} from './formato';
 import { SeloDeEstado } from './selo-de-estado';
 
 // Lista das etapas da categoria selecionada, na ordem devolvida pela API
@@ -19,6 +22,8 @@ type Props = {
   etapas: readonly EtapaDoAdmin[];
   selecionadaId: string | null;
   agora: Date;
+  /** B05 exibe a data absoluta dd/mm/aaaa · HHhMM na lista. */
+  formatoDoInicio?: 'relativo' | 'absoluto';
   aoSelecionar: (etapaId: string) => void;
 };
 
@@ -26,6 +31,7 @@ export function ListaDeEtapas({
   etapas,
   selecionadaId,
   agora,
+  formatoDoInicio = 'relativo',
   aoSelecionar,
 }: Props) {
   return (
@@ -36,7 +42,10 @@ export function ListaDeEtapas({
     >
       {etapas.map((etapa) => {
         const ativa = etapa.id === selecionadaId;
-        const inicio = formatarInicioDaEtapa(etapa.inicio, agora);
+        const inicio =
+          formatoDoInicio === 'absoluto'
+            ? formatarDataEHoraAbsoluta(etapa.inicio)
+            : formatarInicioDaEtapa(etapa.inicio, agora);
         const situacao = rotuloDoEstadoEfetivo(
           estadoEfetivoDaEtapa(etapa, agora),
         );
@@ -49,7 +58,7 @@ export function ListaDeEtapas({
             aria-label={`${etapa.titulo} · ${inicio ?? 'data a confirmar'} · ${situacao}`}
             onClick={() => aoSelecionar(etapa.id)}
             className={cx(
-              'siena-press flex min-h-[44px] w-full flex-col gap-1 rounded-lg border p-space-4 text-left',
+              'siena-press flex min-h-[52px] w-full min-w-0 flex-col gap-1 rounded-lg border p-space-4 text-left',
               ativa
                 ? 'border-carmim-600 bg-carmim-100'
                 : 'border-outline bg-surface-container',

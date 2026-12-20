@@ -362,9 +362,11 @@ describe('A22 · Meu Perfil', () => {
     expect(screen.getByText('Competição · Masculino')).toBeInTheDocument();
 
     expect(screen.getByLabelText('Nome completo')).toHaveValue('Rafael Moura');
-    expect(screen.getByLabelText('Data de nascimento')).toHaveValue(
-      '1999-05-14',
-    );
+    const dataDeNascimento = screen.getByLabelText('Data de nascimento');
+    expect(dataDeNascimento).toHaveValue('14/05/1999');
+    expect(dataDeNascimento).toHaveAttribute('type', 'text');
+    expect(dataDeNascimento).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+    expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(screen.getByLabelText('Celular / WhatsApp')).toHaveValue(
       '(51) 99812-4407',
     );
@@ -408,6 +410,50 @@ describe('A22 · Meu Perfil', () => {
     expect(push.permissao).not.toHaveBeenCalled();
     expect(push.registroDoServiceWorker).not.toHaveBeenCalled();
     expect(push.inscricaoDePush).not.toHaveBeenCalled();
+  });
+
+  it('edita a data de nascimento em dd/mm/aaaa e envia ISO no PATCH', async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByDisplayValue('Rafael Moura');
+
+    const data = screen.getByLabelText('Data de nascimento');
+    await usuario.clear(data);
+    await usuario.type(data, '15052000');
+
+    expect(data).toHaveValue('15/05/2000');
+    expect(document.querySelector('input[type="date"]')).toBeNull();
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Salvar alterações' }),
+    );
+    expect(await screen.findByText('Alterações salvas')).toBeInTheDocument();
+
+    const pedidos = chamadasDe('PATCH', CAMINHO_DO_PERFIL);
+    expect(pedidos).toHaveLength(1);
+    expect(corpoDoPatch(pedidos[0]).birth_date).toBe('2000-05-15');
+    expect(
+      screen.getByText('Levantador · #7 · 15/05/2000'),
+    ).toBeInTheDocument();
+  });
+
+  it('reserva espaçamento inferior para a barra de navegação não cobrir preferências e saída', async () => {
+    montar();
+    await screen.findByDisplayValue('Rafael Moura');
+
+    const main = document.querySelector('main');
+    if (main === null) throw new Error('Conteúdo do perfil ausente');
+    const classes = main.getAttribute('class')?.split(/\s+/) ?? [];
+    expect(
+      classes.some((classe) => classe === 'pb-28' || classe === 'pb-32'),
+    ).toBe(true);
+
+    const preferencias = screen.getByRole('checkbox', {
+      name: /lembretes de treino/i,
+    });
+    const sair = screen.getByRole('button', { name: 'Sair da conta' });
+    expect(main).toContainElement(preferencias);
+    expect(main).toContainElement(sair);
   });
 
   it('salva dados e preferências em um só PATCH, confirma e não pede push', async () => {

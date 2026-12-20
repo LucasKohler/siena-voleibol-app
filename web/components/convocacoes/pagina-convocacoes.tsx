@@ -3,9 +3,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import escudo from '../../../assets/images/escudo_ae_siena.png';
+import { cx } from '@/lib/cx';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
@@ -32,6 +33,7 @@ import {
 } from './convocacoes-api';
 
 type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao';
+type AbaDeConvocacoes = 'disponibilidade' | 'convocados';
 
 function lerEtapaDaUrl(): string | null {
   if (typeof window === 'undefined') {
@@ -43,6 +45,17 @@ function lerEtapaDaUrl(): string | null {
 
 const TEXTO_DA_RESPOSTA_INCERTA =
   'Não foi possível salvar sua disponibilidade. Confirme de novo somente depois que a leitura dos dados atuais voltar com sucesso.';
+
+function textoDaRespostaRegistrada(
+  disponibilidade: DisponibilidadeDoAtleta | null,
+): string {
+  if (disponibilidade === null) {
+    return 'Você não registrou resposta para esta etapa.';
+  }
+  return disponibilidade.disponivel
+    ? 'Sua resposta registrada: disponível'
+    : 'Sua resposta registrada: indisponível';
+}
 
 // /convocacoes?etapa=<uuid> (decisão 4): a categoria, a elegibilidade e o
 // estado efetivo vêm da sessão na API — a lista e o detalhe são lidos dela
@@ -80,6 +93,10 @@ export function PaginaConvocacoes() {
     etapaDaUrl,
   );
   const [idIndisponivel, setIdIndisponivel] = useState<string | null>(null);
+  const [abaManual, setAbaManual] = useState<AbaDeConvocacoes | null>(null);
+  const [lembretesPorEtapa, setLembretesPorEtapa] = useState<
+    Record<string, boolean>
+  >({});
   const [detalhe, setDetalhe] = useState<DetalheDaEtapaDoAtleta | null>(null);
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
   const [erroDoDetalhe, setErroDoDetalhe] = useState<string | null>(null);
@@ -104,6 +121,8 @@ export function PaginaConvocacoes() {
   const [confirmacaoPendente, setConfirmacaoPendente] = useState(false);
 
   const idSelecionadoRef = useRef<string | null>(idSelecionado);
+  const abaDisponibilidadeRef = useRef<HTMLButtonElement>(null);
+  const abaConvocadosRef = useRef<HTMLButtonElement>(null);
   const idIndisponivelRef = useRef<string | null>(null);
   const etapasRef = useRef<EtapaDoAdmin[] | null>(null);
   // Último valor da query já aplicado à seleção: voltar/avançar e a
@@ -178,6 +197,7 @@ export function PaginaConvocacoes() {
 
   function selecionarEtapa(id: string) {
     atualizarUrlDaEtapa(id);
+    setAbaManual(null);
     if (
       idSelecionadoRef.current === id &&
       idIndisponivelRef.current === null
@@ -215,6 +235,7 @@ export function PaginaConvocacoes() {
       return;
     }
     definirIndisponivel(null);
+    setAbaManual(null);
     setErroDoDetalhe(null);
     setErroDaAcao(null);
     setDetalhe(null);
@@ -239,6 +260,7 @@ export function PaginaConvocacoes() {
 
   function verEtapasDaCategoria() {
     definirIndisponivel(null);
+    setAbaManual(null);
     setErroDoDetalhe(null);
     setErroDaAcao(null);
     setDetalhe(null);
@@ -651,6 +673,41 @@ export function PaginaConvocacoes() {
   const aberta =
     detalhe !== null && disponibilidadeEstaAberta(detalhe, agora);
   const telaEtapa = detalhe !== null ? telaDaEtapa(detalhe, agora) : null;
+  const abaPadrao: AbaDeConvocacoes =
+    telaEtapa === 'publicada' ? 'convocados' : 'disponibilidade';
+  const abaAtiva: AbaDeConvocacoes = abaManual ?? abaPadrao;
+
+  // As abas são visões da mesma etapa selecionada: alternar entre
+  // Disponibilidade e Convocados nunca troca a etapa. Em Convocados, uma
+  // etapa publicada mostra A16 e uma etapa ainda não publicada mostra A17.
+  function selecionarAba(aba: AbaDeConvocacoes) {
+    setAbaManual(aba);
+  }
+
+  function aoTeclarNaAba(
+    evento: KeyboardEvent<HTMLButtonElement>,
+    abaDeOrigem: AbaDeConvocacoes,
+  ) {
+    if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') {
+      return;
+    }
+    evento.preventDefault();
+    const proxima: AbaDeConvocacoes =
+      abaDeOrigem === 'disponibilidade' ? 'convocados' : 'disponibilidade';
+    setAbaManual(proxima);
+    const alvo =
+      proxima === 'convocados'
+        ? abaConvocadosRef.current
+        : abaDisponibilidadeRef.current;
+    alvo?.focus();
+  }
+
+  function alternarLembrete(etapaId: string) {
+    setLembretesPorEtapa((atuais) => ({
+      ...atuais,
+      [etapaId]: atuais[etapaId] !== true,
+    }));
+  }
 
   async function enviarDisponibilidade() {
     if (
@@ -807,6 +864,7 @@ export function PaginaConvocacoes() {
       return;
     }
     setErroDaAcao(null);
+    setAbaManual('disponibilidade');
     setEscolha(detalhe.disponibilidade.disponivel);
     setAlterando(true);
   }
@@ -838,7 +896,7 @@ export function PaginaConvocacoes() {
 
   if (tela === 'sessao') {
     return (
-      <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
+      <main className="mx-auto flex w-full max-w-[390px] flex-1 flex-col px-space-5 pt-space-5 pb-space-6">
         <Card className="flex flex-col gap-space-3">
           <h1 className="font-title text-title-lg text-on-surface">
             Sua sessão expirou
@@ -859,7 +917,7 @@ export function PaginaConvocacoes() {
 
   if (tela === 'restrito') {
     return (
-      <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
+      <main className="mx-auto flex w-full max-w-[390px] flex-1 flex-col px-space-5 pt-space-5 pb-space-6">
         <Card className="flex flex-col gap-space-3">
           <div className="flex items-center gap-space-2 text-on-surface">
             <Icone nome="lock" className="text-[22px] text-carmim-600" />
@@ -883,7 +941,7 @@ export function PaginaConvocacoes() {
 
   if (tela === 'carregando') {
     return (
-      <main className="flex w-full flex-1 flex-col px-space-5 pt-space-5 pb-space-5">
+      <main className="mx-auto flex w-full max-w-[390px] flex-1 flex-col px-space-5 pt-space-5 pb-space-6">
         <p role="status" className="font-body text-body-lg text-on-surface-variant">
           Carregando as suas convocações…
         </p>
@@ -892,7 +950,7 @@ export function PaginaConvocacoes() {
   }
 
   return (
-    <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+    <main className="mx-auto flex w-full max-w-[390px] flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-6">
       <header className="flex items-center justify-between">
         <h1 className="font-headline text-headline-lg text-on-surface">
           Convocações
@@ -909,6 +967,60 @@ export function PaginaConvocacoes() {
           />
         </Link>
       </header>
+
+      <div
+        role="tablist"
+        aria-label="Seções de convocações"
+        className="relative grid grid-cols-2 rounded-full border border-outline bg-surface-container-low p-1"
+      >
+        <span
+          aria-hidden="true"
+          className={cx(
+            'siena-pill-thumb pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full border border-outline bg-surface-container',
+            abaAtiva === 'convocados' && 'translate-x-full',
+          )}
+        />
+        <button
+          ref={abaDisponibilidadeRef}
+          type="button"
+          role="tab"
+          id="aba-disponibilidade"
+          aria-selected={abaAtiva === 'disponibilidade'}
+          aria-controls="conteudo-convocacoes"
+          tabIndex={abaAtiva === 'disponibilidade' ? 0 : -1}
+          onClick={() => selecionarAba('disponibilidade')}
+          onKeyDown={(evento) =>
+            aoTeclarNaAba(evento, 'disponibilidade')
+          }
+          className={cx(
+            'siena-press relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors duration-padrao',
+            abaAtiva === 'disponibilidade'
+              ? 'text-on-surface'
+              : 'text-on-surface-variant',
+          )}
+        >
+          Disponibilidade
+        </button>
+        <button
+          ref={abaConvocadosRef}
+          type="button"
+          role="tab"
+          id="aba-convocados"
+          aria-selected={abaAtiva === 'convocados'}
+          aria-controls="conteudo-convocacoes"
+          tabIndex={abaAtiva === 'convocados' ? 0 : -1}
+          onClick={() => selecionarAba('convocados')}
+          onKeyDown={(evento) => aoTeclarNaAba(evento, 'convocados')}
+          className={cx(
+            'siena-press relative z-10 min-h-[44px] rounded-full font-label text-label-lg transition-colors duration-padrao',
+            abaAtiva === 'convocados'
+              ? 'text-on-surface'
+              : 'text-on-surface-variant',
+          )}
+        >
+          Convocados
+        </button>
+      </div>
 
       {erroDaLista && etapas === null && detalhe !== null && (
         <p
@@ -948,6 +1060,7 @@ export function PaginaConvocacoes() {
         </p>
       )}
 
+      <div id="conteudo-convocacoes" role="tabpanel" aria-labelledby={`aba-${abaAtiva}`} className="flex flex-col gap-space-4">
       {detalhe !== null && telaEtapa !== null ? (
         <>
           <CartaoDaEtapa
@@ -958,7 +1071,7 @@ export function PaginaConvocacoes() {
               telaEtapa === 'disponibilidade' || telaEtapa === 'em_breve'
             }
           />
-          {telaEtapa === 'publicada' && (
+          {abaAtiva === 'convocados' && telaEtapa === 'publicada' && (
             <ListaPublicada
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
@@ -974,22 +1087,65 @@ export function PaginaConvocacoes() {
               aoTentarNovamente={tentarListaPublicadaNovamente}
             />
           )}
+          {abaAtiva === 'disponibilidade' && telaEtapa === 'publicada' && (
+            <Card className="flex flex-col gap-space-3">
+              <div className="flex items-center gap-space-2 text-on-surface">
+                <Icone
+                  nome="event_available"
+                  className="text-[22px] text-carmim-600"
+                />
+                <h2 className="font-title text-title-lg">
+                  Disponibilidade encerrada
+                </h2>
+              </div>
+              <p className="font-body text-body-lg text-pretty text-on-surface-variant">
+                A disponibilidade de {detalhe.etapa.titulo} já foi encerrada.
+                A lista oficial está na aba Convocados.
+              </p>
+              <p
+                role="status"
+                className="font-body text-body-sm text-on-surface-variant"
+              >
+                {textoDaRespostaRegistrada(detalhe.disponibilidade)}
+              </p>
+            </Card>
+          )}
           {telaEtapa === 'cancelada' && (
             <EstadoCancelado
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
             />
           )}
-          {telaEtapa === 'em_breve' && (!alterando || !aberta) && (
+          {abaAtiva === 'disponibilidade' &&
+            telaEtapa === 'em_breve' &&
+            (!alterando || !aberta) && (
             <EstadoEmBreve
+              key={`${detalhe.etapa.id}-disponibilidade`}
               etapa={detalhe.etapa}
               disponibilidade={detalhe.disponibilidade}
               podeAlterar={aberta}
               erro={erroDaAcao}
               aoAlterar={abrirAlteracao}
+              lembreteAtivado={lembretesPorEtapa[detalhe.etapa.id] === true}
+              aoAlternarLembrete={() => alternarLembrete(detalhe.etapa.id)}
             />
           )}
-          {aberta &&
+          {abaAtiva === 'convocados' &&
+            telaEtapa !== 'publicada' &&
+            telaEtapa !== 'cancelada' && (
+            <EstadoEmBreve
+              key={`${detalhe.etapa.id}-convocados`}
+              etapa={detalhe.etapa}
+              disponibilidade={detalhe.disponibilidade}
+              podeAlterar={aberta}
+              erro={erroDaAcao}
+              aoAlterar={abrirAlteracao}
+              lembreteAtivado={lembretesPorEtapa[detalhe.etapa.id] === true}
+              aoAlternarLembrete={() => alternarLembrete(detalhe.etapa.id)}
+            />
+          )}
+          {abaAtiva === 'disponibilidade' &&
+            aberta &&
             (telaEtapa === 'disponibilidade' ||
               (telaEtapa === 'em_breve' && alterando)) && (
             <FormularioDeDisponibilidade
@@ -1023,7 +1179,6 @@ export function PaginaConvocacoes() {
             variante="secundario"
             type="button"
             onClick={verEtapasDaCategoria}
-            className="rounded"
           >
             Ver etapas da categoria
           </Botao>
@@ -1043,7 +1198,6 @@ export function PaginaConvocacoes() {
             variante="secundario"
             type="button"
             onClick={tentarDetalheNovamente}
-            className="rounded"
           >
             Tentar novamente
           </Botao>
@@ -1067,7 +1221,6 @@ export function PaginaConvocacoes() {
             variante="secundario"
             type="button"
             onClick={tentarListaNovamente}
-            className="rounded"
           >
             Tentar novamente
           </Botao>
@@ -1093,6 +1246,7 @@ export function PaginaConvocacoes() {
           Carregando a etapa…
         </p>
       )}
+      </div>
 
       {etapas !== null && etapas.length > 0 && (
         <section className="flex flex-col gap-space-2">

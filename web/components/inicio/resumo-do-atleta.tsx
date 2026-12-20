@@ -8,8 +8,9 @@ import {
 
 // Identidade de apresentação de GET /api/atleta/inicio (D2). Posição
 // secundária e camisa são opcionais na ficha; a categoria manda na variante e
-// no rótulo de A07/A08. A frequência de treinos entra com o Change 4 e não é
-// simulada aqui.
+// no rótulo de A07/A08. A frequência de treinos é opcional: quando a API não
+// tem sessões encerradas elegíveis para calcular, o bloco some sem simular
+// percentual nem barra.
 export type AtletaDaHome = {
   name: string;
   primary_position: string;
@@ -44,15 +45,31 @@ export type ResumoDaHome = {
   athlete: AtletaDaHome;
   category: CategoriaDaHome;
   charges?: CobrancasDaHome;
+  frequencia_treinos_percentual?: number | null;
 };
 
 type Props = {
   atleta: AtletaDaHome;
   categoria: CategoriaDaHome;
+  frequenciaTreinosPercentual?: number | null;
 };
 
-export function ResumoDoAtleta({ atleta, categoria }: Props) {
+function frequenciaValida(valor: number | null | undefined): valor is number {
+  return (
+    typeof valor === 'number' &&
+    Number.isInteger(valor) &&
+    valor >= 0 &&
+    valor <= 100
+  );
+}
+
+export function ResumoDoAtleta({
+  atleta,
+  categoria,
+  frequenciaTreinosPercentual,
+}: Props) {
   const variante = categoria.level === 'base' ? 'base' : 'competicao';
+  const mostrarFrequencia = frequenciaValida(frequenciaTreinosPercentual);
   const posicoes = [atleta.primary_position, atleta.secondary_position]
     .filter(
       (posicao): posicao is string =>
@@ -68,7 +85,7 @@ export function ResumoDoAtleta({ atleta, categoria }: Props) {
     <section
       aria-labelledby="titulo-resumo-do-atleta"
       data-variante={variante}
-      className="relative overflow-hidden rounded-xl bg-noite p-space-5 text-on-primary"
+      className="relative flex flex-col gap-space-4 overflow-hidden rounded-xl bg-noite p-space-5 text-on-primary"
     >
       <div
         aria-hidden="true"
@@ -117,6 +134,33 @@ export function ResumoDoAtleta({ atleta, categoria }: Props) {
           className="mt-1 self-start text-[18px] text-pedra-300"
         />
       </Link>
+
+      {mostrarFrequencia ? (
+        <div className="relative z-10 flex flex-col gap-space-2 border-t border-on-primary/10 pt-space-3">
+          <div className="flex items-center justify-between gap-space-3">
+            <span className="font-body text-body-sm text-pedra-300">
+              Frequência em treinos
+            </span>
+            <div
+              role="progressbar"
+              aria-label="Frequência em treinos"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={frequenciaTreinosPercentual}
+              aria-valuetext={`${frequenciaTreinosPercentual}%`}
+              className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-on-primary/15"
+            >
+              <div
+                className="siena-bar-fill h-full rounded-full bg-carmim-600"
+                style={{ width: `${frequenciaTreinosPercentual}%` }}
+              />
+            </div>
+          </div>
+          <span className="font-title text-title-lg text-on-primary tabular-nums">
+            {frequenciaTreinosPercentual}%
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }

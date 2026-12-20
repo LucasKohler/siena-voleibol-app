@@ -12,9 +12,11 @@ import {
 import { ControleDePush } from '@/components/pwa/controle-de-push';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
+import { CampoDataBR } from '@/components/ui/campo-data-hora';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
 import { useToast } from '@/components/ui/toast';
+import { isoParaDataBR } from '@/lib/formato-data-hora';
 import { AvatarDoPerfil } from './avatar-do-perfil';
 
 // A22 · Meu Perfil, conforme screens/a22-meu-perfil/MeuPerfil.html e D4.
@@ -153,11 +155,7 @@ function formatarContato(contato: string | null): string {
 }
 
 function dataBrasileira(data: string): string {
-  const [ano, mes, dia] = data.split('-');
-  if (!ano || !mes || !dia) {
-    return data;
-  }
-  return `${dia}/${mes}/${ano}`;
+  return isoParaDataBR(data) || data;
 }
 
 function rotuloDaCategoria(categoria: CategoriaDoPerfil): string {
@@ -583,7 +581,7 @@ export function PaginaMeuPerfil() {
 
   return (
     <div className="flex w-full flex-1 flex-col">
-      <main className="siena-stagger flex flex-1 flex-col gap-space-4 px-space-5 pb-space-5 pt-space-5">
+      <main className="siena-stagger flex flex-1 flex-col gap-space-4 px-space-5 pb-28 pt-space-5">
         <Cabecalho />
 
         {tela === 'carregando' && (
@@ -719,25 +717,17 @@ export function PaginaMeuPerfil() {
                   />
                 </Campo>
 
-                <Campo
+                <CampoDataBR
                   id={ID_DO_CAMPO.nascimento}
-                  rotulo="Data de nascimento"
-                  erro={erroDoCampo('nascimento')}
-                >
-                  <input
-                    id={ID_DO_CAMPO.nascimento}
-                    name="birth_date"
-                    type="date"
-                    value={formulario.nascimento}
-                    aria-invalid={invalido('nascimento') || undefined}
-                    aria-describedby={descricaoDoErro('nascimento')}
-                    disabled={bloqueioDeEdicao}
-                    onChange={(evento) =>
-                      atualizarFormulario({ nascimento: evento.target.value })
-                    }
-                    className={classesDoCampo(invalido('nascimento'))}
-                  />
-                </Campo>
+                  name="birth_date"
+                  label="Data de nascimento"
+                  valor={formulario.nascimento}
+                  aoMudar={(iso) =>
+                    atualizarFormulario({ nascimento: iso })
+                  }
+                  erro={erroDoCampo('nascimento') ?? undefined}
+                  disabled={bloqueioDeEdicao}
+                />
 
                 <Campo
                   id={ID_DO_CAMPO.contato}
@@ -974,7 +964,7 @@ export function PaginaMeuPerfil() {
             {/* A referência de A22 usa a saída em carmim claro; o BotaoSair da
                 Change 2 mantém o comportamento e os tons avulsos sobrescrevem
                 só a aparência. */}
-            <BotaoSair className="w-full rounded border-carmim-100! bg-carmim-100! text-carmim-600!" />
+            <BotaoSair className="min-h-12 w-full rounded border-carmim-100! bg-carmim-100! text-carmim-600!" />
           </>
         )}
       </main>

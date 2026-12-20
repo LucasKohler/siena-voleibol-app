@@ -3,7 +3,10 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
+import { CampoDataBR, CampoHoraBR } from '@/components/ui/campo-data-hora';
+import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
+import { ehDataBRValida } from '@/lib/formato-data-hora';
 import {
   AUDIENCIA_GERAL,
   ContratoInvalido,
@@ -43,6 +46,8 @@ type Props = {
   nomeDaCategoriaInicial: string;
   /** Ocorrência capturada na abertura; presente só na edição. */
   evento?: EventoDoAdmin;
+  /** Na rota dedicada o formulário é a própria página, sem BottomSheet. */
+  emPaginaInteira?: boolean;
   aoFechar: () => void;
   /** Relê a lista antes de uma nova edição depois de um conflito. */
   aoAtualizar: () => void;
@@ -51,13 +56,20 @@ type Props = {
 };
 
 const CLASSE_DE_ENTRADA =
-  'min-h-[52px] w-full min-w-0 rounded-DEFAULT border border-outline bg-surface-container px-space-4 font-label text-[15px] text-on-surface tabular-nums focus:border-carmim-600 focus:outline-none disabled:opacity-60';
+  'min-h-[52px] w-full min-w-0 rounded-md border border-outline bg-surface-container px-space-4 font-label text-[15px] text-on-surface tabular-nums focus:border-carmim-600 focus:outline-none focus:ring-2 focus:ring-carmim-600/20 disabled:opacity-60';
 
 const ICONES_DO_TIPO: Record<TipoDoEvento, string> = {
   game: 'emoji_events',
   friendly: 'sports_volleyball',
   tryout: 'person_search',
   social: 'groups',
+};
+
+const CLASSES_DO_ICONE_DO_TIPO: Record<TipoDoEvento, string> = {
+  game: 'bg-surface-container text-carmim-600',
+  friendly: 'bg-info-suave text-info',
+  tryout: 'bg-sucesso-suave text-sucesso',
+  social: 'bg-ouro-suave text-ouro',
 };
 
 const MENSAGEM_DE_CRIACAO_INCERTA =
@@ -74,6 +86,11 @@ const MENSAGEM_ALTERACAO_NAO_PERMITIDA =
 type TentativaDeCriacao = {
   chave: string;
   pedido: PedidoDeCriacaoDeEvento;
+};
+
+type ErroDeValidacao = {
+  mensagem: string;
+  campo?: 'repeticao';
 };
 
 function criarChaveDeIdempotencia(): string {
@@ -102,6 +119,7 @@ export function FormularioDeEvento({
   categoriaInicial,
   nomeDaCategoriaInicial,
   evento,
+  emPaginaInteira = false,
   aoFechar,
   aoAtualizar,
   aoConcluir,
@@ -130,6 +148,7 @@ export function FormularioDeEvento({
   const [conflitoDeCriacao, setConflitoDeCriacao] = useState(false);
   const [precisaAtualizar, setPrecisaAtualizar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroDeRepeticao, setErroDeRepeticao] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   // Trava síncrona do envio: dois submits no mesmo tick enxergam o mesmo
   // `enviando` falso antes do render, então a referência — erguida antes
@@ -155,25 +174,48 @@ export function FormularioDeEvento({
   const repeticaoId = `${idBase}-repeticao`;
   const repeticaoAjudaId = `${idBase}-repeticao-ajuda`;
 
-  function validar(): string | null {
+  function validar(formulario: HTMLFormElement | null): ErroDeValidacao | null {
     if (titulo.trim() === '') {
-      return 'Informe o título do evento.';
+      return { mensagem: 'Informe o título do evento.' };
     }
     if (!dataCivilValida(data)) {
-      return 'Informe a data do evento.';
+      return { mensagem: 'Informe a data do evento.' };
     }
     if (!horaCivilValida(hora)) {
-      return 'Informe o horário do evento.';
+      return { mensagem: 'Informe o horário do evento.' };
     }
     if (local.trim() === '') {
-      return 'Informe o local do evento.';
+      return { mensagem: 'Informe o local do evento.' };
     }
-    if (!editando && repetirAte !== '') {
-      if (!dataCivilValida(repetirAte)) {
-        return 'Informe uma data final de repetição válida.';
+    if (!editando) {
+      // O CampoDataBR só emite ISO quando o texto mascarado é uma data real;
+      // um texto inválido (ex.: 31/02/2030) zera o estado sem apagar o que
+      // está digitado. Conferir o valor exibido no input impede que esse
+      // rascunho inválido seja publicado sem repetir_ate.
+      const repeticaoDigitada =
+        formulario
+          ?.querySelector<HTMLInputElement>('input[name="repetir_ate"]')
+          ?.value.trim() ?? '';
+      if (repeticaoDigitada !== '' && !ehDataBRValida(repeticaoDigitada)) {
+        return {
+          campo: 'repeticao',
+          mensagem: 'Informe uma data final de repetição válida.',
+        };
       }
-      if (repetirAte < data) {
-        return 'A data final da repetição precisa ser igual ou posterior à data do evento.';
+      if (repetirAte !== '') {
+        if (!dataCivilValida(repetirAte)) {
+          return {
+            campo: 'repeticao',
+            mensagem: 'Informe uma data final de repetição válida.',
+          };
+        }
+        if (repetirAte < data) {
+          return {
+            campo: 'repeticao',
+            mensagem:
+              'A data final da repetição precisa ser igual ou posterior à data do evento.',
+          };
+        }
       }
     }
     return null;
@@ -389,11 +431,18 @@ export function FormularioDeEvento({
       return;
     }
 
-    const erroDeValidacao = validar();
+    const erroDeValidacao = validar(eventoDoForm.currentTarget);
     if (erroDeValidacao !== null) {
-      setErro(erroDeValidacao);
+      if (erroDeValidacao.campo === 'repeticao') {
+        setErroDeRepeticao(erroDeValidacao.mensagem);
+        setErro(null);
+      } else {
+        setErroDeRepeticao(null);
+        setErro(erroDeValidacao.mensagem);
+      }
       return;
     }
+    setErroDeRepeticao(null);
 
     if (editando) {
       const pedido = montarEdicao();
@@ -437,13 +486,13 @@ export function FormularioDeEvento({
     ? nomeDaAudiencia(evento.categoriaId, categorias)
     : null;
 
-  return (
-    <BottomSheet
-      aberto
-      titulo={editando ? 'Editar evento' : 'Novo evento'}
-      aoFechar={fechar}
+  const conteudoDoFormulario = (
+    <form
+      className="flex flex-col gap-space-4"
+      aria-label={editando ? 'Editar evento' : 'Novo evento'}
+      onSubmit={enviarFormulario}
+      noValidate
     >
-      <form className="flex flex-col gap-space-4" onSubmit={enviarFormulario} noValidate>
         <div
           role="group"
           aria-labelledby={tipoGrupoId}
@@ -471,9 +520,15 @@ export function FormularioDeEvento({
                 >
                   <span
                     aria-hidden="true"
-                    className="material-symbols-outlined text-[20px] text-carmim-600"
+                    className={cx(
+                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-sm',
+                      CLASSES_DO_ICONE_DO_TIPO[item.valor],
+                    )}
                   >
-                    {ICONES_DO_TIPO[item.valor]}
+                    <Icone
+                      nome={ICONES_DO_TIPO[item.valor]}
+                      className="text-[18px]"
+                    />
                   </span>
                   <span className="font-label text-label-lg text-on-surface">
                     {item.rotulo}
@@ -500,32 +555,26 @@ export function FormularioDeEvento({
         </div>
 
         <div className="grid grid-cols-2 gap-space-3">
-          <div className="flex min-w-0 flex-col gap-space-1">
-            <label htmlFor={dataId} className="font-label text-label-lg text-on-surface">
-              Data
-            </label>
-            <input
+          <div className="min-w-0">
+            <CampoDataBR
               id={dataId}
               name="data"
-              type="date"
-              value={data}
+              label="Data"
+              valor={data}
+              aoMudar={setData}
               disabled={camposBloqueados}
-              onChange={(eventoDoForm) => setData(eventoDoForm.target.value)}
-              className={CLASSE_DE_ENTRADA}
+              className="min-h-[52px] font-label text-[15px]"
             />
           </div>
-          <div className="flex min-w-0 flex-col gap-space-1">
-            <label htmlFor={horaId} className="font-label text-label-lg text-on-surface">
-              Horário
-            </label>
-            <input
+          <div className="min-w-0">
+            <CampoHoraBR
               id={horaId}
               name="hora"
-              type="time"
-              value={hora}
+              label="Horário"
+              valor={hora}
+              aoMudar={setHora}
               disabled={camposBloqueados}
-              onChange={(eventoDoForm) => setHora(eventoDoForm.target.value)}
-              className={CLASSE_DE_ENTRADA}
+              className="min-h-[52px] font-label text-[15px]"
             />
           </div>
         </div>
@@ -556,14 +605,17 @@ export function FormularioDeEvento({
             value={descricao}
             disabled={camposBloqueados}
             onChange={(eventoDoForm) => setDescricao(eventoDoForm.target.value)}
-            className="w-full rounded-DEFAULT border border-outline bg-surface-container px-space-4 py-space-3 font-label text-[15px] text-on-surface focus:border-carmim-600 focus:outline-none disabled:opacity-60"
+            className="min-h-[104px] w-full rounded-md border border-outline bg-surface-container px-space-4 py-space-3 font-label text-[15px] text-on-surface focus:border-carmim-600 focus:outline-none focus:ring-2 focus:ring-carmim-600/20 disabled:opacity-60"
           />
         </div>
 
         {!editando && (
           <>
-            <div className="flex flex-col gap-space-1">
-              <label htmlFor={audienciaId} className="font-label text-label-lg text-on-surface">
+            <div className="flex flex-col gap-space-1 rounded-lg border border-outline bg-surface-container p-space-4">
+              <label
+                htmlFor={audienciaId}
+                className="font-body text-body-sm text-on-surface-variant"
+              >
                 Mostrar para
               </label>
               <select
@@ -572,7 +624,7 @@ export function FormularioDeEvento({
                 value={audiencia}
                 disabled={camposBloqueados}
                 onChange={(eventoDoForm) => setAudiencia(eventoDoForm.target.value)}
-                className={CLASSE_DE_ENTRADA}
+                className="min-h-[44px] w-full min-w-0 rounded-md border border-outline bg-surface-container px-space-3 font-title text-title-lg text-on-surface focus:border-carmim-600 focus:outline-none disabled:opacity-60"
               >
                 <option value={categoriaInicial}>{nomeDaCategoriaInicial}</option>
                 <option value={AUDIENCIA_GERAL}>Todas as categorias</option>
@@ -583,23 +635,40 @@ export function FormularioDeEvento({
               </span>
             </div>
 
-            <div className="flex flex-col gap-space-1">
-              <label htmlFor={repeticaoId} className="font-label text-label-lg text-on-surface">
-                Repetir semanalmente até (opcional)
-              </label>
-              <input
+            <div className="min-w-0">
+              <CampoDataBR
                 id={repeticaoId}
                 name="repetir_ate"
-                type="date"
-                value={repetirAte}
+                label="Repetir semanalmente até (opcional)"
+                valor={repetirAte}
+                aoMudar={(iso) => {
+                  setRepetirAte(iso);
+                  setErroDeRepeticao(null);
+                }}
+                onInput={() => {
+                  if (erroDeRepeticao !== null) {
+                    setErroDeRepeticao(null);
+                  }
+                }}
+                erro={erroDeRepeticao ?? undefined}
                 disabled={camposBloqueados}
                 aria-describedby={repeticaoAjudaId}
-                onChange={(eventoDoForm) => setRepetirAte(eventoDoForm.target.value)}
-                className={CLASSE_DE_ENTRADA}
+                className="min-h-[52px] font-label text-[15px]"
               />
-              <span id={repeticaoAjudaId} className="font-body text-body-sm text-on-surface-variant">
+              <span
+                id={repeticaoAjudaId}
+                className="mt-space-1 block font-body text-body-sm text-on-surface-variant"
+              >
                 A data final inclui esse dia. Cada semana vira uma ocorrência
                 própria, no mesmo dia da semana e horário.
+              </span>
+            </div>
+
+            <div className="flex items-center gap-space-3 rounded-lg bg-ouro-suave p-space-4 text-ouro">
+              <Icone nome="cake" className="shrink-0 text-[22px]" />
+              <span className="font-body text-body-sm text-on-surface">
+                Aniversários entram sozinhos na agenda a partir do cadastro dos
+                atletas.
               </span>
             </div>
           </>
@@ -627,7 +696,7 @@ export function FormularioDeEvento({
             type="button"
             onClick={tentarNovamenteCriacao}
             carregando={enviando}
-            className="w-full rounded"
+            className="w-full min-h-[52px]"
           >
             Tentar novamente
           </Botao>
@@ -638,7 +707,7 @@ export function FormularioDeEvento({
             variante="secundario"
             type="button"
             onClick={aoAtualizar}
-            className="w-full rounded"
+            className="w-full min-h-[52px]"
           >
             Atualizar evento
           </Botao>
@@ -650,7 +719,7 @@ export function FormularioDeEvento({
               type="submit"
               icone={editando ? undefined : 'send'}
               carregando={enviando}
-              className="w-full rounded"
+              className="mt-space-2 w-full min-h-[52px] text-[15px] hover:bg-carmim-800"
             >
               {editando ? 'Salvar alterações' : 'Publicar na agenda'}
             </Botao>
@@ -662,11 +731,24 @@ export function FormularioDeEvento({
           type="button"
           onClick={fechar}
           disabled={enviando}
-          className="w-full rounded"
+          className="w-full"
         >
           Cancelar
         </Botao>
-      </form>
+    </form>
+  );
+
+  if (emPaginaInteira) {
+    return conteudoDoFormulario;
+  }
+
+  return (
+    <BottomSheet
+      aberto
+      titulo={editando ? 'Editar evento' : 'Novo evento'}
+      aoFechar={fechar}
+    >
+      {conteudoDoFormulario}
     </BottomSheet>
   );
 }

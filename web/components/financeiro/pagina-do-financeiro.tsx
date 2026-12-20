@@ -7,9 +7,14 @@ import { useCategoriaDoAdmin } from '../admin/categoria-compartilhada';
 import { useAdminId } from '../admin/contexto-admin';
 import { lerLinhasDoPainel, type LinhaDoPainel } from '../admin/painel-api';
 import { SeletorDeCategoria } from '../admin/seletor-de-categoria';
+import { formatarMoeda } from '../inicio/formato';
 import { Botao } from '../ui/botao';
 import { Card } from '../ui/card';
 import { Icone } from '../ui/icone';
+import {
+  buscarResumoMensalDaCategoria,
+  type ResumoMensalDoAdmin,
+} from './cobrancas-api';
 import { ConfiguracaoDoPix } from './configuracao-do-pix';
 import { RevisaoDeComprovantes } from './revisao-de-comprovantes';
 
@@ -35,12 +40,19 @@ import { RevisaoDeComprovantes } from './revisao-de-comprovantes';
 // destino "Nova cobrança" leva a B07 na mesma categoria compartilhada.
 type Tela = 'carregando' | 'pronto' | 'restrito' | 'sessao' | 'erro';
 
+type ResumoDaCategoria = {
+  categoria: string;
+  resumo: ResumoMensalDoAdmin;
+};
+
 export function PaginaDoFinanceiro() {
   const router = useRouter();
   const adminId = useAdminId();
   const [tela, setTela] = useState<Tela>('carregando');
   const [linhas, setLinhas] = useState<LinhaDoPainel[]>([]);
   const [tentativa, setTentativa] = useState(0);
+  const [resumoDaCategoria, setResumoDaCategoria] =
+    useState<ResumoDaCategoria | null>(null);
   // Releitura em curso pedida pela revisão de comprovantes: ela não
   // volta à tela de carregamento nem limpa as linhas exibidas — só a
   // retentativa explícita a partir do erro faz isso.
@@ -129,6 +141,8 @@ export function PaginaDoFinanceiro() {
     categorias,
   });
   const idSelecionada = categoriaId ?? categorias[0]?.id ?? null;
+  const nomeDaCategoriaSelecionada =
+    linhas.find((linha) => linha.id === idSelecionada)?.nome ?? null;
   const categoriasComContagem = useMemo(
     () =>
       linhas.map((linha) => ({
@@ -140,9 +154,28 @@ export function PaginaDoFinanceiro() {
     [linhas],
   );
 
+  useEffect(() => {
+    if (tela !== 'pronto' || idSelecionada === null) {
+      return;
+    }
+    let ativo = true;
+    const categoria = idSelecionada;
+    async function carregarResumo() {
+      const resumo = await buscarResumoMensalDaCategoria(categoria);
+      if (!ativo) {
+        return;
+      }
+      setResumoDaCategoria(resumo === null ? null : { categoria, resumo });
+    }
+    void carregarResumo();
+    return () => {
+      ativo = false;
+    };
+  }, [tela, idSelecionada, tentativa]);
+
   return (
     <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
-      <main className="flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-space-5">
+      <main className="siena-stagger flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-24">
         <header className="flex flex-col gap-space-1">
           <span className="font-label text-label-sm uppercase text-carmim-600">
             Gestão
@@ -204,7 +237,7 @@ export function PaginaDoFinanceiro() {
                 setTela('carregando');
                 setTentativa((valor) => valor + 1);
               }}
-              className="rounded"
+              className="rounded-md"
             >
               Tentar novamente
             </Botao>
@@ -215,9 +248,55 @@ export function PaginaDoFinanceiro() {
           <SeletorDeCategoria
             categorias={categoriasComContagem}
             selecionada={idSelecionada}
-            aoSelecionar={selecionar}
+            aoSelecionar={(id) => {
+              if (id === idSelecionada) {
+                return;
+              }
+              setResumoDaCategoria(null);
+              selecionar(id);
+            }}
           />
         )}
+
+        {tela === 'pronto' &&
+          idSelecionada !== null &&
+          resumoDaCategoria !== null &&
+          resumoDaCategoria.categoria === idSelecionada && (
+            <section
+              aria-label="Resumo mensal"
+              className="flex flex-col gap-space-3 rounded-xl bg-noite p-space-5 text-on-primary"
+            >
+              <span className="font-body text-body-sm text-pedra-300">
+                {nomeDaCategoriaSelecionada ?? 'Categoria'} · Resumo do mês
+              </span>
+              <div className="flex items-end justify-between gap-space-3">
+                <div className="flex flex-col">
+                  <span className="font-body text-body-sm text-pedra-300">
+                    Recebido
+                  </span>
+                  <span className="font-display text-display-lg-mobile text-on-primary tabular-nums">
+                    {formatarMoeda(resumoDaCategoria.resumo.recebidoCentavos)}
+                  </span>
+                </div>
+                <div className="flex flex-col text-right">
+                  <span className="font-body text-body-sm text-pedra-300">
+                    Em aberto
+                  </span>
+                  <span className="font-headline text-headline-md text-carmim-200 tabular-nums">
+                    {formatarMoeda(resumoDaCategoria.resumo.emAbertoCentavos)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-space-3 rounded-lg bg-on-primary/10 px-space-3 py-space-2">
+                <span className="font-body text-body-sm text-pedra-300">
+                  Pendentes de revisão
+                </span>
+                <span className="font-title text-title-lg text-on-primary tabular-nums">
+                  {resumoDaCategoria.resumo.pendentesRevisaoQuantidade}
+                </span>
+              </div>
+            </section>
+          )}
 
         {tela === 'pronto' && <ConfiguracaoDoPix />}
 
@@ -231,7 +310,7 @@ export function PaginaDoFinanceiro() {
         {tela === 'pronto' && (
           <Link
             href="/admin/financeiro/nova-cobranca"
-            className="siena-press flex min-h-[52px] w-full items-center justify-center gap-space-2 rounded bg-carmim-600 px-space-4 font-label text-label-lg text-on-primary"
+            className="siena-press flex min-h-[52px] w-full items-center justify-center gap-space-2 rounded-md bg-carmim-600 px-space-4 font-label text-label-lg text-on-primary"
           >
             <Icone nome="add" className="text-[18px]" />
             Nova cobrança

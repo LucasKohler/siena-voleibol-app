@@ -28,7 +28,7 @@ export function SeloDeEstado({ etapa, agora }: Props) {
   return (
     <span
       className={cx(
-        'inline-flex min-h-[28px] w-fit items-center rounded-full px-space-3 font-label text-label-sm',
+        'inline-flex min-h-[28px] w-fit items-center rounded-full px-space-3 font-label text-[12px] font-bold',
         CLASSES_DO_ESTADO[estado],
       )}
     >

@@ -119,13 +119,14 @@ func caminhoDoEventoDaAgenda31(id string) string {
 // fonte e o tipo segue o contrato congelado no cabeçalho. Instantes
 // ficam como texto para a comparação RFC3339 ser explícita.
 type itemDaAgenda31 struct {
-	Origem  string `json:"origem"`
-	ID      string `json:"id"`
-	Tipo    string `json:"tipo"`
-	Titulo  string `json:"titulo"`
-	Inicio  string `json:"inicio"`
-	Local   string `json:"local"`
-	Destino string `json:"destino"`
+	Origem           string `json:"origem"`
+	ID               string `json:"id"`
+	Tipo             string `json:"tipo"`
+	Titulo           string `json:"titulo"`
+	Inicio           string `json:"inicio"`
+	Local            string `json:"local"`
+	Destino          string `json:"destino"`
+	ConvocacaoAberta bool   `json:"convocacao_aberta,omitempty"`
 }
 
 // itensDoMes31 é o envelope {"mes","itens"} de GET .../agenda/itens.
@@ -160,19 +161,24 @@ type detalheEvento31 struct {
 	Descricao *string `json:"descricao"`
 }
 
-// aniversariante31 é a projeção mínima de A10: só nome, dia e mês.
+// aniversariante31 é a projeção de A10: nome, dia e mês, mais a
+// categoria e a posição principal opcionais para identificação.
 type aniversariante31 struct {
-	Nome string `json:"nome"`
-	Dia  int    `json:"dia"`
-	Mes  int    `json:"mes"`
+	Nome             string `json:"nome"`
+	Dia              int    `json:"dia"`
+	Mes              int    `json:"mes"`
+	CategoriaNome    string `json:"categoria_nome"`
+	PosicaoPrincipal string `json:"posicao_principal"`
 }
 
 // aniversarios31 é o corpo de GET .../agenda/aniversarios. Hoje é o
-// número inteiro do dia do mês civil corrente no clube (não objeto).
+// número inteiro do dia do mês civil corrente no clube (não objeto) e
+// mes_seguinte é sempre uma lista, vazia quando não há aniversariantes.
 type aniversarios31 struct {
 	Mes             int                `json:"mes"`
 	Hoje            int                `json:"hoje"`
 	Aniversariantes []aniversariante31 `json:"aniversariantes"`
+	MesSeguinte     []aniversariante31 `json:"mes_seguinte"`
 }
 
 // etapaLegada31 é o item da projeção legada de ligas
@@ -302,7 +308,28 @@ func exigirItensDaAgenda31(t *testing.T, resp *http.Response) (itensDoMes31, []b
 		t.Fatalf("itens veio null; quer lista: %s", corpo)
 	}
 	for _, item := range bruto.Itens {
-		exigirCampos(t, item, "origem", "id", "tipo", "titulo", "inicio", "local", "destino")
+		var objeto map[string]json.RawMessage
+		if err := json.Unmarshal(item, &objeto); err != nil {
+			t.Fatalf("item da agenda não é um objeto JSON: %v (%s)", err, item)
+		}
+		campos := []string{"origem", "id", "tipo", "titulo", "inicio", "local", "destino"}
+		if valor, presente := objeto["convocacao_aberta"]; presente {
+			var origem string
+			if err := json.Unmarshal(objeto["origem"], &origem); err != nil {
+				t.Fatalf("origem do item não é texto: %v (%s)", err, item)
+			}
+			if origem != "liga" {
+				t.Errorf("item de origem %q expôs convocacao_aberta: %s", origem, item)
+			}
+			var aberta bool
+			if err := json.Unmarshal(valor, &aberta); err != nil {
+				t.Errorf("convocacao_aberta não é booleano: %v (%s)", err, item)
+			} else if !aberta {
+				t.Errorf("convocacao_aberta=false exposto; o campo é omitempty: %s", item)
+			}
+			campos = append(campos, "convocacao_aberta")
+		}
+		exigirCampos(t, item, campos...)
 	}
 	return decodificarCorpo[itensDoMes31](t, corpo), corpo
 }
@@ -341,10 +368,11 @@ func exigirAniversarios31(t *testing.T, resp *http.Response) (aniversarios31, []
 	exigirStatus(t, resp, http.StatusOK)
 	exigirSemCache(t, resp)
 	corpo := corpoDaResposta(t, resp)
-	exigirCampos(t, corpo, "mes", "hoje", "aniversariantes")
+	exigirCampos(t, corpo, "mes", "hoje", "aniversariantes", "mes_seguinte")
 
 	var bruto struct {
 		Aniversariantes []json.RawMessage `json:"aniversariantes"`
+		MesSeguinte     []json.RawMessage `json:"mes_seguinte"`
 	}
 	if err := json.Unmarshal(corpo, &bruto); err != nil {
 		t.Fatalf("aniversários fora do contrato: %v (%s)", err, corpo)
@@ -352,8 +380,14 @@ func exigirAniversarios31(t *testing.T, resp *http.Response) (aniversarios31, []
 	if bruto.Aniversariantes == nil {
 		t.Fatalf("aniversariantes veio null; quer lista: %s", corpo)
 	}
+	if bruto.MesSeguinte == nil {
+		t.Fatalf("mes_seguinte veio null; quer lista: %s", corpo)
+	}
 	for _, item := range bruto.Aniversariantes {
-		exigirCampos(t, item, "nome", "dia", "mes")
+		exigirCampos(t, item, "nome", "dia", "mes", "categoria_nome", "posicao_principal")
+	}
+	for _, item := range bruto.MesSeguinte {
+		exigirCampos(t, item, "nome", "dia", "mes", "categoria_nome", "posicao_principal")
 	}
 	return decodificarCorpo[aniversarios31](t, corpo), corpo
 }
@@ -593,6 +627,66 @@ func TestAgendaAtleta31ItensTresOrigensEIsolamento(t *testing.T) {
 	}
 }
 
+// TestAgendaAtleta31ItensConvocacaoAberta cobre a projeção aditiva do sinal
+// de convocação aberta no calendário mensal: só a etapa de liga em
+// open_availability antes do prazo expõe convocacao_aberta=true; etapa com
+// prazo vencido ou em closed_waiting_list fica sem o campo.
+func TestAgendaAtleta31ItensConvocacaoAberta(t *testing.T) {
+	a := novoAmbienteDeTreinos(t)
+
+	fonte := a.criarAtletaDoTreino(t, "agenda31.aberta.fem@siena.invalid",
+		"Atleta da Convocação Aberta", "fem_base", "active", posicaoPadraoDoAtleta)
+	cookie := a.abrirSessao(t, fonte)
+
+	agora := time.Now().UTC().Truncate(time.Second)
+	agoraSP := agora.In(fusoDoClube)
+	inicioBase := time.Date(agoraSP.Year(), agoraSP.Month()+2, 10, 20, 0, 0, 0, fusoDoClube)
+	mes := inicioBase.Format("2006-01")
+	aberta := inserirEtapaDeTesteHTTP(t, a.pool, fixtureDeEtapaHTTP{
+		Categoria: "fem_base", Liga: "Liga da Convocação", Titulo: "Etapa aberta antes do prazo",
+		Inicio: inicioBase, Local: "Quadra Aberta",
+		PrazoDisponibilidade: agora.Add(2 * time.Hour),
+		PrevisaoPublicacao:   agora.Add(4 * time.Hour),
+		Estado:               "open_availability",
+	})
+	vencida := inserirEtapaDeTesteHTTP(t, a.pool, fixtureDeEtapaHTTP{
+		Categoria: "fem_base", Liga: "Liga da Convocação", Titulo: "Etapa aberta com prazo vencido",
+		Inicio: inicioBase, Local: "Quadra Vencida",
+		PrazoDisponibilidade: agora.Add(-3 * time.Hour),
+		PrevisaoPublicacao:   agora.Add(-2 * time.Hour),
+		Estado:               "open_availability",
+	})
+	fechada := inserirEtapaDeTesteHTTP(t, a.pool, fixtureDeEtapaHTTP{
+		Categoria: "fem_base", Liga: "Liga da Convocação", Titulo: "Etapa em lista de espera",
+		Inicio: inicioBase, Local: "Quadra Fechada",
+		PrazoDisponibilidade: agora.Add(2 * time.Hour),
+		PrevisaoPublicacao:   agora.Add(4 * time.Hour),
+		Estado:               "closed_waiting_list",
+		Revisao:              2,
+	})
+
+	itens, corpo := exigirItensDaAgenda31(t, buscar(t, a.servidor,
+		caminhoDosItensDaAgenda31+"?mes="+mes, cookie))
+	if len(itens.Itens) != 3 {
+		t.Fatalf("itens = %d, quer as três etapas sintéticas: %s", len(itens.Itens), corpo)
+	}
+	porID := make(map[string]itemDaAgenda31, len(itens.Itens))
+	for _, item := range itens.Itens {
+		porID[item.ID] = item
+	}
+	if !porID[aberta].ConvocacaoAberta {
+		t.Errorf("etapa aberta antes do prazo sem convocacao_aberta=true: %+v (%s)", porID[aberta], corpo)
+	}
+	for _, fechadaID := range []string{vencida, fechada} {
+		if porID[fechadaID].ConvocacaoAberta {
+			t.Errorf("etapa %q não deveria expor convocacao_aberta: %+v (%s)", fechadaID, porID[fechadaID], corpo)
+		}
+	}
+	if !bytes.Contains(corpo, []byte(`"convocacao_aberta":true`)) {
+		t.Errorf("o corpo não trouxe convocacao_aberta=true: %s", corpo)
+	}
+}
+
 // TestAgendaAtleta31ItensFronteiraCivilEDefault cobre o cenário
 // "Limite civil do mês": a meia-noite do primeiro dia do mês seguinte
 // pertence ao mês seguinte, a última hora do mês civil do clube
@@ -728,7 +822,7 @@ func TestAgendaAtleta31ProximosLimiteRecorteEAtualizacao(t *testing.T) {
 	pedido := inserirPedidoAgenda31(t, a.pool, admin.ID, "proximos")
 
 	fem := a.criarAtletaDoTreino(t, "agenda31.proximos.fem@siena.invalid",
-		"Atleta dos Próximos", "fem_base", "active", posicaoPadraoDoAtleta)
+		"Atleta dos Próximos", "fem_comp", "active", posicaoPadraoDoAtleta)
 	cookie := a.abrirSessao(t, fem)
 
 	// Sem nenhuma atividade elegível: sucesso com lista vazia própria,
@@ -745,31 +839,31 @@ func TestAgendaAtleta31ProximosLimiteRecorteEAtualizacao(t *testing.T) {
 	dia := 24 * time.Hour
 
 	treino1 := inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
-		Categoria: "fem_base", Titulo: "Treino Próximo Um",
+		Categoria: "fem_comp", Titulo: "Treino Próximo Um",
 		Inicio: base.Add(dia), Local: "Quadra Um",
 	})
 	evento1 := inserirEventoAgenda31(t, a.pool, pedido, fixtureEventoAgenda31{
-		Categoria: "fem_base", Tipo: "friendly", Titulo: "Amistoso Próximo",
+		Categoria: "fem_comp", Tipo: "friendly", Titulo: "Amistoso Próximo",
 		Inicio: base.Add(2 * dia), Local: "Ginásio Próximo",
 	})
-	etapa1 := etapaAgenda31(t, a.pool, "fem_base", "Etapa Próxima",
+	etapa1 := etapaAgenda31(t, a.pool, "fem_comp", "Etapa Próxima",
 		base.Add(3*dia), false)
 	eventoGeral := inserirEventoAgenda31(t, a.pool, pedido, fixtureEventoAgenda31{
 		Categoria: "", Tipo: "social", Titulo: "Confraternização Próxima",
 		Inicio: base.Add(4 * dia), Local: "Sede Próxima",
 	})
 	treino2 := inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
-		Categoria: "fem_base", Titulo: "Treino Próximo Dois",
+		Categoria: "fem_comp", Titulo: "Treino Próximo Dois",
 		Inicio: base.Add(5 * dia), Local: "Quadra Dois",
 	})
 	// Fora do card: passado, cancelado e de outra categoria.
 	inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
-		Categoria: "fem_base", Titulo: "Treino Passado dos Próximos",
+		Categoria: "fem_comp", Titulo: "Treino Passado dos Próximos",
 		Inicio: base.Add(-2 * time.Hour), Local: "Quadra Passada",
 	})
 	canceladoEm := base
 	inserirEventoAgenda31(t, a.pool, pedido, fixtureEventoAgenda31{
-		Categoria: "fem_base", Tipo: "game", Titulo: "Jogo Cancelado dos Próximos",
+		Categoria: "fem_comp", Tipo: "game", Titulo: "Jogo Cancelado dos Próximos",
 		Inicio: base.Add(12 * time.Hour), Local: "Ginásio Cancelado", CanceladoEm: &canceladoEm,
 	})
 	inserirSessaoDeTreino(t, a.pool, fixtureDeTreino{
@@ -978,10 +1072,12 @@ func nascimento31(ano, mes, dia int) string {
 }
 
 // TestAgendaAtleta31Aniversarios cobre A10: somente atletas ativos de
-// qualquer categoria nascidos no mês corrente (SP), ordenados por dia
-// e nome, com mes/hoje numéricos e o payload mínimo {nome,dia,mes} —
-// sem ano, idade, id ou categoria — e a releitura após corrigir a
-// data de nascimento de outro mês para o mês atual.
+// qualquer categoria nascidos no mês corrente (SP) em aniversariantes
+// e no mês seguinte em mes_seguinte, ordenados por dia e nome, com
+// mes/hoje numéricos e o payload mínimo {nome,dia,mes,categoria_nome,
+// posicao_principal} — sem ano, idade, id, categoria, contato ou dados
+// de outros meses — e a releitura após corrigir a data de nascimento
+// de outro mês para o mês atual.
 func TestAgendaAtleta31Aniversarios(t *testing.T) {
 	a := novoAmbienteDeTreinos(t)
 
@@ -1043,9 +1139,9 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 	cookieOutra := a.abrirSessao(t, outra)
 
 	esperados := []aniversariante31{
-		{Nome: "Aniversariante Consulta", Dia: 1, Mes: mesAtual},
-		{Nome: "Aniversariante Quinze", Dia: 15, Mes: mesAtual},
-		{Nome: "Aniversariante De Hoje", Dia: diaDeHoje, Mes: mesAtual},
+		{Nome: "Aniversariante Consulta", Dia: 1, Mes: mesAtual, CategoriaNome: "Feminino Base", PosicaoPrincipal: "Levantadora"},
+		{Nome: "Aniversariante Quinze", Dia: 15, Mes: mesAtual, CategoriaNome: "Feminino Competição", PosicaoPrincipal: "Levantadora"},
+		{Nome: "Aniversariante De Hoje", Dia: diaDeHoje, Mes: mesAtual, CategoriaNome: "Masculino Competição", PosicaoPrincipal: "Levantadora"},
 	}
 	sort.Slice(esperados, func(i, j int) bool {
 		if esperados[i].Dia != esperados[j].Dia {
@@ -1054,7 +1150,7 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 		return esperados[i].Nome < esperados[j].Nome
 	})
 
-	conferir := func(corpo []byte, lista aniversarios31, esperados []aniversariante31, antesDaCorrecao bool) {
+	conferir := func(corpo []byte, lista aniversarios31, esperados []aniversariante31) {
 		t.Helper()
 		if lista.Mes != mesAtual || lista.Hoje != hojeDia {
 			t.Errorf("referência = mes %d, hoje %d; quer mes %d, hoje %d (America/Sao_Paulo): %s",
@@ -1063,13 +1159,13 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 		if !slices.Equal(lista.Aniversariantes, esperados) {
 			t.Errorf("aniversariantes = %+v, quer %+v: %s", lista.Aniversariantes, esperados, corpo)
 		}
+		if lista.MesSeguinte == nil {
+			t.Errorf("mes_seguinte veio null; quer lista: %s", corpo)
+		}
 		proibidos := []string{
 			`"id"`, `"birth_date"`, `"nascimento"`, `"idade"`, `"age"`, `"ano"`,
 			`"categoria"`, `"category"`, `"email"`, `"phone"`, `"telefone"`,
 			"Pendente Nao Aparece", "Recusada Nao Aparece", "Comissao Nao Aparece",
-		}
-		if antesDaCorrecao {
-			proibidos = append(proibidos, "Atleta Que Muda de Mes")
 		}
 		exigirSemVazamento(t, corpo, proibidos...)
 		// Nenhum ano de nascimento vaza: os anos sintéticos das fixtures
@@ -1085,10 +1181,23 @@ func TestAgendaAtleta31Aniversarios(t *testing.T) {
 	}
 
 	lista, corpo := exigirAniversarios31(t, buscar(t, a.servidor, caminhoDosAniversarios31, cookieFem))
-	conferir(corpo, lista, esperados, true)
+	// O aniversariante do mês seguinte não entra em aniversariantes (mês
+	// atual), mas entra em mes_seguinte; a igualdade exata abaixo prova
+	// presença e ausência nos dois recortes.
+	conferir(corpo, lista, esperados)
+	esperadosSeguinte := []aniversariante31{
+		{Nome: "Atleta Que Muda de Mes", Dia: 6, Mes: outroMes, CategoriaNome: "Masculino Base", PosicaoPrincipal: "Levantadora"},
+		{Nome: "Atleta de Outra Categoria", Dia: 10, Mes: outroMes, CategoriaNome: "Masculino Competição", PosicaoPrincipal: "Levantadora"},
+	}
+	if !slices.Equal(lista.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte = %+v, quer %+v: %s", lista.MesSeguinte, esperadosSeguinte, corpo)
+	}
 
 	listaOutra, corpoOutra := exigirAniversarios31(t, buscar(t, a.servidor, caminhoDosAniversarios31, cookieOutra))
-	conferir(corpoOutra, listaOutra, esperados, true)
+	conferir(corpoOutra, listaOutra, esperados)
+	if !slices.Equal(listaOutra.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte da outra sessão = %+v, quer %+v: %s", listaOutra.MesSeguinte, esperadosSeguinte, corpoOutra)
+	}
 
 	// A atleta corrige o nascimento (A22) de outro mês para o dia 6 do
 	// mês atual: a próxima consulta traz o novo dia/mês, sem o ano.
@@ -1097,7 +1206,7 @@ UPDATE athlete_profiles SET birth_date = $2::date WHERE user_id = $1::uuid`,
 		mudaDeMes.ID, nascimento31(anoAtual-22, mesAtual, 6)); err != nil {
 		t.Fatalf("corrigir a data de nascimento: %v", err)
 	}
-	esperados = append(esperados, aniversariante31{Nome: "Atleta Que Muda de Mes", Dia: 6, Mes: mesAtual})
+	esperados = append(esperados, aniversariante31{Nome: "Atleta Que Muda de Mes", Dia: 6, Mes: mesAtual, CategoriaNome: "Masculino Base", PosicaoPrincipal: "Levantadora"})
 	sort.Slice(esperados, func(i, j int) bool {
 		if esperados[i].Dia != esperados[j].Dia {
 			return esperados[i].Dia < esperados[j].Dia
@@ -1105,7 +1214,13 @@ UPDATE athlete_profiles SET birth_date = $2::date WHERE user_id = $1::uuid`,
 		return esperados[i].Nome < esperados[j].Nome
 	})
 	listaAtual, corpoAtual := exigirAniversarios31(t, buscar(t, a.servidor, caminhoDosAniversarios31, cookieFem))
-	conferir(corpoAtual, listaAtual, esperados, false)
+	conferir(corpoAtual, listaAtual, esperados)
+	esperadosSeguinte = []aniversariante31{
+		{Nome: "Atleta de Outra Categoria", Dia: 10, Mes: outroMes, CategoriaNome: "Masculino Competição", PosicaoPrincipal: "Levantadora"},
+	}
+	if !slices.Equal(listaAtual.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte após correção = %+v, quer %+v: %s", listaAtual.MesSeguinte, esperadosSeguinte, corpoAtual)
+	}
 }
 
 // TestAgendaAtleta31AniversariosVazio: mês civil sem aniversariantes
@@ -1133,6 +1248,12 @@ func TestAgendaAtleta31AniversariosVazio(t *testing.T) {
 	}
 	if !bytes.Contains(corpo, []byte(`"aniversariantes":[]`)) {
 		t.Errorf("lista vazia não veio como []: %s", corpo)
+	}
+	esperadosSeguinte := []aniversariante31{
+		{Nome: "Atleta Sem Aniversario no Mes", Dia: 10, Mes: outroMes, CategoriaNome: "Feminino Base", PosicaoPrincipal: "Levantadora"},
+	}
+	if !slices.Equal(lista.MesSeguinte, esperadosSeguinte) {
+		t.Errorf("mes_seguinte = %+v, quer %+v: %s", lista.MesSeguinte, esperadosSeguinte, corpo)
 	}
 }
 

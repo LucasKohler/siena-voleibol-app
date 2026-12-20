@@ -10,13 +10,17 @@ export {
 } from '@/components/admin/treinos/formato';
 
 import { dataCivilDe, horaCivilDe } from '@/components/admin/treinos/formato';
+import {
+  horaIsoParaHoraBR,
+  isoParaDataBR,
+} from '@/lib/formato-data-hora';
 
-/** "22/11/2026 · 19h00" no horário civil do clube. */
+/** "22/11/2026 · 19h00" no padrão brasileiro e no horário civil do clube. */
 export function formatarDataEHoraDoEvento(instante: string): string | null {
-  const civil = dataCivilDe(instante);
-  const hora = horaCivilDe(instante);
-  if (civil === null || hora === null) {
+  const data = isoParaDataBR(dataCivilDe(instante) ?? '');
+  const hora = horaIsoParaHoraBR(horaCivilDe(instante) ?? '');
+  if (data === '' || hora === '') {
     return null;
   }
-  return `${civil.slice(8, 10)}/${civil.slice(5, 7)}/${civil.slice(0, 4)} · ${hora.replace(':', 'h')}`;
+  return `${data} · ${hora}`;
 }

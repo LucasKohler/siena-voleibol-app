@@ -20,13 +20,14 @@ import (
 // "competicao" para a etapa de liga e "treino" para a sessão de treino.
 // O destino interno é resolvido no servidor a partir do UUID.
 type ItemDaAgenda struct {
-	Origem  string    `json:"origem"`
-	ID      string    `json:"id"`
-	Tipo    string    `json:"tipo"`
-	Titulo  string    `json:"titulo"`
-	Inicio  time.Time `json:"inicio"`
-	Local   string    `json:"local"`
-	Destino string    `json:"destino"`
+	Origem           string    `json:"origem"`
+	ID               string    `json:"id"`
+	Tipo             string    `json:"tipo"`
+	Titulo           string    `json:"titulo"`
+	Inicio           time.Time `json:"inicio"`
+	Local            string    `json:"local"`
+	Destino          string    `json:"destino"`
+	ConvocacaoAberta bool      `json:"convocacao_aberta,omitempty"`
 }
 
 // ItemProximoDaAgenda é um item no contrato do card Agenda da Home:
@@ -60,20 +61,34 @@ type DetalheDoAtleta struct {
 	Descricao *string   `json:"descricao,omitempty"`
 }
 
-// Aniversariante é a projeção mínima de A10: apenas nome, dia e mês do
-// nascimento, sem ano, idade, categoria ou contato.
+// Aniversariante é a projeção de A10: nome, dia e mês do nascimento, sem
+// ano, idade ou contato. Categoria e posição principal são opcionais e
+// ajudam a identificar o aniversariante sem revelar dados de nascimento.
 type Aniversariante struct {
-	Nome string `json:"nome"`
-	Dia  int    `json:"dia"`
-	Mes  int    `json:"mes"`
+	Nome             string `json:"nome"`
+	Dia              int    `json:"dia"`
+	Mes              int    `json:"mes"`
+	CategoriaNome    string `json:"categoria_nome"`
+	PosicaoPrincipal string `json:"posicao_principal"`
 }
 
 // Aniversarios é a resposta de A10: o mês e o dia correntes no fuso do
-// clube, numéricos, e os aniversariantes ativos do mês em todo o clube.
+// clube, numéricos, os aniversariantes ativos do mês em todo o clube e a
+// lista do mês seguinte, já tratando a virada de dezembro para janeiro.
 type Aniversarios struct {
-	Mes             int                `json:"mes"`
-	Hoje            int                `json:"hoje"`
+	Mes             int              `json:"mes"`
+	Hoje            int              `json:"hoje"`
 	Aniversariantes []Aniversariante `json:"aniversariantes"`
+	MesSeguinte     []Aniversariante `json:"mes_seguinte"`
+}
+
+// proximoMes devolve o mês civil seguinte, com dezembro voltando para
+// janeiro. Valor fora de 1–12 vale janeiro, sem pânico.
+func proximoMes(mes int) int {
+	if mes < 1 || mes > 12 {
+		return 1
+	}
+	return mes%12 + 1
 }
 
 // maximoDeProximosPorOrigem é o limite aplicado em cada fonte antes da
@@ -115,7 +130,8 @@ func janelaDoMes(mes string, agora time.Time) (string, time.Time, time.Time, err
 // reclassificação concorrente não mistura categorias na resposta e a
 // falha de qualquer fonte devolve erro sem lista parcial.
 func (s *Servico) ItensDoMes(ctx context.Context, usuarioID string, versaoDaSessao int, mes string) (ItensDoMes, error) {
-	texto, inicio, fim, err := janelaDoMes(mes, s.agora())
+	agora := s.agora()
+	texto, inicio, fim, err := janelaDoMes(mes, agora)
 	if err != nil {
 		return ItensDoMes{}, err
 	}
@@ -131,7 +147,7 @@ func (s *Servico) ItensDoMes(ctx context.Context, usuarioID string, versaoDaSess
 		if err != nil {
 			return err
 		}
-		etapas, err := ligas.ProjetarEtapasDaAgenda(ctx, leitor, categoria, inicio, fim)
+		etapas, err := ligas.ProjetarEtapasDaAgenda(ctx, leitor, categoria, inicio, fim, agora)
 		if err != nil {
 			return err
 		}
@@ -151,11 +167,13 @@ func (s *Servico) ItensDoMes(ctx context.Context, usuarioID string, versaoDaSess
 // ProximosItens projeta até três atividades com início estritamente
 // futuro em relação ao relógio da API, no mesmo recorte da sessão do
 // calendário. O limite de três é aplicado em cada origem antes da
-// combinação; categoria e fontes leem o mesmo instantâneo.
+// combinação; categoria e fontes leem o mesmo instantâneo. Em A08 (Base)
+// o bloco de liga não existe: as etapas não são projetadas antes do
+// limite, para não esconderem treinos e eventos seguintes.
 func (s *Servico) ProximosItens(ctx context.Context, usuarioID string, versaoDaSessao int) ([]ItemProximoDaAgenda, error) {
 	var proximos []ItemProximoDaAgenda
 	err := s.numaVisaoLida(ctx, func(leitor leitorSQL) error {
-		categoria, err := categoriaDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
+		categoria, nivel, err := categoriaENivelDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
 		if err != nil {
 			return err
 		}
@@ -165,9 +183,12 @@ func (s *Servico) ProximosItens(ctx context.Context, usuarioID string, versaoDaS
 		if err != nil {
 			return err
 		}
-		etapas, err := ligas.ProjetarProximasEtapasDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem)
-		if err != nil {
-			return err
+		var etapas []ligas.EtapaDaAgenda
+		if !strings.EqualFold(nivel, "base") {
+			etapas, err = ligas.ProjetarProximasEtapasDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem, agora)
+			if err != nil {
+				return err
+			}
 		}
 		sessoes, err := treinos.ProjetarProximasSessoesDaAgenda(ctx, leitor, categoria, agora, maximoDeProximosPorOrigem)
 		if err != nil {
@@ -247,12 +268,13 @@ func (s *Servico) DetalheDoAtleta(ctx context.Context, usuarioID string, versaoD
 }
 
 // Aniversarios projeta os aniversariantes do mês corrente no fuso do
-// clube entre todos os atletas ativos, de qualquer categoria, ordenados
-// por dia, nome e ID interno. A sessão de atleta ativo é revalidada na
-// mesma visão; a categoria da própria ficha não recorta a lista. O
-// filtro é só pelo mês do nascimento projetado de birth_date: quem nasceu
-// em 29 de fevereiro aparece em todo fevereiro, e em ano não bissexto o
-// dia de hoje nunca é 29, então o destaque não ativa para ela.
+// clube e os do mês seguinte entre todos os atletas ativos, de qualquer
+// categoria, ordenados por mês, dia, nome e ID interno. A sessão de
+// atleta ativo é revalidada na mesma visão; a categoria da própria ficha
+// não recorta a lista. O filtro é só pelo mês do nascimento projetado de
+// birth_date: quem nasceu em 29 de fevereiro aparece em todo fevereiro,
+// e em ano não bissexto o dia de hoje nunca é 29, então o destaque não
+// ativa para ela.
 func (s *Servico) Aniversarios(ctx context.Context, usuarioID string, versaoDaSessao int) (Aniversarios, error) {
 	var resultado Aniversarios
 	err := s.numaVisaoLida(ctx, func(leitor leitorSQL) error {
@@ -263,36 +285,63 @@ func (s *Servico) Aniversarios(ctx context.Context, usuarioID string, versaoDaSe
 		referencia := s.agora().In(fusoDoClube)
 		resultado.Mes = int(referencia.Month())
 		resultado.Hoje = referencia.Day()
+		mesSeguinte := proximoMes(resultado.Mes)
 
 		linhas, err := leitor.Query(ctx, `
-SELECT p.name, EXTRACT(DAY FROM p.birth_date)::int, EXTRACT(MONTH FROM p.birth_date)::int
+SELECT p.name,
+       EXTRACT(DAY FROM p.birth_date)::int,
+       EXTRACT(MONTH FROM p.birth_date)::int,
+       c.name,
+       p.primary_position
 FROM athlete_profiles p
 JOIN users u ON u.id = p.user_id
+JOIN categories c ON c.id = p.category_id
 WHERE u.role = 'athlete'
   AND u.status = 'active'
-  AND EXTRACT(MONTH FROM p.birth_date) = $1
-ORDER BY EXTRACT(DAY FROM p.birth_date), p.name, u.id`, resultado.Mes)
+  AND EXTRACT(MONTH FROM p.birth_date)::int IN ($1::int, $2::int)
+ORDER BY EXTRACT(MONTH FROM p.birth_date),
+         EXTRACT(DAY FROM p.birth_date),
+         p.name,
+         u.id`, resultado.Mes, mesSeguinte)
 		if err != nil {
 			return fmt.Errorf("consultar os aniversariantes do mês: %w", err)
 		}
 		defer linhas.Close()
 
 		aniversariantes := make([]Aniversariante, 0)
+		doMesSeguinte := make([]Aniversariante, 0)
 		for linhas.Next() {
 			var aniversariante Aniversariante
-			if err := linhas.Scan(&aniversariante.Nome, &aniversariante.Dia, &aniversariante.Mes); err != nil {
+			if err := linhas.Scan(
+				&aniversariante.Nome,
+				&aniversariante.Dia,
+				&aniversariante.Mes,
+				&aniversariante.CategoriaNome,
+				&aniversariante.PosicaoPrincipal,
+			); err != nil {
 				return fmt.Errorf("ler o aniversariante do mês: %w", err)
 			}
-			aniversariantes = append(aniversariantes, aniversariante)
+			if aniversariante.Mes == resultado.Mes {
+				aniversariantes = append(aniversariantes, aniversariante)
+			} else {
+				doMesSeguinte = append(doMesSeguinte, aniversariante)
+			}
 		}
 		if err := linhas.Err(); err != nil {
 			return fmt.Errorf("ler os aniversariantes do mês: %w", err)
 		}
 		resultado.Aniversariantes = aniversariantes
+		resultado.MesSeguinte = doMesSeguinte
 		return nil
 	})
 	if err != nil {
 		return Aniversarios{}, err
+	}
+	if resultado.Aniversariantes == nil {
+		resultado.Aniversariantes = make([]Aniversariante, 0)
+	}
+	if resultado.MesSeguinte == nil {
+		resultado.MesSeguinte = make([]Aniversariante, 0)
 	}
 	return resultado, nil
 }
@@ -345,13 +394,14 @@ func combinarItens(eventos []ItemDaAgenda, etapas []ligas.EtapaDaAgenda, sessoes
 	itens = append(itens, eventos...)
 	for _, etapa := range etapas {
 		itens = append(itens, ItemDaAgenda{
-			Origem:  "liga",
-			ID:      etapa.ID,
-			Tipo:    "competicao",
-			Titulo:  etapa.Titulo,
-			Inicio:  etapa.Inicio.UTC(),
-			Local:   etapa.Local,
-			Destino: "/convocacoes?etapa=" + etapa.ID,
+			Origem:           "liga",
+			ID:               etapa.ID,
+			Tipo:             "competicao",
+			Titulo:           etapa.Titulo,
+			Inicio:           etapa.Inicio.UTC(),
+			Local:            etapa.Local,
+			Destino:          "/convocacoes?etapa=" + etapa.ID,
+			ConvocacaoAberta: etapa.ConvocacaoAberta,
 		})
 	}
 	for _, sessao := range sessoes {
@@ -382,21 +432,29 @@ func combinarItens(eventos []ItemDaAgenda, etapas []ligas.EtapaDaAgenda, sessoes
 // papel, ao status e à versão de sessão confirmados na autorização, na
 // visão corrente do chamador.
 func categoriaDoAtleta(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) (string, error) {
+	categoria, _, err := categoriaENivelDoAtleta(ctx, leitor, usuarioID, versaoDaSessao)
+	return categoria, err
+}
+
+// categoriaENivelDoAtleta devolve também o nível do catálogo para que as
+// leituras da Home apliquem o recorte de A08 (Base) sem depender do cliente.
+func categoriaENivelDoAtleta(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) (string, string, error) {
 	if err := validarAtletaAtivo(ctx, leitor, usuarioID, versaoDaSessao); err != nil {
-		return "", err
+		return "", "", err
 	}
-	var categoria string
+	var categoria, nivel string
 	err := leitor.QueryRow(ctx, `
-SELECT category_id
-FROM athlete_profiles
-WHERE user_id = $1::uuid`, usuarioID).Scan(&categoria)
+SELECT p.category_id, c.level
+FROM athlete_profiles p
+JOIN categories c ON c.id = p.category_id
+WHERE p.user_id = $1::uuid`, usuarioID).Scan(&categoria, &nivel)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrFichaAusente
+		return "", "", ErrFichaAusente
 	}
 	if err != nil {
-		return "", fmt.Errorf("consultar a categoria do atleta: %w", err)
+		return "", "", fmt.Errorf("consultar a categoria do atleta: %w", err)
 	}
-	return categoria, nil
+	return categoria, nivel, nil
 }
 
 // validarAtletaAtivo revalida a conta de atleta ativo e a versão da

@@ -220,7 +220,7 @@ export function ConfiguracaoDoPix() {
             setTela('carregando');
             setTentativa((valor) => valor + 1);
           }}
-          className="rounded"
+          className="rounded-md"
         >
           Tentar novamente
         </Botao>
@@ -229,7 +229,7 @@ export function ConfiguracaoDoPix() {
   }
 
   return (
-    <Card className="flex flex-col gap-space-3">
+    <Card className="flex flex-col gap-space-3 rounded-xl p-space-5">
       <div className="flex items-center gap-space-2 text-on-surface">
         <Icone nome="qr_code_2" className="text-[22px] text-carmim-600" />
         <h2 className="font-title text-title-lg">Código PIX do clube</h2>
@@ -256,7 +256,7 @@ export function ConfiguracaoDoPix() {
             spellCheck={false}
             value={codigo}
             onChange={(evento) => setCodigo(evento.target.value)}
-            className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:outline-none focus:border-carmim-600"
+            className="w-full rounded-md border border-outline bg-surface-container px-space-3 py-space-2 font-body text-body-lg text-on-surface focus:border-carmim-600 focus:outline-none"
           />
           <span className="font-body text-body-sm text-on-surface-variant">
             Espaços nas pontas são removidos ao salvar; os espaços simples
@@ -284,7 +284,7 @@ export function ConfiguracaoDoPix() {
           type="submit"
           icone="check"
           carregando={salvando}
-          className="w-full rounded"
+          className="w-full rounded-md"
         >
           Salvar código PIX
         </Botao>

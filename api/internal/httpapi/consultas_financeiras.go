@@ -16,6 +16,7 @@ import (
 // guarda de papel são aplicadas na montagem e a conta, a versão e o
 // escopo/posse são revalidados a cada pedido no serviço.
 const (
+	caminhoDasCobrancasFinanceirasDoAdmin      = "/api/admin/financeiro/cobrancas"
 	caminhoDosDestinatariosDasCobrancasDoAdmin = "/api/admin/cobrancas/destinatarios"
 	caminhoDasCobrancasConsultadasDoAtleta     = "/api/atleta/cobrancas"
 	caminhoDaCobrancaConsultadaDoAtleta        = caminhoDasCobrancasConsultadasDoAtleta + "/{id}"
@@ -41,6 +42,34 @@ func listarDestinatariosDasCobrancas(servico *financeiro.Servico) http.Handler {
 		}
 
 		envelope, err := servico.ListarDestinatarios(r.Context(),
+			estado.UsuarioID, estado.VersaoDaSessao, categoria)
+		if err != nil {
+			falhaDasConsultasFinanceiras(w, err)
+			return
+		}
+		escreverJSON(w, http.StatusOK, envelope)
+	})
+}
+
+// listarCobrancasFinanceirasDoAdmin espelha a listagem administrativa
+// por categoria com o resumo mensal opcional. É um GET privado sem
+// Origin, montado em /api/admin/financeiro/cobrancas para o B06
+// consumir o resumo_mensal e as cobranças da categoria selecionada.
+func listarCobrancasFinanceirasDoAdmin(servico *financeiro.Servico) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		estado, ok := estadoAdminDoContexto(r.Context())
+		if !ok {
+			EscreverErro(w, http.StatusUnauthorized, "unauthorized", "sessão ausente ou expirada")
+			return
+		}
+
+		categoria := r.URL.Query().Get("categoria")
+		if strings.TrimSpace(categoria) == "" {
+			EscreverErro(w, http.StatusBadRequest, "invalid_request", "categoria é obrigatória")
+			return
+		}
+
+		envelope, err := servico.ListarCobrancasDoAdmin(r.Context(),
 			estado.UsuarioID, estado.VersaoDaSessao, categoria)
 		if err != nil {
 			falhaDasConsultasFinanceiras(w, err)

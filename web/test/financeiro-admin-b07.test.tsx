@@ -268,7 +268,7 @@ async function preencherValido(
 ) {
   await usuario.type(campos.titulo, 'Mensalidade de dezembro');
   await usuario.type(campos.valor, valorTexto);
-  fireEvent.change(campos.vencimento, { target: { value: '2026-12-20' } });
+  fireEvent.change(campos.vencimento, { target: { value: '20/12/2026' } });
 }
 
 beforeEach(montarCenario);

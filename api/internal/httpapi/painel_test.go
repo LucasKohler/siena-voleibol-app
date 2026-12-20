@@ -74,9 +74,21 @@ type linhaDoPainel struct {
 	TotalPendente         int    `json:"pending_total"`
 }
 
+// proximoCompromissoDoPainel é um item da agenda resumida de B01.
+type proximoCompromissoDoPainel struct {
+	Tipo        string `json:"tipo"`
+	Titulo      string `json:"titulo"`
+	Inicio      string `json:"inicio"`
+	Local       string `json:"local"`
+	CategoriaID string `json:"categoria_id"`
+}
+
 // respostaDoPainel é o corpo de GET /api/admin/painel.
 type respostaDoPainel struct {
-	Categorias []linhaDoPainel `json:"categories"`
+	Categorias              []linhaDoPainel             `json:"categories"`
+	PresencaMediaPercentual *int                        `json:"presenca_media_percentual"`
+	ValorEmAbertoCentavos   int64                       `json:"valor_em_aberto_centavos"`
+	ProximosCompromissos    []proximoCompromissoDoPainel `json:"proximos_compromissos"`
 }
 
 // ambienteDoPainel reúne o roteador com sessão, o banco descartável e as contas
@@ -233,6 +245,27 @@ func TestPainelB01QuatroCategoriasComZeros(t *testing.T) {
 		{"fem_comp", "Feminino Competição", 1, 1},
 		{"fem_base", "Feminino Base", 1, 1},
 	})
+
+	// Indicadores aditivos sem dados no ambiente de cadastros apenas:
+	// presença nula sem treinos encerrados, zero em aberto e lista vazia.
+	if painel.PresencaMediaPercentual != nil {
+		t.Errorf("presenca_media_percentual = %v, quer null sem treinos encerrados", *painel.PresencaMediaPercentual)
+	}
+	if painel.ValorEmAbertoCentavos != 0 {
+		t.Errorf("valor_em_aberto_centavos = %d, quer 0 sem cobranças abertas", painel.ValorEmAbertoCentavos)
+	}
+	if painel.ProximosCompromissos == nil || len(painel.ProximosCompromissos) != 0 {
+		t.Errorf("proximos_compromissos = %+v, quer lista vazia não nula", painel.ProximosCompromissos)
+	}
+	for _, campo := range []string{
+		`"presenca_media_percentual":null`,
+		`"valor_em_aberto_centavos":0`,
+		`"proximos_compromissos":[]`,
+	} {
+		if !bytes.Contains(corpo, []byte(campo)) {
+			t.Errorf("o painel não trouxe %s: %s", campo, corpo)
+		}
+	}
 
 	// O painel é privado e não repete campos de senha.
 	if bytes.Contains(corpo, []byte("password")) {

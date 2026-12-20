@@ -78,7 +78,7 @@
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/central-notificacoes/spec.md`, `openspec/changes/fidelidade-visual-stitch/specs/perfil-atleta/spec.md`, `screens/a21-notificacoes/`, `screens/a22-meu-perfil/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 2.5 [worker] Escrever testes Vitest de área sensível para Admin Financeiro e Nova Cobrança (`B06`, `B07`) a partir dos cenários de `financeiro-pix/spec.md` (resumo mensal no topo antes do PIX em `B06`, controles de repetição/prévia visíveis e vencimento `dd/mm/aaaa` em `B07`).
+- [x] 2.5 [worker] Escrever testes Vitest de área sensível para Admin Financeiro e Nova Cobrança (`B06`, `B07`) a partir dos cenários de `financeiro-pix/spec.md` (resumo mensal no topo antes do PIX em `B06`, controles de repetição/prévia visíveis e vencimento `dd/mm/aaaa` em `B07`).
   - ALVOS: `web/test/admin-financeiro-fidelidade.test.tsx`
   - DEPENDE DE: 0.1, 0.2
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/financeiro-pix/spec.md`
@@ -92,13 +92,13 @@
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/painel-administrativo/spec.md`, `screens/b01-admin-painel/`, `screens/b02-admin-cadastros/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 3.2 [worker] Alinhar Admin Treinos (`B03`), Lançar Etapa (`B04`) e Montar Convocação (`B05`) ao Stitch: faixa horizontal sem corte em `B03`, hierarquia/cartões/selos e campos `dd/mm/aaaa` / `HHhMM` em `B03`, `B04` e `B05`, com testes Vitest.
+- [x] 3.2 [worker] Alinhar Admin Treinos (`B03`), Lançar Etapa (`B04`) e Montar Convocação (`B05`) ao Stitch: faixa horizontal sem corte em `B03`, hierarquia/cartões/selos e campos `dd/mm/aaaa` / `HHhMM` em `B03`, `B04` e `B05`, com testes Vitest.
   - ALVOS: `web/app/admin/treinos/**`, `web/app/admin/etapas/**`, `web/app/admin/convocacoes/**`, `web/components/admin/treinos/**`, `web/components/admin/etapas/**`, `web/components/admin/convocacoes/**`
   - DEPENDE DE: 0.1
   - REF: `openspec/changes/fidelidade-visual-stitch/specs/treinos-e-presenca/spec.md`, `openspec/changes/fidelidade-visual-stitch/specs/ligas-e-convocacao/spec.md`, `screens/b03-admin-treinos/`, `screens/b04-admin-etapa/`, `screens/b05-admin-convocacao/`
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1 -Parte web`
 
-- [ ] 3.3 [worker] Implementar fidelidade visual de Admin Financeiro (`B06`) e Nova Cobrança (`B07`) conforme Stitch (resumo mensal no topo, PIX secundário, repetição e prévia visíveis com vencimento `dd/mm/aaaa`), fazendo passar `web/test/admin-financeiro-fidelidade.test.tsx` sem alterar nenhum arquivo de teste.
+- [x] 3.3 [worker] Implementar fidelidade visual de Admin Financeiro (`B06`) e Nova Cobrança (`B07`) conforme Stitch (resumo mensal no topo, PIX secundário, repetição e prévia visíveis com vencimento `dd/mm/aaaa`), fazendo passar `web/test/admin-financeiro-fidelidade.test.tsx` sem alterar nenhum arquivo de teste.
   - ALVOS: `web/app/admin/financeiro/**`, `web/components/financeiro/pagina-do-financeiro.tsx`, `web/components/financeiro/configuracao-do-pix.tsx`, `web/components/financeiro/revisao-de-comprovantes.tsx`, `web/components/financeiro/nova-cobranca.tsx`, `web/components/financeiro/pagina-da-nova-cobranca.tsx`, `web/components/financeiro/cobrancas-api.ts`, `web/components/financeiro/revisao-api.ts`, `web/components/financeiro/pix-api.ts`
   - DEPENDE DE: 2.5
   - REF: `web/test/admin-financeiro-fidelidade.test.tsx`, `screens/b06-admin-financeiro/`, `screens/b07-admin-cobranca/`

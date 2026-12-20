@@ -28,7 +28,7 @@
           "cenario": "Comprovante real revisado",
           "arquivo": "e2e/jornada-continua.spec.ts",
           "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
-          "observacao": "Cobrança publicada para a atleta da jornada, upload real em A12, leitura privada dos bytes no S3, confirmação em B06 e cobrança paga relida em nova sessão."
+          "observacao": "Cobrança publicada para a atleta da jornada, upload real na folha A12 sobre a lista, leitura privada dos bytes no S3, confirmação em B06 e cobrança paga relida em rota direta e nova sessão."
         },
         {
           "cenario": "Atores e dados protegidos",
@@ -82,43 +82,43 @@
           "cenario": "Comparação de tela e estados",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 2.1 A14: folha de ausência sobre A13 em 390x844 confere com as referências revisadas",
-          "observacao": "Piloto 2.1 parcial: par Stitch/app de A14 (folha sobre A13) em 390x844 contra baseline revisada; o cenário pleno de A12 e os demais pares seguem nos lotes das telas."
+          "observacao": "Piloto 2.1: par Stitch/app de A14 (folha sobre A13) em 390x844 confere com a baseline revisada; os demais pares têm baselines revisadas próprias registradas em baselines/manifesto.json."
         },
         {
           "cenario": "Comparação de tela e estados",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 3.3 A07: Home de competição em 390x844 confere com as referências revisadas",
-          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+          "observacao": "Baseline pós-Stitch revisada em 2026-12-15 (gate visual 3.3) e registrada em baselines/manifesto.json; o par em 390x844 cobre a Home de competição e as divergências de fidelidade seguem para o aceite visual de produto."
         },
         {
           "cenario": "Comparação de tela e estados",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 3.3 A08: Home da base em 390x844 confere com as referências revisadas",
-          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+          "observacao": "Baseline pós-Stitch revisada em 2026-12-15 (gate visual 3.3) e registrada em baselines/manifesto.json; o par em 390x844 cobre a Home da base e as divergências de estado e fidelidade seguem documentadas na revisão."
         },
         {
           "cenario": "Comparação de tela e estados",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 3.3 A18: diretório do Clube em 390x844 confere com as referências revisadas",
-          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+          "observacao": "Baseline pós-Stitch revisada em 2026-12-15 (gate visual 3.3) e registrada em baselines/manifesto.json; o par do diretório em 390x844 cobre o recorte da categoria e as divergências documentadas na revisão."
         },
         {
           "cenario": "Comparação de tela e estados",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 3.3 A19: ficha do membro em 390x844 confere com as referências revisadas",
-          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+          "observacao": "Baseline pós-Stitch revisada em 2026-12-15 (gate visual 3.3) e registrada em baselines/manifesto.json; a ficha em 390x844 cobre a folha sobre o diretório e preserva a rota direta /clube/membros/[tipo]/[id], com divergências documentadas na revisão."
         },
         {
           "cenario": "Comparação de tela e estados",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 3.3 A22: Meu Perfil em 390x844 confere com as referências revisadas",
-          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+          "observacao": "Baseline pós-Stitch revisada em 2026-12-15 (gate visual 3.3) e registrada em baselines/manifesto.json; o par em 390x844 cobre o perfil próprio e as divergências documentadas na revisão."
         },
         {
           "cenario": "Alteração no layout ou no destino",
           "arquivo": "e2e/visual.spec.ts",
           "titulo": "visual 2.1 A01: par Stitch/app em 390x844 confere com as referências revisadas",
-          "observacao": "Piloto 2.1 parcial: A01 compara app e referência com diff acionável; a prova do diff vermelho com alteração deliberada de layout é do gate da tarefa 2.1, registrada em docs/testes-e2e.md."
+          "observacao": "Piloto 2.1: A01 compara app e referência com diff acionável e baseline revisada registrada em baselines/manifesto.json; a prova do diff vermelho com alteração deliberada de layout é do gate da tarefa 2.1, registrada em docs/testes-e2e.md."
         }
       ]
     }

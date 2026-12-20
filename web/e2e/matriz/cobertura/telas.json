@@ -135,13 +135,13 @@
     {
       "id": "A12",
       "nome": "Pagar com PIX",
-      "rota": "/cobrancas/[id] (sheet sobre A11)",
+      "rota": "/cobrancas (folha sobre A11) e /cobrancas/[id] (rota direta)",
       "exportacao": "screens/a12-cobrancas-pix/CobrancasPix.html",
       "estadosSignificativos": [
         "QR e valor da cobrança",
         "copiar PIX com toast e foco de retorno",
         "PIX não configurado",
-        "enviar comprovante"
+        "enviar comprovante pela folha e pela rota direta"
       ]
     },
     {
@@ -215,13 +215,14 @@
     {
       "id": "A19",
       "nome": "O Clube · Perfil do Membro",
-      "rota": "/clube/membros/[tipo]/[id]",
+      "rota": "/clube (folha sobre A18) e /clube/membros/[tipo]/[id] (rota direta)",
       "exportacao": "screens/a19-o-clube-perfil/OClubePerfil.html",
       "estadosSignificativos": [
         "ficha da própria categoria",
         "contato WhatsApp disponível",
         "contato ausente",
-        "membro fora do recorte"
+        "membro fora do recorte",
+        "folha sobre o diretório e rota direta"
       ]
     },
     {
@@ -354,11 +355,13 @@
     {
       "id": "B08",
       "nome": "Novo Evento na Agenda",
-      "rota": "/admin/agenda",
+      "rota": "/admin/agenda/novo-evento",
       "exportacao": "screens/b08-admin-evento/AdminEvento.html",
       "estadosSignificativos": [
+        "página dedicada com retorno para a agenda",
         "evento para uma categoria",
         "evento para todas as categorias",
+        "data e horário em campos brasileiros",
         "recorrência semanal",
         "editar e cancelar ocorrência",
         "disputa entre admins"

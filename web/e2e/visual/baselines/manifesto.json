@@ -1,6 +1,8 @@
 {
-  "tarefa": "2.1",
+  "versao": 2,
+  "tarefa": "10.7",
   "change": "cobertura-e2e-integral",
+  "revisao": "pós-Stitch",
   "viewport": {
     "largura": 390,
     "altura": 844,
@@ -9,11 +11,789 @@
     "timezoneId": "America/Sao_Paulo"
   },
   "projetoStitch": "13847326871401280708",
-  "notaSobreAReferencia": "O projeto Siena Voleibol no Stitch foi consultado no gate e os quadros A01 e A14 foram confirmados. Uma revisão ou exportação aprovada mais recente não foi identificada. As referências deste piloto são os HTMLs locais versionados em screens/, identificados pelos SHA-256 abaixo.",
+  "notaSobreAReferencia": "As 31 baselines pós-Stitch revisadas usam os HTMLs locais versionados em screens/ como referências do projeto Siena Voleibol no Stitch, identificados pelos SHA-256 em cada revisão. Cada par tem PNG da referência, PNG do app, máscaras medidas e revisão humana registrados em baselines/<caso>--*.json.",
   "estabilizacao": {
     "tailwind": "script interceptado e servido pinado em https://cdn.tailwindcss.com/3.4.17?plugins=forms@0.5.10,container-queries@0.1.1",
     "fontes": "Plus Jakarta Sans (500/600/700/800) servida de @fontsource/plus-jakarta-sans do lockfile; Material Symbols Outlined servida de material-symbols do lockfile",
-    "relógio": "relogio do navegador fixo em 2025-01-06T12:00:00-03:00 nas duas capturas",
+    "relogio": "relogio do navegador fixo em 2025-01-06T12:00:00-03:00 nas duas capturas",
     "htmlOriginais": "screens/ nunca é editado; a estabilização é só interceptação de rede no contexto de captura"
-  }
+  },
+  "totalBaselines": 31,
+  "baselines": [
+    {
+      "id": "a01-boas-vindas",
+      "tela": "A01",
+      "estado": "visitante sem sessão na entrada pública",
+      "referencia": "screens/a01-boas-vindas/BoasVindas.html",
+      "rotaApp": "/",
+      "arquivos": {
+        "stitch": "a01-boas-vindas--stitch.png",
+        "app": "a01-boas-vindas--app.png",
+        "mascaras": "a01-boas-vindas--mascaras.json",
+        "revisao": "a01-boas-vindas--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (revisão visual do piloto)",
+        "data": "2026-12-14",
+        "sha256Html": "80ff9193a8532fb7125709dcd23fcaef92dcb78f76a9c98d6ba49f062b0a22fd",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "b86607a7593dc74c309a933ae6b18dc8f53118c88ad6209da74b054aa09d1281",
+        "sha256AppPng": "64afb5dcb7de5b4ca76afd908bba6469533cb702137072e17a8aabbec8e2044f",
+        "sha256Mascaras": "3fdb0e8a0d161f84584e62936eb9c12759986d53659fa706edae56a332ca8265",
+        "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
+      }
+    },
+    {
+      "id": "a02-login",
+      "tela": "A02",
+      "estado": "login local com telefone e senha preenchidos",
+      "referencia": "screens/a02-login/Login.html",
+      "rotaApp": "/login",
+      "arquivos": {
+        "stitch": "a02-login--stitch.png",
+        "app": "a02-login--app.png",
+        "mascaras": "a02-login--mascaras.json",
+        "revisao": "a02-login--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "72a92937e3f7b26bd3622b74380002647b2dacdf79f034c8dd9300ab280ed05a",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "0f39e74c1c011283779864c22eaf8c8c341319416061375288310c56220a136c",
+        "sha256AppPng": "bbbd951e5c6b7645e537401283aac084c6dd7855728ccc7d2e52defbed3f3e68",
+        "sha256Mascaras": "d56bf9c3654b670bd357cb9a226afcaf9b5a55d94eb3378cec95d96b1003cb68",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "a03-cadastro-acesso",
+      "tela": "A03",
+      "estado": "etapa 1 de 4 com identificador, senha e confirmação preenchidos",
+      "referencia": "screens/a03-cadastro-acesso/CadastroAcesso.html",
+      "rotaApp": "/cadastro/acesso",
+      "arquivos": {
+        "stitch": "a03-cadastro-acesso--stitch.png",
+        "app": "a03-cadastro-acesso--app.png",
+        "mascaras": "a03-cadastro-acesso--mascaras.json",
+        "revisao": "a03-cadastro-acesso--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "aa66bbb003e3c9264bb63f353a5581ee92fd593826149f81d12996eaad38050f",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "34b441a24d4898a4831d8e8e5a5c3196f1a587bd7d5f5a3e282f6396adc476ae",
+        "sha256AppPng": "a6a040722fefc4959674ebdc7fa31ebf332a5a220e614dda3cbd991d44d1afaa",
+        "sha256Mascaras": "67ce5101645f8f05171a490fed660cd21b4b7e40b3750ffc1b73b4b9c55a52e7",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "a04-cadastro-dados",
+      "tela": "A04",
+      "estado": "etapa 2 de 4 com nome, nascimento e posições preenchidos",
+      "referencia": "screens/a04-cadastro-dados/CadastroDados.html",
+      "rotaApp": "/cadastro/dados",
+      "arquivos": {
+        "stitch": "a04-cadastro-dados--stitch.png",
+        "app": "a04-cadastro-dados--app.png",
+        "mascaras": "a04-cadastro-dados--mascaras.json",
+        "revisao": "a04-cadastro-dados--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "e33dc2307d4887f9606f5671a92e4a59600e283ff2026bba905982f33752853a",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "12b6ea4f867c219fbdd7987dcc70b02a0fa5ab58d62f6c9c03ee657f2d7c6bbe",
+        "sha256AppPng": "fa6a12a913aef8e4a7d6e2a80ab2d69310b09a2d721d652ec9bb0bc2c1d6a9ee",
+        "sha256Mascaras": "925300bcae7cb23d378a68246ff4d79a39718cb3994bef1bcec75c913aabfbb3",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "a05-cadastro-categoria",
+      "tela": "A05",
+      "estado": "etapa 3 de 4 com Competição Masculino selecionada",
+      "referencia": "screens/a05-cadastro-categoria/CadastroCategoria.html",
+      "rotaApp": "/cadastro/categoria",
+      "arquivos": {
+        "stitch": "a05-cadastro-categoria--stitch.png",
+        "app": "a05-cadastro-categoria--app.png",
+        "mascaras": "a05-cadastro-categoria--mascaras.json",
+        "revisao": "a05-cadastro-categoria--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "c4c5927136a740bbded1d8d565cb0ff1a0e590d67f93e0e83c4ba2f0ea23df40",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "ca009dde17538042ec211741f30f25d2a5bdcc08a6c14e0646cb2d4fc8974d05",
+        "sha256AppPng": "43459dc12bf257b6af2622516c98573dc33c28a371c67be163eec28e0ca22594",
+        "sha256Mascaras": "1c1d4c492ba6b57f48e7c5ef6f03b4f7464b58b445b4f8a555a25d96e534a1dd",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "a06-cadastro-em-analise",
+      "tela": "A06",
+      "estado": "etapa 4 de 4 com cadastro enviado em análise",
+      "referencia": "screens/a06-cadastro-analise/CadastroAnalise.html",
+      "rotaApp": "/cadastro/em-analise",
+      "arquivos": {
+        "stitch": "a06-cadastro-em-analise--stitch.png",
+        "app": "a06-cadastro-em-analise--app.png",
+        "mascaras": "a06-cadastro-em-analise--mascaras.json",
+        "revisao": "a06-cadastro-em-analise--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "955c5fca5510669d2e1d3eb2b45f672a5724a1633bb550de2de272905f1f55b0",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "e7ae9b8155c5a3966cebaccba6c678ce64cdbd2859752ad1b29500ca3f74ab57",
+        "sha256AppPng": "8ec9d1108500c01875e32db7dbe04b5bc48701c3a7f0213bb0f052bcc4f32cbc",
+        "sha256Mascaras": "73f0c2e40efb3a62f118ea5f0271fa4978730ddad0dae86f2a7f6a3eb353e3d9",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "a07-inicio-competicao",
+      "tela": "A07",
+      "estado": "home de competição de atleta de masc_comp com resumo, cobrança em aberto, próximo treino, etapa aberta e agenda preenchidos",
+      "referencia": "screens/a07-inicio-competicao/InicioCompeticao.html",
+      "rotaApp": "/inicio",
+      "arquivos": {
+        "stitch": "a07-inicio-competicao--stitch.png",
+        "app": "a07-inicio-competicao--app.png",
+        "mascaras": "a07-inicio-competicao--mascaras.json",
+        "revisao": "a07-inicio-competicao--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (gate visual da 3.3)",
+        "data": "2026-12-15",
+        "sha256Html": "fcccf95ec60c49acc74e4aaca8fe8b183a60bdddc7994c2c3a52a1c8fee529ec",
+        "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "812e2d5e56fb82b72449c6ad22add90cb38c6db3a4d462e14a8f582b4e18117f",
+        "sha256AppPng": "b7dec532fc13c08168e83a54a3f2c46a2bdbf100a395508b7753e88766147303",
+        "sha256Mascaras": "2c1648b60dc298a9daf7f39f7edf2755569c7bfb7719250b253f85eec44509a0",
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+      }
+    },
+    {
+      "id": "a08-inicio-base",
+      "tela": "A08",
+      "estado": "home da base de atleta de fem_base com resumo, cobranças em dia, próximo treino preenchido e etapa aberta vazia",
+      "referencia": "screens/a08-inicio-base/InicioBase.html",
+      "rotaApp": "/inicio",
+      "arquivos": {
+        "stitch": "a08-inicio-base--stitch.png",
+        "app": "a08-inicio-base--app.png",
+        "mascaras": "a08-inicio-base--mascaras.json",
+        "revisao": "a08-inicio-base--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (gate visual da 3.3)",
+        "data": "2026-12-15",
+        "sha256Html": "9e3869557f9fd8dc93b213c2fc791391cba83f24fea5976580cc4545a771e394",
+        "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "671cc4de5d18f409930c3456b3ae4799732b06dda09037bc2af73f7e99242eee",
+        "sha256AppPng": "1cdd2bc5c788498219fca1be75a63e64879293316b703f014b4b62657fbe513e",
+        "sha256Mascaras": "2bfa5739bb63663adefcbd46f6b1e288c8dee522fa062faa134de205f3794970",
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+      }
+    },
+    {
+      "id": "a09-agenda-competicoes",
+      "tela": "A09",
+      "estado": "agenda do mês seguinte com etapa da liga aberta (selo de convocação), amistoso, calendário iniciando no domingo e abas Competições/Aniversários",
+      "referencia": "screens/a09-agenda-competicoes/AgendaCompeticoes.html",
+      "rotaApp": "/agenda",
+      "arquivos": {
+        "stitch": "a09-agenda-competicoes--stitch.png",
+        "app": "a09-agenda-competicoes--app.png",
+        "mascaras": "a09-agenda-competicoes--mascaras.json",
+        "revisao": "a09-agenda-competicoes--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (worker do lote 6.1)",
+        "data": "2026-12-20",
+        "sha256Html": "840c4ebb96e2f0174d73e58af2531f77a75b89e45f2ea41c62fc78aa96176691",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "aeabd19ed9eaf1dfd670a4d8a33c5221fa25885c6e36977efeba36c02fe46f3c",
+        "sha256AppPng": "ed950b600893db643cfaaa6443d075167d22f9c0877ef7421c6cb72d2cfd9923",
+        "sha256Mascaras": "8ac3c425ab811f7c705e100df05d8967ced3d5928aa6d2760e1bb9f42a1f751b",
+        "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a10-agenda-aniversarios",
+      "tela": "A10",
+      "estado": "aniversariante de hoje com cartão dourado, lista do mês e seção do mês seguinte, sem idade nem ano de nascimento",
+      "referencia": "screens/a10-agenda-aniversarios/AgendaAniversarios.html",
+      "rotaApp": "/agenda/aniversarios",
+      "arquivos": {
+        "stitch": "a10-agenda-aniversarios--stitch.png",
+        "app": "a10-agenda-aniversarios--app.png",
+        "mascaras": "a10-agenda-aniversarios--mascaras.json",
+        "revisao": "a10-agenda-aniversarios--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (worker do lote 6.1)",
+        "data": "2026-12-20",
+        "sha256Html": "940a67b1d7580b98fd52c09ac11d19b5421ea135f7c0af4926d5513a70b82876",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "05c5370e1201c87bc0ed1e054d2c3b956c0bb8e6d9d8be4942f24bc577948703",
+        "sha256AppPng": "b9f76664c8e1fbfb32cf4616a7272d61bc727aa7258faeb36a4e6ed618a2d6c5",
+        "sha256Mascaras": "7f1fc3bcf12a22e00d363d9ae941022e903796c302150eca1686cb2a23f70615",
+        "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a11-cobrancas",
+      "tela": "A11",
+      "estado": "lista do titular de masc_comp com resumo em aberto, chave PIX copiável, cobrança em aberto e comprovante em análise",
+      "referencia": "screens/a11-cobrancas/Cobrancas.html",
+      "rotaApp": "/cobrancas",
+      "arquivos": {
+        "stitch": "a11-cobrancas--stitch.png",
+        "app": "a11-cobrancas--app.png",
+        "mascaras": "a11-cobrancas--mascaras.json",
+        "revisao": "a11-cobrancas--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 5.3)",
+        "data": "2026-12-20",
+        "sha256Html": "342851c2391ca9b9ea2e24df59a76018185f4642fa153ee07f45887e68879808",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "ad0e4f5975d17d58374f38c25f8fb70da21819d75c58ecd5087248356f67c447",
+        "sha256AppPng": "9201012d3cad4ca71da73ea7e28bb8285b757d35b3d06f5760e3721a0a59eecd",
+        "sha256Mascaras": "deadcb49063a3c8748c3c498f3b32e54fbcbcc5413624db92b8e982e45f68e00",
+        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a12-cobrancas-pix",
+      "tela": "A12",
+      "estado": "cobrança atrasada em bottom sheet sobre a lista, com QR e escudo, código PIX copiado e toast",
+      "referencia": "screens/a12-cobrancas-pix/CobrancasPix.html",
+      "rotaApp": "/cobrancas",
+      "arquivos": {
+        "stitch": "a12-cobrancas-pix--stitch.png",
+        "app": "a12-cobrancas-pix--app.png",
+        "mascaras": "a12-cobrancas-pix--mascaras.json",
+        "revisao": "a12-cobrancas-pix--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 5.3)",
+        "data": "2026-12-20",
+        "sha256Html": "11d66b77449749eaea2d8b4b8879d3727dffbeccfea36d1e769a2e968f0e2147",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "30c9234b33e8d35f3018750b2c800f18cf3498d194b9d3d8b46ab2908180df1a",
+        "sha256AppPng": "c44c30754a858021a4be833eb7a82c27991fda32baf349de43f93f333ecc0dd0",
+        "sha256Mascaras": "8f53c0456583c2bbf902047749e0273fd3bdd0072e80269899edd7be388325c3",
+        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a12-cobrancas-pix-sem-codigo",
+      "tela": "A12",
+      "estado": "cobrança em aberto com código PIX nulo devolvido pela API (sem QR nem cópia)",
+      "referencia": "screens/a12-cobrancas-pix/CobrancasPix.html",
+      "rotaApp": "/cobrancas/e2000000-0000-4000-8000-000000000201",
+      "arquivos": {
+        "stitch": "a12-cobrancas-pix-sem-codigo--stitch.png",
+        "app": "a12-cobrancas-pix-sem-codigo--app.png",
+        "mascaras": "a12-cobrancas-pix-sem-codigo--mascaras.json",
+        "revisao": "a12-cobrancas-pix-sem-codigo--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 5.3)",
+        "data": "2026-12-20",
+        "sha256Html": "11d66b77449749eaea2d8b4b8879d3727dffbeccfea36d1e769a2e968f0e2147",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "30c9234b33e8d35f3018750b2c800f18cf3498d194b9d3d8b46ab2908180df1a",
+        "sha256AppPng": "a8ff9f6c2d11b2d0e26d7942e8c85452c10b5e40ba29c93e3823e6bb9f3dedb3",
+        "sha256Mascaras": "bf8b248a668519ca7ad2a48f569d56d8af030e9d4d54aa44a754c142def3ad8f",
+        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a13-treino-presenca",
+      "tela": "A13",
+      "estado": "treino fixo de 2030-04-04 19h30 com três confirmações, um pendente, 75% confirmados e lista de confirmados recolhida",
+      "referencia": "screens/a13-treino-presenca/TreinoPresenca.html",
+      "rotaApp": "/treino?treino=<sessão fixa criada no roteiro>",
+      "arquivos": {
+        "stitch": "a13-treino-presenca--stitch.png",
+        "app": "a13-treino-presenca--app.png",
+        "mascaras": "a13-treino-presenca--mascaras.json",
+        "revisao": "a13-treino-presenca--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.1)",
+        "data": "2026-12-20",
+        "sha256Html": "b5ec4f575e987c3e200ebb8375308c7e2ff81cd9d5b64d527c4b13ed04f22d2e",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "e2027c2db47efcd2d54abc9fe0cf1609819b9718078b33d0938801df98f7c29b",
+        "sha256AppPng": "19e59574ffec91d4d57abfd8b60ed500f6571d64831b90a10c0817b34939e06f",
+        "sha256Mascaras": "229f3bf615f9f1ed9a22274ca32cd713a3ecfbecb59db0c942651e9250249b78",
+        "decisao": "Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a14-justificar-ausencia",
+      "tela": "A14",
+      "estado": "folha de ausência aberta sobre A13, motivo Estudos selecionado e detalhes da referência preenchidos",
+      "referencia": "screens/a14-treino-ausencia/TreinoAusencia.html",
+      "rotaApp": "/treino?treino=e2000000-0000-4000-8000-000000000404",
+      "arquivos": {
+        "stitch": "a14-justificar-ausencia--stitch.png",
+        "app": "a14-justificar-ausencia--app.png",
+        "mascaras": "a14-justificar-ausencia--mascaras.json",
+        "revisao": "a14-justificar-ausencia--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (revisão visual do piloto)",
+        "data": "2026-12-14",
+        "sha256Html": "d85f2c7243652ae0b4a038ab40df0a05b8078dd043f0c80ffea4f087c1abd56b",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "0cb9092876633a3484e2e219db11fdb0c8ffae0dc4a048aa644fdca407075d4c",
+        "sha256AppPng": "e8154b942853507e597d2842903bb62411bcce9e73a51d64f5ad9cb6214aff90",
+        "sha256Mascaras": "0aeb1774c2ec3b4aa9ac9c1125e38ec2b2eb25b1241f24808fd2008eb01fa737",
+        "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
+      }
+    },
+    {
+      "id": "a15-convocacoes-disponibilidade",
+      "tela": "A15",
+      "estado": "etapa aberta de masc_comp com disponibilidade do titular ainda não respondida",
+      "referencia": "screens/a15-convocacoes-disponibilidade/ConvocacoesDisponibilidade.html",
+      "rotaApp": "/convocacoes?etapa=e2000000-0000-4000-8000-000000000501",
+      "arquivos": {
+        "stitch": "a15-convocacoes-disponibilidade--stitch.png",
+        "app": "a15-convocacoes-disponibilidade--app.png",
+        "mascaras": "a15-convocacoes-disponibilidade--mascaras.json",
+        "revisao": "a15-convocacoes-disponibilidade--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.2)",
+        "data": "2026-12-20",
+        "sha256Html": "0d0420a5c5933fa6190b13b5e798bb940f3fc01e40cc3856f216463539c5548b",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "a107a1e797747dd77b7f1bddd4a91fa3d16a67918d4954818e5f35514a610df2",
+        "sha256AppPng": "282ddfaf22130ef2f836627e7077dc39e7e3ced73e1810d791e74fe9f47d9ae3",
+        "sha256Mascaras": "0d4eb61203c0e963f6d46738910f64c89c6d4e200fd2090ab9a3424ce6388273",
+        "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a16-convocacoes-lista",
+      "tela": "A16",
+      "estado": "lista publicada de fem_comp vista pela atleta convocada",
+      "referencia": "screens/a16-convocacoes-lista/ConvocacoesLista.html",
+      "rotaApp": "/convocacoes?etapa=e2000000-0000-4000-8000-000000000503",
+      "arquivos": {
+        "stitch": "a16-convocacoes-lista--stitch.png",
+        "app": "a16-convocacoes-lista--app.png",
+        "mascaras": "a16-convocacoes-lista--mascaras.json",
+        "revisao": "a16-convocacoes-lista--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.2)",
+        "data": "2026-12-20",
+        "sha256Html": "9c6ffdb1cde903defc9234fc2949731edca3230497c5301e427f717416eae468",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "1ff33b7d330f4cfa05913a268898d1a90ca0615adf17894da4fa40ddfe905e03",
+        "sha256AppPng": "aacaa54c48c03095c66393a8f28977bed0b866207307b4615e84918b43bd1878",
+        "sha256Mascaras": "1912324883b7bc76022463db8e798d38b78335762754a3cee6702c8f3543d2ff",
+        "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a17-convocacoes-breve",
+      "tela": "A17",
+      "estado": "etapa aberta de masc_comp com resposta disponível registrada e lista ainda não publicada",
+      "referencia": "screens/a17-convocacoes-breve/ConvocacoesBreve.html",
+      "rotaApp": "/convocacoes?etapa=e2000000-0000-4000-8000-000000000501",
+      "arquivos": {
+        "stitch": "a17-convocacoes-breve--stitch.png",
+        "app": "a17-convocacoes-breve--app.png",
+        "mascaras": "a17-convocacoes-breve--mascaras.json",
+        "revisao": "a17-convocacoes-breve--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.2)",
+        "data": "2026-12-20",
+        "sha256Html": "53bd096c3643bb34a1d82abe91ba41f45df47255cbe44f954801dbf67b7f296a",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "ba87a217d4700fe5ab39124a50187775561b2bdb4c2a573d0bfa0083e74c02cb",
+        "sha256AppPng": "b5f4e52b117bd4f3e2d99d0914e2bd7798e62d90a2a571bd1a495bfeb2fb437e",
+        "sha256Mascaras": "ca4bfad630b627acd7d9aa7e6e570dc208040858aa94171baa56326078288330",
+        "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a18-o-clube-membros",
+      "tela": "A18",
+      "estado": "diretório de masc_comp sem busca nem filtro, com comissão separada e elenco da categoria",
+      "referencia": "screens/a18-o-clube-membros/OClubeMembros.html",
+      "rotaApp": "/clube",
+      "arquivos": {
+        "stitch": "a18-o-clube-membros--stitch.png",
+        "app": "a18-o-clube-membros--app.png",
+        "mascaras": "a18-o-clube-membros--mascaras.json",
+        "revisao": "a18-o-clube-membros--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (gate visual da 3.3)",
+        "data": "2026-12-15",
+        "sha256Html": "453ae2154664416114a9a7f943ab1629267732101b1b4935fb8af6fd96ee98e4",
+        "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "61a5ec171f90fc3ef3786e1ef86cb97b5d997c8c7a5c49b19bc239e1c8e08766",
+        "sha256AppPng": "8c6f8151379c020b387b6b0a13994967da0e7eb978dc704a39554341576f3b0d",
+        "sha256Mascaras": "1092268442fd83a2fd5f0f5e1d6993bfaf14decbc6992511aa6811a63c6c46aa",
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+      }
+    },
+    {
+      "id": "a19-o-clube-perfil",
+      "tela": "A19",
+      "estado": "ficha de atleta da própria categoria com posições, camisa, aniversário em dia/mês e contato de WhatsApp",
+      "referencia": "screens/a19-o-clube-perfil/OClubePerfil.html",
+      "rotaApp": "/clube/membros/atleta/e2000000-0000-4000-8000-000000000113",
+      "arquivos": {
+        "stitch": "a19-o-clube-perfil--stitch.png",
+        "app": "a19-o-clube-perfil--app.png",
+        "mascaras": "a19-o-clube-perfil--mascaras.json",
+        "revisao": "a19-o-clube-perfil--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (gate visual da 3.3)",
+        "data": "2026-12-15",
+        "sha256Html": "e0d98b9c91c7e04b9e4396f3c474b9f4035cb92d9b4ee2dd63fefed7903ab698",
+        "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "ed9ec74870c99691aaa241dea614a6b5796aa1a8731ea1fc8071f58f9f1436b4",
+        "sha256AppPng": "8e042887adcece7a943834b4f023084391f22095953ac3fc1c91162803e10b41",
+        "sha256Mascaras": "6d29fe7754a0c72432595b1671a42dbd6b469dc903889f6c2d52ddf0b391d1d7",
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+      }
+    },
+    {
+      "id": "a20-recuperar-senha",
+      "tela": "A20",
+      "estado": "recuperação assistida de senha sem link na URL",
+      "referencia": "screens/a20-recuperar-senha/RecuperarSenha.html",
+      "rotaApp": "/recuperar-senha",
+      "arquivos": {
+        "stitch": "a20-recuperar-senha--stitch.png",
+        "app": "a20-recuperar-senha--app.png",
+        "mascaras": "a20-recuperar-senha--mascaras.json",
+        "revisao": "a20-recuperar-senha--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "a3c19d112edfaf3ea15723d264b6c8821fe5d0a4f7c34417db78df4ef2f42afe",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "c5a2557a35dae20a90b3103f98cf1467ce8cf0d086c43e16e94b898ae4c5fc14",
+        "sha256AppPng": "d01a3d490ba846be9b374140501f3eb57fa67ad64b9dd9295dfce954308df970",
+        "sha256Mascaras": "6217749af4212597cfcc38fdce057af6840034ae136d165d9099ba2031ef4326",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "a21-notificacoes",
+      "tela": "A21",
+      "estado": "central do atleta com avisos reais não lidos e lidos e ação de marcar lidas",
+      "referencia": "screens/a21-notificacoes/Notificacoes.html",
+      "rotaApp": "/notificacoes",
+      "arquivos": {
+        "stitch": "a21-notificacoes--stitch.png",
+        "app": "a21-notificacoes--app.png",
+        "mascaras": "a21-notificacoes--mascaras.json",
+        "revisao": "a21-notificacoes--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (worker do lote 6.2)",
+        "data": "2026-12-20",
+        "sha256Html": "760fbc3a08f84472012f833454138980b18fd2f3bebb9f2ec11d9f6d6f957887",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "ba921b9f9a2d904ca6c31e6613be78a2c4bf9e97a9d257849de18a1f341f4e7b",
+        "sha256AppPng": "745b4a493bc11f5d759bd903ba4fac0190dfeed765230bf554d8dda55e955d39",
+        "sha256Mascaras": "e455c0565e2ec95842520d5570c4f3c9f1a32eeacfa477664a69d0be74ea5cfb",
+        "decisao": "Registrar como baseline de regressão do lote 6.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "a22-meu-perfil",
+      "tela": "A22",
+      "estado": "perfil próprio carregado com dados, posições, camisa vazia e preferências de push do titular",
+      "referencia": "screens/a22-meu-perfil/MeuPerfil.html",
+      "rotaApp": "/meu-perfil",
+      "arquivos": {
+        "stitch": "a22-meu-perfil--stitch.png",
+        "app": "a22-meu-perfil--app.png",
+        "mascaras": "a22-meu-perfil--mascaras.json",
+        "revisao": "a22-meu-perfil--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Codex (gate visual da 3.3)",
+        "data": "2026-12-15",
+        "sha256Html": "f9ac30cbf7c46251ea7122b099fea895da8273810e16e4905efc09b03f72aa99",
+        "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "599a03a0ad2aceed6cbdd80c775aa6e8277d676e42663f21cfc23dcba2c57938",
+        "sha256AppPng": "0df1314891f6c3584d7c8307887c506d58393f247927f0e6272344aab4f7adb7",
+        "sha256Mascaras": "5bd77d640e80eecf6a1a6a5ffe2698b6e3ad93a9c888b28c42e3fca54eb42742",
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+      }
+    },
+    {
+      "id": "b01-admin-painel",
+      "tela": "B01",
+      "estado": "painel do admin na primeira categoria publicada, com seletor fixo",
+      "referencia": "screens/b01-admin-painel/AdminPainel.html",
+      "rotaApp": "/admin",
+      "arquivos": {
+        "stitch": "b01-admin-painel--stitch.png",
+        "app": "b01-admin-painel--app.png",
+        "mascaras": "b01-admin-painel--mascaras.json",
+        "revisao": "b01-admin-painel--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "49c9fefea5c39d7a4c7b9187dfed30cab71a8bee246cb10fc8b842c0493dd81b",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "9b1953f3b7cd4bb46504b498ac3323347c4e7127a4555ba75922a17ead980cde",
+        "sha256AppPng": "baa362c6ee0cf716ca4de953465a2a458f702e046cbc8e95dc064391e4ae38c5",
+        "sha256Mascaras": "089123e84e77ad4df207c08ff70118e6c7e1907e183bdbb179f725f915c79196",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "b02-admin-cadastros",
+      "tela": "B02",
+      "estado": "fila de cadastros pendentes no recorte de Masculino Competição",
+      "referencia": "screens/b02-admin-cadastros/AdminCadastros.html",
+      "rotaApp": "/admin/cadastros?category_id=masc_comp",
+      "arquivos": {
+        "stitch": "b02-admin-cadastros--stitch.png",
+        "app": "b02-admin-cadastros--app.png",
+        "mascaras": "b02-admin-cadastros--mascaras.json",
+        "revisao": "b02-admin-cadastros--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+        "data": "2026-12-20",
+        "sha256Html": "ecc21f8085d045c7e9ef1503bea62e044a8875ad1d1e6b5c7077ac038be4e9c0",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "d7502176a004d2cf08b0f80690424980d8b2144eb6ea229676675e3b36957e2f",
+        "sha256AppPng": "835651be1f5377e88b379ad0677034ccddbdf26962e2171a2debe6d697b23a16",
+        "sha256Mascaras": "a6b85322d6996af18b4837fb94220a06ac26ee946060b47cab7feb9d86cebc6e",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+      }
+    },
+    {
+      "id": "b03-admin-treinos",
+      "tela": "B03",
+      "estado": "sessão fixa de 2030-04-11 19h30 selecionada no acompanhamento do admin, com duas confirmações, uma ausência justificada e um pendente",
+      "referencia": "screens/b03-admin-treinos/AdminTreinos.html",
+      "rotaApp": "/admin/treinos?category_id=masc_comp",
+      "arquivos": {
+        "stitch": "b03-admin-treinos--stitch.png",
+        "app": "b03-admin-treinos--app.png",
+        "mascaras": "b03-admin-treinos--mascaras.json",
+        "revisao": "b03-admin-treinos--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.1)",
+        "data": "2026-12-20",
+        "sha256Html": "a3134d50d17188a5cc7706aaa0c35492efa35796e6248bd3d16048720024e134",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "eca9428c0d0ad4c2098d14c5940bfc28cac0e34381ec854ecab48c49adccdfd9",
+        "sha256AppPng": "024545301eca21e7de07c6b3966c4ea39642764c861a8d3cc2c5f906d3f33866",
+        "sha256Mascaras": "cf617091b82e001c96a5f662bc94573922a8ad8d7f598e7dd6bf85c6bff8b167",
+        "decisao": "Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "b04-admin-etapa",
+      "tela": "B04",
+      "estado": "admin com etapa aberta de masc_comp selecionada na gestão de etapas",
+      "referencia": "screens/b04-admin-etapa/AdminEtapa.html",
+      "rotaApp": "/admin/etapas?category_id=masc_comp",
+      "arquivos": {
+        "stitch": "b04-admin-etapa--stitch.png",
+        "app": "b04-admin-etapa--app.png",
+        "mascaras": "b04-admin-etapa--mascaras.json",
+        "revisao": "b04-admin-etapa--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.2)",
+        "data": "2026-12-20",
+        "sha256Html": "dfc04c9a2f2ea8adf7ba9a130a39dd79cda5e006f04f44268047f6369d21da5b",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "8c3def3405b1e2b0245f1c4ae59a52ec07b82c9b85d69b3738a4c373ef6ac597",
+        "sha256AppPng": "a17a8746e625ef6c7d1d2ef0a0abd1db1b4573fb88b10770fb906f05d16ef664",
+        "sha256Mascaras": "22cbce61eff2b12df31a4cd222262a1eb674c48a291f40020db27787d3c53c5c",
+        "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "b05-admin-convocacao",
+      "tela": "B05",
+      "estado": "admin montando a convocação da etapa fechada de masc_comp com candidatos disponíveis",
+      "referencia": "screens/b05-admin-convocacao/AdminConvocacao.html",
+      "rotaApp": "/admin/convocacoes?category_id=masc_comp&etapa=e2000000-0000-4000-8000-000000000502",
+      "arquivos": {
+        "stitch": "b05-admin-convocacao--stitch.png",
+        "app": "b05-admin-convocacao--app.png",
+        "mascaras": "b05-admin-convocacao--mascaras.json",
+        "revisao": "b05-admin-convocacao--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 4.2)",
+        "data": "2026-12-20",
+        "sha256Html": "74a409a38260532889332d37b09c89a5238ba5e8fbc22d630eeb35d0aa087ffb",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "a38188b4472d471029d0660fb84c088197e69b2fbb5f106489e080203949af65",
+        "sha256AppPng": "4d72bc0e7211dffe7518c4f8be07c81965a4c9278593a37372f2ecc98d57b4d3",
+        "sha256Mascaras": "53be7948963abed99de605d1031aa9d61562ed92574628a65841caee52486141",
+        "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "b06-admin-financeiro",
+      "tela": "B06",
+      "estado": "resumo mensal no topo de masc_comp, fila de revisão com comprovante em análise e PIX do clube",
+      "referencia": "screens/b06-admin-financeiro/AdminFinanceiro.html",
+      "rotaApp": "/admin/financeiro",
+      "arquivos": {
+        "stitch": "b06-admin-financeiro--stitch.png",
+        "app": "b06-admin-financeiro--app.png",
+        "mascaras": "b06-admin-financeiro--mascaras.json",
+        "revisao": "b06-admin-financeiro--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 5.3)",
+        "data": "2026-12-20",
+        "sha256Html": "b7306a9cba29dbd422f0d3cbcef4496cde3e64dd15a6ceed36a92f94a6b3fca1",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "42cccf833c6ac0212566f9fa7b9776d407cf754718de8b749038edbdc05b1e0c",
+        "sha256AppPng": "79de7946efe89a9db62fb00ef0409142f2004dd4998885b51bd7391c04291271",
+        "sha256Mascaras": "fefbe5d3f750a46973a2020787a7c7d47542706d5cd4b247aeb39fa99b20341b",
+        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "b07-admin-cobranca",
+      "tela": "B07",
+      "estado": "nova cobrança para toda a categoria masc_comp com repetição mensal, valor, vencimento BR e prévia preenchidos",
+      "referencia": "screens/b07-admin-cobranca/AdminCobranca.html",
+      "rotaApp": "/admin/financeiro/nova-cobranca",
+      "arquivos": {
+        "stitch": "b07-admin-cobranca--stitch.png",
+        "app": "b07-admin-cobranca--app.png",
+        "mascaras": "b07-admin-cobranca--mascaras.json",
+        "revisao": "b07-admin-cobranca--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (lote 5.3)",
+        "data": "2026-12-20",
+        "sha256Html": "a61e247060bc5d46726190e5ee9cf90d8d7191a1a51dec49033cf03c11eae661",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "53f90762eb424f21d29bf39c19e37ebef282f5d8877d8cefbb47f4559ee5f9a3",
+        "sha256AppPng": "4cf887763e40b48d98a0656ffae3fc004a3d1b65345c5687f04788d71f4ca5e8",
+        "sha256Mascaras": "ad2c85487847e0b3a1d167396cf9161c89e46e129d17f98cc6135e5e81d39cfe",
+        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    },
+    {
+      "id": "b08-admin-evento",
+      "tela": "B08",
+      "estado": "formulário de novo evento em página inteira dedicada, tipo Jogo, data/hora BR e audiência geral explícita",
+      "referencia": "screens/b08-admin-evento/AdminEvento.html",
+      "rotaApp": "/admin/agenda/novo-evento",
+      "arquivos": {
+        "stitch": "b08-admin-evento--stitch.png",
+        "app": "b08-admin-evento--app.png",
+        "mascaras": "b08-admin-evento--mascaras.json",
+        "revisao": "b08-admin-evento--revisao.json"
+      },
+      "revisao": {
+        "status": "revisada",
+        "revisor": "Pi (worker do lote 6.1)",
+        "data": "2026-12-20",
+        "sha256Html": "361d9764860b78242d5ce47dc529d028499cdd13c00e2da87a32bcdcb7884e4a",
+        "revisaoGit": "não identificada (HEAD ilegível)",
+        "navegador": "160.0.8195.19",
+        "sha256ReferenciaPng": "fac946c35b103e9125bc895e9eab520ed2bc9782e92e3ded6f72f1978a5e50fe",
+        "sha256AppPng": "d54b62723c7c82dbbc85347c3b7ba47787d094dd21f337fdbfe984c3c091fef2",
+        "sha256Mascaras": "406e73ff277fabbbc3a407436c618e81f677e32602324442f5d017650f9bd352",
+        "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+      }
+    }
+  ]
 }

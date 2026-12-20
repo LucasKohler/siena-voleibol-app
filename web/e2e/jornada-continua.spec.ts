@@ -25,9 +25,9 @@ import {
   novaIdentidade,
 } from './fixtures/identidade';
 import {
-  criarEventoDoAdmin,
   dataCivilNoFuso,
   esperarAgendaCarregada,
+  esperarB08Pronta,
   horaCivilNoFuso,
   lerEventosDoAdmin,
   lerItensDoMes,
@@ -88,6 +88,15 @@ test.afterAll(() => {
 
 function escaparRegex(texto: string): string {
   return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function dataBRDeIso(data: string): string {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
+function horaBRDeHora(hora: string): string {
+  return hora.replace(':', 'h');
 }
 
 function itemDaCaixa(pagina: Page, titulo: string) {
@@ -352,28 +361,76 @@ test(TITULO_DA_JORNADA, async ({
     await expect(page.getByRole('heading', { name: 'Você foi convocado!' })).toBeVisible();
     await expect(page.getByLabel('Convocados da etapa')).toContainText(identidade.nome);
 
-    // 4. Evento da categoria publicado em B08.
+    // 4. Evento da categoria publicado em B08, pela página inteira dedicada
+    // /admin/agenda/novo-evento, a partir do atalho do painel, com data/hora BR.
     const instanteEvento = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const dataEvento = dataCivilNoFuso(instanteEvento.toISOString());
+    const horaEvento = horaCivilNoFuso(instanteEvento.toISOString());
     tituloEvento = `Jogo Jornada 7.1 ${sufixo}`;
-    const criacaoEvento = await criarEventoDoAdmin(
-      paginaAdmin,
-      `e2e-7.1-evento-${sufixo}`,
-      {
-        category_id: 'fem_base',
-        tipo: 'game',
-        titulo: tituloEvento,
-        data: dataCivilNoFuso(instanteEvento.toISOString()),
-        hora: horaCivilNoFuso(instanteEvento.toISOString()),
-        local: 'Ginásio Jornada 7.1',
-        descricao: 'Evento da jornada contínua 7.1',
-      },
-    );
-    expect(criacaoEvento.status, JSON.stringify(criacaoEvento.corpo)).toBe(201);
-    const evento = criacaoEvento.corpo.eventos?.[0];
-    expect(evento, 'evento criado na resposta de B08').toBeTruthy();
-    if (evento === undefined) {
-      throw new Error('EVENTO-AUSENTE: criação não devolveu o evento');
+
+    await paginaAdmin.goto('/admin');
+    const seletorCategorias = paginaAdmin.getByRole('group', { name: 'Categorias' });
+    const botaoFemBase = seletorCategorias.getByRole('button', {
+      name: 'Feminino Base',
+      exact: true,
+    });
+    if ((await botaoFemBase.getAttribute('aria-pressed')) !== 'true') {
+      await botaoFemBase.click();
     }
+    await expect(botaoFemBase).toHaveAttribute('aria-pressed', 'true');
+    const abrirNovoEvento = paginaAdmin
+      .getByRole('region', { name: 'Lançar' })
+      .getByRole('link', { name: 'Novo evento' });
+    await expect(abrirNovoEvento).toHaveAttribute('href', '/admin/agenda/novo-evento');
+    await abrirNovoEvento.click();
+    await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda/novo-evento');
+    await expect(
+      paginaAdmin.getByRole('heading', { name: 'Novo evento', level: 1 }),
+    ).toBeVisible();
+    await expect(paginaAdmin.getByRole('dialog')).toHaveCount(0);
+    const formularioEvento = paginaAdmin.getByRole('form', { name: 'Novo evento' });
+    await expect(formularioEvento).toBeVisible();
+    await expect(paginaAdmin.getByRole('region', { name: 'Formulário de novo evento' })).toBeVisible();
+    await expect(formularioEvento.getByLabel('Mostrar para')).toHaveValue('fem_base');
+    const campoData = formularioEvento.getByLabel('Data', { exact: true });
+    const campoHora = formularioEvento.getByLabel('Horário');
+    await expect(campoData).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+    await expect(campoHora).toHaveAttribute('placeholder', 'HHhMM');
+    const botaoJogo = formularioEvento.getByRole('button', { name: 'Jogo', exact: true });
+    await botaoJogo.click();
+    await expect(botaoJogo).toHaveAttribute('aria-pressed', 'true');
+    await formularioEvento.getByLabel('Título').fill(tituloEvento);
+    await campoData.fill(dataBRDeIso(dataEvento));
+    await campoHora.fill(horaBRDeHora(horaEvento));
+    await expect(campoData).toHaveValue(dataBRDeIso(dataEvento));
+    await expect(campoHora).toHaveValue(horaBRDeHora(horaEvento));
+    await formularioEvento.getByLabel('Local').fill('Ginásio Jornada 7.1');
+    await formularioEvento
+      .getByLabel('Descrição (opcional)')
+      .fill('Evento da jornada contínua 7.1');
+    await formularioEvento.getByRole('button', { name: 'Publicar na agenda' }).click();
+    await expect(paginaAdmin.getByText('Evento publicado na agenda.')).toBeVisible();
+    await paginaAdmin.waitForURL((url) => url.pathname === '/admin/agenda');
+    await esperarB08Pronta(paginaAdmin);
+    const cartaoEvento = paginaAdmin.getByRole('article', {
+      name: tituloEvento,
+      exact: true,
+    });
+    await expect(cartaoEvento).toBeVisible();
+    await expect(cartaoEvento).toContainText('Ginásio Jornada 7.1');
+
+    const eventos = await lerEventosDoAdmin(paginaAdmin, 'fem_base');
+    const evento = eventos.find((item) => item.titulo === tituloEvento);
+    expect(evento, 'evento criado pela página B08').toBeTruthy();
+    if (evento === undefined) {
+      throw new Error('EVENTO-AUSENTE: criação em B08 não devolveu o evento na listagem');
+    }
+    expect(evento.category_id).toBe('fem_base');
+    expect(evento.tipo).toBe('game');
+    expect(dataCivilNoFuso(evento.inicio)).toBe(dataEvento);
+    expect(horaCivilNoFuso(evento.inicio)).toBe(horaEvento);
+    expect(evento.local).toBe('Ginásio Jornada 7.1');
+    expect(evento.descricao).toBe('Evento da jornada contínua 7.1');
     registrarEventoDescartavel(evento.id);
 
     // 5. Cobrança individual, upload real pela titular, leitura privada no S3
@@ -405,6 +462,8 @@ test(TITULO_DA_JORNADA, async ({
         buffer: Buffer.from(COMPROVANTE_PDF.bytes),
       });
     await page.getByRole('button', { name: 'Enviar comprovante' }).click();
+    await expect(page.getByRole('heading', { name: 'Pagar com PIX' })).toBeHidden();
+    await expect(linkCobranca).toContainText('Em análise');
     await page.waitForURL('**/cobrancas');
 
     const detalheEmAnalise = await consultarCobrancaDoAtleta(page, cobranca.id);
@@ -566,10 +625,9 @@ test(TITULO_DA_JORNADA, async ({
     await expect(page.getByRole('heading', { name: primeiroNome, exact: true })).toBeVisible();
     const cartaoProximoTreino = page.locator('[data-card="proximo-treino"]');
     await expect(cartaoProximoTreino).toBeVisible();
-    await expect(cartaoProximoTreino).toHaveAttribute(
-      'href',
-      `/treino?treino=${treino.id}`,
-    );
+    await expect(
+      cartaoProximoTreino.getByRole('link', { name: 'Próximo treino' }),
+    ).toHaveAttribute('href', `/treino?treino=${treino.id}`);
     await expect(cartaoProximoTreino).toContainText('Não vou');
     await expect(cartaoProximoTreino).toContainText('Ginásio Jornada 7.1');
     await expect(page.locator('a[href="/notificacoes"]')).toBeVisible();

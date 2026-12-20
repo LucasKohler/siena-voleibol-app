@@ -2,20 +2,27 @@ name: E2E
 
 on:
   push:
+    branches: [main, dev]
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
+  checks: read
 
 jobs:
   e2e:
+    # Rascunho não gasta minutos: a sessão marca o PR como pronto quando o validador local passa.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: E2E — ${{ matrix.nome }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Commit novo no PR cancela a execução anterior; na dev, na main e no dispatch cada SHA tem seu grupo.
     concurrency:
-      group: e2e-${{ github.ref }}-${{ matrix.nome }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      group: e2e-${{ matrix.nome }}-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -46,6 +53,8 @@ jobs:
             argumentos: '-RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: api/go.mod

@@ -1,5 +1,62 @@
 {
   "caso": "a10-agenda-aniversarios",
   "viewport": "390x844",
-  "mascaras": []
+  "mascaras": [
+    {
+      "rotulo": "nome do mês corrente no título (volátil pelo relógio real da API)",
+      "x": 195,
+      "y": 147,
+      "width": 179,
+      "height": 33
+    },
+    {
+      "rotulo": "dia e nome do mês no cartão de hoje (voláteis pelo relógio real da API)",
+      "x": 143,
+      "y": 229,
+      "width": 214,
+      "height": 23
+    },
+    {
+      "rotulo": "dia e nome do mês no cartão de hoje (voláteis pelo relógio real da API)",
+      "x": 143,
+      "y": 302,
+      "width": 214,
+      "height": 23
+    },
+    {
+      "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
+      "x": 85,
+      "y": 423,
+      "width": 276,
+      "height": 26
+    },
+    {
+      "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
+      "x": 85,
+      "y": 494,
+      "width": 276,
+      "height": 26
+    },
+    {
+      "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
+      "x": 85,
+      "y": 565,
+      "width": 276,
+      "height": 26
+    },
+    {
+      "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
+      "x": 85,
+      "y": 708,
+      "width": 276,
+      "height": 26
+    },
+    {
+      "rotulo": "nome do mês seguinte no título (volátil pelo relógio real da API)",
+      "x": 195,
+      "y": 646,
+      "width": 179,
+      "height": 33
+    }
+  ]
 }

@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 import {
   atualizarNascimentoDoAtleta,
@@ -48,13 +48,16 @@ import {
   sha256,
 } from './visual/capturar';
 import {
+  ALTURA_VISUAL,
   DIR_BASELINES,
   INSTANTE_VISUAL_FIXO,
+  LARGURA_VISUAL,
   RAIZ_REPO,
   type CasoVisual,
   type MascaraRetangulo,
 } from './visual/casos';
 import { executarCasoVisual } from './visual/executar';
+import { restaurarAcumulando } from './visual/restauracao';
 
 const CASO_A09: CasoVisual = {
   id: 'a09-agenda-competicoes',
@@ -75,7 +78,12 @@ const CASO_A10: CasoVisual = {
     'aniversariante de hoje com cartão dourado, lista do mês e seção do mês seguinte, sem idade nem ano de nascimento',
   exportacao: 'screens/a10-agenda-aniversarios/AgendaAniversarios.html',
   rotaApp: '/agenda/aniversarios',
-  mascarasPlanejadas: [],
+  mascarasPlanejadas: [
+    'nome do mês corrente no título (volátil pelo relógio real da API)',
+    'dia e nome do mês no cartão de hoje (voláteis pelo relógio real da API)',
+    'dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)',
+    'nome do mês seguinte no título (volátil pelo relógio real da API)',
+  ],
   limiteReferencia: 0.001,
   limiteApp: 0.001,
 };
@@ -330,14 +338,14 @@ async function prepararAniversariosA10(browser: Browser): Promise<{
   const originais: ContaAniversarioA10[] = [];
 
   async function restaurar(): Promise<void> {
-    for (const original of originais) {
+    await restaurarAcumulando(originais, (original) => original.chave, async (original) => {
       const sessao = await abrirSessao(browser, original.chave);
       try {
         await atualizarNascimentoDoAtleta(sessao.pagina, original.nascimento);
       } finally {
         await sessao.contexto.close();
       }
-    }
+    });
   }
 
   try {
@@ -352,11 +360,124 @@ async function prepararAniversariosA10(browser: Browser): Promise<{
       }
     }
   } catch (erro) {
-    await restaurar().catch(() => undefined);
+    let errosRestauracao: unknown[] = [];
+    try {
+      await restaurar();
+    } catch (erroRestauracao) {
+      errosRestauracao =
+        erroRestauracao instanceof AggregateError
+          ? erroRestauracao.errors
+          : [erroRestauracao];
+    }
+    if (errosRestauracao.length > 0) {
+      throw new AggregateError(
+        [erro, ...errosRestauracao],
+        'falha ao preparar os aniversários de A10 e restaurar os nascimentos',
+      );
+    }
     throw erro;
   }
 
   return { liberar: restaurar };
+}
+
+function recortarMascara(
+  caixa: { x: number; y: number; width: number; height: number },
+  rotulo: string,
+): MascaraRetangulo | null {
+  if (
+    caixa.width <= 0 ||
+    caixa.height <= 0 ||
+    caixa.x >= LARGURA_VISUAL ||
+    caixa.y >= ALTURA_VISUAL ||
+    caixa.x + caixa.width <= 0 ||
+    caixa.y + caixa.height <= 0
+  ) {
+    return null;
+  }
+  const x = Math.max(0, Math.floor(caixa.x - 4));
+  const y = Math.max(0, Math.floor(caixa.y - 4));
+  const direita = Math.min(LARGURA_VISUAL, Math.ceil(caixa.x + caixa.width + 4));
+  const baixo = Math.min(ALTURA_VISUAL, Math.ceil(caixa.y + caixa.height + 4));
+  const width = Math.max(0, direita - x);
+  const height = Math.max(0, baixo - y);
+  return width > 0 && height > 0 ? { rotulo, x, y, width, height } : null;
+}
+
+/** Mede só o trecho do nome do mês no título, estendido até a borda do bloco. */
+async function medirTituloDoMes(
+  alvo: Locator,
+  nomeMes: string,
+  rotulo: string,
+): Promise<MascaraRetangulo[]> {
+  if ((await alvo.count()) === 0) {
+    return [];
+  }
+  const caixa = await alvo
+    .first()
+    .evaluate((el, nome) => {
+      const container = el.getBoundingClientRect();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let atual = walker.nextNode();
+      while (atual !== null) {
+        const texto = atual.textContent ?? '';
+        const indice = texto.indexOf(nome);
+        if (indice >= 0) {
+          const intervalo = document.createRange();
+          intervalo.setStart(atual, indice);
+          intervalo.setEnd(atual, texto.length);
+          const retangulo = intervalo.getBoundingClientRect();
+          return {
+            x: retangulo.left,
+            y: retangulo.top,
+            width: Math.max(retangulo.width, container.right - retangulo.left),
+            height: retangulo.height,
+          };
+        }
+        atual = walker.nextNode();
+      }
+      return {
+        x: container.x,
+        y: container.y,
+        width: container.width,
+        height: container.height,
+      };
+    }, nomeMes)
+    .catch(() => null);
+  if (caixa === null) {
+    return [];
+  }
+  const mascara = recortarMascara(caixa, rotulo);
+  return mascara === null ? [] : [mascara];
+}
+
+/** Mede cada data volátil estendendo a máscara até a borda direita do contêiner. */
+async function medirDatasVolateis(
+  alvos: Locator,
+  rotulo: string,
+): Promise<MascaraRetangulo[]> {
+  const total = await alvos.count();
+  const mascaras: MascaraRetangulo[] = [];
+  for (let indice = 0; indice < total; indice += 1) {
+    const alvo = alvos.nth(indice);
+    const caixa = await alvo.boundingBox().catch(() => null);
+    if (caixa === null) {
+      continue;
+    }
+    const pai = await alvo.locator('xpath=..').boundingBox().catch(() => null);
+    const direita =
+      pai === null
+        ? caixa.x + caixa.width
+        : Math.max(caixa.x + caixa.width, pai.x + pai.width);
+    const mascara = recortarMascara(
+      { x: caixa.x, y: caixa.y, width: direita - caixa.x, height: caixa.height },
+      rotulo,
+    );
+    if (mascara !== null) {
+      mascaras.push(mascara);
+    }
+  }
+  return mascaras;
 }
 
 async function abrirAniversarios(
@@ -440,7 +561,38 @@ async function abrirAniversarios(
   await esperarEstavel(pagina);
   await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.clock.runFor(300);
-  return [];
+
+  const datasDeHoje = destaque
+    .locator('span')
+    .filter({ hasText: /^\d{1,2} de \p{L}+$/u });
+  await expect(datasDeHoje).toHaveCount(deHoje.length);
+  const datasDasListas = pagina
+    .locator('main ul li span')
+    .filter({ hasText: /^\d{1,2} de \p{L}+$/u });
+  await expect(datasDasListas).toHaveCount(doMes.length + seguinte.length);
+
+  const mascaras: MascaraRetangulo[] = [];
+  mascaras.push(
+    ...(await medirTituloDoMes(
+      pagina.locator('main h2').filter({ hasText: /^Aniversariantes de / }),
+      nomeDoMes(aniversarios.mes),
+      'nome do mês corrente no título (volátil pelo relógio real da API)',
+    )),
+    ...(await medirDatasVolateis(
+      datasDeHoje,
+      'dia e nome do mês no cartão de hoje (voláteis pelo relógio real da API)',
+    )),
+    ...(await medirDatasVolateis(
+      datasDasListas,
+      'dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)',
+    )),
+    ...(await medirTituloDoMes(
+      pagina.locator('main h3').filter({ hasText: /^Aniversariantes de / }),
+      nomeDoMes(proximo),
+      'nome do mês seguinte no título (volátil pelo relógio real da API)',
+    )),
+  );
+  return mascaras;
 }
 
 async function verificarTecladoB08(browser: Browser): Promise<void> {

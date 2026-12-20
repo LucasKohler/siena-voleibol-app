@@ -9,14 +9,19 @@
     "revisor": "Pi (worker do lote 6.1)",
     "data": "2026-12-20",
     "sha256Html": "940a67b1d7580b98fd52c09ac11d19b5421ea135f7c0af4926d5513a70b82876",
-    "revisaoGit": "não identificada (HEAD ilegível)",
+    "revisaoGit": "5bf1d19bd878de63ad9a77da4dfa61f177ed25c0",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "05c5370e1201c87bc0ed1e054d2c3b956c0bb8e6d9d8be4942f24bc577948703",
     "sha256AppPng": "b9f76664c8e1fbfb32cf4616a7272d61bc727aa7258faeb36a4e6ed618a2d6c5",
-    "sha256Mascaras": "7f1fc3bcf12a22e00d363d9ae941022e903796c302150eca1686cb2a23f70615",
+    "sha256Mascaras": "f6b5f89d07ba939d59cdf60e764e2c16622d2174a7f697e00c06ed200f85cb6b",
     "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
-  "mascaras": [],
+  "mascaras": [
+    "nome do mês corrente no título (volátil pelo relógio real da API)",
+    "dia e nome do mês no cartão de hoje (voláteis pelo relógio real da API)",
+    "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
+    "nome do mês seguinte no título (volátil pelo relógio real da API)"
+  ],
   "divergencias": [
     {
       "tipo": "dados-reais",

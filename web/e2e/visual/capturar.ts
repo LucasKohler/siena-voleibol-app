@@ -15,7 +15,7 @@
 // a captura, e só vale na geração da baseline (ver visual.spec.ts).
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync, type Dirent } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -29,6 +29,7 @@ import {
 } from '@playwright/test';
 
 import { baseUrlDaExecucao, resolverConta } from '../fixtures/papeis';
+import { lerRevisaoGitEm } from './revisao-git';
 import {
   ALTURA_VISUAL,
   INSTANTE_VISUAL_FIXO,
@@ -626,55 +627,7 @@ export async function capturarApp(
 // Revisão do repo para o manifesto de execução
 // ---------------------------------------------------------------------------
 
-function lerTexto(caminho: string): string | null {
-  try {
-    return readFileSync(caminho, 'utf8');
-  } catch {
-    return null;
-  }
-}
-
-/**
- * SHA curto do HEAD quando legível (worktree comum ou ligada). Se a
- * estrutura do .git não resolver, devolve a frase honesta em vez de chutar.
- */
+/** SHA do HEAD quando legível (worktree comum ou ligada). */
 export function lerRevisaoGit(): string {
-  try {
-    const entradaGit = join(RAIZ_REPO, '.git');
-    let dirGit = entradaGit;
-    if (statSync(entradaGit).isFile()) {
-      const conteudo = lerTexto(entradaGit) ?? '';
-      const destino = /^gitdir:\s*(.+)$/m.exec(conteudo)?.[1]?.trim();
-      if (!destino) {
-        return 'não identificada (worktree sem gitdir legível)';
-      }
-      dirGit = join(RAIZ_REPO, destino);
-    }
-    const head = (lerTexto(join(dirGit, 'HEAD')) ?? '').trim();
-    const shaDe = (ref: string): string | null => {
-      const solta = lerTexto(join(dirGit, ref))?.trim();
-      if (solta) {
-        return solta;
-      }
-      const commondir = lerTexto(join(dirGit, 'commondir'))?.trim();
-      const base = commondir ? join(dirGit, commondir) : dirGit;
-      const daSolta = lerTexto(join(base, ref))?.trim();
-      if (daSolta) {
-        return daSolta;
-      }
-      const packed = lerTexto(join(base, 'packed-refs')) ?? '';
-      const nomeRef = ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`^([0-9a-f]{40}) ${nomeRef}$`, 'm').exec(packed)?.[1] ?? null;
-    };
-    if (/^[0-9a-f]{40}$/.test(head)) {
-      return head.slice(0, 12);
-    }
-    if (head.startsWith('ref:')) {
-      const sha = shaDe(head.slice(4).trim());
-      return sha ? sha.slice(0, 12) : 'não identificada (ref sem SHA legível)';
-    }
-    return 'não identificada (HEAD ilegível)';
-  } catch {
-    return 'não identificada (sem .git legível)';
-  }
+  return lerRevisaoGitEm(RAIZ_REPO);
 }

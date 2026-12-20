@@ -104,6 +104,74 @@ export function lerAtletaDestinatario(
   return { id, nome };
 }
 
+// Resumo mensal opcional da listagem administrativa por categoria
+// (GET /api/admin/financeiro/cobrancas?categoria=<id>). Os valores em
+// centavos aceitam o inteiro JSON da API (e o texto decimal do mesmo
+// contrato de valores exatos); a quantidade é inteira não negativa.
+// Qualquer campo fora do contrato invalida o bloco inteiro, e o B06
+// degrada sem resumo em vez de inventar indicadores.
+export type ResumoMensalDoAdmin = {
+  recebidoCentavos: number | bigint;
+  emAbertoCentavos: number | bigint;
+  pendentesRevisaoQuantidade: number;
+};
+
+function centavosDoResumo(valor: unknown): number | bigint | null {
+  if (typeof valor === 'number') {
+    return Number.isSafeInteger(valor) && valor >= 0 ? valor : null;
+  }
+  if (typeof valor === 'string' && /^\d+$/.test(valor)) {
+    try {
+      const inteiro = BigInt(valor);
+      return inteiro <= BigInt('9223372036854775807') ? inteiro : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function lerResumoMensal(valor: unknown): ResumoMensalDoAdmin | null {
+  if (!ehRegistro(valor)) {
+    return null;
+  }
+  const recebido = centavosDoResumo(valor.recebido_centavos);
+  const emAberto = centavosDoResumo(valor.em_aberto_centavos);
+  const pendentes = inteiroNaoNegativo(valor.pendentes_revisao_quantidade);
+  if (recebido === null || emAberto === null || pendentes === null) {
+    return null;
+  }
+  return {
+    recebidoCentavos: recebido,
+    emAbertoCentavos: emAberto,
+    pendentesRevisaoQuantidade: pendentes,
+  };
+}
+
+// Busca o envelope administrativo da categoria selecionada e devolve só o
+// resumo mensal. 404, erro de rede ou o campo ausente/nulo são degradação
+// segura: o B06 continua com a fila e o PIX, sem alerta bloqueante.
+export async function buscarResumoMensalDaCategoria(
+  categoria: string,
+): Promise<ResumoMensalDoAdmin | null> {
+  try {
+    const resposta = await fetch(
+      `/api/admin/financeiro/cobrancas?categoria=${encodeURIComponent(categoria)}`,
+      { cache: 'no-store', credentials: 'same-origin' },
+    );
+    if (!resposta.ok) {
+      return null;
+    }
+    const dados = await lerCorpoDaResposta(resposta);
+    if (!ehRegistro(dados)) {
+      return null;
+    }
+    return lerResumoMensal(dados.resumo_mensal);
+  } catch {
+    return null;
+  }
+}
+
 // Lê o envelope {"atletas": [...]} dos destinatários ativos da categoria.
 // A lista vazia é válida (categoria sem atleta ativo); um item fora do
 // contrato invalida a leitura inteira, nunca um atleta completado.

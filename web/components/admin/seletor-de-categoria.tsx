@@ -41,7 +41,7 @@ export function SeletorDeCategoria({
     <div
       role="group"
       aria-label="Categorias"
-      className="relative grid grid-cols-4 rounded-full bg-noite p-1 text-on-secondary"
+      className="relative flex w-full flex-nowrap items-stretch gap-1 overflow-x-auto rounded-full bg-noite p-1 text-on-secondary"
     >
       {categorias.map((categoria) => {
         const ativa = categoria.id === selecionada;
@@ -71,18 +71,18 @@ export function SeletorDeCategoria({
             aria-describedby={descricaoId}
             onClick={() => aoSelecionar(categoria.id)}
             className={cx(
-              'siena-press relative z-10 flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-center transition-colors duration-micro',
+              'siena-press relative z-10 flex min-h-[52px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-3 py-1.5 text-center transition-colors duration-micro',
               ativa
                 ? 'bg-surface-container text-on-surface shadow-sm'
                 : 'text-pedra-300',
             )}
           >
-            <span className="font-label text-[11px] font-bold leading-tight">
+            <span className="whitespace-nowrap font-label text-[11px] font-bold leading-tight">
               {rotuloCurto(categoria.nome)}
             </span>
             <span
               className={cx(
-                'font-body text-[10px] leading-tight tabular-nums',
+                'whitespace-nowrap font-body text-[10px] leading-tight tabular-nums',
                 ativa ? 'text-on-surface-variant' : 'text-pedra-300',
               )}
             >

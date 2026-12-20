@@ -542,6 +542,19 @@ test('2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros'
   await entrar(page, 'mascCompTitular');
   await headingVisivel(page, 'José');
 
+  // O Next 16 reconcilia os metadados do <head> no cliente: durante a
+  // navegação para /inicio o <meta name="viewport"> do SSR é removido e
+  // reinserido junto com o theme-color. Espera o estado assentado antes de
+  // consultar, mantendo estrito o valor exigido.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    'content',
+    /width=device-width/,
+  );
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    'content',
+    '#F7F3EF',
+  );
+
   const documento = await page.evaluate(() => {
     // Coluna de web/app/layout.tsx (max-w-[390px] mx-auto), localizada
     // pelo seletor estável da casca ligado ao conteúdo — precisa conter

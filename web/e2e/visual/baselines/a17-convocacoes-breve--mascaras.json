@@ -3,30 +3,23 @@
   "viewport": "390x844",
   "mascaras": [
     {
-      "rotulo": "seletor de etapas",
-      "x": 16,
-      "y": 752,
-      "width": 358,
-      "height": 92
-    },
-    {
       "rotulo": "cartão da etapa selecionada",
       "x": 16,
-      "y": 76,
+      "y": 146,
       "width": 358,
-      "height": 236
+      "height": 240
     },
     {
       "rotulo": "previsão de publicação",
       "x": 41,
-      "y": 524,
+      "y": 598,
       "width": 308,
       "height": 75
     },
     {
       "rotulo": "prazo para alterar resposta",
       "x": 69,
-      "y": 664,
+      "y": 738,
       "width": 208,
       "height": 27
     }

@@ -317,6 +317,59 @@
         }
       ],
       "observacao": "Cenário de dois pedidos em paralelo coberto pelo teste congelado da 4.3 em e2e/integridade.spec.ts."
+    },
+    {
+      "id": "treinos-e-presenca-fidelidade-visual-de-treino-e-ausencia-a13-a14-e-b03",
+      "titulo": "Fidelidade visual de Treino e Ausência (A13, A14 e B03)",
+      "moduloSpec": "treinos-e-presenca",
+      "requisito": "Fidelidade visual de Treino e Ausência (A13, A14 e B03)",
+      "spec": "openspec/specs/treinos-e-presenca/spec.md",
+      "telas": [
+        "A13",
+        "A14",
+        "B03"
+      ],
+      "papel": "admin ativo / atleta elegível",
+      "categoria": "categoria do treino",
+      "lote": "4.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Faixa semanal de 7 dias em A13",
+        "Folha de justificativa fiel ao Stitch em A14",
+        "Faixa horizontal sem corte em B03"
+      ],
+      "testes": [
+        {
+          "cenario": "Faixa semanal de 7 dias em A13",
+          "arquivo": "e2e/treinos.spec.ts",
+          "titulo": "4.1 A13: faixa semanal exibe os 7 dias completos sem corte em 390x844"
+        },
+        {
+          "cenario": "Faixa semanal de 7 dias em A13",
+          "arquivo": "e2e/visual-treinos.spec.ts",
+          "titulo": "visual 4.1 A13: presença do treino em 390x844 confere com as referências revisadas"
+        },
+        {
+          "cenario": "Folha de justificativa fiel ao Stitch em A14",
+          "arquivo": "e2e/treinos.spec.ts",
+          "titulo": "4.1 A14: folha de justificativa segue o Stitch com aviso à comissão e teclado"
+        },
+        {
+          "cenario": "Folha de justificativa fiel ao Stitch em A14",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 2.1 A14: folha de ausência sobre A13 em 390x844 confere com as referências revisadas"
+        },
+        {
+          "cenario": "Faixa horizontal sem corte em B03",
+          "arquivo": "e2e/treinos.spec.ts",
+          "titulo": "4.1 B03: faixa horizontal, presença e campos BR sem corte em 390x844"
+        },
+        {
+          "cenario": "Faixa horizontal sem corte em B03",
+          "arquivo": "e2e/visual-treinos.spec.ts",
+          "titulo": "visual 4.1 B03: acompanhamento de treinos em 390x844 confere com as referências revisadas"
+        }
+      ]
     }
   ]
 }

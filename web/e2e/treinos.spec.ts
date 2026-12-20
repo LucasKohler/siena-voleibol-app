@@ -114,10 +114,19 @@ test('4.1 B03: cadastro e edição de treino avulso refletem em A13 e no acompan
   await abrirB03(paginaAdmin, 'fem_base');
   await paginaAdmin.getByRole('button', { name: 'Novo treino' }).click();
   await expect(paginaAdmin.getByRole('heading', { name: 'Novo treino' })).toBeVisible();
+  const campoData = paginaAdmin.getByLabel('Data');
+  const campoInicio = paginaAdmin.getByLabel('Início');
+  const campoTermino = paginaAdmin.getByLabel('Término (opcional)');
+  await expect(campoData).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+  await expect(campoInicio).toHaveAttribute('placeholder', 'HHhMM');
+  await expect(campoTermino).toHaveAttribute('placeholder', 'HHhMM');
   await paginaAdmin.getByLabel('Título').fill(titulo);
-  await paginaAdmin.getByLabel('Data').fill('2030-01-10');
-  await paginaAdmin.getByLabel('Início').fill('19:30');
-  await paginaAdmin.getByLabel('Término (opcional)').fill('21:00');
+  await campoData.fill('10/01/2030');
+  await expect(campoData).toHaveValue('10/01/2030');
+  await campoInicio.fill('19h30');
+  await expect(campoInicio).toHaveValue('19h30');
+  await campoTermino.fill('21h00');
+  await expect(campoTermino).toHaveValue('21h00');
   await paginaAdmin.getByLabel('Local').fill(localCriado);
   await paginaAdmin.getByRole('button', { name: 'Criar treino' }).click();
   await expect(paginaAdmin.getByRole('heading', { name: 'Novo treino' })).toBeHidden();
@@ -509,8 +518,281 @@ test('4.1 A07: Home mostra a resposta do próximo treino e abre a sessão exibid
   await expect(cartao).toBeVisible();
   await expect(cartao).toContainText('Confirmado');
   await expect(cartao).toContainText('Próximo treino');
-  const href = await cartao.getAttribute('href');
+  const link = cartao.getByRole('link', { name: 'Próximo treino', exact: true });
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute('href');
   expect(href).toMatch(/e2000000-0000-4000-8000-00000000040[23]/);
+  await link.click();
+  await expect(atleta.pagina).toHaveURL(
+    /\/treino\?treino=e2000000-0000-4000-8000-00000000040[23]/,
+  );
+  await expect(
+    atleta.pagina.getByRole('region', { name: 'Treino selecionado' }),
+  ).toBeVisible();
+});
+
+test('4.1 A13: faixa semanal exibe os 7 dias completos sem corte em 390x844', async ({
+  abrirPaginaDe,
+}) => {
+  const atleta = await abrirPaginaDe('mascCompTitular');
+  const pagina = atleta.pagina;
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pagina.goto('/treino');
+  await expect(
+    pagina.getByRole('region', { name: 'Semana do treino' }),
+  ).toBeVisible();
+  const dias = pagina.getByRole('group', { name: 'Dias da semana' });
+  const botoes = dias.getByRole('button');
+  await expect(botoes).toHaveCount(7);
+  await expect(botoes.filter({ hasText: 'DOM' })).toHaveCount(1);
+
+  const caixaDias = await dias.boundingBox();
+  expect(caixaDias).not.toBeNull();
+  expect(caixaDias!.x).toBeGreaterThanOrEqual(0);
+  expect(caixaDias!.x + caixaDias!.width).toBeLessThanOrEqual(390.5);
+  const rolagem = await dias.evaluate((el) => ({
+    overflowX: getComputedStyle(el).overflowX,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }));
+  expect(rolagem.overflowX).not.toBe('scroll');
+  expect(rolagem.scrollWidth).toBeLessThanOrEqual(rolagem.clientWidth + 1);
+  expect(
+    await pagina.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+    ),
+  ).toBe(true);
+
+  const datas = await botoes.evaluateAll((lista) =>
+    lista.map((el) => (el as HTMLElement).dataset.dia ?? ''),
+  );
+  expect(new Set(datas).size).toBe(7);
+  for (let i = 1; i < datas.length; i += 1) {
+    expect(Date.parse(datas[i]) - Date.parse(datas[i - 1])).toBe(86_400_000);
+  }
+  const diasDaSemana = datas.map((data) =>
+    new Date(`${data}T12:00:00Z`).getUTCDay(),
+  );
+  expect(new Set(diasDaSemana)).toEqual(new Set([0, 1, 2, 3, 4, 5, 6]));
+  await expect(dias.locator('button[aria-pressed="true"]')).toHaveCount(1);
+
+  for (let i = 0; i < 7; i += 1) {
+    const botao = botoes.nth(i);
+    await expect(botao).toBeVisible();
+    const caixa = await botao.boundingBox();
+    expect(caixa).not.toBeNull();
+    expect(caixa!.x).toBeGreaterThanOrEqual(caixaDias!.x - 1);
+    expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(
+      caixaDias!.x + caixaDias!.width + 1,
+    );
+    expect(caixa!.width).toBeGreaterThanOrEqual(44);
+    expect(caixa!.height).toBeGreaterThanOrEqual(44);
+    const conteudo = await botao.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(conteudo.scrollWidth).toBeLessThanOrEqual(conteudo.clientWidth + 1);
+    expect(conteudo.scrollHeight).toBeLessThanOrEqual(conteudo.clientHeight + 1);
+    await expect(botao).toHaveAttribute(
+      'aria-label',
+      /^(segunda-feira|terça-feira|quarta-feira|quinta-feira|sexta-feira|sábado|domingo), \d{1,2}, (com treino|sem treino)$/,
+    );
+  }
+});
+
+test('4.1 A14: folha de justificativa segue o Stitch com aviso à comissão e teclado', async ({
+  paginaAdmin,
+  abrirPaginaDe,
+}) => {
+  const titulo = tituloDoCaso('Folha A14');
+  const [criado] = await criarTreino(
+    paginaAdmin,
+    pedido('masc_comp', titulo, '2030-04-18'),
+    chaveDeIdempotencia('folha-a14'),
+  );
+  const atleta = await abrirPaginaDe('mascCompTitular');
+  const pagina = atleta.pagina;
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pagina.goto(`/treino?treino=${encodeURIComponent(criado.id)}`);
+  const cartao = pagina.getByRole('region', { name: 'Treino selecionado' });
+  await expect(cartao).toContainText(titulo);
+  const abridor = cartao.getByRole('button', { name: 'Não vou', exact: true });
+  await expect(abridor).toBeVisible();
+  await abridor.focus();
+  await pagina.keyboard.press('Enter');
+
+  const folha = pagina.getByRole('dialog', { name: 'Justificar ausência' });
+  await expect(folha).toBeVisible();
+  const caixa = await folha.boundingBox();
+  expect(caixa).not.toBeNull();
+  expect(caixa!.x).toBeGreaterThanOrEqual(0);
+  expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(390.5);
+  expect(caixa!.y + caixa!.height).toBeGreaterThanOrEqual(843.5);
+  expect(caixa!.height).toBeGreaterThanOrEqual(480);
+  expect(caixa!.height).toBeLessThanOrEqual(844);
+
+  for (const rotulo of ['Trabalho', 'Estudos', 'Saúde', 'Viagem', 'Lesão', 'Outro']) {
+    await expect(
+      folha.getByRole('button', { name: rotulo, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(folha.getByText('Detalhes (opcional)', { exact: true })).toBeVisible();
+  await expect(folha.getByText('0/140', { exact: true })).toBeVisible();
+  await expect(
+    folha.getByRole('button', { name: 'Enviar justificativa' }),
+  ).toBeVisible();
+  await expect(
+    folha.getByText('A comissão vê sua justificativa e o motivo.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await pagina.keyboard.press('Escape');
+  await expect(folha).toBeHidden();
+  await expect(abridor).toBeFocused();
+  const antes = await detalheDoAtleta(pagina, criado.id);
+  expect(antes.resposta).toMatchObject({ estado: 'pending' });
+
+  await abridor.click();
+  await expect(folha).toBeVisible();
+  await folha.getByRole('button', { name: 'Enviar justificativa' }).click();
+  await expect(folha.getByRole('alert')).toHaveText(
+    'Escolha um motivo para justificar a ausência.',
+  );
+  await expect(
+    folha.getByRole('button', { name: 'Trabalho', exact: true }),
+  ).toBeFocused();
+
+  await folha.getByRole('button', { name: 'Estudos', exact: true }).click();
+  await folha
+    .getByLabel('Detalhes (opcional)')
+    .fill('Aula prática no mesmo horário.');
+  await expect(folha.getByText('30/140', { exact: true })).toBeVisible();
+  await folha.getByRole('button', { name: 'Enviar justificativa' }).click();
+  await expect(pagina.getByText('Ausência justificada', { exact: true })).toBeVisible();
+  await expect(folha).toBeHidden();
+  await expect(cartao.getByRole('status')).toContainText('Não vou');
+  await expect(cartao.getByRole('status')).toBeFocused();
+  await expect(cartao).toContainText(
+    'Justificativa: Estudos · Aula prática no mesmo horário.',
+  );
+  const depois = await detalheDoAtleta(pagina, criado.id);
+  expect(depois.resposta).toMatchObject({
+    estado: 'absent',
+    motivo: 'estudos',
+    observacao: 'Aula prática no mesmo horário.',
+    revisao: 1,
+  });
+});
+
+test('4.1 B03: faixa horizontal, presença e campos BR sem corte em 390x844', async ({
+  paginaAdmin,
+}) => {
+  const pagina = paginaAdmin;
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pagina.goto('/admin/treinos?category_id=masc_comp');
+  await expect(pagina.getByRole('heading', { name: 'Treinos' })).toBeVisible();
+  const faixa = pagina.getByRole('group', { name: 'Treinos da categoria' });
+  await expect(faixa).toBeVisible();
+  const caixaFaixa = await faixa.boundingBox();
+  expect(caixaFaixa).not.toBeNull();
+  expect(caixaFaixa!.x).toBeGreaterThanOrEqual(0);
+  expect(caixaFaixa!.x + caixaFaixa!.width).toBeLessThanOrEqual(390.5);
+  const estiloDaFaixa = await faixa.evaluate((el) => ({
+    overflowX: getComputedStyle(el).overflowX,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }));
+  expect(['auto', 'scroll']).toContain(estiloDaFaixa.overflowX);
+
+  const chips = faixa.getByRole('button');
+  const totalDeChips = await chips.count();
+  expect(totalDeChips).toBeGreaterThan(1);
+  for (let i = 0; i < totalDeChips; i += 1) {
+    const chip = chips.nth(i);
+    await chip.scrollIntoViewIfNeeded();
+    await expect(chip).toBeVisible();
+    const caixa = await chip.boundingBox();
+    expect(caixa).not.toBeNull();
+    expect(caixa!.x).toBeGreaterThanOrEqual(caixaFaixa!.x - 1);
+    expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(
+      caixaFaixa!.x + caixaFaixa!.width + 1,
+    );
+    expect(caixa!.height).toBeGreaterThanOrEqual(44);
+    expect((await chip.innerText()).trim().length).toBeGreaterThan(0);
+  }
+  await chips.first().click();
+  const presenca = pagina.getByRole('group', { name: 'Presença no treino' });
+  await expect(presenca).toBeVisible();
+  const caixaPresenca = await presenca.boundingBox();
+  expect(caixaPresenca).not.toBeNull();
+  expect(caixaPresenca!.x).toBeGreaterThanOrEqual(0);
+  expect(caixaPresenca!.x + caixaPresenca!.width).toBeLessThanOrEqual(390.5);
+  const abasDePresenca = presenca.getByRole('button');
+  await expect(abasDePresenca).toHaveCount(3);
+  for (let i = 0; i < 3; i += 1) {
+    const aba = abasDePresenca.nth(i);
+    await expect(aba).toBeVisible();
+    const caixaAba = await aba.boundingBox();
+    expect(caixaAba).not.toBeNull();
+    expect(caixaAba!.x).toBeGreaterThanOrEqual(caixaPresenca!.x - 1);
+    expect(caixaAba!.x + caixaAba!.width).toBeLessThanOrEqual(
+      caixaPresenca!.x + caixaPresenca!.width + 1,
+    );
+    expect(caixaAba!.height).toBeGreaterThanOrEqual(44);
+    const conteudo = await aba.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(conteudo.scrollWidth).toBeLessThanOrEqual(conteudo.clientWidth + 1);
+    await expect(aba).toHaveText(/^(Vão|Não vão|Sem resp\.) \(\d+\)$/);
+  }
+  const resumo = pagina.getByRole('region', { name: 'Resumo do treino' });
+  const caixaResumo = await resumo.boundingBox();
+  expect(caixaResumo).not.toBeNull();
+  expect(caixaResumo!.x).toBeGreaterThanOrEqual(0);
+  expect(caixaResumo!.x + caixaResumo!.width).toBeLessThanOrEqual(390.5);
+  expect(
+    await pagina.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+    ),
+  ).toBe(true);
+
+  await pagina.getByRole('button', { name: 'Novo treino' }).click();
+  const dialogo = pagina.getByRole('dialog', { name: 'Novo treino' });
+  await expect(dialogo).toBeVisible();
+  const data = dialogo.locator('input[name="data"]');
+  const inicio = dialogo.locator('input[name="hora_inicio"]');
+  const fim = dialogo.locator('input[name="hora_fim"]');
+  const repetir = dialogo.locator('input[name="repetir_ate"]');
+  await expect(data).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+  await expect(inicio).toHaveAttribute('placeholder', 'HHhMM');
+  await expect(fim).toHaveAttribute('placeholder', 'HHhMM');
+  await expect(repetir).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+  await data.fill('10012030');
+  await expect(data).toHaveValue('10/01/2030');
+  await inicio.fill('1930');
+  await expect(inicio).toHaveValue('19h30');
+  await fim.fill('2100');
+  await expect(fim).toHaveValue('21h00');
+  await repetir.fill('17012030');
+  await expect(repetir).toHaveValue('17/01/2030');
+  const caixaDialogo = await dialogo.boundingBox();
+  expect(caixaDialogo).not.toBeNull();
+  expect(caixaDialogo!.x).toBeGreaterThanOrEqual(0);
+  expect(caixaDialogo!.x + caixaDialogo!.width).toBeLessThanOrEqual(390.5);
+  for (const campo of [data, inicio, fim, repetir]) {
+    const caixaCampo = await campo.boundingBox();
+    expect(caixaCampo).not.toBeNull();
+    expect(caixaCampo!.x).toBeGreaterThanOrEqual(caixaDialogo!.x - 1);
+    expect(caixaCampo!.x + caixaCampo!.width).toBeLessThanOrEqual(
+      caixaDialogo!.x + caixaDialogo!.width + 1,
+    );
+  }
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialogo).toBeHidden();
 });
 
 if (CONTRATO_DE_TEMPO) {

@@ -7,13 +7,13 @@
   "revisao": {
     "status": "revisada",
     "revisor": "Pi (lote 4.2)",
-    "data": "2026-12-15",
+    "data": "2026-12-20",
     "sha256Html": "53bd096c3643bb34a1d82abe91ba41f45df47255cbe44f954801dbf67b7f296a",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "ba87a217d4700fe5ab39124a50187775561b2bdb4c2a573d0bfa0083e74c02cb",
-    "sha256AppPng": "abd89413dddc8116b6c52747d0c4555eb364edcd3c313e60dabd66b333baea18",
-    "sha256Mascaras": "01efa8c3928ed5e17242445768ca622ad62b069237750c6c3f02cbcb205abbd5",
+    "sha256AppPng": "b5f4e52b117bd4f3e2d99d0914e2bd7798e62d90a2a571bd1a495bfeb2fb437e",
+    "sha256Mascaras": "ca4bfad630b627acd7d9aa7e6e570dc208040858aa94171baa56326078288330",
     "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [

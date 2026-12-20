@@ -1,0 +1,34 @@
+{
+  "id": "b08-admin-evento",
+  "tela": "B08",
+  "estado": "formulário de novo evento aberto a partir da gestão, tipo Jogo, campos do par e audiência geral explícita",
+  "referencia": "screens/b08-admin-evento/AdminEvento.html",
+  "rotaApp": "/admin/agenda?category_id=masc_comp",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (worker do lote 6.1)",
+    "data": "2026-12-15",
+    "sha256Html": "361d9764860b78242d5ce47dc529d028499cdd13c00e2da87a32bcdcb7884e4a",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "fac946c35b103e9125bc895e9eab520ed2bc9782e92e3ded6f72f1978a5e50fe",
+    "sha256AppPng": "53c92dacf8132ce58864f07a8027337dbd9d842b24bfb8a6984ee11af019849c",
+    "sha256Mascaras": "406e73ff277fabbbc3a407436c618e81f677e32602324442f5d017650f9bd352",
+    "decisao": "Registrar como baseline de regressão do lote 6.1. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app usa os tipos publicados Jogo, Amistoso, Seletiva e Confraternização e exige escolher a audiência em um select (Todas as categorias neste caso); o Stitch rotula Competição, Amistoso, Treino extra e Social e mostra Comp. Fem + Comp. Masc como resumo."
+    },
+    {
+      "tipo": "estado",
+      "descricao": "O app abre o formulário como folha inferior sobre a gestão escurecida, com Descrição (opcional) e aviso de audiência, e o botão publicar fica abaixo da primeira dobra; o Stitch mostra a página do formulário sem fundo e sem descrição."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "Os campos nativos de data e hora aparecem em formato en-US (11/22/2026 e 08:00 AM) na captura, contra 22/11/2026 e 08h00 no Stitch; o aviso de aniversariantes e o cartão de audiência do Stitch não aparecem no app. Ícones, espaçamento e bordas diferem."
+    }
+  ]
+}

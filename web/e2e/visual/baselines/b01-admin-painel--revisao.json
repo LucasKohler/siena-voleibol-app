@@ -1,0 +1,42 @@
+{
+  "id": "b01-admin-painel",
+  "tela": "B01",
+  "estado": "painel do admin na primeira categoria publicada, com seletor fixo",
+  "referencia": "screens/b01-admin-painel/AdminPainel.html",
+  "rotaApp": "/admin",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (revisão visual do lote 3.4)",
+    "data": "2026-12-15",
+    "sha256Html": "49c9fefea5c39d7a4c7b9187dfed30cab71a8bee246cb10fc8b842c0493dd81b",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "sha256ReferenciaPng": "9b1953f3b7cd4bb46504b498ac3323347c4e7127a4555ba75922a17ead980cde",
+    "sha256AppPng": "acdac3e961482fe154d50eb5bced93e37e6cccd848c406f81c39fd0b5ffa6b38",
+    "sha256Mascaras": "45dc4bb1241568baea8c8481efa54e8c2074e5fe098b4f3cc6492c0d8d128ea4",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par como baseline de regressão do lote 3.4 com as contagens mutáveis mascaradas. Levar as diferenças de composição e estilo à conferência de fidelidade da tela."
+  },
+  "mascaras": [
+    "contagem de atletas e badge de pendências de cada botão do seletor fixo de categoria, inclusive a categoria sem elegíveis (dados mutáveis por contas descartáveis)",
+    "números das duas cartas do resumo (atletas ativos e cadastros pendentes)",
+    "linha de quantidade do atalho de cadastros pendentes"
+  ],
+  "divergencias": [
+    {
+      "tipo": "estado",
+      "descricao": "O seletor do app lista também Categoria E2E Sem Elegíveis, publicada pela massa sintética, além das quatro categorias da referência; a contagem e o badge dessa linha entram nas máscaras."
+    },
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O painel atual mostra cartas Atletas ativos e Cadastros pendentes, atalho para a fila, Etapas da liga, Agenda de eventos e Sair da conta, com saudação OLÁ, ADMIN; a referência traz presença média, valor em aberto, Lançar (Novo treino, Lançar etapa, Nova cobrança, Novo evento) e Próximos do Comp. Masc."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A quinta linha do seletor quebra em duas linhas e aumenta o cabeçalho escuro; cartões, botões e ícones do app têm cantos arredondados e espaçamento diferente da referência. Cabeçalho, seletor fixo, resumo e atalho foram conferidos."
+    },
+    {
+      "tipo": "mascarada",
+      "descricao": "As contagens de atletas, badges, números do resumo e texto de quantidade do atalho variam com as contas descartáveis de outros lotes; os retângulos medidos constam em b01-admin-painel--mascaras.json."
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "lote": "7.3",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-evidencia-de-integracoes-externas",
+      "titulo": "Evidência de integrações externas",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Evidência de integrações externas",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Resultado de contrato e resultado real distintos"
+      ],
+      "testes": [
+        {
+          "cenario": "Resultado de contrato e resultado real distintos",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth primeiro acesso: Google novo pré-preenche A04 e conclui em A06 pendente",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)",
+          "observacao": "Contrato local da 3.2 com provedor OAuth sintético em loopback; não é homologação real do Google, que permanece pendente conforme docs/homologacao-e2e.md."
+        },
+        {
+          "cenario": "Resultado de contrato e resultado real distintos",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A06: opt-in durante análise recebe aviso de aprovação por VAPID uma única vez",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)",
+          "observacao": "Contrato local da 6.3 com receptor de loopback e VAPID efêmero; não é homologação real em dispositivo, que permanece pendente conforme docs/homologacao-e2e.md."
+        }
+      ]
+    }
+  ]
+}

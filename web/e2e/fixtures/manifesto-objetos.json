@@ -1,0 +1,34 @@
+{
+  "objetos": [
+    {
+      "chave": "cobrancas/e2000000-0000-4000-8000-000000000203/e2000000-0000-4000-8000-000000000301.pdf",
+      "arquivo": "comprovante.pdf",
+      "tipo": "application/pdf",
+      "codificacao": "bytes"
+    },
+    {
+      "chave": "cobrancas/e2000000-0000-4000-8000-000000000204/e2000000-0000-4000-8000-000000000302.png",
+      "arquivo": "comprovante.png.b64",
+      "tipo": "image/png",
+      "codificacao": "base64"
+    },
+    {
+      "chave": "cobrancas/e2000000-0000-4000-8000-000000000205/e2000000-0000-4000-8000-000000000303.jpg",
+      "arquivo": "comprovante.jpg.b64",
+      "tipo": "image/jpeg",
+      "codificacao": "base64"
+    },
+    {
+      "chave": "cobrancas/e2000000-0000-4000-8000-000000000206/e2000000-0000-4000-8000-000000000304.png",
+      "arquivo": "comprovante.png.b64",
+      "tipo": "image/png",
+      "codificacao": "base64"
+    },
+    {
+      "chave": "cobrancas/e2000000-0000-4000-8000-000000000206/e2000000-0000-4000-8000-000000000305.pdf",
+      "arquivo": "comprovante.pdf",
+      "tipo": "application/pdf",
+      "codificacao": "bytes"
+    }
+  ]
+}

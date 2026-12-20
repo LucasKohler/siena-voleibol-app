@@ -1,0 +1,124 @@
+{
+  "lote": "3.4",
+  "cenarios": [
+    {
+      "id": "painel-administrativo-painel-e-seletor-fixo-de-categoria",
+      "titulo": "Painel e seletor fixo de categoria",
+      "moduloSpec": "painel-administrativo",
+      "requisito": "Painel e seletor fixo de categoria",
+      "spec": "openspec/specs/painel-administrativo/spec.md",
+      "telas": [
+        "B01",
+        "B02"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada (quatro)",
+      "lote": "3.4",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Entrada e acesso entre papéis",
+        "Seleção em outra aba",
+        "Preferência inexistente ou inválida"
+      ],
+      "testes": [
+        {
+          "cenario": "Entrada e acesso entre papéis",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 B01 entrada do admin, seletor fixo e bloqueio de papéis sem painel"
+        },
+        {
+          "cenario": "Entrada e acesso entre papéis",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 B01: painel administrativo em 390x844 confere com as referências revisadas",
+          "observacao": "Comparação visual de B01 em 390x844 contra a referência revisada; o comportamento de entrada, seletor fixo e bloqueio de papéis está no teste funcional do cenário."
+        },
+        {
+          "cenario": "Seleção em outra aba",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 seleção de categoria persiste por conta e sincroniza entre abas"
+        },
+        {
+          "cenario": "Seleção em outra aba",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 B02 troca o recorte pela fila e mantém a escolha da conta",
+          "observacao": "Troca o recorte em B02 e mantém a escolha da conta na categoria persistida."
+        },
+        {
+          "cenario": "Preferência inexistente ou inválida",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 preferência ausente ou inválida cai na primeira categoria publicada",
+          "observacao": "Preferência ausente, categoria fora do catálogo e string vazia caem na primeira categoria publicada."
+        }
+      ]
+    },
+    {
+      "id": "painel-administrativo-badges-e-fila-por-categoria",
+      "titulo": "Badges e fila por categoria",
+      "moduloSpec": "painel-administrativo",
+      "requisito": "Badges e fila por categoria",
+      "spec": "openspec/specs/painel-administrativo/spec.md",
+      "telas": [
+        "B01",
+        "B02"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada (quatro)",
+      "lote": "3.4",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Cadastros contados nos recortes corretos",
+        "Reclassificação e decisão atualizam os totais",
+        "Contrato para o financeiro",
+        "Revisão atualiza a contagem"
+      ],
+      "testes": [
+        {
+          "cenario": "Cadastros contados nos recortes corretos",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "painel B01 e fila B02 conferem as contagens da massa"
+        },
+        {
+          "cenario": "Cadastros contados nos recortes corretos",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 B01 e B02 cruzam contagens da massa com a fila e o painel"
+        },
+        {
+          "cenario": "Cadastros contados nos recortes corretos",
+          "arquivo": "e2e/visual-cadastros.spec.ts",
+          "titulo": "visual 3.4 B02: fila de cadastros em 390x844 confere com as referências revisadas",
+          "observacao": "Comparação visual de B02 no recorte de Masculino Competição em 390x844; as contagens e a fila estão mascaradas e o contrato funcional está no teste do cenário."
+        },
+        {
+          "cenario": "Reclassificação e decisão atualizam os totais",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 B02 ações preservam o foco no diálogo e devolvem ao gatilho",
+          "observacao": "Confirma foco preso no diálogo e retorno ao gatilho nas ações Aprovar, Alterar e Recusar."
+        },
+        {
+          "cenario": "Reclassificação e decisão atualizam os totais",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 B02 reclassificação e aprovação atualizam os totais",
+          "observacao": "Reclassificação e aprovação de conta descartável atualizam os totais de B01 e B02."
+        },
+        {
+          "cenario": "Reclassificação e decisão atualizam os totais",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 B02 decisão desatualizada pede atualizar ficha e preserva a decisão vencedora",
+          "observacao": "Decisão desatualizada devolve 409, exige Atualizar ficha e preserva a decisão vencedora."
+        },
+        {
+          "cenario": "Contrato para o financeiro",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 contrato do financeiro soma comprovantes uma vez por cobrança",
+          "observacao": "Inclui recusa, reenvio e confirmação, com uma contagem por cobrança em análise."
+        },
+        {
+          "cenario": "Revisão atualiza a contagem",
+          "arquivo": "e2e/cadastros.spec.ts",
+          "titulo": "cadastros 3.4 revisão de comprovante atualiza a contagem do painel ao recuperar foco",
+          "observacao": "Confirma que o badge, a descrição do seletor e o resumo atualizam ao recuperar foco."
+        }
+      ]
+    }
+  ]
+}

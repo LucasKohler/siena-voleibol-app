@@ -1,0 +1,83 @@
+{
+  "caso": "b06-admin-financeiro",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "atualização do PIX relativa ao instante da seed",
+      "x": 33,
+      "y": 540,
+      "width": 324,
+      "height": 26
+    },
+    {
+      "rotulo": "datas de vencimento e envio dos comprovantes relativas à seed",
+      "x": 46,
+      "y": 825,
+      "width": 298,
+      "height": 19
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Competição)",
+      "x": 24,
+      "y": 117,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Competição)",
+      "x": 51,
+      "y": 85,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Base)",
+      "x": 109,
+      "y": 117,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Base)",
+      "x": 137,
+      "y": 85,
+      "width": 62,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Competição)",
+      "x": 195,
+      "y": 117,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Competição)",
+      "x": 222,
+      "y": 85,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Base)",
+      "x": 280,
+      "y": 117,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Base)",
+      "x": 308,
+      "y": 85,
+      "width": 62,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
+      "x": 24,
+      "y": 177,
+      "width": 86,
+      "height": 19
+    }
+  ]
+}

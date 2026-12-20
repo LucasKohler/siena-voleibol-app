@@ -1,0 +1,30 @@
+{
+  "id": "a04-cadastro-dados",
+  "tela": "A04",
+  "estado": "etapa 2 de 4 com nome, nascimento e posições preenchidos",
+  "referencia": "screens/a04-cadastro-dados/CadastroDados.html",
+  "rotaApp": "/cadastro/dados",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (revisão visual do lote 3.4)",
+    "data": "2026-12-15",
+    "sha256Html": "e33dc2307d4887f9606f5671a92e4a59600e283ff2026bba905982f33752853a",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "sha256ReferenciaPng": "12b6ea4f867c219fbdd7987dcc70b02a0fa5ab58d62f6c9c03ee657f2d7c6bbe",
+    "sha256AppPng": "146e96b23906a937cbe3978dded2d5a86c7df4c03394ac1899416ef15d179465",
+    "sha256Mascaras": "925300bcae7cb23d378a68246ff4d79a39718cb3994bef1bcec75c913aabfbb3",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par como baseline de regressão do lote 3.4. Levar as diferenças de campos e estilo à conferência de fidelidade da tela."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app coleta Nome completo, Data de nascimento, Posição principal, Posição secundária (opcional) e Número da camisa (opcional), sem foto nem apelido; a referência mostra avatar Adicionar foto, Nome completo, Apelido no time com Rafa e Data de nascimento, sem posições ou camisa."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "O controle de data do app exibe 03/14/1998 no formato do navegador da captura, enquanto a referência mostra 14/03/1998; o app usa campos e botão arredondados e mantém o Continuar visível dentro de 390x844, enquanto a referência prende o botão cortado na borda inferior."
+    }
+  ]
+}

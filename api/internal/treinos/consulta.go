@@ -59,9 +59,9 @@ LEFT JOIN training_attendance a
        ON a.training_id = t.id
       AND a.athlete_id = $2::uuid
 WHERE t.category_id = $1
-  AND t.starts_at > now()
+  AND t.starts_at > $3
 ORDER BY t.starts_at, t.id
-LIMIT 1`, categoria, usuarioID).Scan(
+LIMIT 1`, categoria, usuarioID, truncarEmMicrossegundos(s.agora())).Scan(
 			&item.ID,
 			&item.Inicio,
 			&fim,
@@ -212,7 +212,7 @@ func (s *Servico) DetalheDoAtleta(ctx context.Context, usuarioID string, versaoD
 		if err != nil {
 			return err
 		}
-		detalhe = montarDetalheDoAtleta(sessao, presencas, usuarioID, time.Now())
+		detalhe = montarDetalheDoAtleta(sessao, presencas, usuarioID, s.agora())
 		return nil
 	})
 	if err != nil {
@@ -238,7 +238,7 @@ func (s *Servico) DetalheDoAdmin(ctx context.Context, usuarioID string, versaoDa
 		if err != nil {
 			return err
 		}
-		detalhe = montarDetalheDoAdmin(sessao, presencas, time.Now())
+		detalhe = montarDetalheDoAdmin(sessao, presencas, s.agora())
 		return nil
 	})
 	if err != nil {

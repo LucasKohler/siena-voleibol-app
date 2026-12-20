@@ -1,0 +1,30 @@
+{
+  "id": "a01-boas-vindas",
+  "tela": "A01",
+  "estado": "visitante sem sessão na entrada pública",
+  "referencia": "screens/a01-boas-vindas/BoasVindas.html",
+  "rotaApp": "/",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Codex (revisão visual do piloto)",
+    "data": "2026-12-14",
+    "sha256Html": "80ff9193a8532fb7125709dcd23fcaef92dcb78f76a9c98d6ba49f062b0a22fd",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "sha256ReferenciaPng": "b86607a7593dc74c309a933ae6b18dc8f53118c88ad6209da74b054aa09d1281",
+    "sha256AppPng": "a998e81c38269888e3fb7bf484aa38d2eec728943461f1020ce6a9f17eecb7af",
+    "sha256Mascaras": "3fdb0e8a0d161f84584e62936eb9c12759986d53659fa706edae56a332ca8265",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "viewport",
+      "descricao": "A referência usa altura mínima de 884 px e sofre recorte na viewport de 844 px. O app ocupa 844 px e exibe as ações completas, com herói e botões mais acima."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "Os botões do app têm cantos arredondados, o ícone Google é maior e o escudo tem nitidez diferente. Hierarquia, textos e ordem das ações foram conferidos lado a lado."
+    }
+  ]
+}

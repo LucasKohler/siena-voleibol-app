@@ -1,0 +1,21 @@
+{
+  "lote": "1.5",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-cobertura-rastreavel-de-telas-e-regras",
+      "titulo": "Cobertura rastreável de telas e regras",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Cobertura rastreável de telas e regras",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "1.5",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Inventário conferido para uma revisão"
+      ],
+      "testes": []
+    }
+  ]
+}

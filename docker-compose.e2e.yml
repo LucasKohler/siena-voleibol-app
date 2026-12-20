@@ -1,0 +1,69 @@
+# Dependências descartáveis do E2E: PostgreSQL 17 e SeaweedFS (S3 privado).
+# Isolamento por execução: o runner (scripts/testar-e2e.ps1) cria um projeto
+# Compose próprio, publica portas dinâmicas apenas em 127.0.0.1, gera senhas
+# sintéticas por execução e as entrega por um env-file temporário explícito
+# (`docker compose --env-file <arquivo da execução> -p <projeto>`). Com esse
+# --env-file, o Compose não lê o .env do projeto; nenhuma variável tem valor
+# padrão vindo desse arquivo porque as interpolações abaixo são obrigatórias
+# (${VAR:?...}). Os volumes nomeados pertencem ao projeto e são removidos pelo
+# `docker compose down -v` do finally do runner.
+
+services:
+  postgres:
+    image: postgres:17.4-alpine3.21
+    environment:
+      POSTGRES_USER: siena_e2e
+      POSTGRES_PASSWORD: ${SIENA_E2E_POSTGRES_PASSWORD:?defina SIENA_E2E_POSTGRES_PASSWORD no env-file da execução}
+      POSTGRES_DB: siena_e2e
+    ports:
+      - "127.0.0.1:${SIENA_E2E_POSTGRES_PORT:?defina SIENA_E2E_POSTGRES_PORT no env-file da execução}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  # S3 compatível via SeaweedFS: binário fixado (nada de :latest). Sem política
+  # anônima configurada, o bucket nasce privado, como no compose de dev.
+  s3:
+    image: chrislusf/seaweedfs:3.97
+    command: server -dir=/data -s3 -s3.port=8333
+    environment:
+      AWS_ACCESS_KEY_ID: siena_e2e
+      AWS_SECRET_ACCESS_KEY: ${SIENA_E2E_S3_SECRET_KEY:?defina SIENA_E2E_S3_SECRET_KEY no env-file da execução}
+    ports:
+      - "127.0.0.1:${SIENA_E2E_S3_PORT:?defina SIENA_E2E_S3_PORT no env-file da execução}:8333"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      # /healthz responde 200 quando o servidor S3 do SeaweedFS está pronto.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8333/healthz >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  # Serviço de execução única: cria o bucket privado e termina. O head-bucket
+  # antes do mb mantém a criação idempotente dentro da mesma execução.
+  s3-init:
+    image: amazon/aws-cli:2.15.30
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: siena_e2e
+      AWS_SECRET_ACCESS_KEY: ${SIENA_E2E_S3_SECRET_KEY:?defina SIENA_E2E_S3_SECRET_KEY no env-file da execução}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        aws --endpoint-url http://s3:8333 s3api head-bucket --bucket comprovantes 2>/dev/null || aws --endpoint-url http://s3:8333 s3 mb s3://comprovantes
+    restart: "no"
+
+volumes:
+  pgdata:
+  s3data:

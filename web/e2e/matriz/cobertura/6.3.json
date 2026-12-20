@@ -1,0 +1,246 @@
+{
+  "lote": "6.3",
+  "cenarios": [
+    {
+      "id": "onboarding-atleta-opt-in-para-aviso-de-aprovacao-em-a06",
+      "titulo": "Opt-in para aviso de aprovação em A06",
+      "moduloSpec": "onboarding-atleta",
+      "requisito": "Opt-in para aviso de aprovação em A06",
+      "spec": "openspec/specs/onboarding-atleta/spec.md",
+      "telas": [
+        "A06",
+        "A21"
+      ],
+      "papel": "visitante/atleta pendente",
+      "categoria": "escolhida no cadastro (quatro)",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Ativação enquanto o cadastro está em análise"
+      ],
+      "testes": [
+        {
+          "cenario": "Ativação enquanto o cadastro está em análise",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A06: opt-in durante análise recebe aviso de aprovação por VAPID uma única vez",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    },
+    {
+      "id": "web-push-consentimento-e-inscricao-por-instalacao",
+      "titulo": "Consentimento e inscrição por instalação",
+      "moduloSpec": "web-push",
+      "requisito": "Consentimento e inscrição por instalação",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A06",
+        "A22"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Dois dispositivos e novo opt-in no primeiro",
+        "Conta compartilhada ou perda da inscrição",
+        "Mutações sem autorização"
+      ],
+      "testes": [
+        {
+          "cenario": "Dois dispositivos e novo opt-in no primeiro",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22: dois dispositivos preservam o outro no novo opt-in do primeiro",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Conta compartilhada ou perda da inscrição",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22: saída reconcilia a inscrição da sessão sem revogar outro dispositivo e troca de conta isola o aparelho",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Mutações sem autorização",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22: mutações sem autorização ou de outra origem são recusadas sem afetar a inscrição",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    },
+    {
+      "id": "web-push-ativacao-em-navegador-compativel",
+      "titulo": "Ativação em navegador compatível",
+      "moduloSpec": "web-push",
+      "requisito": "Ativação em navegador compatível",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A06",
+        "A22"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "PWA iOS instalado ou aberto na aba",
+        "Permissão negada, configuração ausente ou falha de inscrição"
+      ],
+      "testes": [
+        {
+          "cenario": "PWA iOS instalado ou aberto na aba",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22: PWA iOS instalado ativa e iOS na aba ou desatualizado apenas orienta sem pedir permissão",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Permissão negada, configuração ausente ou falha de inscrição",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22: configuração ausente na API real mantém indisponível sem pedir permissão",
+          "selecao": "seleção normal (scripts/testar-e2e.ps1, API real sem VAPID)"
+        },
+        {
+          "cenario": "Permissão negada, configuração ausente ou falha de inscrição",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22: permissão negada, leitura pendente e falha de inscrição são estados distintos",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    },
+    {
+      "id": "web-push-entrega-vapid-e-inscricoes-invalidas",
+      "titulo": "Entrega VAPID e inscrições inválidas",
+      "moduloSpec": "web-push",
+      "requisito": "Entrega VAPID e inscrições inválidas",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [],
+      "papel": "API/push (sem tela própria)",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Inscrição removida e outros destinos válidos",
+        "Resultado de envio desconhecido"
+      ],
+      "testes": [
+        {
+          "cenario": "Inscrição removida e outros destinos válidos",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 web-push: 410 desativa só o destino removido e outro destino válido segue recebendo",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Resultado de envio desconhecido",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 web-push: resultado indeterminado preserva a inscrição e não reenvia automaticamente",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    },
+    {
+      "id": "web-push-recepcao-e-clique-no-service-worker",
+      "titulo": "Recepção e clique no service worker",
+      "moduloSpec": "web-push",
+      "requisito": "Recepção e clique no service worker",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Clique em lembrete e boas-vindas",
+        "Payload inválido ou destino externo"
+      ],
+      "testes": [
+        {
+          "cenario": "Clique em lembrete e boas-vindas",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A22/A21: lembretes 24h, manual e 5h respeitam janela, resposta pendente e preferência",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Clique em lembrete e boas-vindas",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A21/service worker: conteúdo, destinos internos, fallback e clique por eventos de teste",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Payload inválido ou destino externo",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A21/service worker: conteúdo, destinos internos, fallback e clique por eventos de teste",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    },
+    {
+      "id": "web-push-push-de-etapas-e-convocacoes",
+      "titulo": "Push de etapas e convocações",
+      "moduloSpec": "web-push",
+      "requisito": "Push de etapas e convocações",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "A15",
+        "A16",
+        "A21"
+      ],
+      "papel": "atleta com opt-in por instalação",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Convocação e mudança de preferência",
+        "Clique em push de liga"
+      ],
+      "testes": [
+        {
+          "cenario": "Convocação e mudança de preferência",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A21: aviso de liga e convocação respeitam a preferência da conta e preservam a central",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Clique em push de liga",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A21/service worker: conteúdo, destinos internos, fallback e clique por eventos de teste",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    },
+    {
+      "id": "web-push-web-push-de-nova-cobranca",
+      "titulo": "Web Push de nova cobrança",
+      "moduloSpec": "web-push",
+      "requisito": "Web Push de nova cobrança",
+      "spec": "openspec/specs/web-push/spec.md",
+      "telas": [
+        "B07",
+        "A11",
+        "A21"
+      ],
+      "papel": "admin → atleta titular",
+      "categoria": "todas",
+      "lote": "6.3",
+      "verificacao": "playwright+homologacao",
+      "cenariosSpec": [
+        "Entregar ao titular com opt-in",
+        "Sem permissão ou sem entrega"
+      ],
+      "testes": [
+        {
+          "cenario": "Entregar ao titular com opt-in",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A21: nova cobrança só entrega com a preferência ligada e sem depender da resposta do provedor",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        },
+        {
+          "cenario": "Sem permissão ou sem entrega",
+          "arquivo": "e2e/push.spec.ts",
+          "titulo": "6.3 A21: nova cobrança só entrega com a preferência ligada e sem depender da resposta do provedor",
+          "selecao": "SIENA_E2E_CONTRATO_PUSH=1 (scripts/testar-e2e.ps1 -ProvedorPushLocal)"
+        }
+      ]
+    }
+  ]
+}

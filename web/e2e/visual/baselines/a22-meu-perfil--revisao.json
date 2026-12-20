@@ -1,0 +1,34 @@
+{
+  "id": "a22-meu-perfil",
+  "tela": "A22",
+  "estado": "perfil próprio carregado com dados, posições, camisa vazia e preferências de push do titular",
+  "referencia": "screens/a22-meu-perfil/MeuPerfil.html",
+  "rotaApp": "/meu-perfil",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Codex (gate visual da 3.3)",
+    "data": "2026-12-15",
+    "sha256Html": "f9ac30cbf7c46251ea7122b099fea895da8273810e16e4905efc09b03f72aa99",
+    "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "599a03a0ad2aceed6cbdd80c775aa6e8277d676e42663f21cfc23dcba2c57938",
+    "sha256AppPng": "e15a3c62d568ced40c6f02f720fd3b6728e1eb5159db16d37cc14eb06ad6e847",
+    "sha256Mascaras": "5bd77d640e80eecf6a1a6a5ffe2698b6e3ad93a9c888b28c42e3fca54eb42742",
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "estado",
+      "descricao": "A captura do app usa sessão de atleta da massa, com camisa e contato vazios. O Stitch usa um perfil preenchido com atalho de modo admin."
+    },
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app oferece edição de nome, nascimento e posição secundária, e explica a visibilidade do telefone. O formulário do Stitch mostra contato, posição e camisa."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "No primeiro quadro, o app chega ao título de preferências. O Stitch já exibe as preferências e a ação de saída. Campos, botões e espaçamento têm tratamentos diferentes."
+    }
+  ]
+}

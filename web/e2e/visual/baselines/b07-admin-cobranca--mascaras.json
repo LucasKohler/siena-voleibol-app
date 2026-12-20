@@ -1,0 +1,76 @@
+{
+  "caso": "b07-admin-cobranca",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Competição)",
+      "x": 24,
+      "y": 108,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Competição)",
+      "x": 51,
+      "y": 76,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Base)",
+      "x": 109,
+      "y": 108,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Base)",
+      "x": 137,
+      "y": 76,
+      "width": 62,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Competição)",
+      "x": 195,
+      "y": 108,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Competição)",
+      "x": 222,
+      "y": 76,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Base)",
+      "x": 280,
+      "y": 108,
+      "width": 86,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Base)",
+      "x": 308,
+      "y": 76,
+      "width": 62,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
+      "x": 24,
+      "y": 168,
+      "width": 86,
+      "height": 19
+    },
+    {
+      "rotulo": "contagem de atletas ativos da categoria selecionada (dados mutáveis por contas descartáveis)",
+      "x": 59,
+      "y": 604,
+      "width": 297,
+      "height": 26
+    }
+  ]
+}

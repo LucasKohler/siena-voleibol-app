@@ -212,7 +212,7 @@ func (s *Servico) RecusarComprovante(
 //     nunca vaza), a cobrança precisa estar em receipt_under_review e o
 //     envio precisa ser o pendente atual dela — já revisado ou substituído
 //     pelo reenvio em análise é 409;
-//  5. só então a auditoria (autor, horário do banco, resultado) e a
+//  5. só então a auditoria (autor, horário do serviço, resultado) e a
 //     transição da cobrança são gravadas juntas, tudo ou nada.
 //
 // A autoria jamais vem do cliente: revisado_por é sempre o admin da
@@ -314,13 +314,13 @@ LIMIT 1`, cobrancaID).Scan(&envioAtual)
 	var revisadoEm time.Time
 	err = transacao.QueryRow(ctx, `
 UPDATE charge_receipts
-SET reviewed_by = $2::uuid, reviewed_at = now(), review_outcome = $3
+SET reviewed_by = $2::uuid, reviewed_at = $5, review_outcome = $3
 WHERE id = $1::uuid
   AND charge_id = $4::uuid
   AND reviewed_by IS NULL
   AND reviewed_at IS NULL
   AND review_outcome IS NULL
-RETURNING reviewed_at`, envioID, adminID, resultado, cobrancaID).Scan(&revisadoEm)
+RETURNING reviewed_at`, envioID, adminID, resultado, cobrancaID, s.agora().UTC()).Scan(&revisadoEm)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DecisaoDaRevisao{}, ErrRevisaoConflito
 	}

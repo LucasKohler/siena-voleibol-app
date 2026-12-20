@@ -1,0 +1,22 @@
+{
+  "admin2": "E2eAdmin2!2026",
+  "adminInativo": "E2eInativo!2026",
+  "coach": "E2eCoach!2026",
+  "mascCompTitular": "E2eAtleta!2026",
+  "mascCompSegundo": "E2eAtleta!2026",
+  "mascCompTelefone": "E2eAtleta!2026",
+  "mascCompPendente": "E2eAtleta!2026",
+  "mascCompRecusado": "E2eAtleta!2026",
+  "mascBaseTitular": "E2eAtleta!2026",
+  "mascBaseSegundo": "E2eAtleta!2026",
+  "mascBasePendente": "E2eAtleta!2026",
+  "mascBaseRecusado": "E2eAtleta!2026",
+  "femCompTitular": "E2eAtleta!2026",
+  "femCompSegunda": "E2eAtleta!2026",
+  "femCompPendente": "E2eAtleta!2026",
+  "femCompRecusado": "E2eAtleta!2026",
+  "femBaseTitular": "E2eAtleta!2026",
+  "femBaseSegundoTelefone": "E2eAtleta!2026",
+  "femBasePendente": "E2eAtleta!2026",
+  "femBaseRecusado": "E2eAtleta!2026"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "a02-login",
+  "tela": "A02",
+  "estado": "login local com telefone e senha preenchidos",
+  "referencia": "screens/a02-login/Login.html",
+  "rotaApp": "/login",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (revisão visual do lote 3.4)",
+    "data": "2026-12-15",
+    "sha256Html": "72a92937e3f7b26bd3622b74380002647b2dacdf79f034c8dd9300ab280ed05a",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "sha256ReferenciaPng": "0f39e74c1c011283779864c22eaf8c8c341319416061375288310c56220a136c",
+    "sha256AppPng": "cafdb4109475e5e2ed27b110e5f8e7c59de253397b45a277ce0784acf35856d0",
+    "sha256Mascaras": "d56bf9c3654b670bd357cb9a226afcaf9b5a55d94eb3378cec95d96b1003cb68",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par como baseline de regressão do lote 3.4. Levar as diferenças de texto e estilo à conferência de fidelidade da tela."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app aceita e-mail ou telefone no identificador (rótulo E-mail ou telefone, subtítulo Use seu e-mail ou telefone e senha.) e não oferece Manter conectado; a referência mostra apenas Celular e Use seu celular e senha., com a caixa Manter conectado."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "Campos e botão principal do app têm cantos arredondados, o link Esqueci minha senha fica em linha própria e o rodapé legal não aparece no recorte de 390x844; a referência usa controles retangulares e mostra o início do rodapé. Textos, campos e ordem das ações foram conferidos."
+    }
+  ]
+}

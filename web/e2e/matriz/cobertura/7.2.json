@@ -1,0 +1,28 @@
+{
+  "lote": "7.2",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-resultado-reproduzivel-e-auditavel",
+      "titulo": "Resultado reproduzível e auditável",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Resultado reproduzível e auditável",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Falha com diagnóstico"
+      ],
+      "testes": [
+        {
+          "cenario": "Falha com diagnóstico",
+          "arquivo": "e2e/matriz.spec.mts",
+          "titulo": "matriz: vínculos de teste apontam para arquivo e título existentes, sem skip",
+          "observacao": "Parcial: reprova erro estrutural da matriz (arquivo ou título ausente/renomeado e skip), parte do gate; a falha de preparação, a regressão funcional e o diff visual são exercitados pelo runner e registrados em relatorio-execucao.json e falhas/ com diagnóstico sanitizado, sem caso Playwright dedicado nesta tarefa. O pacote só é exposto após a pós-verificação (falha de sanitização mantém o destino ausente e grava diagnóstico seguro fora do pacote), e o job padrão do CI executa a matriz com --estrito mesmo quando a suíte falha."
+        }
+      ]
+    }
+  ]
+}

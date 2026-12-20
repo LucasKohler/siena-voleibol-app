@@ -1,0 +1,29 @@
+{
+  "id": "b04-admin-etapa",
+  "tela": "B04",
+  "estado": "admin com etapa aberta de masc_comp selecionada na gestão de etapas",
+  "referencia": "screens/b04-admin-etapa/AdminEtapa.html",
+  "rotaApp": "/admin/etapas?category_id=masc_comp",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 4.2)",
+    "data": "2026-12-15",
+    "sha256Html": "dfc04c9a2f2ea8adf7ba9a130a39dd79cda5e006f04f44268047f6369d21da5b",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "8c3def3405b1e2b0245f1c4ae59a52ec07b82c9b85d69b3738a4c373ef6ac597",
+    "sha256AppPng": "a825023ca66cbab90aad762375f6d312113e0390abdd2b98e53c73fe179363a3",
+    "sha256Mascaras": "bf703584373d74d2940701b193911829e176721cfc16294f0b6806ba33bc14da",
+    "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "lista de etapas da categoria (datas e situações relativas ao instante da seed)",
+    "detalhe da etapa selecionada (datas, prazos e previsão relativos à seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

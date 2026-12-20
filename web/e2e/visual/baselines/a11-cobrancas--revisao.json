@@ -1,0 +1,28 @@
+{
+  "id": "a11-cobrancas",
+  "tela": "A11",
+  "estado": "lista do titular de masc_comp com cobrança em aberto e comprovante em análise",
+  "referencia": "screens/a11-cobrancas/Cobrancas.html",
+  "rotaApp": "/cobrancas",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 5.3)",
+    "data": "2026-12-15",
+    "sha256Html": "342851c2391ca9b9ea2e24df59a76018185f4642fa153ee07f45887e68879808",
+    "revisaoGit": "não identificada (HEAD ilegível)",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "ad0e4f5975d17d58374f38c25f8fb70da21819d75c58ecd5087248356f67c447",
+    "sha256AppPng": "d9dc1133cc936e18654a6d228c516376f1a82ffa1075cac60d5af457429e2535",
+    "sha256Mascaras": "dd386369623239009b0baefcb73cdfa623997adb028b8416fcced3d42023e746",
+    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "linhas de vencimento relativas ao instante da seed"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

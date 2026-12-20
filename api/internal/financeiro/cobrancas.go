@@ -104,11 +104,28 @@ var (
 	formatoDoUUID      = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
-// Servico atende as operações financeiras sobre o pool da API.
+// Servico atende as operações financeiras sobre o pool da API. O relógio
+// governa o instante de negócio da criação (o aviso de nova cobrança) e
+// a decisão de leitura da guarda nas consultas do atleta e do admin
+// (envioForaDaGuarda) — o mesmo limite inclusivo de 90 dias que a
+// passagem da guarda usa para remover o objeto; vencimento e guarda
+// recebem o instante de cada passagem nos seus executores. Sem injeção
+// vale o relógio de parede do processo. A confirmação do objeto e a
+// validade real da URL assinada seguem no relógio real do
+// armazenamento/transporte, e o submitted_at é o do banco no upload.
 type Servico struct {
 	pool          *pgxpool.Pool
 	enviador      EnviadorDePush
 	armazenamento *Armazenamento
+	relogio       func() time.Time
+}
+
+// agora lê o relógio do serviço; nil vale o relógio de parede.
+func (s *Servico) agora() time.Time {
+	if s.relogio == nil {
+		return time.Now()
+	}
+	return s.relogio()
 }
 
 // NovoServico monta o serviço financeiro sobre o pool. O enviador pode ser
@@ -116,7 +133,7 @@ type Servico struct {
 // sem nenhuma tentativa de envio. Sem armazenamento, o envio de comprovante
 // responde indisponível sem tocar o banco; as demais operações não mudam.
 func NovoServico(pool *pgxpool.Pool, enviador EnviadorDePush) *Servico {
-	return &Servico{pool: pool, enviador: enviador}
+	return &Servico{pool: pool, enviador: enviador, relogio: time.Now}
 }
 
 // NovoServicoComArmazenamento monta o serviço com o storage dos
@@ -124,7 +141,18 @@ func NovoServico(pool *pgxpool.Pool, enviador EnviadorDePush) *Servico {
 // armazenamento nil mantém o envio degradado (500) e as demais rotas
 // intactas, como na montagem sem S3_*.
 func NovoServicoComArmazenamento(pool *pgxpool.Pool, enviador EnviadorDePush, armazenamento *Armazenamento) *Servico {
-	return &Servico{pool: pool, enviador: enviador, armazenamento: armazenamento}
+	return NovoServicoComRelogio(pool, enviador, armazenamento, time.Now)
+}
+
+// NovoServicoComRelogio monta o serviço com o relógio informado; nil vale
+// time.Now. Vencimento e guarda continuam recebendo o instante da passagem
+// nos seus executores; este relógio governa a criação e a decisão de
+// leitura de comprovantes.
+func NovoServicoComRelogio(pool *pgxpool.Pool, enviador EnviadorDePush, armazenamento *Armazenamento, relogio func() time.Time) *Servico {
+	if relogio == nil {
+		relogio = time.Now
+	}
+	return &Servico{pool: pool, enviador: enviador, armazenamento: armazenamento, relogio: relogio}
 }
 
 // pedidoValidado é a escrita já normalizada de B07.
@@ -166,7 +194,7 @@ func (s *Servico) Criar(ctx context.Context, adminID string, versaoDaSessao int,
 		return nil, err
 	}
 
-	agora := time.Now().UTC()
+	agora := s.agora().UTC()
 	criadas := make([]Cobranca, 0, len(destinatarios))
 	for _, atletaID := range destinatarios {
 		var cobranca Cobranca

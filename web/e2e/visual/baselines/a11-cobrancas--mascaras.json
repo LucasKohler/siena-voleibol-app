@@ -1,0 +1,20 @@
+{
+  "caso": "a11-cobrancas",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "linhas de vencimento relativas ao instante da seed",
+      "x": 33,
+      "y": 135,
+      "width": 231,
+      "height": 26
+    },
+    {
+      "rotulo": "linhas de vencimento relativas ao instante da seed",
+      "x": 33,
+      "y": 254,
+      "width": 145,
+      "height": 26
+    }
+  ]
+}

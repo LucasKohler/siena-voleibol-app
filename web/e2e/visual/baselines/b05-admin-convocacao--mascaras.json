@@ -1,0 +1,20 @@
+{
+  "caso": "b05-admin-convocacao",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "lista de etapas da categoria",
+      "x": 16,
+      "y": 255,
+      "width": 358,
+      "height": 276
+    },
+    {
+      "rotulo": "contexto da etapa",
+      "x": 16,
+      "y": 539,
+      "width": 358,
+      "height": 305
+    }
+  ]
+}

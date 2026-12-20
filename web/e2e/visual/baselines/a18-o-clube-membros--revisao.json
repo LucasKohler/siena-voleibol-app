@@ -1,0 +1,30 @@
+{
+  "id": "a18-o-clube-membros",
+  "tela": "A18",
+  "estado": "diretório de masc_comp sem busca nem filtro, com comissão separada e elenco da categoria",
+  "referencia": "screens/a18-o-clube-membros/OClubeMembros.html",
+  "rotaApp": "/clube",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Codex (gate visual da 3.3)",
+    "data": "2026-12-15",
+    "sha256Html": "453ae2154664416114a9a7f943ab1629267732101b1b4935fb8af6fd96ee98e4",
+    "revisaoGit": "c54fffc com as alterações visuais candidatas da 3.3",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "61a5ec171f90fc3ef3786e1ef86cb97b5d997c8c7a5c49b19bc239e1c8e08766",
+    "sha256AppPng": "9048d6c62fab5dde2af7969b3d930923f7f58d1f0ac47d86ce4b35fce82aee2f",
+    "sha256Mascaras": "1092268442fd83a2fd5f0f5e1d6993bfaf14decbc6992511aa6811a63c6c46aa",
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "A sessão delimita a categoria. O app exibe busca por nome e filtro por posição e separa a comissão. A referência mostra seletor de categoria e número total de membros do clube."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "Com dois cards de comissão e busca acima da grade, o app mostra uma linha de atletas na primeira dobra. A referência mostra duas linhas e insígnias com o número da camisa."
+    }
+  ]
+}

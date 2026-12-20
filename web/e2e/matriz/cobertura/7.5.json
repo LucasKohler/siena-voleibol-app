@@ -1,0 +1,126 @@
+{
+  "lote": "7.5",
+  "cenarios": [
+    {
+      "id": "verificacao-ponta-a-ponta-jornada-real-entre-atleta-e-administracao",
+      "titulo": "Jornada real entre atleta e administração",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Jornada real entre atleta e administração",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.5",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Presença refletida em duas sessões",
+        "Comprovante real revisado",
+        "Atores e dados protegidos"
+      ],
+      "testes": [
+        {
+          "cenario": "Presença refletida em duas sessões",
+          "arquivo": "e2e/jornada-continua.spec.ts",
+          "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
+          "observacao": "Jornada contínua: cadastro A03→A06, aprovação B02, ausência em A14 reaberta em A13, totais e justificativa em B03 e nova sessão da atleta e do admin no encerramento."
+        },
+        {
+          "cenario": "Comprovante real revisado",
+          "arquivo": "e2e/jornada-continua.spec.ts",
+          "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
+          "observacao": "Cobrança publicada para a atleta da jornada, upload real em A12, leitura privada dos bytes no S3, confirmação em B06 e cobrança paga relida em nova sessão."
+        },
+        {
+          "cenario": "Atores e dados protegidos",
+          "arquivo": "e2e/jornada-continua.spec.ts",
+          "titulo": "7.1 Jornada contínua entre atleta e administração preserva treino, convocação, evento e comprovante em novas sessões",
+          "observacao": "Visitante, atleta de outra categoria, titular incorreto e papéis sem permissão recusados sem persistir; caixa e endpoints da outra categoria permanecem isolados no encerramento."
+        }
+      ]
+    },
+    {
+      "id": "verificacao-ponta-a-ponta-massa-completa-repetivel-e-isolada",
+      "titulo": "Massa completa, repetível e isolada",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Massa completa, repetível e isolada",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.5",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Repetição e execução concorrente",
+        "Mudança de data civil"
+      ],
+      "testes": [
+        {
+          "cenario": "Mudança de data civil",
+          "arquivo": "e2e/zz-contrato-tempo.spec.ts",
+          "titulo": "alinhamento: navegador e servidor leem o mesmo instante e o mesmo dia civil",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)"
+        }
+      ]
+    },
+    {
+      "id": "verificacao-ponta-a-ponta-fidelidade-de-apresentacao-e-fluxo",
+      "titulo": "Fidelidade de apresentação e fluxo",
+      "moduloSpec": "verificacao-ponta-a-ponta",
+      "requisito": "Fidelidade de apresentação e fluxo",
+      "spec": "openspec/changes/cobertura-e2e-integral/specs/verificacao-ponta-a-ponta/spec.md",
+      "telas": [],
+      "papel": "atleta e admin nas jornadas",
+      "categoria": "todas",
+      "lote": "7.5",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Comparação de tela e estados",
+        "Alteração no layout ou no destino"
+      ],
+      "testes": [
+        {
+          "cenario": "Comparação de tela e estados",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 2.1 A14: folha de ausência sobre A13 em 390x844 confere com as referências revisadas",
+          "observacao": "Piloto 2.1 parcial: par Stitch/app de A14 (folha sobre A13) em 390x844 contra baseline revisada; o cenário pleno de A12 e os demais pares seguem nos lotes das telas."
+        },
+        {
+          "cenario": "Comparação de tela e estados",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 3.3 A07: Home de competição em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+        },
+        {
+          "cenario": "Comparação de tela e estados",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 3.3 A08: Home da base em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+        },
+        {
+          "cenario": "Comparação de tela e estados",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 3.3 A18: diretório do Clube em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+        },
+        {
+          "cenario": "Comparação de tela e estados",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 3.3 A19: ficha do membro em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+        },
+        {
+          "cenario": "Comparação de tela e estados",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 3.3 A22: Meu Perfil em 390x844 confere com as referências revisadas",
+          "observacao": "Parcial: roteiro de captura lado a lado do lote 3.3; baseline pendente de geração e revisão humana no gate local (SIENA_E2E_VISUAL_ATUALIZAR=1 via scripts/testar-e2e.ps1 e registro em baselines/manifesto.json)."
+        },
+        {
+          "cenario": "Alteração no layout ou no destino",
+          "arquivo": "e2e/visual.spec.ts",
+          "titulo": "visual 2.1 A01: par Stitch/app em 390x844 confere com as referências revisadas",
+          "observacao": "Piloto 2.1 parcial: A01 compara app e referência com diff acionável; a prova do diff vermelho com alteração deliberada de layout é do gate da tarefa 2.1, registrada em docs/testes-e2e.md."
+        }
+      ]
+    }
+  ]
+}

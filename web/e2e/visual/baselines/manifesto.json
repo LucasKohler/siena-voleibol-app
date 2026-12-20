@@ -1,0 +1,19 @@
+{
+  "tarefa": "2.1",
+  "change": "cobertura-e2e-integral",
+  "viewport": {
+    "largura": 390,
+    "altura": 844,
+    "deviceScaleFactor": 1,
+    "locale": "pt-BR",
+    "timezoneId": "America/Sao_Paulo"
+  },
+  "projetoStitch": "13847326871401280708",
+  "notaSobreAReferencia": "O projeto Siena Voleibol no Stitch foi consultado no gate e os quadros A01 e A14 foram confirmados. Uma revisão ou exportação aprovada mais recente não foi identificada. As referências deste piloto são os HTMLs locais versionados em screens/, identificados pelos SHA-256 abaixo.",
+  "estabilizacao": {
+    "tailwind": "script interceptado e servido pinado em https://cdn.tailwindcss.com/3.4.17?plugins=forms@0.5.10,container-queries@0.1.1",
+    "fontes": "Plus Jakarta Sans (500/600/700/800) servida de @fontsource/plus-jakarta-sans do lockfile; Material Symbols Outlined servida de material-symbols do lockfile",
+    "relógio": "relogio do navegador fixo em 2025-01-06T12:00:00-03:00 nas duas capturas",
+    "htmlOriginais": "screens/ nunca é editado; a estabilização é só interceptação de rede no contexto de captura"
+  }
+}

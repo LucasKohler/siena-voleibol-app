@@ -6,6 +6,7 @@
 // avisos a verificação 1.2 não fixa, e todo envio em análise é resolvido no
 // finally para o painel terminar exatamente como a massa o descreve.
 
+import { spawnSync } from 'node:child_process';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
@@ -84,52 +85,148 @@ async function exigirEscudoNoQr(qr: Locator): Promise<void> {
 }
 
 const FUSO_DE_NEGOCIO = 'America/Sao_Paulo';
-const ESPERA_DA_CONFIRMACAO_PAGA_MS = 12 * 60 * 60 * 1000;
+const PROJETO_COMPOSE_DESCARTÁVEL = /^siena-e2e-\d+-[0-9a-f]{8}$/;
 
-function anoMesCivilEmSaoPaulo(instanteMs: number): string {
-  const partes = new Intl.DateTimeFormat('en-US', {
-    timeZone: FUSO_DE_NEGOCIO,
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(new Date(instanteMs));
-  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? '';
-  return `${valor('year')}-${valor('month')}`;
-}
-
-// O seed.sql grava reviewed_at = now() - interval '12 hours' no único envio
-// confirmado de cobrança paga da massa, e a API só soma recebido_centavos
-// quando reviewed_at cai no mês civil corrente de America/Sao_Paulo. No
-// primeiro dia do mês antes do meio-dia, now() - 12h cai no mês anterior.
-function confirmacaoDaMassaCaiNoMesCorrente(agoraMs: number): boolean {
-  return (
-    anoMesCivilEmSaoPaulo(agoraMs - ESPERA_DA_CONFIRMACAO_PAGA_MS) ===
-    anoMesCivilEmSaoPaulo(agoraMs)
+// A API não expõe reviewed_at nas leituras (decisão de privacidade da
+// resposta); para conferir recebido_centavos sem estimar relógio, o teste lê
+// o reviewed_at real das confirmações direto do PostgreSQL descartável da
+// execução, com a mesma guarda estrita do projeto Compose siena-e2e-*.
+function executarSqlNoPostgresDescartavel(sql: string): string {
+  const bruto = process.env.DATABASE_URL;
+  if (!bruto) {
+    throw new Error('[5.1] DATABASE_URL ausente; rode pelo scripts/testar-e2e.ps1');
+  }
+  let url: URL;
+  try {
+    url = new URL(bruto);
+  } catch {
+    throw new Error('[5.1] DATABASE_URL inválida');
+  }
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname) || !url.port) {
+    throw new Error('[5.1] DATABASE_URL precisa apontar para o PostgreSQL descartável de loopback');
+  }
+  const usuario = decodeURIComponent(url.username);
+  const banco = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  if (!/^[A-Za-z0-9_]+$/.test(usuario) || !/^[A-Za-z0-9_]+$/.test(banco)) {
+    throw new Error('[5.1] usuário ou banco inesperado em DATABASE_URL');
+  }
+  const publicacaoEsperada = `127.0.0.1:${url.port}->5432/tcp`;
+  const listagem = spawnSync(
+    'docker',
+    [
+      'ps',
+      '--filter',
+      'label=com.docker.compose.service=postgres',
+      '--filter',
+      'label=com.docker.compose.project',
+      '--format',
+      '{{.ID}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.service"}}\t{{.Ports}}',
+    ],
+    { encoding: 'utf8', timeout: 30_000, windowsHide: true },
   );
+  if (listagem.error || listagem.status !== 0) {
+    throw new Error(
+      `[5.1] falha ao inspecionar contêineres (${listagem.error?.message ?? listagem.stderr})`,
+    );
+  }
+  const candidatos: string[] = [];
+  for (const linha of listagem.stdout.split(/\r?\n/)) {
+    if (linha.trim() === '') continue;
+    const campos = linha.split('\t').map((campo) => campo.trim());
+    if (campos.length !== 4) {
+      throw new Error('[5.1] saída inesperada ao inspecionar contêineres do Docker');
+    }
+    const [id, projeto, servico, portas] = campos;
+    if (servico !== 'postgres' || !PROJETO_COMPOSE_DESCARTÁVEL.test(projeto)) continue;
+    if (!portas.split(',').map((item) => item.trim()).includes(publicacaoEsperada)) continue;
+    if (!/^[0-9a-f]+$/i.test(id)) {
+      throw new Error('[5.1] contêiner PostgreSQL descartável com ID inválido');
+    }
+    candidatos.push(id);
+  }
+  if (candidatos.length !== 1) {
+    throw new Error(
+      `[5.1] esperado um PostgreSQL descartável em ${publicacaoEsperada}, achados ${candidatos.length}`,
+    );
+  }
+  const resultado = spawnSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      candidatos[0],
+      'psql',
+      '-X',
+      '-q',
+      '-At',
+      '-U',
+      usuario,
+      '-d',
+      banco,
+      '--no-password',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { encoding: 'utf8', input: sql, timeout: 30_000, windowsHide: true },
+  );
+  if (resultado.error || resultado.status !== 0) {
+    const detalhe = (resultado.stderr || resultado.stdout || resultado.error?.message || '').trim();
+    throw new Error(`[5.1] psql falhou (${String(resultado.status)}): ${detalhe}`);
+  }
+  return resultado.stdout ?? '';
 }
 
-function resumoDaMassa(
-  categoria: string,
-  agoraMs = Date.now(),
-): {
-  recebidoCentavos: number;
+// Mês civil corrente pelo relógio do banco e o ano-mês, em America/Sao_Paulo,
+// do reviewed_at real de cada confirmação de cobrança paga da categoria.
+function revisoesConfirmadasDaCategoria(categoria: string): {
+  anoMesCorrente: string;
+  mesesPorCobranca: Map<string, string[]>;
+} {
+  if (!/^[a-z0-9_]+$/.test(categoria)) {
+    throw new Error(`[5.1] categoria inválida para consulta de revisões: ${categoria}`);
+  }
+  const sql = `
+SELECT 'M|' || to_char(now() AT TIME ZONE '${FUSO_DE_NEGOCIO}', 'YYYY-MM')
+UNION ALL
+SELECT 'R|' || c.id::text || '|' || to_char(r.reviewed_at AT TIME ZONE '${FUSO_DE_NEGOCIO}', 'YYYY-MM')
+FROM charges c
+JOIN charge_receipts r ON r.charge_id = c.id
+WHERE c.category_id = '${categoria}'
+  AND c.status = 'paid'
+  AND r.review_outcome = 'confirmed'
+ORDER BY 1;`;
+  let anoMesCorrente: string | null = null;
+  const mesesPorCobranca = new Map<string, string[]>();
+  for (const linha of executarSqlNoPostgresDescartavel(sql).split(/\r?\n/)) {
+    if (linha === '') continue;
+    const partes = linha.split('|');
+    if (partes[0] === 'M' && partes.length === 2) {
+      anoMesCorrente = partes[1];
+      continue;
+    }
+    if (partes[0] === 'R' && partes.length === 3) {
+      const [, cobrancaId, mes] = partes;
+      mesesPorCobranca.set(cobrancaId, [...(mesesPorCobranca.get(cobrancaId) ?? []), mes]);
+      continue;
+    }
+    throw new Error(`[5.1] linha inesperada na consulta de revisões: ${linha}`);
+  }
+  if (anoMesCorrente === null) {
+    throw new Error('[5.1] consulta de revisões não retornou o mês corrente do banco');
+  }
+  return { anoMesCorrente, mesesPorCobranca };
+}
+
+function resumoDaMassa(categoria: string): {
   emAbertoCentavos: number;
   pendentesRevisao: number;
 } {
-  const recebidoConfirmadoNoMes = confirmacaoDaMassaCaiNoMesCorrente(agoraMs);
-  let recebidoCentavos = 0;
   let emAbertoCentavos = 0;
   let pendentesRevisao = 0;
   for (const cobranca of COBRANCAS) {
     const conta = CONTAS[cobranca.atletaChave];
     if (conta.categoria !== categoria) {
       continue;
-    }
-    if (
-      cobranca.status === 'paid' &&
-      cobranca.envios.some((envio) => envio.revisao === 'confirmed') &&
-      recebidoConfirmadoNoMes
-    ) {
-      recebidoCentavos += Number(cobranca.valorCentavos);
     }
     if (cobranca.status === 'open' || cobranca.status === 'overdue') {
       emAbertoCentavos += Number(cobranca.valorCentavos);
@@ -138,20 +235,23 @@ function resumoDaMassa(
       pendentesRevisao += 1;
     }
   }
-  return { recebidoCentavos, emAbertoCentavos, pendentesRevisao };
+  return { emAbertoCentavos, pendentesRevisao };
 }
 
-// Cobranças sintéticas confirmadas em execuções anteriores (mesma stack)
-// continuam pagas por contrato da API e entram no recebido do mês corrente.
+// Soma exatamente as cobranças pagas da categoria cujo envio confirmado tem
+// reviewed_at no mesmo mês civil corrente de America/Sao_Paulo do relógio do
+// banco — cobrindo a massa e qualquer cobrança sintética de execuções anteriores.
 function recebidoEsperadoNoMes(
   cobrancasApi: CobrancaAdministrativaDaApi[],
-  recebidoDaMassa: number,
+  revisoes: ReturnType<typeof revisoesConfirmadasDaCategoria>,
 ): number {
-  const idsDaMassa = new Set(COBRANCAS.map((cobranca) => cobranca.id));
-  const recebidoExtra = cobrancasApi
-    .filter((item) => item.status === 'paid' && !idsDaMassa.has(item.id))
+  return cobrancasApi
+    .filter(
+      (item) =>
+        item.status === 'paid' &&
+        (revisoes.mesesPorCobranca.get(item.id) ?? []).includes(revisoes.anoMesCorrente),
+    )
     .reduce((total, item) => total + Number(item.valor_centavos), 0);
-  return recebidoDaMassa + recebidoExtra;
 }
 
 type AvisoDaCaixa = {
@@ -554,20 +654,17 @@ test.describe('financeiro 5.1', () => {
     const pagina = admin.pagina;
     const nomeMasc = await nomeDaCategoria(pagina, CATEGORIA_DO_FINANCEIRO);
     const masc = await listarCobrancasAdministrativas(pagina, CATEGORIA_DO_FINANCEIRO);
-    const agoraDaMassa = Date.now();
-    const massaMasc = resumoDaMassa(CATEGORIA_DO_FINANCEIRO, agoraDaMassa);
-    const recebidoMascEsperado = confirmacaoDaMassaCaiNoMesCorrente(agoraDaMassa)
-      ? 9000
-      : 0;
+    const massaMasc = resumoDaMassa(CATEGORIA_DO_FINANCEIRO);
     expect(massaMasc).toEqual({
-      recebidoCentavos: recebidoMascEsperado,
       emAbertoCentavos: 27000,
       pendentesRevisao: 1,
     });
-    const recebidoEsperadoMasc = recebidoEsperadoNoMes(
-      masc.cobrancas,
-      massaMasc.recebidoCentavos,
-    );
+    const revisoesMasc = revisoesConfirmadasDaCategoria(CATEGORIA_DO_FINANCEIRO);
+    expect(
+      revisoesMasc.mesesPorCobranca.get(COBRANCAS[3].id),
+      'reviewed_at real da cobrança paga da massa lido do PostgreSQL',
+    ).toEqual([expect.stringMatching(/^\d{4}-\d{2}$/)]);
+    const recebidoEsperadoMasc = recebidoEsperadoNoMes(masc.cobrancas, revisoesMasc);
     expect(masc.resumo_mensal.recebido_centavos).toBe(recebidoEsperadoMasc);
     expect(masc.resumo_mensal.em_aberto_centavos).toBe(massaMasc.emAbertoCentavos);
     expect(masc.resumo_mensal.pendentes_revisao_quantidade).toBe(massaMasc.pendentesRevisao);
@@ -586,14 +683,11 @@ test.describe('financeiro 5.1', () => {
     );
     const massaFem = resumoDaMassa(CATEGORIA_DE_PUBLICACAO_EM_LOTE);
     expect(massaFem).toEqual({
-      recebidoCentavos: 0,
       emAbertoCentavos: 5000,
       pendentesRevisao: 2,
     });
-    const recebidoEsperadoFem = recebidoEsperadoNoMes(
-      fem.cobrancas,
-      massaFem.recebidoCentavos,
-    );
+    const revisoesFem = revisoesConfirmadasDaCategoria(CATEGORIA_DE_PUBLICACAO_EM_LOTE);
+    const recebidoEsperadoFem = recebidoEsperadoNoMes(fem.cobrancas, revisoesFem);
     expect(fem.resumo_mensal).toEqual({
       recebido_centavos: recebidoEsperadoFem,
       em_aberto_centavos: massaFem.emAbertoCentavos,
@@ -800,15 +894,22 @@ test.describe('financeiro 5.1', () => {
       await expect(linha).toContainText('Nova cobrança');
       await expect(linha.getByRole('link')).toHaveAttribute('href', '/cobrancas');
     } finally {
-      if (cobrancasCriadas.size === 0) {
-        // Falha depois da criação no servidor mas antes de popular o Set:
-        // coleta pelo título único na sessão do atleta para não deixar órfã.
+      try {
+        // Consulta sempre, mesmo com IDs já registrados: falha depois da
+        // criação no servidor mas antes de popular o Set, ou cobrança extra
+        // aberta com o título único, precisa ser coletada para limpeza.
         const existentes = await listarCobrancasDoAtleta(atleta.pagina);
         for (const cobranca of existentes) {
-          if (cobranca.titulo === titulo) {
+          if (
+            cobranca.titulo === titulo &&
+            cobranca.status !== 'cancelled' &&
+            cobranca.status !== 'paid'
+          ) {
             cobrancasCriadas.add(cobranca.id);
           }
         }
+      } catch (erro) {
+        console.warn(`[5.1] coleta de cobranças de B07 pelo título não concluiu: ${String(erro)}`);
       }
       const limpezas: Array<{ id: string; status: number }> = [];
       for (const cobrancaId of cobrancasCriadas) {

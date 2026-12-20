@@ -28,7 +28,7 @@ jobs:
       matrix:
         include:
           - nome: padrao
-            descricao: suíte completa (Chromium móvel, Chromium desktop e WebKit móvel)
+            descricao: suíte funcional, responsiva e PWA em Chromium móvel/desktop e WebKit móvel — sem specs visuais no Ubuntu; baselines visuais revisadas no Windows com limiar 0,1%
             navegadores: chromium webkit
             argumentos: ''
           - nome: oauth

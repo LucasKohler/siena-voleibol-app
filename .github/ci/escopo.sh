@@ -18,8 +18,18 @@ ja_testado() { # o mesmo código já passou no CI do PR que acabou de entrar?
   [ -n "$cabeca" ] || return 1
   arvore=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$cabeca" --jq .tree.sha) || return 1
   [ "$arvore" = "$(git rev-parse 'HEAD^{tree}')" ] || return 1
-  verdes=$(gh api "repos/$GITHUB_REPOSITORY/commits/$cabeca/check-runs?check_name=validar" \
-    --jq '[.check_runs[] | select(.conclusion == "success")] | length') || return 1
+  # Aceita o check único `validar` (histórico) ou o recorte escopo/api/web.
+  verdes=$(gh api "repos/$GITHUB_REPOSITORY/commits/$cabeca/check-runs?per_page=100" \
+    --jq '
+      [.check_runs[] | {name, conclusion}] as $c
+      | if any($c[]; .name == "validar" and .conclusion == "success") then 1
+        elif any($c[]; .name == "escopo" and .conclusion == "success")
+             and (any($c[]; (.name == "api" or .name == "web")
+                            and .conclusion != "success"
+                            and .conclusion != "skipped"
+                            and .conclusion != "neutral") | not)
+        then 1 else 0 end
+    ') || return 1
   [ "$verdes" -gt 0 ]
 }
 

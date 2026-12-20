@@ -45,10 +45,8 @@ import (
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
-	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/servidor"
-	"github.com/LucasKohler/siena-voleibol-app/api/internal/treinos"
 )
 
 func main() {
@@ -106,9 +104,34 @@ func servir() error {
 
 	// A entrada com Google é opcional no bootstrap: sem as variáveis do
 	// cliente, o fluxo fica indisponível e o login local segue funcionando.
+	// Quem monta a configuração é a composição deste binário
+	// (googleDaComposicao em oauth_padrao.go/oauth_e2e.go): no padrão,
+	// só os endpoints oficiais do Google; no dedicado E2E
+	// (-tags e2econtrole) com SIENA_E2E_OAUTH_BASE_URL de loopback, o
+	// provedor OAuth local da execução (tarefa 3.2), sempre pela mesma
+	// validação real de ComGoogle.
 	opcoes := make([]autenticacao.OpcaoDeSessao, 0, 1)
-	if google, ok := autenticacao.ConfigGoogleDoAmbiente(os.Getenv, origemWeb); ok {
+	google, googleOk, errGoogle := googleDaComposicao(os.Getenv, origemWeb)
+	if errGoogle != nil {
+		return errGoogle
+	}
+	if googleOk {
 		opcoes = append(opcoes, autenticacao.ComGoogle(google))
+	}
+	// Composição E2E (tarefa 1.4): só o binário dedicado (-tags e2econtrole)
+	// com SIENA_E2E_CONTROLE_ADDR de loopback liga o relógio compartilhado e
+	// o canal de controle; o binário padrão nem lê a variável como comando —
+	// com ela presente, a subida falha em vez de expor qualquer superfície.
+	// No modo controlado, sessões e roteador abaixo compartilham a mesma
+	// função relogioE2E.Agora; sem endereço (dedicado ou padrão) ela é o
+	// relógio de parede permanente, e com endereço vale a parede até o
+	// primeiro PUT explícito do canal.
+	relogioE2E, modoControlado, errRelogio := prepararRelogioE2E(os.Getenv)
+	if errRelogio != nil {
+		return errRelogio
+	}
+	if modoControlado {
+		opcoes = append(opcoes, autenticacao.ComRelogio(relogioE2E.Agora))
 	}
 	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro, opcoes...)
 
@@ -116,7 +139,11 @@ func servir() error {
 	// e outra aproximadamente a cada minuto, ambas interrompidas pelo mesmo
 	// contexto de desligamento. O canal de push é montado fora do roteador para
 	// compartilhar a configuração VAPID e o pool com o dreno da fila.
-	servicoDePush := httpapi.NovoServicoDePush(sessoes)
+	servicoDePush, opcoesDePush, encerrarPush, errPush := montarPushDaComposicao(sessoes, os.Getenv, log)
+	if errPush != nil {
+		return errPush
+	}
+	defer encerrarPush()
 	// A guarda de comprovantes usa o mesmo contrato S3_* do bootstrap já
 	// validado pelo config.Load. Sem ele completo o armazenamento é nil e a
 	// guarda degrada em no-op, sem derrubar o ciclo nem as demais rotas.
@@ -125,13 +152,42 @@ func servir() error {
 		log.Error("armazenamento dos comprovantes indisponível para a guarda", "erro", errArmazenamento)
 		armazenamentoDaGuarda = nil
 	}
-	jobCtx, pararJob := context.WithCancel(ctx)
-	encerrouJob := iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, armazenamentoDaGuarda, log)
+	dependencias := dependenciasDoCiclo{pool: pool, servicoDePush: servicoDePush, armazenamento: armazenamentoDaGuarda, log: log}
+	executarCicloControlado := func(ctxCiclo context.Context) (resumoDoCicloGlobal, error) {
+		return executarCicloGlobal(ctxCiclo, dependencias, relogioE2E.Agora, true)
+	}
+	encerrarControle, errControle := subirControleE2E(os.Getenv("SIENA_E2E_CONTROLE_ADDR"), log, relogioE2E, executarCicloControlado)
+	if errControle != nil {
+		return errControle
+	}
+	defer encerrarControle()
+
+	var pararJob func()
+	var encerrouJob <-chan struct{}
+	if modoControlado {
+		// Sem passagem periódica: um disparo automático no instante fixado
+		// disputaria as contagens que o caso congelado lê do ciclo manual.
+		// O runner encerra o processo (e com ele o listener) ao fim da run.
+		pararJob = func() {}
+		encerrado := make(chan struct{})
+		close(encerrado)
+		encerrouJob = encerrado
+	} else {
+		jobCtx, parar := context.WithCancel(ctx)
+		pararJob = parar
+		encerrouJob = iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, armazenamentoDaGuarda, log)
+	}
 
 	// O contrato S3_* já validado pelo config.Load é fixado na montagem do
 	// roteador: sem ele completo, só o envio de comprovante degrada (500) e
-	// as demais rotas seguem intactas.
-	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, httpapi.ComConfiguracaoS3(cfg.S3)), log)
+	// as demais rotas seguem intactas. ComRelogio recebe o mesmo relógio das
+	// sessões; no binário padrão é o relógio de parede, como antes.
+	opcoesDoRoteador := []httpapi.OpcaoDoRoteador{
+		httpapi.ComConfiguracaoS3(cfg.S3),
+		httpapi.ComRelogio(relogioE2E.Agora),
+	}
+	opcoesDoRoteador = append(opcoesDoRoteador, opcoesDePush...)
+	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, opcoesDoRoteador...), log)
 
 	// O desligamento para o job antes de fechar o pool. Uma passagem em
 	// andamento termina ou é cancelada junto do contexto do processo.
@@ -159,90 +215,8 @@ func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *p
 	go func() {
 		defer close(encerrou)
 
-		executor := treinos.NovoExecutorDeLembretes(pool, servico)
-		servicoDeLigas := ligas.NovoServico(pool)
-		servicoFinanceiro := financeiro.NovoServicoComArmazenamento(pool, nil, armazenamento)
 		executar := func() {
-			// O encerramento das etapas vencidas aproveita o mesmo ciclo
-			// periódico dos lembretes. A atualização é condicional e
-			// repetível, e uma falha aqui não interrompe o ciclo de treinos.
-			inicioEtapas := time.Now()
-			encerradas, errEtapas := servicoDeLigas.EncerrarVencidas(ctx)
-			if ctx.Err() != nil {
-				return
-			}
-			if errEtapas != nil {
-				log.Error("encerramento de etapas de liga falhou", "erro", errEtapas)
-			} else if encerradas > 0 {
-				log.Info("encerramento de etapas de liga",
-					"etapas_encerradas", encerradas,
-					"duracao_ms", time.Since(inicioEtapas).Milliseconds(),
-				)
-			}
-
-			// O processamento de vencimentos aproveita a mesma passagem:
-			// só open vencidas viram overdue (uma atualização condicional
-			// repetível pelo dia civil do clube), e uma falha aqui é
-			// isolada — não interrompe o ciclo de treinos. Nenhuma rota de
-			// job é exposta: o relógio é o oficial do processo.
-			inicioVencimentos := time.Now()
-			vencidas, errVencimentos := servicoFinanceiro.ProcessarVencimentos(ctx, time.Now().UTC())
-			if ctx.Err() != nil {
-				return
-			}
-			if errVencimentos != nil {
-				log.Error("processamento de vencimentos das cobranças falhou", "erro", errVencimentos)
-			} else if vencidas > 0 {
-				log.Info("processamento de vencimentos das cobranças",
-					"cobrancas_vencidas", vencidas,
-					"duracao_ms", time.Since(inicioVencimentos).Milliseconds(),
-				)
-			}
-
-			// A guarda de comprovantes aproveita a mesma passagem: remove
-			// os objetos dos envios revisados com 90 dias ou mais (pendente
-			// nunca sai), sem tocar cobrança nem auditoria. O estágio tem
-			// prazo próprio para um storage indisponível não atrasar os
-			// lembretes desta passagem nem prender o ciclo; uma falha aqui
-			// é isolada e o log agrega só contagens, nunca chave nem URL.
-			inicioGuarda := time.Now()
-			ctxGuarda, cancelarGuarda := context.WithTimeout(ctx, prazoDaGuardaNoCiclo)
-			removidos, errGuarda := servicoFinanceiro.ProcessarGuardaDeComprovantes(ctxGuarda, time.Now().UTC())
-			cancelarGuarda()
-			if ctx.Err() != nil {
-				return
-			}
-			if errGuarda != nil {
-				log.Error("guarda de comprovantes falhou",
-					"erro", errGuarda,
-					"comprovantes_removidos", removidos,
-					"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
-				)
-			} else if removidos > 0 {
-				log.Info("guarda de comprovantes",
-					"comprovantes_removidos", removidos,
-					"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
-				)
-			}
-
-			inicio := time.Now()
-			resumo, err := executor.ExecutarCicloAoVivo(ctx)
-			if ctx.Err() != nil {
-				return
-			}
-			if err != nil {
-				log.Error("ciclo de lembretes falhou", "erro", err)
-				return
-			}
-			log.Info("ciclo de lembretes",
-				"fases", resumo.Fases,
-				"avisos", resumo.Avisos,
-				"entregas", resumo.Entregas,
-				"enviados", resumo.Enviados,
-				"falhas", resumo.Falhas,
-				"indeterminados", resumo.Indeterminados,
-				"duracao_ms", time.Since(inicio).Milliseconds(),
-			)
+			_, _ = executarCicloGlobal(ctx, dependenciasDoCiclo{pool: pool, servicoDePush: servico, armazenamento: armazenamento, log: log}, time.Now, false)
 		}
 		prontoParaExecutar := func() bool {
 			if err := db.Pronto(ctx, pool); err != nil {

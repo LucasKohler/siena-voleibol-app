@@ -1,0 +1,33 @@
+{
+  "id": "a08-inicio-base",
+  "tela": "A08",
+  "estado": "home da base de atleta de fem_base com resumo, cobranças em dia, próximo treino preenchido e etapa aberta vazia",
+  "referencia": "screens/a08-inicio-base/InicioBase.html",
+  "rotaApp": "/inicio",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Codex (gate visual da 3.3)",
+    "data": "2026-12-15",
+    "sha256Html": "9e3869557f9fd8dc93b213c2fc791391cba83f24fea5976580cc4545a771e394",
+    "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "671cc4de5d18f409930c3456b3ae4799732b06dda09037bc2af73f7e99242eee",
+    "sha256AppPng": "1cdd2bc5c788498219fca1be75a63e64879293316b703f014b4b62657fbe513e",
+    "sha256Mascaras": "2bfa5739bb63663adefcbd46f6b1e288c8dee522fa062faa134de205f3794970",
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+  },
+  "mascaras": [
+    "data e horário do próximo treino (relativos ao instante da seed)",
+    "item da agenda (título e data relativos ao instante da seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "estado",
+      "descricao": "O app mostra cobranças em dia e etapa aberta vazia para a atleta da massa. A referência mostra o resumo da base com a agenda do mês e sem um card de etapa."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A referência usa faixa verde para cobranças em dia e mostra frequência e ações de treino. No app, os quatro cards deixam visível só o começo da agenda."
+    }
+  ]
+}

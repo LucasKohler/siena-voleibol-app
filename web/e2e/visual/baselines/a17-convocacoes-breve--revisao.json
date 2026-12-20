@@ -1,0 +1,30 @@
+{
+  "id": "a17-convocacoes-breve",
+  "tela": "A17",
+  "estado": "etapa aberta de masc_comp com resposta disponível registrada e lista ainda não publicada",
+  "referencia": "screens/a17-convocacoes-breve/ConvocacoesBreve.html",
+  "rotaApp": "/convocacoes?etapa=e2000000-0000-4000-8000-000000000501",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 4.2)",
+    "data": "2026-12-20",
+    "sha256Html": "53bd096c3643bb34a1d82abe91ba41f45df47255cbe44f954801dbf67b7f296a",
+    "revisaoGit": "e7b2890501d23ca57c0dd602095b026897bd3a4c",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "ba87a217d4700fe5ab39124a50187775561b2bdb4c2a573d0bfa0083e74c02cb",
+    "sha256AppPng": "b5f4e52b117bd4f3e2d99d0914e2bd7798e62d90a2a571bd1a495bfeb2fb437e",
+    "sha256Mascaras": "ca4bfad630b627acd7d9aa7e6e570dc208040858aa94171baa56326078288330",
+    "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "seletor de etapas (datas e situação relativas ao instante da seed)",
+    "cartão da etapa selecionada (título e datas relativos ao instante da seed)",
+    "previsão de publicação e prazo de alteração (datas relativas à seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

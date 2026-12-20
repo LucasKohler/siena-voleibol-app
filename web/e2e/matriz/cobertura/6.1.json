@@ -1,0 +1,344 @@
+{
+  "lote": "6.1",
+  "cenarios": [
+    {
+      "id": "agenda-publicacao-de-eventos-em-b08",
+      "titulo": "Publicação de eventos em B08",
+      "moduloSpec": "agenda",
+      "requisito": "Publicação de eventos em B08",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "B08",
+        "A09"
+      ],
+      "papel": "admin ativo (B08) / atleta ativo (A09, A10)",
+      "categoria": "todas (evento geral ou da categoria, conforme o cenário)",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Publicação para uma categoria",
+        "Publicação para todas as categorias",
+        "Reenvio de publicação e dados inválidos",
+        "Proteção da gestão"
+      ],
+      "testes": [
+        {
+          "cenario": "Publicação para uma categoria",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Publicação para uma categoria"
+        },
+        {
+          "cenario": "Publicação para todas as categorias",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Publicação para todas as categorias"
+        },
+        {
+          "cenario": "Reenvio de publicação e dados inválidos",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Reenvio de publicação e dados inválidos"
+        },
+        {
+          "cenario": "Proteção da gestão",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Proteção da gestão"
+        },
+        {
+          "cenario": "Publicação para todas as categorias",
+          "arquivo": "e2e/visual-agenda.spec.ts",
+          "titulo": "visual 6.1 B08: novo evento da agenda em 390x844 confere com as referências revisadas"
+        }
+      ]
+    },
+    {
+      "id": "agenda-recorrencia-semanal-de-eventos",
+      "titulo": "Recorrência semanal de eventos",
+      "moduloSpec": "agenda",
+      "requisito": "Recorrência semanal de eventos",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "B08"
+      ],
+      "papel": "admin ativo (B08) / atleta ativo (A09, A10)",
+      "categoria": "todas (evento geral ou da categoria, conforme o cenário)",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Repetição com virada de mês",
+        "Limite e falha na publicação"
+      ],
+      "testes": [
+        {
+          "cenario": "Repetição com virada de mês",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Repetição com virada de mês"
+        },
+        {
+          "cenario": "Limite e falha na publicação",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Limite e falha na publicação"
+        }
+      ]
+    },
+    {
+      "id": "agenda-edicao-e-cancelamento-por-ocorrencia",
+      "titulo": "Edição e cancelamento por ocorrência",
+      "moduloSpec": "agenda",
+      "requisito": "Edição e cancelamento por ocorrência",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "B08",
+        "A09"
+      ],
+      "papel": "admin ativo (B08) / atleta ativo (A09, A10)",
+      "categoria": "todas (evento geral ou da categoria, conforme o cenário)",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Correção de uma ocorrência futura",
+        "Cancelamento confirmado",
+        "Disputa entre admins"
+      ],
+      "testes": [
+        {
+          "cenario": "Correção de uma ocorrência futura",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Correção de uma ocorrência futura"
+        },
+        {
+          "cenario": "Cancelamento confirmado",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Cancelamento confirmado"
+        },
+        {
+          "cenario": "Disputa entre admins",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Disputa entre admins"
+        }
+      ]
+    },
+    {
+      "id": "agenda-calendario-mensal-da-categoria-aprovada",
+      "titulo": "Calendário mensal da categoria aprovada",
+      "moduloSpec": "agenda",
+      "requisito": "Calendário mensal da categoria aprovada",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "A09"
+      ],
+      "papel": "admin ativo (B08) / atleta ativo (A09, A10)",
+      "categoria": "todas (evento geral ou da categoria, conforme o cenário)",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Consulta ao calendário com três origens",
+        "Limite civil do mês e destinos",
+        "Acesso direto fora do recorte",
+        "Vazio e falha de consulta"
+      ],
+      "testes": [
+        {
+          "cenario": "Consulta ao calendário com três origens",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "agenda: mes integrado, serie, cancelado, virada e aniversarios conferem",
+          "observacao": "Integração via API; o calendário A09 é do lote 6.1."
+        },
+        {
+          "cenario": "Limite civil do mês e destinos",
+          "arquivo": "e2e/zz-contrato-tempo.spec.ts",
+          "titulo": "agenda: virada de mes civil semiaberta em America/Sao_Paulo",
+          "selecao": "SIENA_E2E_CONTRATO_TEMPO=1 (scripts/testar-e2e.ps1 -RelogioControlado)",
+          "observacao": "Fronteira civil via API; destinos na tela A09 são do lote 6.1."
+        },
+        {
+          "cenario": "Consulta ao calendário com três origens",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Consulta ao calendário com três origens"
+        },
+        {
+          "cenario": "Limite civil do mês e destinos",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Limite civil do mês e destinos"
+        },
+        {
+          "cenario": "Acesso direto fora do recorte",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Acesso direto fora do recorte"
+        },
+        {
+          "cenario": "Vazio e falha de consulta",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Vazio e falha de consulta"
+        },
+        {
+          "cenario": "Consulta ao calendário com três origens",
+          "arquivo": "e2e/visual-agenda.spec.ts",
+          "titulo": "visual 6.1 A09: agenda de competições em 390x844 confere com as referências revisadas"
+        }
+      ]
+    },
+    {
+      "id": "agenda-aniversariantes-do-mes-de-todo-o-clube",
+      "titulo": "Aniversariantes do mês de todo o clube",
+      "moduloSpec": "agenda",
+      "requisito": "Aniversariantes do mês de todo o clube",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "A10",
+        "A22"
+      ],
+      "papel": "admin ativo (B08) / atleta ativo (A09, A10)",
+      "categoria": "todas (evento geral ou da categoria, conforme o cenário)",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Aniversários entre categorias",
+        "Atualização do cadastro",
+        "Dia 29 de fevereiro",
+        "Acesso sem aprovação e mês sem aniversários"
+      ],
+      "testes": [
+        {
+          "cenario": "Aniversários entre categorias",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "agenda: mes integrado, serie, cancelado, virada e aniversarios conferem",
+          "observacao": "Lista via API; a tela A10 é do lote 6.1."
+        },
+        {
+          "cenario": "Aniversários entre categorias",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Aniversários entre categorias"
+        },
+        {
+          "cenario": "Atualização do cadastro",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Atualização do cadastro"
+        },
+        {
+          "cenario": "Dia 29 de fevereiro",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Dia 29 de fevereiro"
+        },
+        {
+          "cenario": "Acesso sem aprovação e mês sem aniversários",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Acesso sem aprovação e mês sem aniversários"
+        },
+        {
+          "cenario": "Aniversários entre categorias",
+          "arquivo": "e2e/visual-agenda.spec.ts",
+          "titulo": "visual 6.1 A10: aniversariantes do mês em 390x844 confere com as referências revisadas"
+        }
+      ]
+    },
+    {
+      "id": "painel-administrativo-atalho-de-agenda-no-painel-administrativo",
+      "titulo": "Atalho de Agenda no painel administrativo",
+      "moduloSpec": "painel-administrativo",
+      "requisito": "Atalho de Agenda no painel administrativo",
+      "spec": "openspec/specs/painel-administrativo/spec.md",
+      "telas": [
+        "B01",
+        "B08",
+        "A09"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada (quatro)",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Acesso à gestão e abertura de novo evento"
+      ],
+      "testes": [
+        {
+          "cenario": "Acesso à gestão e abertura de novo evento",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Acesso à gestão e abertura de novo evento"
+        }
+      ]
+    },
+    {
+      "id": "agenda-fidelidade-visual-da-agenda-do-atleta-a09",
+      "titulo": "Fidelidade visual da Agenda do atleta (A09)",
+      "moduloSpec": "agenda",
+      "requisito": "Fidelidade visual da Agenda do atleta (A09)",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "A09"
+      ],
+      "papel": "atleta ativo",
+      "categoria": "categoria aprovada do atleta",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Semana inicia no domingo e aba chama Competições",
+        "Selo de convocação aberta no item da agenda"
+      ],
+      "testes": [
+        {
+          "cenario": "Semana inicia no domingo e aba chama Competições",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Semana inicia no domingo e aba chama Competições"
+        },
+        {
+          "cenario": "Selo de convocação aberta no item da agenda",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Selo de convocação aberta no item da agenda"
+        }
+      ]
+    },
+    {
+      "id": "agenda-fidelidade-visual-de-aniversarios-com-privacidade-a10",
+      "titulo": "Fidelidade visual de Aniversários com privacidade (A10)",
+      "moduloSpec": "agenda",
+      "requisito": "Fidelidade visual de Aniversários com privacidade (A10)",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "A10"
+      ],
+      "papel": "atleta ativo",
+      "categoria": "todas as categorias ativas",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Aniversariante de hoje com cartão dourado e sem idade",
+        "Seção do mês seguinte visível"
+      ],
+      "testes": [
+        {
+          "cenario": "Aniversariante de hoje com cartão dourado e sem idade",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Aniversariante de hoje com cartão dourado e sem idade"
+        },
+        {
+          "cenario": "Seção do mês seguinte visível",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Seção do mês seguinte visível"
+        }
+      ]
+    },
+    {
+      "id": "agenda-formulario-de-novo-evento-em-pagina-inteira-b08",
+      "titulo": "Formulário de Novo Evento em página inteira (B08)",
+      "moduloSpec": "agenda",
+      "requisito": "Formulário de Novo Evento em página inteira (B08)",
+      "spec": "openspec/specs/agenda/spec.md",
+      "telas": [
+        "B08"
+      ],
+      "papel": "admin ativo",
+      "categoria": "selecionada ou todas as categorias",
+      "lote": "6.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Formulário de novo evento em página inteira"
+      ],
+      "testes": [
+        {
+          "cenario": "Formulário de novo evento em página inteira",
+          "arquivo": "e2e/agenda.spec.ts",
+          "titulo": "Formulário de novo evento em página inteira"
+        }
+      ]
+    }
+  ]
+}

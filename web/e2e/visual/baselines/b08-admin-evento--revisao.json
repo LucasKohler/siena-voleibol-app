@@ -1,0 +1,34 @@
+{
+  "id": "b08-admin-evento",
+  "tela": "B08",
+  "estado": "formulário de novo evento em página inteira dedicada, tipo Jogo, data/hora BR e audiência geral explícita",
+  "referencia": "screens/b08-admin-evento/AdminEvento.html",
+  "rotaApp": "/admin/agenda/novo-evento",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (worker do lote 6.1)",
+    "data": "2026-12-20",
+    "sha256Html": "361d9764860b78242d5ce47dc529d028499cdd13c00e2da87a32bcdcb7884e4a",
+    "revisaoGit": "e68e1aeb673bc0ccf17bf9d2df84df16ead6be05",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "fac946c35b103e9125bc895e9eab520ed2bc9782e92e3ded6f72f1978a5e50fe",
+    "sha256AppPng": "d54b62723c7c82dbbc85347c3b7ba47787d094dd21f337fdbfe984c3c091fef2",
+    "sha256Mascaras": "406e73ff277fabbbc3a407436c618e81f677e32602324442f5d017650f9bd352",
+    "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "dados-reais",
+      "descricao": "A captura preenche o formulário com categorias e eventos lidos das APIs reais da stack descartável, sem respostas sintéticas; a referência Stitch usa textos e seleção ilustrativos."
+    },
+    {
+      "tipo": "estado",
+      "descricao": "O app pós-Stitch apresenta o formulário em página inteira dedicada, com link Voltar para a agenda, tipos Jogo/Amistoso/Seletiva/Confraternização, descrição opcional, select explícito Mostrar para e barra inferior; a referência mostra um bottom sheet com Competição/Amistoso/Treino extra/Social e sem descrição."
+    },
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app preserva os quatro tipos vigentes da API, a audiência explícita e os campos de data/hora brasileiros (dd/mm/aaaa e HHhMM); a referência usa rótulos antigos de tipo e campos nativos."
+    }
+  ]
+}

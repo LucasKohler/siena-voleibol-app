@@ -1,0 +1,8 @@
+# Falsos positivos confirmados em testes E2E sintéticos (PR #45 / cobertura-e2e-integral)
+709dbb1c5132d1e91c2e49c2b56c36a407f3461a:web/e2e/notificacoes.spec.ts:generic-api-key:557
+709dbb1c5132d1e91c2e49c2b56c36a407f3461a:web/e2e/notificacoes.spec.ts:generic-api-key:567
+709dbb1c5132d1e91c2e49c2b56c36a407f3461a:web/e2e/notificacoes.spec.ts:generic-api-key:577
+44fb81f0f5d6831bc46c20aaa3ed78b302e2c4ef:web/e2e/fixtures/push.ts:generic-api-key:378
+8330239d016b271dd7de7c1bd1b8e221d4fcf857:web/e2e/agenda.spec.ts:generic-api-key:357
+bce0349afe57cf07dbe676d8a0da87474f2739fa:.gitleaksignore:generic-api-key:3
+bce0349afe57cf07dbe676d8a0da87474f2739fa:.gitleaksignore:generic-api-key:4

@@ -276,11 +276,15 @@ FOR UPDATE`, cobrancaID).Scan(&dono, &status)
 		return err
 	}
 
+	// O instante do envio é decidido pelo relógio do serviço, o mesmo das
+	// demais regras financeiras e da leitura da guarda. A regra de 90 dias
+	// continua comparando submitted_at com o agora explícito da passagem.
+	submetidoEm := s.agora().UTC()
 	var gravadoID string
 	err = transacao.QueryRow(ctx, `
-INSERT INTO charge_receipts (id, charge_id, sender_id, object_key)
-VALUES ($1::uuid, $2::uuid, $3::uuid, $4)
-RETURNING id::text`, envioID, cobrancaID, atletaID, chave).Scan(&gravadoID)
+INSERT INTO charge_receipts (id, charge_id, sender_id, object_key, submitted_at)
+VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5)
+RETURNING id::text`, envioID, cobrancaID, atletaID, chave, submetidoEm).Scan(&gravadoID)
 	if err != nil {
 		return fmt.Errorf("vincular o envio do comprovante: %w", err)
 	}

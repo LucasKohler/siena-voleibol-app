@@ -46,14 +46,36 @@ var (
 	ErrPrazoEncerrado = errors.New("prazo da resposta encerrado")
 )
 
-// Servico atende as rotas de treino sobre o pool da API.
+// Servico atende as rotas de treino sobre o pool da API. O relógio governa a
+// fronteira da resposta (início−3h), as projeções de detalhe e o próximo
+// treino; sem injeção vale o relógio de parede do processo.
 type Servico struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	relogio func() time.Time
 }
 
 // NovoServico monta o serviço de treinos sobre o pool da API.
 func NovoServico(pool *pgxpool.Pool) *Servico {
-	return &Servico{pool: pool}
+	return NovoServicoComRelogio(pool, time.Now)
+}
+
+// NovoServicoComRelogio monta o serviço com o relógio informado; nil vale
+// time.Now. É o mesmo ponto de injeção de ligas e agenda: a composição E2E
+// alimenta todos com uma única fonte controlável, sem tocar nas regras.
+func NovoServicoComRelogio(pool *pgxpool.Pool, relogio func() time.Time) *Servico {
+	if relogio == nil {
+		relogio = time.Now
+	}
+	return &Servico{pool: pool, relogio: relogio}
+}
+
+// agora lê o relógio do serviço; um Servico montado por fora dos
+// construtores (testes dos pacotes vizinhos) segue em relógio de parede.
+func (s *Servico) agora() time.Time {
+	if s.relogio == nil {
+		return time.Now()
+	}
+	return s.relogio()
 }
 
 // Sessao é o DTO compartilhado por listas, detalhe e resposta da criação. A
@@ -374,8 +396,9 @@ FOR SHARE`
 	return categoria, nil
 }
 
-// validarAdmin revalida dentro da transação a conta que o ExigirAdmin já
-// autorizou no início do pedido.
+// validarAdmin revalida dentro da visão ou transação de leitura a conta que o
+// guarda já autorizou no início do pedido. As escritas usam
+// validarAdminComBloqueio.
 func validarAdmin(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) error {
 	if strings.TrimSpace(usuarioID) == "" || versaoDaSessao <= 0 {
 		return ErrSessaoRevogada
@@ -415,6 +438,40 @@ WHERE id = $1::uuid`, usuarioID).Scan(&papel, &status, &versaoAtual)
 		return ErrSessaoRevogada
 	}
 	return ErrPapelNaoAutorizado
+}
+
+// validarAdminComBloqueio revalida o admin ativo com a linha da conta em
+// FOR SHARE. A conta fica travada contra revogação, desativação ou troca de
+// papel concorrente até o commit da escrita, na mesma ordem das demais
+// mutações: a linha alvo (treino) primeiro, quando existe, e a conta depois.
+func validarAdminComBloqueio(ctx context.Context, leitor leitorSQL, usuarioID string, versaoDaSessao int) error {
+	if strings.TrimSpace(usuarioID) == "" || versaoDaSessao <= 0 {
+		return ErrSessaoRevogada
+	}
+
+	var (
+		papel       string
+		status      string
+		versaoAtual int
+	)
+	err := leitor.QueryRow(ctx, `
+SELECT role, status, session_version
+FROM users
+WHERE id = $1::uuid
+FOR SHARE`, usuarioID).Scan(&papel, &status, &versaoAtual)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrSessaoRevogada
+	}
+	if err != nil {
+		return fmt.Errorf("consultar a conta do admin: %w", err)
+	}
+	if versaoAtual != versaoDaSessao {
+		return ErrSessaoRevogada
+	}
+	if papel != "admin" || status != "active" {
+		return ErrPapelNaoAutorizado
+	}
+	return nil
 }
 
 // categoriaNoCatalogo confere a categoria selecionada em B03.

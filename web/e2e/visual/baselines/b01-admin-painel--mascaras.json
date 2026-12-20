@@ -1,0 +1,104 @@
+{
+  "caso": "b01-admin-painel",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Competição)",
+      "x": 24,
+      "y": 121,
+      "width": 92,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Competição)",
+      "x": 57,
+      "y": 89,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Base)",
+      "x": 119,
+      "y": 121,
+      "width": 82,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Base)",
+      "x": 142,
+      "y": 89,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Competição)",
+      "x": 204,
+      "y": 121,
+      "width": 88,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Competição)",
+      "x": 233,
+      "y": 89,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Base)",
+      "x": 295,
+      "y": 121,
+      "width": 76,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Base)",
+      "x": 312,
+      "y": 89,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
+      "x": 374,
+      "y": 121,
+      "width": 16,
+      "height": 20
+    },
+    {
+      "rotulo": "número do resumo do painel (1)",
+      "x": 0,
+      "y": 243,
+      "width": 272,
+      "height": 42
+    },
+    {
+      "rotulo": "número do resumo do painel (2)",
+      "x": 118,
+      "y": 243,
+      "width": 272,
+      "height": 42
+    },
+    {
+      "rotulo": "número do resumo do painel (3)",
+      "x": 0,
+      "y": 432,
+      "width": 272,
+      "height": 76
+    },
+    {
+      "rotulo": "número do resumo do painel (4)",
+      "x": 118,
+      "y": 432,
+      "width": 272,
+      "height": 42
+    },
+    {
+      "rotulo": "texto do atalho de cadastros pendentes (quantidade)",
+      "x": 13,
+      "y": 608,
+      "width": 377,
+      "height": 29
+    }
+  ]
+}

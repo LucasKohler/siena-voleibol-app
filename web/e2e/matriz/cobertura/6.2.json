@@ -1,0 +1,280 @@
+{
+  "lote": "6.2",
+  "cenarios": [
+    {
+      "id": "central-notificacoes-central-e-indicador-de-nao-lidas",
+      "titulo": "Central e indicador de não lidas",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Central e indicador de não lidas",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Central inicial para atleta ou admin",
+        "Avisos por destinatário e categoria",
+        "Falha no carregamento",
+        "Aviso de treino ou de aprovação disponível"
+      ],
+      "testes": [
+        {
+          "cenario": "Avisos por destinatário e categoria",
+          "arquivo": "e2e/fixtures/verificacao.spec.ts",
+          "titulo": "notificacoes respeitam conta, categoria e leitura",
+          "observacao": "Recorte por conta/categoria via API; a central A21 é do lote 6.2."
+        },
+        {
+          "cenario": "Central inicial para atleta ou admin",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: central inicial de admin e atleta fica vazia sem pendência nem ação de marcar lidas"
+        },
+        {
+          "cenario": "Central inicial para atleta ou admin",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: visitante, coach e conta pendente são barrados na caixa de notificações",
+          "observacao": "Guarda de acesso da central e das mutações: visitante 401, coach 403, conta pendente 403 e redirecionamento de A06 para /cadastro/em-analise."
+        },
+        {
+          "cenario": "Avisos por destinatário e categoria",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: avisos por destinatário e categoria mantêm ordem, leitura e contagens em duas sessões"
+        },
+        {
+          "cenario": "Avisos por destinatário e categoria",
+          "arquivo": "e2e/visual-notificacoes.spec.ts",
+          "titulo": "visual 6.2 A21: central de notificações em 390x844 confere com as referências revisadas",
+          "observacao": "Baseline visual A21 em 390x844 com a API real de uma conta descartável 6.2 (teardown 3.4) e dois avisos preparados só no PostgreSQL descartável, sem respostas sintéticas; o relógio visual fixo mantém estáveis os rótulos relativos."
+        },
+        {
+          "cenario": "Falha no carregamento",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: falha no carregamento mostra erro com nova tentativa distinto do estado vazio"
+        },
+        {
+          "cenario": "Falha no carregamento",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: ordenação, agrupamento, paginação com falha, aviso sem destino e destino externo recusado",
+          "observacao": "Falha também na página seguinte: alerta de carregar mais, nova tentativa sem duplicar itens e estado vazio distinto de erro."
+        },
+        {
+          "cenario": "Aviso de treino ou de aprovação disponível",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: aviso de aprovação abre Início, leitura individual persiste e atualiza o sino em duas sessões"
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-persistencia-de-leitura",
+      "titulo": "Persistência de leitura",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Persistência de leitura",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Leitura persiste e atualiza o sino",
+        "Tentativa de marcar aviso alheio"
+      ],
+      "testes": [
+        {
+          "cenario": "Leitura persiste e atualiza o sino",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: aviso de aprovação abre Início, leitura individual persiste e atualiza o sino em duas sessões"
+        },
+        {
+          "cenario": "Leitura persiste e atualiza o sino",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: marcar lidas em lote persiste a primeira leitura e cobrança nova chega com push desligado"
+        },
+        {
+          "cenario": "Tentativa de marcar aviso alheio",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: tentativa de marcar aviso alheio ou fora do escopo responde 404 sem alterar leitura"
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-contrato-de-producao-de-avisos",
+      "titulo": "Contrato de produção de avisos",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Contrato de produção de avisos",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Repetição de um evento por destinatário",
+        "Destino atualmente indisponível"
+      ],
+      "testes": [
+        {
+          "cenario": "Repetição de um evento por destinatário",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: avisos de etapa aberta, atualizada, convocação publicada e cancelada chegam com destino da etapa mesmo com push desligado",
+          "observacao": "Parcial no Playwright: a atualização repetida com revisão antiga responde 409 e não duplica o aviso, preservando a leitura; a deduplicação por (destinatário, tipo, chave de evento) e a repetição concorrente são provadas em api/internal/notificacoes/publicacao_test.go, agenda_test.go e cobrancas_test.go."
+        },
+        {
+          "cenario": "Repetição de um evento por destinatário",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: eventos de agenda alterado e cancelado chegam com destino /agenda e deduplicam sem web push",
+          "observacao": "Parcial no Playwright: o reenvio idempotente da criação, a gravação sem mudança e a alteração com revisão antiga não duplicam avisos; a deduplicação no banco sob concorrência é provada em api/internal/notificacoes/agenda_test.go e publicacao_test.go."
+        },
+        {
+          "cenario": "Destino atualmente indisponível",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: ordenação, agrupamento, paginação com falha, aviso sem destino e destino externo recusado",
+          "observacao": "Parcial no Playwright: aviso sem destino renderiza sem link e segue legível/marcável, e destino externo é recusado pelo parser; o destino nulo para recurso inválido no produtor é provado em api/internal/notificacoes/avisos_liga_test.go e publicacao.go/caixa.go."
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-avisos-de-etapas-e-convocacoes",
+      "titulo": "Avisos de etapas e convocações",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Avisos de etapas e convocações",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Preferência desligada e repetição"
+      ],
+      "testes": [
+        {
+          "cenario": "Preferência desligada e repetição",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: avisos de etapa aberta, atualizada, convocação publicada e cancelada chegam com destino da etapa mesmo com push desligado",
+          "observacao": "Conta descartável com push_training_reminders e push_league_and_billing desligados recebe os avisos de etapa e de convocação publicada; a repetição com revisão antiga não duplica."
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-aviso-de-nova-cobranca",
+      "titulo": "Aviso de nova cobrança",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Aviso de nova cobrança",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Aviso disponível mesmo com push desligado",
+        "Publicação repetida do aviso"
+      ],
+      "testes": [
+        {
+          "cenario": "Aviso disponível mesmo com push desligado",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: marcar lidas em lote persiste a primeira leitura e cobrança nova chega com push desligado",
+          "observacao": "Conta descartável com preferências de push desligadas recebe o aviso charge_created com destino /cobrancas ao criar a cobrança real."
+        },
+        {
+          "cenario": "Publicação repetida do aviso",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: marcar lidas em lote persiste a primeira leitura e cobrança nova chega com push desligado",
+          "observacao": "Parcial no Playwright: a repetição do lote de leitura preserva a primeira data e não altera a contagem; a publicação idempotente do aviso charge_created no mesmo lote da cobrança e a deduplicação por chave são provadas em api/internal/notificacoes/cobrancas_test.go e publicacao_test.go."
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-avisos-de-edicao-e-cancelamento-de-eventos-do-clube",
+      "titulo": "Avisos de edição e cancelamento de eventos do clube",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Avisos de edição e cancelamento de eventos do clube",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Alteração de evento de categoria",
+        "Cancelamento de evento geral",
+        "Publicação inicial e gravação sem mudança",
+        "Falha ao registrar o aviso"
+      ],
+      "testes": [
+        {
+          "cenario": "Alteração de evento de categoria",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: eventos de agenda alterado e cancelado chegam com destino /agenda e deduplicam sem web push"
+        },
+        {
+          "cenario": "Cancelamento de evento geral",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: eventos de agenda alterado e cancelado chegam com destino /agenda e deduplicam sem web push"
+        },
+        {
+          "cenario": "Publicação inicial e gravação sem mudança",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: eventos de agenda alterado e cancelado chegam com destino /agenda e deduplicam sem web push"
+        },
+        {
+          "cenario": "Falha ao registrar o aviso",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: eventos de agenda alterado e cancelado chegam com destino /agenda e deduplicam sem web push",
+          "observacao": "Parcial no Playwright: o caso cobre a escrita bem-sucedida e a limpeza; o rollback da edição quando o registro do aviso falha na mesma transação é provado em api/internal/notificacoes/agenda_test.go e api/internal/agenda/escrita.go."
+        }
+      ]
+    },
+    {
+      "id": "central-notificacoes-indicador-de-sino-discreto-e-fidelidade-visual-de-notificacoes-a21",
+      "titulo": "Indicador de sino discreto e fidelidade visual de Notificações (A21)",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Indicador de sino discreto e fidelidade visual de Notificações (A21)",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Sino usa ponto discreto com contagem acessível",
+        "Agrupamento e rodapé em A21"
+      ],
+      "testes": [
+        {
+          "cenario": "Sino usa ponto discreto com contagem acessível",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: sino usa ponto discreto com contagem acessível sem badge numérico"
+        },
+        {
+          "cenario": "Agrupamento e rodapé em A21",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: agrupamento Hoje, Esta semana e Anteriores com rodapé do Stitch"
+        },
+        {
+          "cenario": "Agrupamento e rodapé em A21",
+          "arquivo": "e2e/visual-notificacoes.spec.ts",
+          "titulo": "visual 6.2 A21: central de notificações em 390x844 confere com as referências revisadas",
+          "observacao": "Baseline visual A21 em 390x844 com agrupamento Hoje, rodapé e ação em pílula; o par de pixels cobre cartões e rodapé do Stitch."
+        }
+      ]
+    }
+  ]
+}

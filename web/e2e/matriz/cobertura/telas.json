@@ -1,0 +1,371 @@
+{
+  "versao": 1,
+  "change": "cobertura-e2e-integral",
+  "tarefa": "1.5",
+  "geradoPor": "web/e2e/matriz/gerar.mjs (preserva os vínculos de teste dos arquivos anteriores)",
+  "descricao": "Matriz inicial de telas, estados e cenários: uma entrada por requisito vigente, com os seus cenários, tela(s), lote e testes Playwright quando já existem. A referência à exportação do Stitch está na seção telas (exportacao por id). Cenário sem vínculo em testes é lacuna explícita — ver docs/testes-e2e.md.",
+  "telas": [
+    {
+      "id": "A01",
+      "nome": "Boas-vindas",
+      "rota": "/",
+      "exportacao": "screens/a01-boas-vindas/BoasVindas.html",
+      "estadosSignificativos": [
+        "visitante sem sessão",
+        "sessão ativa com saída",
+        "entrada pública mesmo com falha da API"
+      ]
+    },
+    {
+      "id": "A02",
+      "nome": "Login",
+      "rota": "/login",
+      "exportacao": "screens/a02-login/Login.html",
+      "estadosSignificativos": [
+        "credenciais locais válidas",
+        "Google",
+        "credenciais inválidas e pausa de tentativas",
+        "link para recuperação (A20)"
+      ]
+    },
+    {
+      "id": "A03",
+      "nome": "Cadastro · Acesso",
+      "rota": "/cadastro/acesso",
+      "exportacao": "screens/a03-cadastro-acesso/CadastroAcesso.html",
+      "estadosSignificativos": [
+        "credenciais locais com força de senha",
+        "Google",
+        "identificador em uso"
+      ]
+    },
+    {
+      "id": "A04",
+      "nome": "Cadastro · Dados",
+      "rota": "/cadastro/dados",
+      "exportacao": "screens/a04-cadastro-dados/CadastroDados.html",
+      "estadosSignificativos": [
+        "dados válidos",
+        "etapa omitida ou inválida"
+      ]
+    },
+    {
+      "id": "A05",
+      "nome": "Cadastro · Categoria",
+      "rota": "/cadastro/categoria",
+      "exportacao": "screens/a05-cadastro-categoria/CadastroCategoria.html",
+      "estadosSignificativos": [
+        "uma das quatro categorias",
+        "categoria ausente ou inválida"
+      ]
+    },
+    {
+      "id": "A06",
+      "nome": "Cadastro · Em Análise",
+      "rota": "/cadastro/em-analise",
+      "exportacao": "screens/a06-cadastro-analise/CadastroAnalise.html",
+      "estadosSignificativos": [
+        "pendente com bloqueios de acesso",
+        "corrigir categoria",
+        "sair da conta",
+        "ativar push"
+      ]
+    },
+    {
+      "id": "A07",
+      "nome": "Início · Competição",
+      "rota": "/inicio",
+      "exportacao": "screens/a07-inicio-competicao/InicioCompeticao.html",
+      "estadosSignificativos": [
+        "home de competição preenchida",
+        "módulos vazios ou em falha",
+        "banner financeiro",
+        "próximo treino e etapa aberta"
+      ]
+    },
+    {
+      "id": "A08",
+      "nome": "Início · Base",
+      "rota": "/inicio",
+      "exportacao": "screens/a08-inicio-base/InicioBase.html",
+      "estadosSignificativos": [
+        "home da base preenchida",
+        "módulos vazios ou em falha",
+        "recorte da base"
+      ]
+    },
+    {
+      "id": "A09",
+      "nome": "Agenda · Competições",
+      "rota": "/agenda",
+      "exportacao": "screens/a09-agenda-competicoes/AgendaCompeticoes.html",
+      "estadosSignificativos": [
+        "mês com evento, treino e etapa",
+        "mês vazio",
+        "falha de consulta com nova tentativa",
+        "virada de mês civil"
+      ]
+    },
+    {
+      "id": "A10",
+      "nome": "Agenda · Aniversários",
+      "rota": "/agenda/aniversarios",
+      "exportacao": "screens/a10-agenda-aniversarios/AgendaAniversarios.html",
+      "estadosSignificativos": [
+        "aniversariantes do mês em todas as categorias",
+        "destaque de hoje",
+        "29 de fevereiro",
+        "mês vazio e acesso sem aprovação"
+      ]
+    },
+    {
+      "id": "A11",
+      "nome": "Cobranças",
+      "rota": "/cobrancas",
+      "exportacao": "screens/a11-cobrancas/Cobrancas.html",
+      "estadosSignificativos": [
+        "em aberto",
+        "comprovante em análise",
+        "paga",
+        "atrasada",
+        "recusada com reenvio",
+        "cancelada"
+      ]
+    },
+    {
+      "id": "A12",
+      "nome": "Pagar com PIX",
+      "rota": "/cobrancas (folha sobre A11) e /cobrancas/[id] (rota direta)",
+      "exportacao": "screens/a12-cobrancas-pix/CobrancasPix.html",
+      "estadosSignificativos": [
+        "QR e valor da cobrança",
+        "copiar PIX com toast e foco de retorno",
+        "PIX não configurado",
+        "enviar comprovante pela folha e pela rota direta"
+      ]
+    },
+    {
+      "id": "A13",
+      "nome": "Treino · Presença",
+      "rota": "/treino",
+      "exportacao": "screens/a13-treino-presenca/TreinoPresenca.html",
+      "estadosSignificativos": [
+        "pendente",
+        "confirmado com toast Alterar",
+        "ausente justificado",
+        "prazo fechado",
+        "distribuição e lista de confirmados"
+      ]
+    },
+    {
+      "id": "A14",
+      "nome": "Treino · Ausência",
+      "rota": "/treino (folha sobre A13)",
+      "exportacao": "screens/a14-treino-ausencia/TreinoAusencia.html",
+      "estadosSignificativos": [
+        "motivo rápido obrigatório",
+        "observação opcional",
+        "fechar sem enviar preserva a resposta"
+      ]
+    },
+    {
+      "id": "A15",
+      "nome": "Convocações · Disponibilidade",
+      "rota": "/convocacoes",
+      "exportacao": "screens/a15-convocacoes-disponibilidade/ConvocacoesDisponibilidade.html",
+      "estadosSignificativos": [
+        "etapa aberta com prazo",
+        "posso ir / não posso",
+        "alterar até o prazo",
+        "limite do prazo"
+      ]
+    },
+    {
+      "id": "A16",
+      "nome": "Convocações · Lista Publicada",
+      "rota": "/convocacoes",
+      "exportacao": "screens/a16-convocacoes-lista/ConvocacoesLista.html",
+      "estadosSignificativos": [
+        "lista por posição",
+        "convocado",
+        "não convocado",
+        "outra categoria"
+      ]
+    },
+    {
+      "id": "A17",
+      "nome": "Convocações · Em Breve",
+      "rota": "/convocacoes",
+      "exportacao": "screens/a17-convocacoes-breve/ConvocacoesBreve.html",
+      "estadosSignificativos": [
+        "após responder, aguardando publicação com a data prevista"
+      ]
+    },
+    {
+      "id": "A18",
+      "nome": "O Clube · Membros",
+      "rota": "/clube",
+      "exportacao": "screens/a18-o-clube-membros/OClubeMembros.html",
+      "estadosSignificativos": [
+        "elenco e comissão por categoria",
+        "busca e filtro por posição",
+        "elenco vazio"
+      ]
+    },
+    {
+      "id": "A19",
+      "nome": "O Clube · Perfil do Membro",
+      "rota": "/clube (folha sobre A18) e /clube/membros/[tipo]/[id] (rota direta)",
+      "exportacao": "screens/a19-o-clube-perfil/OClubePerfil.html",
+      "estadosSignificativos": [
+        "ficha da própria categoria",
+        "contato WhatsApp disponível",
+        "contato ausente",
+        "membro fora do recorte",
+        "folha sobre o diretório e rota direta"
+      ]
+    },
+    {
+      "id": "A20",
+      "nome": "Recuperar Senha",
+      "rota": "/recuperar-senha",
+      "exportacao": "screens/a20-recuperar-senha/RecuperarSenha.html",
+      "estadosSignificativos": [
+        "link de uso único válido",
+        "vencido, usado ou substituído",
+        "revogação"
+      ]
+    },
+    {
+      "id": "A21",
+      "nome": "Notificações",
+      "rota": "/notificacoes",
+      "exportacao": "screens/a21-notificacoes/Notificacoes.html",
+      "estadosSignificativos": [
+        "não lidas e lidas com persistência",
+        "vazia",
+        "falha com nova tentativa",
+        "marcar individual e em lote",
+        "destino indisponível"
+      ]
+    },
+    {
+      "id": "A22",
+      "nome": "Meu Perfil",
+      "rota": "/meu-perfil",
+      "exportacao": "screens/a22-meu-perfil/MeuPerfil.html",
+      "estadosSignificativos": [
+        "edição válida",
+        "validação e edição concorrente",
+        "campos protegidos e outra conta",
+        "preferências de push",
+        "logout"
+      ]
+    },
+    {
+      "id": "B01",
+      "nome": "Admin Painel",
+      "rota": "/admin",
+      "exportacao": "screens/b01-admin-painel/AdminPainel.html",
+      "estadosSignificativos": [
+        "seletor fixo das quatro categorias",
+        "badges por categoria",
+        "sincronização entre abas",
+        "totais do recorte",
+        "acesso sem permissão"
+      ]
+    },
+    {
+      "id": "B02",
+      "nome": "Aprovar Cadastros",
+      "rota": "/admin/cadastros",
+      "exportacao": "screens/b02-admin-cadastros/AdminCadastros.html",
+      "estadosSignificativos": [
+        "fila por categoria",
+        "aprovar",
+        "reclassificar categoria",
+        "recusar",
+        "liberar recusado",
+        "decisão desatualizada"
+      ]
+    },
+    {
+      "id": "B03",
+      "nome": "Treinos e Presença",
+      "rota": "/admin/treinos",
+      "exportacao": "screens/b03-admin-treinos/AdminTreinos.html",
+      "estadosSignificativos": [
+        "criar e editar avulso",
+        "série recorrente",
+        "confirmados, ausentes com justificativa e pendentes",
+        "lembrete manual",
+        "sessão sem elegíveis"
+      ]
+    },
+    {
+      "id": "B04",
+      "nome": "Lançar Etapa da Liga",
+      "rota": "/admin/etapas",
+      "exportacao": "screens/b04-admin-etapa/AdminEtapa.html",
+      "estadosSignificativos": [
+        "criar etapa e logística",
+        "cancelar",
+        "dados inválidos"
+      ]
+    },
+    {
+      "id": "B05",
+      "nome": "Montar Convocação",
+      "rota": "/admin/convocacoes",
+      "exportacao": "screens/b05-admin-convocacao/AdminConvocacao.html",
+      "estadosSignificativos": [
+        "seleção por posição e vagas",
+        "publicar",
+        "publicações concorrentes",
+        "seleção inválida"
+      ]
+    },
+    {
+      "id": "B06",
+      "nome": "Financeiro Admin",
+      "rota": "/admin/financeiro",
+      "exportacao": "screens/b06-admin-financeiro/AdminFinanceiro.html",
+      "estadosSignificativos": [
+        "fila em análise",
+        "abrir bytes no bucket privado",
+        "confirmar PIX",
+        "recusar e reenviar",
+        "revisão concorrente",
+        "guarda expirada"
+      ]
+    },
+    {
+      "id": "B07",
+      "nome": "Nova Cobrança",
+      "rota": "/admin/financeiro/nova-cobranca",
+      "exportacao": "screens/b07-admin-cobranca/AdminCobranca.html",
+      "estadosSignificativos": [
+        "lote para a categoria",
+        "atletas selecionados",
+        "PIX fixo do clube",
+        "valor e vencimento inválidos",
+        "gravação parcial"
+      ]
+    },
+    {
+      "id": "B08",
+      "nome": "Novo Evento na Agenda",
+      "rota": "/admin/agenda/novo-evento",
+      "exportacao": "screens/b08-admin-evento/AdminEvento.html",
+      "estadosSignificativos": [
+        "página dedicada com retorno para a agenda",
+        "evento para uma categoria",
+        "evento para todas as categorias",
+        "data e horário em campos brasileiros",
+        "recorrência semanal",
+        "editar e cancelar ocorrência",
+        "disputa entre admins"
+      ]
+    }
+  ]
+}

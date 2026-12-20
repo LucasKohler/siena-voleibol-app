@@ -1,0 +1,20 @@
+{
+  "caso": "b04-admin-etapa",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "lista de etapas da categoria",
+      "x": 16,
+      "y": 269,
+      "width": 358,
+      "height": 276
+    },
+    {
+      "rotulo": "detalhe da etapa selecionada",
+      "x": 16,
+      "y": 553,
+      "width": 358,
+      "height": 291
+    }
+  ]
+}

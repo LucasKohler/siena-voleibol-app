@@ -1,0 +1,31 @@
+{
+  "id": "b01-admin-painel",
+  "tela": "B01",
+  "estado": "painel do admin na primeira categoria publicada, com seletor fixo",
+  "referencia": "screens/b01-admin-painel/AdminPainel.html",
+  "rotaApp": "/admin",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
+    "sha256Html": "49c9fefea5c39d7a4c7b9187dfed30cab71a8bee246cb10fc8b842c0493dd81b",
+    "revisaoGit": "e9557d96e5ecb05d41899abd062807b1489acab7",
+    "sha256ReferenciaPng": "9b1953f3b7cd4bb46504b498ac3323347c4e7127a4555ba75922a17ead980cde",
+    "sha256AppPng": "baa362c6ee0cf716ca4de953465a2a458f702e046cbc8e95dc064391e4ae38c5",
+    "sha256Mascaras": "089123e84e77ad4df207c08ff70118e6c7e1907e183bdbb179f725f915c79196",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+  },
+  "mascaras": [
+    "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)",
+    "números do resumo (atletas ativos, cadastros pendentes, presença média e valor em aberto)",
+    "texto do atalho de cadastros pendentes (quantidade de cadastros aguardando)",
+    "lista de próximos compromissos (datas e locais relativos ao relógio da seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "estado",
+      "descricao": "A massa sintética publica a categoria extra \"Categoria E2E Sem Elegíveis\" e contagens mutáveis; o seletor em uma linha horizontal acomoda as categorias publicadas."
+    }
+  ]
+}

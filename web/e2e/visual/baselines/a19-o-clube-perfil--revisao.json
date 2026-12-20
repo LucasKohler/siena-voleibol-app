@@ -1,0 +1,30 @@
+{
+  "id": "a19-o-clube-perfil",
+  "tela": "A19",
+  "estado": "ficha de atleta da própria categoria com posições, camisa, aniversário em dia/mês e contato de WhatsApp",
+  "referencia": "screens/a19-o-clube-perfil/OClubePerfil.html",
+  "rotaApp": "/clube/membros/atleta/e2000000-0000-4000-8000-000000000113",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Codex (gate visual da 3.3)",
+    "data": "2026-12-15",
+    "sha256Html": "e0d98b9c91c7e04b9e4396f3c474b9f4035cb92d9b4ee2dd63fefed7903ab698",
+    "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "ed9ec74870c99691aaa241dea614a6b5796aa1a8731ea1fc8071f58f9f1436b4",
+    "sha256AppPng": "8e042887adcece7a943834b4f023084391f22095953ac3fc1c91162803e10b41",
+    "sha256Mascaras": "6d29fe7754a0c72432595b1671a42dbd6b469dc903889f6c2d52ddf0b391d1d7",
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "A ficha mostra categoria, posições, camisa, aniversário em dia e mês e o atalho de contato. A referência também apresenta frequência, total de convocações e ano de entrada."
+    },
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A referência abre uma folha sobreposta ao diretório escurecido. O app abre uma página com navegação inferior, controles de retorno e cabeçalho de ficha."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "caso": "a14-justificar-ausencia",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "fundo de A13 visível acima da folha (faixa da semana, cartão do treino e prazo, relativos à seed)",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 356
+    },
+    {
+      "rotulo": "subtítulo da folha com a data do treino 404 (relativa ao instante da seed)",
+      "x": 16,
+      "y": 416,
+      "width": 358,
+      "height": 26
+    }
+  ]
+}

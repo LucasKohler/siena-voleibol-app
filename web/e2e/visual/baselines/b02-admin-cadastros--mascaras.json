@@ -1,0 +1,76 @@
+{
+  "caso": "b02-admin-cadastros",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Competição)",
+      "x": 24,
+      "y": 113,
+      "width": 92,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Competição)",
+      "x": 57,
+      "y": 81,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Masculino Base)",
+      "x": 119,
+      "y": 113,
+      "width": 82,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Masculino Base)",
+      "x": 142,
+      "y": 81,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Competição)",
+      "x": 204,
+      "y": 113,
+      "width": 88,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Competição)",
+      "x": 233,
+      "y": 81,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Feminino Base)",
+      "x": 295,
+      "y": 113,
+      "width": 76,
+      "height": 20
+    },
+    {
+      "rotulo": "badge de pendências do seletor (Feminino Base)",
+      "x": 312,
+      "y": 81,
+      "width": 63,
+      "height": 26
+    },
+    {
+      "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
+      "x": 374,
+      "y": 113,
+      "width": 16,
+      "height": 20
+    },
+    {
+      "rotulo": "título de aguardando aprovação e fila de cartões (contagens e contas descartáveis mutáveis)",
+      "x": 0,
+      "y": 517,
+      "width": 390,
+      "height": 327
+    }
+  ]
+}

@@ -29,7 +29,8 @@ type pedidoValidado struct {
 // Criar grava a sessão avulsa ou a série semanal inteira na mesma transação,
 // com identificador de série e chave de idempotência por conta. Repetir a mesma
 // solicitação devolve a série já gravada; reutilizar a chave com outro conteúdo
-// responde conflito sem gravar nada.
+// responde conflito sem gravar nada. A conta do admin é revalidada com FOR
+// SHARE e permanece travada contra revogação concorrente até o commit.
 func (s *Servico) Criar(ctx context.Context, adminID string, versaoDaSessao int, chaveDeIdempotencia string, escrita Escrita) (ListaDeTreinos, error) {
 	pedido, err := validarPedido(escrita, false)
 	if err != nil {
@@ -48,7 +49,7 @@ func (s *Servico) Criar(ctx context.Context, adminID string, versaoDaSessao int,
 	}
 	defer func() { _ = transacao.Rollback(ctx) }()
 
-	if err := validarAdmin(ctx, transacao, adminID, versaoDaSessao); err != nil {
+	if err := validarAdminComBloqueio(ctx, transacao, adminID, versaoDaSessao); err != nil {
 		return ListaDeTreinos{}, err
 	}
 	if err := categoriaNoCatalogo(ctx, transacao, pedido.categoria); err != nil {
@@ -128,7 +129,8 @@ RETURNING id::text, category_id, title, starts_at, ends_at, location, notes, rev
 // Editar substitui somente a sessão escolhida. A categoria do corpo precisa ser
 // a da sessão, o ID é o do caminho e a revisão esperada garante que outra
 // escrita concorrente não seja sobrescrita. A série e as demais ocorrências não
-// são tocadas.
+// são tocadas. A linha da sessão é travada antes da revalidação da conta do
+// admin, que fica em FOR SHARE até o commit.
 func (s *Servico) Editar(ctx context.Context, adminID string, versaoDaSessao int, treinoID string, escrita Escrita) (Sessao, error) {
 	pedido, err := validarPedido(escrita, true)
 	if err != nil {
@@ -144,10 +146,6 @@ func (s *Servico) Editar(ctx context.Context, adminID string, versaoDaSessao int
 	}
 	defer func() { _ = transacao.Rollback(ctx) }()
 
-	if err := validarAdmin(ctx, transacao, adminID, versaoDaSessao); err != nil {
-		return Sessao{}, err
-	}
-
 	var (
 		categoriaAtual string
 		revisaoAtual   int
@@ -158,10 +156,19 @@ FROM training_sessions
 WHERE id = $1::uuid
 FOR UPDATE`, treinoID).Scan(&categoriaAtual, &revisaoAtual)
 	if errors.Is(err, pgx.ErrNoRows) {
+		// Mesmo sem a linha alvo, a conta é revalidada depois da tentativa
+		// de lock do treino: sessão revogada continua respondendo 401 e a
+		// ordem treino→conta permanece preservada.
+		if err := validarAdminComBloqueio(ctx, transacao, adminID, versaoDaSessao); err != nil {
+			return Sessao{}, err
+		}
 		return Sessao{}, ErrNaoEncontrado
 	}
 	if err != nil {
 		return Sessao{}, fmt.Errorf("consultar a sessão a editar: %w", err)
+	}
+	if err := validarAdminComBloqueio(ctx, transacao, adminID, versaoDaSessao); err != nil {
+		return Sessao{}, err
 	}
 	if categoriaAtual != pedido.categoria {
 		return Sessao{}, ErrNaoEncontrado

@@ -14,6 +14,7 @@ export interface ItemDaAgendaApi {
   inicio: string;
   local: string;
   destino: string;
+  convocacao_aberta?: boolean;
 }
 
 export interface ItensDoMesApi {
@@ -25,12 +26,31 @@ export interface AniversarianteApi {
   nome: string;
   dia: number;
   mes: number;
+  categoria_nome?: string;
+  posicao_principal?: string;
 }
 
 export interface AniversariosApi {
   mes: number;
   hoje: number;
   aniversariantes: AniversarianteApi[];
+  mes_seguinte?: AniversarianteApi[];
+}
+
+export interface PerfilApiAgenda {
+  athlete: {
+    name: string;
+    birth_date: string;
+    primary_position: string;
+    secondary_position: string | null;
+    jersey_number: number | null;
+    contact_phone: string | null;
+  };
+  preferences: {
+    push_training_reminders: boolean;
+    push_league_and_billing: boolean;
+  };
+  revision: number;
 }
 
 export interface EventoDoAdminApi {
@@ -115,6 +135,40 @@ export async function lerAniversarios(pagina: Page): Promise<AniversariosApi> {
   );
   expect(leitura.status, 'GET /api/atleta/agenda/aniversarios').toBe(200);
   return leitura.corpo;
+}
+
+export async function lerPerfilDoAtleta(pagina: Page): Promise<PerfilApiAgenda> {
+  const leitura = await lerJsonAgenda<PerfilApiAgenda>(
+    pagina,
+    'GET',
+    '/api/atleta/meu-perfil',
+  );
+  expect(leitura.status, 'GET /api/atleta/meu-perfil').toBe(200);
+  return leitura.corpo;
+}
+
+export async function atualizarNascimentoDoAtleta(
+  pagina: Page,
+  nascimento: string,
+): Promise<void> {
+  const perfil = await lerPerfilDoAtleta(pagina);
+  const alteracao = await lerJsonAgenda<PerfilApiAgenda>(
+    pagina,
+    'PATCH',
+    '/api/atleta/meu-perfil',
+    {
+      revision: perfil.revision,
+      name: perfil.athlete.name,
+      birth_date: nascimento,
+      primary_position: perfil.athlete.primary_position,
+      secondary_position: perfil.athlete.secondary_position,
+      jersey_number: perfil.athlete.jersey_number,
+      contact_phone: perfil.athlete.contact_phone,
+      push_training_reminders: perfil.preferences.push_training_reminders,
+      push_league_and_billing: perfil.preferences.push_league_and_billing,
+    },
+  );
+  expect(alteracao.status, `PATCH /api/atleta/meu-perfil (${nascimento})`).toBe(200);
 }
 
 export async function lerEventosDoAdmin(
@@ -310,5 +364,5 @@ export async function esperarAgendaCarregada(pagina: Page): Promise<void> {
 }
 
 export async function esperarB08Pronta(pagina: Page): Promise<void> {
-  await expect(pagina.getByRole('button', { name: 'Novo evento' })).toBeVisible();
+  await expect(pagina.getByRole('link', { name: 'Novo evento' })).toBeVisible();
 }

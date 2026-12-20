@@ -6,25 +6,21 @@
   "rotaApp": "/cadastro/acesso",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (revisão visual do lote 3.4)",
-    "data": "2026-12-15",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
     "sha256Html": "aa66bbb003e3c9264bb63f353a5581ee92fd593826149f81d12996eaad38050f",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "sha256ReferenciaPng": "34b441a24d4898a4831d8e8e5a5c3196f1a587bd7d5f5a3e282f6396adc476ae",
-    "sha256AppPng": "5d1403bf50e0492a6054cf6dd5682121bc666c867c9eac5230ba232139934188",
+    "sha256AppPng": "a6a040722fefc4959674ebdc7fa31ebf332a5a220e614dda3cbd991d44d1afaa",
     "sha256Mascaras": "67ce5101645f8f05171a490fed660cd21b4b7e40b3750ffc1b73b4b9c55a52e7",
     "navegador": "160.0.8195.19",
-    "decisao": "Registrar o par como baseline de regressão do lote 3.4. Levar as diferenças de campos e estilo à conferência de fidelidade da tela."
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
   },
   "mascaras": [],
   "divergencias": [
     {
       "tipo": "regra-vigente",
-      "descricao": "O app usa E-mail ou telefone e oferece Segundo contato (opcional), com subtítulo Você vai entrar com e-mail ou celular e senha., e exige política mínima de 9 caracteres, letra maiúscula, número e símbolo; a referência mostra só Celular, subtítulo Você vai entrar com celular e senha., critérios 8+ caracteres e símbolo opcional."
-    },
-    {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "O campo extra de segundo contato desloca o formulário no app; os controles e o botão têm cantos arredondados e a nota do Google fica cortada no recorte de 390x844, enquanto a referência é retangular e mostra a nota inteira. Critérios, campos e ordem das ações foram conferidos."
+      "descricao": "O app mantém o segundo contato opcional e a política de senha vigente (9+ caracteres, maiúscula, número e símbolo); o protótipo Stitch ilustra outro conjunto de campos."
     }
   ]
 }

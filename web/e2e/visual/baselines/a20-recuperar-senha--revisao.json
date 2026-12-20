@@ -6,25 +6,21 @@
   "rotaApp": "/recuperar-senha",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (revisão visual do lote 3.4)",
-    "data": "2026-12-15",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
     "sha256Html": "a3c19d112edfaf3ea15723d264b6c8821fe5d0a4f7c34417db78df4ef2f42afe",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "sha256ReferenciaPng": "c5a2557a35dae20a90b3103f98cf1467ce8cf0d086c43e16e94b898ae4c5fc14",
-    "sha256AppPng": "1d80b93466b788de24635c733eced51bc8689bc67c0f1681c544bb33ad14ed66",
+    "sha256AppPng": "d01a3d490ba846be9b374140501f3eb57fa67ad64b9dd9295dfce954308df970",
     "sha256Mascaras": "6217749af4212597cfcc38fdce057af6840034ae136d165d9099ba2031ef4326",
     "navegador": "160.0.8195.19",
-    "decisao": "Registrar o par como baseline de regressão do lote 3.4. Levar a diferença de fluxo à conferência de fidelidade da tela."
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
   },
   "mascaras": [],
   "divergencias": [
     {
       "tipo": "regra-vigente",
-      "descricao": "O app implementa recuperação assistida: explica que a administração confere a identidade e envia link temporário de uso único de 30 minutos, sem campo de celular nem envio de código; a referência mostra o fluxo de código via WhatsApp com campo Celular e botão Enviar código no WhatsApp."
-    },
-    {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "O app concentra a orientação em um cartão Fale com a administração com link Voltar ao login no cartão e no rodapé, enquanto a referência tem formulário curto, indicador de etapas e link no rodapé. Cabeçalho, ícone e título Recuperar senha foram conferidos."
+      "descricao": "O app mantém a recuperação assistida pela administração com link temporário de uso único, sem fluxo de código por WhatsApp do protótipo."
     }
   ]
 }

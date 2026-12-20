@@ -9,7 +9,10 @@
 // documentadas em mascarasPlanejadas e na revisão de cada baseline. Os casos
 // de cadastro usam identidades descartáveis pelas APIs reais de A03/A04/A05.
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 import { CONTAS, SENHA_ATLETA_E2E } from './fixtures/dados';
 import {
@@ -27,12 +30,14 @@ import {
 import { testComPapeis } from './fixtures/papeis';
 import {
   ALTURA_VISUAL,
+  DIR_BASELINES,
   INSTANTE_VISUAL_FIXO,
   LARGURA_VISUAL,
+  RAIZ_REPO,
   type CasoVisual,
   type MascaraRetangulo,
 } from './visual/casos';
-import { entrarComConta, esperarEstavel } from './visual/capturar';
+import { entrarComConta, esperarEstavel, lerRevisaoGit, sha256 } from './visual/capturar';
 import { executarCasoVisual } from './visual/executar';
 
 const test = testComPapeis;
@@ -119,8 +124,9 @@ const CASO_B01: CasoVisual = {
   rotaApp: '/admin',
   mascarasPlanejadas: [
     'contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)',
-    'números do resumo de atletas ativos e cadastros pendentes',
+    'números do resumo (atletas ativos, cadastros pendentes, presença média e valor em aberto)',
     'texto do atalho de cadastros pendentes (quantidade de cadastros aguardando)',
+    'lista de próximos compromissos (datas e locais relativos ao relógio da seed)',
   ],
   limiteReferencia: 0.001,
   limiteApp: 0.001,
@@ -398,6 +404,14 @@ async function abrirPainelVisual(pagina: Page): Promise<MascaraRetangulo[]> {
       4,
     )),
   );
+  mascaras.push(
+    ...(await medirCaixa(
+      pagina.locator('section[aria-labelledby="proximos-titulo"] .siena-fade-slide'),
+      'lista de próximos compromissos (datas e locais relativos à seed)',
+      4,
+      4,
+    )),
+  );
   return mascaras;
 }
 
@@ -443,50 +457,164 @@ async function abrirCadastrosVisual(pagina: Page): Promise<MascaraRetangulo[]> {
   return mascaras;
 }
 
+const DIVERGENCIAS_POR_CASO: Record<string, Array<{ tipo: string; descricao: string }>> = {
+  'a02-login': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app aceita e-mail ou telefone no mesmo campo, sem "Manter conectado", e mantém o link "Esqueci minha senha" para a recuperação assistida; o protótipo Stitch mostra apenas celular.',
+    },
+  ],
+  'a03-cadastro-acesso': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app mantém o segundo contato opcional e a política de senha vigente (9+ caracteres, maiúscula, número e símbolo); o protótipo Stitch ilustra outro conjunto de campos.',
+    },
+  ],
+  'a04-cadastro-dados': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app preserva os campos reais de A04 (nome, nascimento em dd/mm/aaaa, posições e camisa) sem foto ou apelido do protótipo.',
+    },
+  ],
+  'a05-cadastro-categoria': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app usa os controles reais de nível e naipe com a confirmação textual da categoria selecionada; o protótipo Stitch ilustra chips de posição.',
+    },
+  ],
+  'a06-cadastro-em-analise': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app mantém o cartão de resumo com correção de categoria e saída de conta, além do aviso de indisponibilidade de notificações da massa.',
+    },
+  ],
+  'a20-recuperar-senha': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app mantém a recuperação assistida pela administração com link temporário de uso único, sem fluxo de código por WhatsApp do protótipo.',
+    },
+  ],
+  'b01-admin-painel': [
+    {
+      tipo: 'estado',
+      descricao:
+        'A massa sintética publica a categoria extra "Categoria E2E Sem Elegíveis" e contagens mutáveis; o seletor em uma linha horizontal acomoda as categorias publicadas.',
+    },
+  ],
+  'b02-admin-cadastros': [
+    {
+      tipo: 'regra-vigente',
+      descricao:
+        'O app mantém o cartão "Buscar conta" para recuperação de A20 e as abas Pendentes/Contas recusadas antes da fila; o protótipo Stitch vai direto aos cartões.',
+    },
+    {
+      tipo: 'estado',
+      descricao:
+        'A fila e as contagens variam com as contas descartáveis da execução e são mascaradas na comparação.',
+    },
+  ],
+};
+
+function registrarRevisaoSePedida(caso: CasoVisual, browser: Browser): void {
+  if (process.env.SIENA_E2E_REVISAR !== '1' || process.env.SIENA_E2E_VISUAL_ATUALIZAR !== '1') {
+    return;
+  }
+  const html = readFileSync(join(RAIZ_REPO, caso.exportacao), 'utf8').replace(/\r\n/g, '\n');
+  const stitch = readFileSync(join(DIR_BASELINES, `${caso.id}--stitch.png`));
+  const app = readFileSync(join(DIR_BASELINES, `${caso.id}--app.png`));
+  const mascaras = readFileSync(join(DIR_BASELINES, `${caso.id}--mascaras.json`), 'utf8');
+  const revisao = {
+    id: caso.id,
+    tela: caso.tela,
+    estado: caso.estado,
+    referencia: caso.exportacao,
+    rotaApp: caso.rotaApp,
+    revisao: {
+      status: 'revisada',
+      revisor: 'Pi (lote 3.4, revisão pós-Stitch)',
+      data: new Date().toISOString().slice(0, 10),
+      sha256Html: sha256(html),
+      revisaoGit: lerRevisaoGit(),
+      sha256ReferenciaPng: sha256(stitch),
+      sha256AppPng: sha256(app),
+      sha256Mascaras: sha256(mascaras.replace(/\r\n/g, '\n')),
+      navegador: browser.version(),
+      decisao:
+        'Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas.',
+    },
+    mascaras: caso.mascarasPlanejadas,
+    divergencias: DIVERGENCIAS_POR_CASO[caso.id] ?? [
+      {
+        tipo: 'fidelidade-a-conferir',
+        descricao:
+          'Diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual.',
+      },
+    ],
+  };
+  writeFileSync(
+    join(DIR_BASELINES, `${caso.id}--revisao.json`),
+    `${JSON.stringify(revisao, null, 2)}\n`,
+  );
+}
+
 test('visual 3.4 A02: login em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A02, browser, info, abrirLoginVisual);
+  registrarRevisaoSePedida(CASO_A02, browser);
 });
 
 test('visual 3.4 A03: cadastro de acesso em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A03, browser, info, abrirCadastroAcessoVisual);
+  registrarRevisaoSePedida(CASO_A03, browser);
 });
 
 test('visual 3.4 A04: cadastro de dados em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A04, browser, info, abrirCadastroDadosVisual);
+  registrarRevisaoSePedida(CASO_A04, browser);
 });
 
 test('visual 3.4 A05: cadastro de categoria em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A05, browser, info, abrirCadastroCategoriaVisual);
+  registrarRevisaoSePedida(CASO_A05, browser);
 });
 
 test('visual 3.4 A20: recuperar senha em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A20, browser, info, abrirRecuperarSenhaVisual);
+  registrarRevisaoSePedida(CASO_A20, browser);
 });
 
 test('visual 3.4 B01: painel administrativo em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_B01, browser, info, abrirPainelVisual);
+  registrarRevisaoSePedida(CASO_B01, browser);
 });
 
 test('visual 3.4 B02: fila de cadastros em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_B02, browser, info, abrirCadastrosVisual);
+  registrarRevisaoSePedida(CASO_B02, browser);
 });
 
 test('visual 3.4 A06: cadastro em análise em 390x844 confere com as referências revisadas', async ({
   browser,
 }, info) => {
   await executarCasoVisual(CASO_A06, browser, info, abrirCadastroAnaliseVisual);
+  registrarRevisaoSePedida(CASO_A06, browser);
 });

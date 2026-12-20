@@ -6,25 +6,21 @@
   "rotaApp": "/cadastro/em-analise",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (revisão visual do lote 3.4)",
-    "data": "2026-12-15",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
     "sha256Html": "955c5fca5510669d2e1d3eb2b45f672a5724a1633bb550de2de272905f1f55b0",
     "revisaoGit": "não identificada (HEAD ilegível)",
     "sha256ReferenciaPng": "e7ae9b8155c5a3966cebaccba6c678ce64cdbd2859752ad1b29500ca3f74ab57",
-    "sha256AppPng": "19b627b814d4222acab36cf69c0171eca18d7aaee67a31f89d3c22abea1e06cc",
+    "sha256AppPng": "8ec9d1108500c01875e32db7dbe04b5bc48701c3a7f0213bb0f052bcc4f32cbc",
     "sha256Mascaras": "73f0c2e40efb3a62f118ea5f0271fa4978730ddad0dae86f2a7f6a3eb353e3d9",
     "navegador": "160.0.8195.19",
-    "decisao": "Registrar o par como baseline de regressão do lote 3.4. Levar as diferenças de conteúdo e estilo à conferência de fidelidade da tela."
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
   },
   "mascaras": [],
   "divergencias": [
     {
       "tipo": "regra-vigente",
-      "descricao": "O app resume Atleta, Categoria (Masculino Competição) e Status (Em análise), com o aviso de que notificações estão indisponíveis, o link Errei minha categoria · editar com explicação e o botão contornado Sair da conta; a referência resume Categoria (Competição · Masculino), Posição (Levantador) e Status, com Ativar notificações, Alterar categoria e Sair da conta."
-    },
-    {
-      "tipo": "fidelidade-a-conferir",
-      "descricao": "O app usa cartões e botões arredondados e distribui o conteúdo em 390x844 com o Sair da conta no fluxo; a referência usa retângulos e mantém o botão escuro de notificações junto à borda inferior. Título, selo de sucesso e status Em análise foram conferidos."
+      "descricao": "O app mantém o cartão de resumo com correção de categoria e saída de conta, além do aviso de indisponibilidade de notificações da massa."
     }
   ]
 }

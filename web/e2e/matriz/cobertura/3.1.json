@@ -581,6 +581,47 @@
           "titulo": "B02 decisão desatualizada ou duplicada pede atualização e preserva a decisão vencedora"
         }
       ]
+    },
+    {
+      "id": "onboarding-atleta-fidelidade-visual-de-acesso-cadastro-e-recuperacao",
+      "titulo": "Fidelidade visual de acesso, cadastro e recuperação",
+      "moduloSpec": "onboarding-atleta",
+      "requisito": "Fidelidade visual de acesso, cadastro e recuperação (A02–A06, A20)",
+      "spec": "openspec/specs/onboarding-atleta/spec.md",
+      "telas": [
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A20"
+      ],
+      "papel": "visitante/atleta pendente",
+      "categoria": "todas",
+      "lote": "3.1",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "A02 Login preserva regra vigente com visual do Stitch",
+        "A04, A05 e A06 preservam campos vigentes com visual do Stitch",
+        "A20 preserva recuperação assistida com visual do Stitch"
+      ],
+      "testes": [
+        {
+          "cenario": "A02 Login preserva regra vigente com visual do Stitch",
+          "arquivo": "e2e/identidade.spec.ts",
+          "titulo": "A02 Login preserva regra vigente com visual do Stitch"
+        },
+        {
+          "cenario": "A04, A05 e A06 preservam campos vigentes com visual do Stitch",
+          "arquivo": "e2e/identidade.spec.ts",
+          "titulo": "A04, A05 e A06 preservam campos vigentes com visual do Stitch"
+        },
+        {
+          "cenario": "A20 preserva recuperação assistida com visual do Stitch",
+          "arquivo": "e2e/identidade.spec.ts",
+          "titulo": "A20 preserva recuperação assistida com visual do Stitch"
+        }
+      ]
     }
   ]
 }

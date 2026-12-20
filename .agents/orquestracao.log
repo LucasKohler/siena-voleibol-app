@@ -471,3 +471,4 @@
 2026-12-20 | 7.5 | aceita | ok (validar.ps1 5/5 + 9 perfis E2E 530/530 + relatorio.mjs --conferir OK) | - | 1 | - | agy
 2026-12-20 | R3.3-fix | aceita | ok (validar.ps1 -Parte web 894/894; testar-e2e.ps1 financeiro-reflexos + financeiro 26/26) | - | 1 | pi ctx_7edb3456e6c5 | agy
 2026-12-20 | R3.4-fix | aceita | ok (validar.ps1 -Parte web 894/894; testar-e2e.ps1 financeiro-reflexos + financeiro 26/26) | - | 1 | pi ctx_5995b110046a | agy
+2026-12-20 | PR45-prova-falha-barra | assumida | ok (validar.ps1 -Parte web + provar_falha) | correção pequena | 1 | - | agy

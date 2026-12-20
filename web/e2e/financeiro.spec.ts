@@ -33,6 +33,7 @@ import {
   lerPix,
   listarCobrancasAdministrativas,
   listarCobrancasDoAtleta,
+  type CobrancaAdministrativaDaApi,
   listarFilaDaCategoria,
   nomeDaCategoria,
   pedirJson,
@@ -138,6 +139,19 @@ function resumoDaMassa(
     }
   }
   return { recebidoCentavos, emAbertoCentavos, pendentesRevisao };
+}
+
+// Cobranças sintéticas confirmadas em execuções anteriores (mesma stack)
+// continuam pagas por contrato da API e entram no recebido do mês corrente.
+function recebidoEsperadoNoMes(
+  cobrancasApi: CobrancaAdministrativaDaApi[],
+  recebidoDaMassa: number,
+): number {
+  const idsDaMassa = new Set(COBRANCAS.map((cobranca) => cobranca.id));
+  const recebidoExtra = cobrancasApi
+    .filter((item) => item.status === 'paid' && !idsDaMassa.has(item.id))
+    .reduce((total, item) => total + Number(item.valor_centavos), 0);
+  return recebidoDaMassa + recebidoExtra;
 }
 
 type AvisoDaCaixa = {
@@ -550,7 +564,11 @@ test.describe('financeiro 5.1', () => {
       emAbertoCentavos: 27000,
       pendentesRevisao: 1,
     });
-    expect(masc.resumo_mensal.recebido_centavos).toBe(massaMasc.recebidoCentavos);
+    const recebidoEsperadoMasc = recebidoEsperadoNoMes(
+      masc.cobrancas,
+      massaMasc.recebidoCentavos,
+    );
+    expect(masc.resumo_mensal.recebido_centavos).toBe(recebidoEsperadoMasc);
     expect(masc.resumo_mensal.em_aberto_centavos).toBe(massaMasc.emAbertoCentavos);
     expect(masc.resumo_mensal.pendentes_revisao_quantidade).toBe(massaMasc.pendentesRevisao);
     expect(
@@ -572,8 +590,12 @@ test.describe('financeiro 5.1', () => {
       emAbertoCentavos: 5000,
       pendentesRevisao: 2,
     });
+    const recebidoEsperadoFem = recebidoEsperadoNoMes(
+      fem.cobrancas,
+      massaFem.recebidoCentavos,
+    );
     expect(fem.resumo_mensal).toEqual({
-      recebido_centavos: massaFem.recebidoCentavos,
+      recebido_centavos: recebidoEsperadoFem,
       em_aberto_centavos: massaFem.emAbertoCentavos,
       pendentes_revisao_quantidade: massaFem.pendentesRevisao,
     });
@@ -585,7 +607,7 @@ test.describe('financeiro 5.1', () => {
     await expect(resumo).toBeVisible();
     await expect(resumo).toContainText(`${nomeMasc} · Resumo do mês`);
     await expect(resumo).toContainText('Recebido');
-    await expect(resumo).toContainText(formatarReais(massaMasc.recebidoCentavos));
+    await expect(resumo).toContainText(formatarReais(recebidoEsperadoMasc));
     await expect(resumo).toContainText('Em aberto');
     await expect(resumo).toContainText(formatarReais(massaMasc.emAbertoCentavos));
     const pendentesMasc = resumo
@@ -615,7 +637,7 @@ test.describe('financeiro 5.1', () => {
     const nomeFem = await nomeDaCategoria(pagina, CATEGORIA_DE_PUBLICACAO_EM_LOTE);
     await selecionarCategoria(pagina, CATEGORIA_DE_PUBLICACAO_EM_LOTE);
     await expect(resumo).toContainText(`${nomeFem} · Resumo do mês`);
-    await expect(resumo).toContainText(formatarReais(0));
+    await expect(resumo).toContainText(formatarReais(recebidoEsperadoFem));
     await expect(resumo).toContainText(formatarReais(massaFem.emAbertoCentavos));
     const pendentesFem = resumo
       .getByText('Pendentes de revisão', { exact: true })

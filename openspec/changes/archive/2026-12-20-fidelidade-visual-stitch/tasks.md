@@ -112,7 +112,7 @@
 
 ## Onda 4 — Verificação integrada final
 
-- [ ] 4.1 [codex] Rodar a suíte completa de validação (`scripts/validar.ps1`), auditar a fidelidade visual das 30 telas (`A01`–`A22`, `B01`–`B08`) contra o protótipo real do Google Stitch (projeto `13847326871401280708` / `screens/`) e confirmar preservação integral das animações `siena-*` e das decisões de produto vigentes.
+- [x] 4.1 [codex] Rodar a suíte completa de validação (`scripts/validar.ps1`), auditar a fidelidade visual das 30 telas (`A01`–`A22`, `B01`–`B08`) contra o protótipo real do Google Stitch (projeto `13847326871401280708` / `screens/`) e confirmar preservação integral das animações `siena-*` e das decisões de produto vigentes.
   - ALVOS: `openspec/changes/fidelidade-visual-stitch/tasks.md`
   - DEPENDE DE: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4
   - REF: `openspec/changes/fidelidade-visual-stitch/proposal.md`, `openspec/changes/fidelidade-visual-stitch/design.md`

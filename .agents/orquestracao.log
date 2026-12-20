@@ -370,3 +370,4 @@
 2026-12-19 | 2.5+3.3 R2 (trim ISO) | assumida | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | correção pequena | 1 | - | agy
 2026-12-19 | revisão 3.2 R1: 4 achados, 2 corrigidos, 2 justificados | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 1 | codex ctx_69b9d21d7b9d | agy
 2026-12-19 | revisão 3.2 R2: 1 achado baixo, 0 altos/médios, aprovada para merge | revisão | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web) | - | 2 | codex ctx_71738a1e67cd | agy
+2026-12-20 | 4.1 auditoria integrada final (dev 8d247264, 5 achados fora de escopo/follow-up) | aceita | ok (powershell -NoProfile -File scripts/validar.ps1) | - | 1 | codex ctx_b988e43e4266 | agy

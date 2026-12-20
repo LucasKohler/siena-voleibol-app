@@ -9,13 +9,13 @@
 // finally; B08 carrega painel, eventos e sino reais, abre o formulário em
 // página inteira e preenche data/hora no formato BR.
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 import {
-  atualizarNascimentoDoAtleta,
   cancelarEventoDoAdmin,
   criarEventoDoAdmin,
   dataDoMes,
@@ -30,6 +30,7 @@ import {
   type AniversariosApi,
 } from './fixtures/agenda';
 import { lerPainelApi } from './fixtures/cadastros';
+import { CONTAS } from './fixtures/dados';
 import {
   cancelarEtapa,
   corpoDeEtapa,
@@ -306,6 +307,111 @@ interface ContaAniversarioA10 {
   nascimento: string;
 }
 
+const PROJETO_COMPOSE_DESCARTÁVEL = /^siena-e2e-\d+-[0-9a-f]{8}$/;
+
+function executarSqlNoPostgresDescartavel(sql: string): string {
+  const bruto = process.env.DATABASE_URL;
+  if (!bruto) {
+    throw new Error('preparo A10: DATABASE_URL ausente; rode pelo scripts/testar-e2e.ps1');
+  }
+  let url: URL;
+  try {
+    url = new URL(bruto);
+  } catch {
+    throw new Error('preparo A10: DATABASE_URL inválida');
+  }
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname) || !url.port) {
+    throw new Error('preparo A10: DATABASE_URL precisa apontar para o PostgreSQL descartável de loopback');
+  }
+  const usuario = decodeURIComponent(url.username);
+  const banco = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  if (!/^[A-Za-z0-9_]+$/.test(usuario) || !/^[A-Za-z0-9_]+$/.test(banco)) {
+    throw new Error('preparo A10: usuário ou banco inesperado em DATABASE_URL');
+  }
+  const publicacaoEsperada = `127.0.0.1:${url.port}->5432/tcp`;
+  const listagem = spawnSync(
+    'docker',
+    [
+      'ps',
+      '--filter',
+      'label=com.docker.compose.service=postgres',
+      '--filter',
+      'label=com.docker.compose.project',
+      '--format',
+      '{{.ID}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.service"}}\t{{.Ports}}',
+    ],
+    { encoding: 'utf8', timeout: 30_000, windowsHide: true },
+  );
+  if (listagem.error || listagem.status !== 0) {
+    throw new Error(
+      `preparo A10: falha ao inspecionar contêineres (${listagem.error?.message ?? listagem.stderr})`,
+    );
+  }
+  const candidatos: string[] = [];
+  for (const linha of listagem.stdout.split(/\r?\n/)) {
+    if (linha.trim() === '') continue;
+    const campos = linha.split('\t').map((campo) => campo.trim());
+    if (campos.length !== 4) {
+      throw new Error('preparo A10: saída inesperada ao inspecionar contêineres do Docker');
+    }
+    const [id, projeto, servico, portas] = campos;
+    if (servico !== 'postgres' || !PROJETO_COMPOSE_DESCARTÁVEL.test(projeto)) continue;
+    if (!portas.split(',').map((item) => item.trim()).includes(publicacaoEsperada)) continue;
+    if (!/^[0-9a-f]+$/i.test(id)) {
+      throw new Error('preparo A10: contêiner PostgreSQL descartável com ID inválido');
+    }
+    candidatos.push(id);
+  }
+  if (candidatos.length !== 1) {
+    throw new Error(
+      `preparo A10: esperado um PostgreSQL descartável em ${publicacaoEsperada}, achados ${candidatos.length}`,
+    );
+  }
+  const resultado = spawnSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      candidatos[0],
+      'psql',
+      '-X',
+      '-q',
+      '-At',
+      '-U',
+      usuario,
+      '-d',
+      banco,
+      '--no-password',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { encoding: 'utf8', input: sql, timeout: 30_000, windowsHide: true },
+  );
+  if (resultado.error || resultado.status !== 0) {
+    const detalhe = (resultado.stderr || resultado.stdout || resultado.error?.message || '').trim();
+    throw new Error(`preparo A10: psql falhou (${String(resultado.status)}): ${detalhe}`);
+  }
+  return resultado.stdout ?? '';
+}
+
+function atualizarNascimentoNoBanco(chave: string, nascimento: string): void {
+  const conta = CONTAS[chave];
+  if (!conta || !/^[0-9a-f-]{36}$/i.test(conta.id)) {
+    throw new Error(`preparo A10: conta de seed inválida para atualizar nascimento: ${chave}`);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) {
+    throw new Error(`preparo A10: nascimento inválido para ${chave}: ${nascimento}`);
+  }
+  const atualizada = executarSqlNoPostgresDescartavel(
+    `UPDATE athlete_profiles SET birth_date = '${nascimento}'::date WHERE user_id = '${conta.id}'::uuid RETURNING user_id::text;`,
+  ).trim();
+  if (atualizada !== conta.id) {
+    throw new Error(
+      `preparo A10: esperado atualizar 1 ficha de ${chave}, psql devolveu "${atualizada}"`,
+    );
+  }
+}
+
 async function prepararAniversariosA10(browser: Browser): Promise<{
   liberar: () => Promise<void>;
 }> {
@@ -320,41 +426,43 @@ async function prepararAniversariosA10(browser: Browser): Promise<{
   const hoje = base.hoje;
   const proximo = mes === 12 ? 1 : mes + 1;
   const diaDaLista = hoje === 15 ? 16 : 15;
+  const mesSeguro = ((mes + 5) % 12) + 1;
   const dois = (valor: number): string => String(valor).padStart(2, '0');
-  const mudancas: ContaAniversarioA10[] = [
-    {
-      chave: 'femCompSegunda',
-      nascimento: `2000-${dois(mes)}-${dois(hoje)}`,
-    },
-    {
-      chave: 'mascCompSegundo',
-      nascimento: `2001-${dois(proximo)}-15`,
-    },
-    {
-      chave: 'mascBaseSegundo',
-      nascimento: `2002-${dois(mes)}-${dois(diaDaLista)}`,
-    },
-  ];
+  const nascimentosDesejados = new Map<string, string>([
+    ['femCompSegunda', `2000-${dois(mes)}-${dois(hoje)}`],
+    ['mascCompSegundo', `2001-${dois(proximo)}-15`],
+    ['mascBaseSegundo', `2002-${dois(mes)}-${dois(diaDaLista)}`],
+  ]);
+  const contasDeAtletaAtivas = Object.values(CONTAS)
+    .filter((conta) => conta.papel === 'athlete' && conta.status === 'active')
+    .map((conta) => conta.chave)
+    .sort();
   const originais: ContaAniversarioA10[] = [];
 
   async function restaurar(): Promise<void> {
     await restaurarAcumulando(originais, (original) => original.chave, async (original) => {
-      const sessao = await abrirSessao(browser, original.chave);
-      try {
-        await atualizarNascimentoDoAtleta(sessao.pagina, original.nascimento);
-      } finally {
-        await sessao.contexto.close();
-      }
+      atualizarNascimentoNoBanco(original.chave, original.nascimento);
     });
   }
 
   try {
-    for (const mudanca of mudancas) {
-      const sessao = await abrirSessao(browser, mudanca.chave);
+    for (const chave of contasDeAtletaAtivas) {
+      const sessao = await abrirSessao(browser, chave);
       try {
         const perfil = await lerPerfilDoAtleta(sessao.pagina);
-        originais.push({ chave: mudanca.chave, nascimento: perfil.athlete.birth_date });
-        await atualizarNascimentoDoAtleta(sessao.pagina, mudanca.nascimento);
+        const original = perfil.athlete.birth_date;
+        let nascimento = nascimentosDesejados.get(chave);
+        if (nascimento === undefined) {
+          const mesOriginal = Number(original.slice(5, 7));
+          if (mesOriginal === mes || mesOriginal === proximo) {
+            nascimento = `${original.slice(0, 4)}-${dois(mesSeguro)}-10`;
+          }
+        }
+        if (nascimento === undefined) {
+          continue;
+        }
+        originais.push({ chave, nascimento: original });
+        atualizarNascimentoNoBanco(chave, nascimento);
       } finally {
         await sessao.contexto.close();
       }
@@ -496,6 +604,10 @@ async function abrirAniversarios(
     (item) => !(item.dia === aniversarios.hoje && item.mes === aniversarios.mes),
   );
   const seguinte = aniversarios.mes_seguinte ?? [];
+  expect(aniversarios.aniversariantes, 'massa de A10 deve ficar sem contas colidentes no mês').toHaveLength(2);
+  expect(deHoje, 'só Beatriz deve ser a aniversariante de hoje').toHaveLength(1);
+  expect(doMes, 'só Base Segundo Masc deve ficar na lista do mês').toHaveLength(1);
+  expect(seguinte, 'só Rafael deve ficar no mês seguinte').toHaveLength(1);
   expect(
     deHoje.some(
       (item) =>
@@ -701,7 +813,7 @@ function divergenciasRevisadas(id: string): Array<{ tipo: string; descricao: str
       {
         tipo: 'estado',
         descricao:
-          'O app pós-Stitch mostra o cartão dourado com iniciais e selo Hoje (na captura, dois aniversariantes do dia), a lista do mês com categoria e posição e a seção do mês seguinte, com barra inferior; a referência ilustra um único aniversariante do dia e idade em cada linha.',
+          'O app pós-Stitch mostra o cartão dourado com iniciais e selo Hoje para o único aniversariante do dia, a lista do mês com categoria e posição e a seção do mês seguinte com um aniversariante cada, com barra inferior; a referência ilustra um único aniversariante do dia e idade em cada linha.',
       },
       {
         tipo: 'regra-vigente',

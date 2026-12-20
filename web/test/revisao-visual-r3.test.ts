@@ -15,8 +15,6 @@ import { lerRevisaoGit } from '../e2e/visual/capturar';
 import { restaurarAcumulando } from '../e2e/visual/restauracao';
 import { lerRevisaoGitEm } from '../e2e/visual/revisao-git';
 
-const SHA_HEAD = '5bf1d19bd878de63ad9a77da4dfa61f177ed25c0';
-
 const temporarios: string[] = [];
 
 function criarTemporario(): string {
@@ -36,6 +34,7 @@ afterEach(() => {
 
 describe('revisão Git em worktree', () => {
   it('lê o SHA do HEAD com .git de worktree apontando para gitdir absoluto', () => {
+    const shaUnitario = '5bf1d19bd878de63ad9a77da4dfa61f177ed25c0';
     const base = criarTemporario();
     const repo = join(base, 'repo');
     const common = join(repo, '.git');
@@ -44,12 +43,12 @@ describe('revisão Git em worktree', () => {
     mkdirSync(join(common, 'refs', 'heads'), { recursive: true });
     mkdirSync(gitdir, { recursive: true });
     mkdirSync(worktree, { recursive: true });
-    writeFileSync(join(common, 'refs', 'heads', 'main'), `${SHA_HEAD}\n`);
+    writeFileSync(join(common, 'refs', 'heads', 'main'), `${shaUnitario}\n`);
     writeFileSync(join(gitdir, 'HEAD'), 'ref: refs/heads/main\n');
     writeFileSync(join(gitdir, 'commondir'), '../..\n');
     writeFileSync(join(worktree, '.git'), `gitdir: ${gitdir.replace(/\\/g, '/')}\n`);
 
-    expect(lerRevisaoGitEm(worktree)).toBe(SHA_HEAD);
+    expect(lerRevisaoGitEm(worktree)).toBe(shaUnitario);
   });
 
   it('resolve o HEAD real do repositório da execução', () => {
@@ -111,7 +110,8 @@ describe('baselines visuais da R3', () => {
     const revisao = JSON.parse(
       readFileSync(join(dirBaselines, 'a10-agenda-aniversarios--revisao.json'), 'utf8'),
     ) as { revisao: { revisaoGit: string; sha256Mascaras: string } };
-    expect(revisao.revisao.revisaoGit).toBe(SHA_HEAD);
+    expect(revisao.revisao.revisaoGit).toMatch(/^[0-9a-f]{40}$/);
+    expect(revisao.revisao.revisaoGit).not.toContain('HEAD ilegível');
     const hash = createHash('sha256')
       .update(conteudoMascaras.replace(/\r\n/g, '\n'))
       .digest('hex');
@@ -126,10 +126,38 @@ describe('baselines visuais da R3', () => {
       const conteudo = readFileSync(join(dirBaselines, arquivo), 'utf8');
       expect(conteudo, arquivo).not.toContain('HEAD ilegível');
     }
+    expect(
+      arquivos.filter((nome) => nome.endsWith('--revisao.json')),
+      'devem existir 31 revisões de baseline',
+    ).toHaveLength(31);
+  });
+
+  it('cada baseline real tem revisaoGit SHA-1 coerente entre revisão e manifesto', () => {
+    const formatoSha1 = /^[0-9a-f]{40}$/;
     const manifesto = JSON.parse(
       readFileSync(join(dirBaselines, 'manifesto.json'), 'utf8'),
-    ) as { baselines: Array<{ id: string; revisao: { revisaoGit: string } }> };
-    const a10 = manifesto.baselines.find((item) => item.id === 'a10-agenda-aniversarios');
-    expect(a10?.revisao.revisaoGit).toBe(SHA_HEAD);
+    ) as {
+      totalBaselines: number;
+      baselines: Array<{ id: string; revisao: { revisaoGit: string } }>;
+    };
+    expect(manifesto.totalBaselines).toBe(31);
+    expect(manifesto.baselines).toHaveLength(31);
+    const idsDoManifesto = manifesto.baselines.map((item) => item.id).sort();
+    const idsDosArquivos = readdirSync(dirBaselines)
+      .filter((nome) => nome.endsWith('--revisao.json'))
+      .map((nome) => nome.replace(/--revisao\.json$/, ''))
+      .sort();
+    expect(idsDoManifesto).toEqual(idsDosArquivos);
+    for (const baseline of manifesto.baselines) {
+      expect(baseline.revisao.revisaoGit, baseline.id).toMatch(formatoSha1);
+      const revisao = JSON.parse(
+        readFileSync(join(dirBaselines, `${baseline.id}--revisao.json`), 'utf8'),
+      ) as { id: string; revisao: { revisaoGit: string } };
+      expect(revisao.id, baseline.id).toBe(baseline.id);
+      expect(revisao.revisao.revisaoGit, baseline.id).toMatch(formatoSha1);
+      expect(revisao.revisao.revisaoGit, baseline.id).toBe(
+        baseline.revisao.revisaoGit,
+      );
+    }
   });
 });

@@ -17,44 +17,23 @@
       "height": 23
     },
     {
-      "rotulo": "dia e nome do mês no cartão de hoje (voláteis pelo relógio real da API)",
-      "x": 143,
-      "y": 302,
-      "width": 214,
-      "height": 23
-    },
-    {
       "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
       "x": 85,
-      "y": 423,
+      "y": 350,
       "width": 276,
       "height": 26
     },
     {
       "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
       "x": 85,
-      "y": 494,
-      "width": 276,
-      "height": 26
-    },
-    {
-      "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
-      "x": 85,
-      "y": 565,
-      "width": 276,
-      "height": 26
-    },
-    {
-      "rotulo": "dia e nome do mês na lista de aniversariantes (voláteis pelo relógio real da API)",
-      "x": 85,
-      "y": 708,
+      "y": 493,
       "width": 276,
       "height": 26
     },
     {
       "rotulo": "nome do mês seguinte no título (volátil pelo relógio real da API)",
       "x": 195,
-      "y": 646,
+      "y": 431,
       "width": 179,
       "height": 33
     }

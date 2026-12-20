@@ -9,11 +9,11 @@
     "revisor": "Pi (worker do lote 6.1)",
     "data": "2026-12-20",
     "sha256Html": "940a67b1d7580b98fd52c09ac11d19b5421ea135f7c0af4926d5513a70b82876",
-    "revisaoGit": "5bf1d19bd878de63ad9a77da4dfa61f177ed25c0",
+    "revisaoGit": "1559e7e4f54bb0d7aaecead5a9aff36bf555c547",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "05c5370e1201c87bc0ed1e054d2c3b956c0bb8e6d9d8be4942f24bc577948703",
-    "sha256AppPng": "b9f76664c8e1fbfb32cf4616a7272d61bc727aa7258faeb36a4e6ed618a2d6c5",
-    "sha256Mascaras": "f6b5f89d07ba939d59cdf60e764e2c16622d2174a7f697e00c06ed200f85cb6b",
+    "sha256AppPng": "576682c5ba7989d8c2015b47e0e2db7ad35d2966929779365c350d3e5be381ae",
+    "sha256Mascaras": "2fde1f48fed1845889e2be71514e92a331b687ceae2665c116241bc39d839bc5",
     "decisao": "Registrar como baseline de regressão do lote 6.1; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
   },
   "mascaras": [
@@ -29,7 +29,7 @@
     },
     {
       "tipo": "estado",
-      "descricao": "O app pós-Stitch mostra o cartão dourado com iniciais e selo Hoje (na captura, dois aniversariantes do dia), a lista do mês com categoria e posição e a seção do mês seguinte, com barra inferior; a referência ilustra um único aniversariante do dia e idade em cada linha."
+      "descricao": "O app pós-Stitch mostra o cartão dourado com iniciais e selo Hoje para o único aniversariante do dia, a lista do mês com categoria e posição e a seção do mês seguinte com um aniversariante cada, com barra inferior; a referência ilustra um único aniversariante do dia e idade em cada linha."
     },
     {
       "tipo": "regra-vigente",

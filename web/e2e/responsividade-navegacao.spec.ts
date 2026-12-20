@@ -558,21 +558,24 @@ test('2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros'
   // O HTML SSR bruto de /inicio (com a sessão do login, sem hidratação)
   // também precisa entregar os metadados: aguardar a reconciliação no
   // cliente não pode mascarar ausência no servidor.
-  const respostaSsr = await page.context().request.get('/inicio');
-  expect(respostaSsr.status(), 'SSR de /inicio precisa responder 200').toBe(200);
+  const respostaSsr = await page.context().request.get('/inicio', { maxRedirects: 0 });
+  expect(respostaSsr.status(), 'SSR de /inicio precisa responder 200 sem redirecionar').toBe(200);
+  expect(new URL(respostaSsr.url()).pathname, 'SSR precisa permanecer na rota /inicio').toBe(
+    '/inicio',
+  );
   const htmlSsr = await respostaSsr.text();
   const metasSsr = (nome: string) =>
     [...htmlSsr.matchAll(/<meta\b[^>]*>/gi)]
       .map((m) => m[0])
-      .filter((tag) => new RegExp(`\\bname=["']${nome}["']`, 'i').test(tag));
+      .filter((tag) => new RegExp(`\\sname=["']${nome}["']`, 'i').test(tag));
   const viewportSsr = metasSsr('viewport');
   expect(
-    viewportSsr.some((tag) => /\bcontent=["'][^"']*width=device-width/i.test(tag)),
+    viewportSsr.some((tag) => /\scontent=["'][^"']*width=device-width/i.test(tag)),
     `SSR de /inicio precisa conter meta viewport com width=device-width: ${viewportSsr.join(' | ')}`,
   ).toBe(true);
   const themeColorSsr = metasSsr('theme-color');
   expect(
-    themeColorSsr.some((tag) => /\bcontent=["']#F7F3EF["']/i.test(tag)),
+    themeColorSsr.some((tag) => /\scontent=["']#F7F3EF["']/i.test(tag)),
     `SSR de /inicio precisa conter meta theme-color com #F7F3EF: ${themeColorSsr.join(' | ')}`,
   ).toBe(true);
 

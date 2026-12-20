@@ -239,6 +239,42 @@
           "observacao": "Parcial no Playwright: o caso cobre a escrita bem-sucedida e a limpeza; o rollback da edição quando o registro do aviso falha na mesma transação é provado em api/internal/notificacoes/agenda_test.go e api/internal/agenda/escrita.go."
         }
       ]
+    },
+    {
+      "id": "central-notificacoes-indicador-de-sino-discreto-e-fidelidade-visual-de-notificacoes-a21",
+      "titulo": "Indicador de sino discreto e fidelidade visual de Notificações (A21)",
+      "moduloSpec": "central-notificacoes",
+      "requisito": "Indicador de sino discreto e fidelidade visual de Notificações (A21)",
+      "spec": "openspec/specs/central-notificacoes/spec.md",
+      "telas": [
+        "A21"
+      ],
+      "papel": "atleta ativo / admin ativo",
+      "categoria": "todas",
+      "lote": "6.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Sino usa ponto discreto com contagem acessível",
+        "Agrupamento e rodapé em A21"
+      ],
+      "testes": [
+        {
+          "cenario": "Sino usa ponto discreto com contagem acessível",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: sino usa ponto discreto com contagem acessível sem badge numérico"
+        },
+        {
+          "cenario": "Agrupamento e rodapé em A21",
+          "arquivo": "e2e/notificacoes.spec.ts",
+          "titulo": "6.2 A21: agrupamento Hoje, Esta semana e Anteriores com rodapé do Stitch"
+        },
+        {
+          "cenario": "Agrupamento e rodapé em A21",
+          "arquivo": "e2e/visual-notificacoes.spec.ts",
+          "titulo": "visual 6.2 A21: central de notificações em 390x844 confere com as referências revisadas",
+          "observacao": "Baseline visual A21 em 390x844 com agrupamento Hoje, rodapé e ação em pílula; o par de pixels cobre cartões e rodapé do Stitch."
+        }
+      ]
     }
   ]
 }

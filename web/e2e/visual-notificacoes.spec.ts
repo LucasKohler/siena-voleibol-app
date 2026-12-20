@@ -92,8 +92,28 @@ async function abrirNotificacoes(
   await expect(pagina.locator('main li[data-aviso]')).toHaveCount(2);
   await expect(pagina.locator('main li[data-aviso]').filter({ hasText: 'Cobrança E2E criada' })).toBeVisible();
   await expect(pagina.locator('main li[data-aviso]').filter({ hasText: 'Lembrete E2E lido' })).toBeVisible();
+  const secoesDaCentral = pagina.locator('main section[aria-label]');
+  await expect(secoesDaCentral).toHaveCount(1);
+  await expect(secoesDaCentral.first()).toHaveAttribute('aria-label', 'Hoje');
+  await expect(
+    secoesDaCentral.first().getByRole('heading', { name: 'Hoje', exact: true }),
+  ).toBeVisible();
+  const itemNaoLido = pagina
+    .locator('main li[data-aviso]')
+    .filter({ hasText: 'Cobrança E2E criada' });
+  await expect(itemNaoLido).toHaveAttribute('data-lido', 'false');
+  await expect(itemNaoLido.getByTestId('ponto-nao-lida')).toBeVisible();
+  const itemLido = pagina
+    .locator('main li[data-aviso]')
+    .filter({ hasText: 'Lembrete E2E lido' });
+  await expect(itemLido).toHaveAttribute('data-lido', 'true');
+  await expect(itemLido.getByTestId('ponto-nao-lida')).toHaveCount(0);
+  const acaoMarcarLidas = pagina.getByRole('button', { name: 'Marcar lidas' });
+  await expect(acaoMarcarLidas).toBeVisible();
+  await expect(acaoMarcarLidas).toHaveClass(/rounded-full/);
+  await expect(acaoMarcarLidas).toHaveClass(/min-h-\[44px\]/);
+  await expect(pagina.locator('main footer')).toBeVisible();
   await expect(pagina.getByText('1 aviso não lido.')).toBeVisible();
-  await expect(pagina.getByRole('button', { name: 'Marcar lidas' })).toBeVisible();
   await esperarEstavel(pagina);
   await pagina.evaluate(() => window.scrollTo(0, 0));
   await pagina.clock.runFor(300);

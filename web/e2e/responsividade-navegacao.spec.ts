@@ -232,10 +232,76 @@ test('2.2 reflow a 320px no admin: Painel e Agenda sem rolagem horizontal', asyn
   await abrirDestinoPelaBarra(page, DESTINOS_ADMIN[1]);
   await semRolagemHorizontal(page);
   await expect(
-    page.getByRole('button', { name: 'Novo evento' }),
+    page.getByRole('link', { name: 'Novo evento', exact: true }),
   ).toBeVisible();
   await conferirBarra(page, DESTINOS_ADMIN, 'Agenda');
   await anexarCaptura(page, 'admin em 320px — Agenda (B08)');
+});
+
+test('2.2 botão pílula: ação inline Marcar lidas em A21 usa rounded-full com alvo de 44px', async ({ page }) => {
+  await entrar(page, 'mascCompTitular');
+  await headingVisivel(page, 'José');
+  await page.goto('/notificacoes');
+  await headingVisivel(page, 'Notificações');
+
+  const acao = page.getByRole('button', { name: 'Marcar lidas', exact: true });
+  await expect(acao).toBeVisible();
+  const estilo = await acao.evaluate((elemento) => {
+    const caixa = elemento.getBoundingClientRect();
+    const computado = getComputedStyle(elemento);
+    return {
+      classes: elemento.className,
+      altura: caixa.height,
+      raio: Number.parseFloat(computado.borderTopLeftRadius),
+    };
+  });
+  expect(estilo.classes).toContain('rounded-full');
+  expect(estilo.classes).not.toContain('rounded-md');
+  expect(estilo.classes).toContain('min-h-[44px]');
+  expect(estilo.classes).toContain('siena-press');
+  expect(estilo.altura).toBeGreaterThanOrEqual(44);
+  expect(estilo.raio).toBeGreaterThanOrEqual(estilo.altura / 2);
+});
+
+test('2.2 data: formulário de evento do admin aceita e exibe dd/mm/aaaa', async ({ page }) => {
+  await entrar(page, 'adminPrincipal');
+  await headingVisivel(page, 'Painel');
+  await page.goto('/admin/agenda/novo-evento');
+  await expect(page.getByRole('heading', { level: 1, name: 'Novo evento' })).toBeVisible();
+  const formulario = page.getByRole('form', { name: 'Novo evento' });
+  await expect(formulario).toBeVisible();
+
+  const campoData = formulario.getByLabel('Data', { exact: true });
+  await expect(campoData).toHaveAttribute('type', 'text');
+  await expect(campoData).toHaveAttribute('inputmode', 'numeric');
+  await expect(campoData).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+  await expect(campoData).toHaveValue('');
+  await campoData.fill('05032030');
+  await expect(campoData).toHaveValue('05/03/2030');
+  const valorDaData = await campoData.inputValue();
+  expect(valorDaData).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+  expect(valorDaData).not.toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('2.2 horário: formulário de evento do admin exibe HHhMM em 24h', async ({ page }) => {
+  await entrar(page, 'adminPrincipal');
+  await headingVisivel(page, 'Painel');
+  await page.goto('/admin/agenda/novo-evento');
+  await expect(page.getByRole('heading', { level: 1, name: 'Novo evento' })).toBeVisible();
+  const formulario = page.getByRole('form', { name: 'Novo evento' });
+  await expect(formulario).toBeVisible();
+
+  const campoHora = formulario.getByLabel('Horário', { exact: true });
+  await expect(campoHora).toHaveAttribute('type', 'text');
+  await expect(campoHora).toHaveAttribute('inputmode', 'numeric');
+  await expect(campoHora).toHaveAttribute('placeholder', 'HHhMM');
+  await expect(campoHora).toHaveValue('');
+  await campoHora.fill('1930');
+  await expect(campoHora).toHaveValue('19h30');
+  expect(await campoHora.inputValue()).not.toMatch(/AM|PM/i);
+  await campoHora.fill('0800');
+  await expect(campoHora).toHaveValue('08h00');
+  expect(await campoHora.inputValue()).not.toMatch(/AM|PM/i);
 });
 
 test('2.2 teclado: foco visível na barra ativa a Agenda do atleta por Enter', async ({ page }) => {
@@ -388,8 +454,18 @@ test('2.2 barra visível na rolagem: último item do Clube fica fora da barra e 
   await anexarCaptura(page, 'fim da rolagem no Clube — último item acima da barra');
 
   await ultimo.click();
-  await headingVisivel(page, nomeEsperado);
-  expect(new URL(page.url()).pathname).toBe(`/clube/membros/atleta/${fim!.href?.split('/atleta/')[1]}`);
+  // No layout pós-Stitch o clique no card abre a ficha (A19) em BottomSheet
+  // sobre o diretório (A18), mantendo a URL em /clube; a rota direta da ficha
+  // continua valendo para links abertos fora do app.
+  expect(new URL(page.url()).pathname).toBe('/clube');
+  const folhaDaFicha = page.getByRole('dialog', { name: 'Ficha do membro' });
+  await expect(folhaDaFicha).toBeVisible();
+  await expect(
+    folhaDaFicha.getByRole('heading', { level: 1, name: nomeEsperado }),
+  ).toBeVisible();
+  await expect(
+    folhaDaFicha.getByRole('button', { name: 'Voltar ao diretório', exact: true }),
+  ).toBeVisible();
 });
 
 test('2.2 motion reduzido: pressionar item da barra não desloca (contexto reduzido) e desloca no padrão', async ({

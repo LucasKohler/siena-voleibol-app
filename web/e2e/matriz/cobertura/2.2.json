@@ -68,9 +68,16 @@
       "cenariosSpec": [
         "Variante primária",
         "Botão desabilitado",
-        "Botão carregando"
+        "Botão carregando",
+        "Botão em formato pílula para ação inline"
       ],
-      "testes": []
+      "testes": [
+        {
+          "cenario": "Botão em formato pílula para ação inline",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 botão pílula: ação inline Marcar lidas em A21 usa rounded-full com alvo de 44px"
+        }
+      ]
     },
     {
       "id": "design-system-web-card",
@@ -189,7 +196,35 @@
           "cenario": "Navegação disponível na Change 4",
           "arquivo": "e2e/responsividade-navegacao.spec.ts",
           "titulo": "2.2 barra visível na rolagem: último item do Clube fica fora da barra e abre a ficha",
-          "observacao": "Parcial: verifica somente a cláusula final do cenário histórico — último item rolável até o fim do documento, fora da caixa da barra sticky e clicado pela UI até a ficha do membro; as cláusulas de navegação da barra estão nos casos de atleta e admin."
+          "observacao": "Parcial: verifica somente a cláusula final do cenário histórico — último item rolável até o fim do documento, fora da caixa da barra sticky e clicado pela UI até a ficha do membro em BottomSheet sobre o diretório; as cláusulas de navegação da barra estão nos casos de atleta e admin."
+        }
+      ]
+    },
+    {
+      "id": "design-system-web-formatacao-brasileira-de-data-e-hora-em-campos-e-exibicoes",
+      "titulo": "Formatação brasileira de data e hora em campos e exibições",
+      "moduloSpec": "design-system-web",
+      "requisito": "Formatação brasileira de data e hora em campos e exibições",
+      "spec": "openspec/specs/design-system-web/spec.md",
+      "telas": [],
+      "papel": "atleta/admin nas jornadas",
+      "categoria": "todas",
+      "lote": "2.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Campo de data exibe formato brasileiro",
+        "Campo de horário exibe formato 24h brasileiro"
+      ],
+      "testes": [
+        {
+          "cenario": "Campo de data exibe formato brasileiro",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 data: formulário de evento do admin aceita e exibe dd/mm/aaaa"
+        },
+        {
+          "cenario": "Campo de horário exibe formato 24h brasileiro",
+          "arquivo": "e2e/responsividade-navegacao.spec.ts",
+          "titulo": "2.2 horário: formulário de evento do admin exibe HHhMM em 24h"
         }
       ]
     }

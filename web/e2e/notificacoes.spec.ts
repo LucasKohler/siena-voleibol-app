@@ -423,6 +423,11 @@ test('6.2 A21: aviso de aprovação abre Início, leitura individual persiste e 
   const sinoComPendencia = page.getByRole('link', { name: 'Notificações, 1 não lida', exact: true });
   await expect(sinoComPendencia).toBeVisible();
   await expect(sinoComPendencia).toHaveAttribute('href', '/notificacoes');
+  const pontoComPendencia = sinoComPendencia.getByTestId('ponto-de-nao-lidas');
+  await expect(pontoComPendencia).toBeVisible();
+  await expect(pontoComPendencia).toHaveAttribute('aria-hidden', 'true');
+  await expect(pontoComPendencia).toHaveText('');
+  expect(await sinoComPendencia.innerText()).not.toMatch(/\d/);
   await sinoComPendencia.click();
   await page.waitForURL('**/notificacoes');
   await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
@@ -449,9 +454,9 @@ test('6.2 A21: aviso de aprovação abre Início, leitura individual persiste e 
     const depoisDaLeitura = await lerCaixaDeNotificacoes(page);
     expect(depoisDaLeitura.unread_count).toBe(0);
     expect(depoisDaLeitura.notifications[0].read_at).not.toBeNull();
-    await expect(
-      page.getByRole('link', { name: 'Notificações', exact: true }),
-    ).toHaveAttribute('href', '/notificacoes');
+    const sinoSemPendencia = page.getByRole('link', { name: 'Notificações', exact: true });
+    await expect(sinoSemPendencia).toHaveAttribute('href', '/notificacoes');
+    await expect(sinoSemPendencia.getByTestId('ponto-de-nao-lidas')).toHaveCount(0);
 
     const caixaSegundaDepois = await lerCaixaDeNotificacoes(segunda.pagina);
     expect(caixaSegundaDepois.unread_count).toBe(0);
@@ -468,6 +473,173 @@ test('6.2 A21: aviso de aprovação abre Início, leitura individual persiste e 
   } finally {
     await segunda.contexto.close();
   }
+});
+
+test('6.2 A21: sino usa ponto discreto com contagem acessível sem badge numérico', async ({
+  page,
+  paginaAdmin,
+}) => {
+  const conta = await criarContaAtivaDescartavel(page, paginaAdmin, 'sino');
+  await page.goto('/inicio');
+  await expect(page.locator('section[data-variante]')).toBeVisible();
+
+  const sinoUma = page.getByRole('link', { name: 'Notificações, 1 não lida', exact: true });
+  await expect(sinoUma).toBeVisible();
+  await expect(sinoUma).toHaveAttribute('href', '/notificacoes');
+  const pontoUma = sinoUma.getByTestId('ponto-de-nao-lidas');
+  await expect(pontoUma).toBeVisible();
+  await expect(pontoUma).toHaveAttribute('aria-hidden', 'true');
+  await expect(pontoUma).toHaveText('');
+  expect(await sinoUma.innerText()).not.toMatch(/\d/);
+
+  prepararAvisosDescartaveis(conta, [
+    {
+      id: 'e6200000-0000-4000-8000-00000000c101',
+      type: 'training_reminder',
+      sourceEventKey: 'e2e-6.2-sino-dois-a',
+      resourceId: null,
+      title: 'Aviso recente do sino',
+      body: 'Corpo do aviso mais recente.',
+      createdAgoSeconds: 60,
+      readAgoSeconds: null,
+    },
+    {
+      id: 'e6200000-0000-4000-8000-00000000c102',
+      type: 'training_reminder',
+      sourceEventKey: 'e2e-6.2-sino-dois-b',
+      resourceId: null,
+      title: 'Aviso anterior do sino',
+      body: 'Corpo do aviso anterior.',
+      createdAgoSeconds: 120,
+      readAgoSeconds: null,
+    },
+  ]);
+  await page.reload();
+  await expect(page.locator('section[data-variante]')).toBeVisible();
+
+  const sinoDuas = page.getByRole('link', { name: 'Notificações, 2 não lidas', exact: true });
+  await expect(sinoDuas).toBeVisible();
+  const pontoDuas = sinoDuas.getByTestId('ponto-de-nao-lidas');
+  await expect(pontoDuas).toBeVisible();
+  await expect(pontoDuas).toHaveAttribute('aria-hidden', 'true');
+  expect(await sinoDuas.innerText()).not.toMatch(/\d/);
+
+  // A leitura individual atualiza a contagem exata no rótulo acessível e o
+  // ponto continua discreto enquanto houver pendência.
+  await sinoDuas.click();
+  await page.waitForURL('**/notificacoes');
+  await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+  const itemRecente = itemDaCaixa(page, 'Aviso recente do sino');
+  await expect(itemRecente).toHaveAttribute('data-lido', 'false');
+  await itemRecente.getByRole('button').click();
+  await expect(itemRecente).toHaveAttribute('data-lido', 'true');
+  await expect(page.getByText('1 aviso não lido.', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Voltar para Início', exact: true }).click();
+  await page.waitForURL((url) => url.pathname === '/inicio');
+  const sinoVoltaUma = page.getByRole('link', { name: 'Notificações, 1 não lida', exact: true });
+  await expect(sinoVoltaUma).toBeVisible();
+  await expect(sinoVoltaUma.getByTestId('ponto-de-nao-lidas')).toBeVisible();
+});
+
+test('6.2 A21: agrupamento Hoje, Esta semana e Anteriores com rodapé do Stitch', async ({
+  page,
+  paginaAdmin,
+}) => {
+  const conta = await criarContaAtivaDescartavel(page, paginaAdmin, 'grupos');
+  // Relógio fixo no início do caso mantém os grupos estáveis mesmo perto da
+  // meia-noite; os avisos são preparados no PostgreSQL descartável depois.
+  await page.clock.setFixedTime(new Date());
+  prepararAvisosDescartaveis(conta, [
+    {
+      id: 'e6200000-0000-4000-8000-00000000d101',
+      type: 'training_reminder',
+      sourceEventKey: 'e2e-6.2-grupos-hoje',
+      resourceId: null,
+      title: 'Aviso de hoje',
+      body: 'Aviso não lido do grupo Hoje.',
+      createdAgoSeconds: 60,
+      readAgoSeconds: null,
+    },
+    {
+      id: 'e6200000-0000-4000-8000-00000000d102',
+      type: 'training_reminder_24h',
+      sourceEventKey: 'e2e-6.2-grupos-semana',
+      resourceId: null,
+      title: 'Aviso da semana',
+      body: 'Aviso não lido do grupo Esta semana.',
+      createdAgoSeconds: 3 * 24 * 60 * 60,
+      readAgoSeconds: null,
+    },
+    {
+      id: 'e6200000-0000-4000-8000-00000000d103',
+      type: 'training_reminder_5h',
+      sourceEventKey: 'e2e-6.2-grupos-anteriores',
+      resourceId: null,
+      title: 'Aviso anterior lido',
+      body: 'Aviso já lido do grupo Anteriores.',
+      createdAgoSeconds: 10 * 24 * 60 * 60,
+      readAgoSeconds: 9 * 24 * 60 * 60,
+    },
+  ]);
+
+  await page.goto('/notificacoes');
+  await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+  const secoes = page.locator('main section[aria-label]');
+  await expect(secoes).toHaveCount(3);
+  expect(
+    await secoes.evaluateAll((elementos) =>
+      elementos.map((elemento) => elemento.getAttribute('aria-label')),
+    ),
+  ).toEqual(['Hoje', 'Esta semana', 'Anteriores']);
+  await expect(secoes.nth(0).getByRole('heading', { name: 'Hoje', exact: true })).toBeVisible();
+  await expect(
+    secoes.nth(1).getByRole('heading', { name: 'Esta semana', exact: true }),
+  ).toBeVisible();
+  await expect(
+    secoes.nth(2).getByRole('heading', { name: 'Anteriores', exact: true }),
+  ).toBeVisible();
+
+  const itemHoje = itemDaCaixa(page, 'Aviso de hoje');
+  await expect(itemHoje).toHaveAttribute('data-lido', 'false');
+  await expect(itemHoje.getByTestId('ponto-nao-lida')).toBeVisible();
+  await expect(itemHoje.getByRole('button')).toHaveCount(1);
+  const itemSemana = itemDaCaixa(page, 'Aviso da semana');
+  await expect(itemSemana).toHaveAttribute('data-lido', 'false');
+  await expect(itemSemana.getByTestId('ponto-nao-lida')).toBeVisible();
+  const itemAnterior = itemDaCaixa(page, 'Aviso anterior lido');
+  await expect(itemAnterior).toHaveAttribute('data-lido', 'true');
+  await expect(itemAnterior.getByTestId('ponto-nao-lida')).toHaveCount(0);
+  await expect(itemAnterior.getByRole('button')).toHaveCount(0);
+  await expect(secoes.nth(0)).toContainText('Aviso de hoje');
+  await expect(secoes.nth(1)).toContainText('Aviso da semana');
+  await expect(secoes.nth(2)).toContainText('Aviso anterior lido');
+
+  const estiloDaLista = await secoes.nth(0).locator('ul').evaluate((elemento) => {
+    const computado = getComputedStyle(elemento);
+    return {
+      raio: Number.parseFloat(computado.borderTopLeftRadius),
+      borda: Number.parseFloat(computado.borderTopWidth),
+      fundo: computado.backgroundColor,
+    };
+  });
+  expect(estiloDaLista.raio).toBeGreaterThan(0);
+  expect(estiloDaLista.borda).toBeGreaterThan(0);
+  expect(estiloDaLista.fundo).not.toBe('rgba(0, 0, 0, 0)');
+
+  const rodape = page.locator('main footer');
+  await expect(rodape).toBeVisible();
+  const status = rodape.locator('p[aria-live="polite"]');
+  await expect(status).toHaveText('2 avisos não lidos.');
+  await expect(rodape.getByText('2 avisos não lidos.', { exact: true })).toBeVisible();
+
+  const marcarLidas = page.getByRole('button', { name: 'Marcar lidas', exact: true });
+  await expect(marcarLidas).toBeVisible();
+  await marcarLidas.click();
+  await expect(status).toHaveText('Tudo lido por aqui.');
+  await expect(page.getByRole('button', { name: 'Marcar lidas', exact: true })).toHaveCount(0);
+  await expect(page.locator('main li[data-aviso][data-lido="false"]')).toHaveCount(0);
+  await expect(page.locator('main [data-testid="ponto-nao-lida"]')).toHaveCount(0);
 });
 
 test('6.2 A21: marcar lidas em lote persiste a primeira leitura e cobrança nova chega com push desligado', async ({

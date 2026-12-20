@@ -520,7 +520,7 @@ export function RevisaoDeComprovantes({
           variante="secundario"
           type="button"
           onClick={() => setTentativa((valor) => valor + 1)}
-          className="rounded"
+          className="rounded-md"
         >
           Tentar novamente
         </Botao>
@@ -564,12 +564,17 @@ export function RevisaoDeComprovantes({
             return (
               <li
                 key={item.id}
-                className="flex flex-col gap-space-2 rounded border border-outline px-space-3 py-space-2"
+                className="flex flex-col gap-space-3 rounded-lg border border-outline bg-surface-container p-space-4"
               >
                 <div className="flex flex-col gap-space-1">
-                  <span className="font-title text-title-lg text-on-surface">
-                    {item.atletaNome}
-                  </span>
+                  <div className="flex items-center justify-between gap-space-2">
+                    <span className="font-title text-title-lg text-on-surface">
+                      {item.atletaNome}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-atencao-suave px-space-2 py-0.5 font-label text-[11px] font-bold text-atencao">
+                      Em análise
+                    </span>
+                  </div>
                   <span className="font-body text-body-sm text-on-surface-variant">
                     {item.titulo}
                   </span>
@@ -607,7 +612,7 @@ export function RevisaoDeComprovantes({
                           });
                         }
                       }}
-                      className="siena-press min-h-[44px] rounded-full inline-flex items-center justify-center gap-1.5 font-label text-label-lg px-space-4 bg-surface-container border border-outline text-on-surface w-full rounded"
+                      className="siena-press inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-outline bg-surface-container px-space-4 font-label text-label-lg text-on-surface"
                     >
                       <Icone nome="visibility" className="text-[18px]" />
                       Ver comprovante
@@ -642,7 +647,7 @@ export function RevisaoDeComprovantes({
                         porTeclado,
                       });
                     }}
-                    className="w-full rounded"
+                    className="w-full rounded-md"
                   >
                     Ver comprovante
                   </Botao>
@@ -654,7 +659,7 @@ export function RevisaoDeComprovantes({
                   carregando={emDecisao && decidindo?.acao === 'confirmar'}
                   disabled={ocupado}
                   onClick={() => void decidir(item, 'confirmar')}
-                  className="w-full rounded"
+                  className="w-full rounded-md"
                 >
                   Confirmar PIX
                 </Botao>
@@ -665,7 +670,7 @@ export function RevisaoDeComprovantes({
                   carregando={emDecisao && decidindo?.acao === 'recusar'}
                   disabled={ocupado}
                   onClick={() => void decidir(item, 'recusar')}
-                  className="w-full rounded"
+                  className="w-full rounded-md"
                 >
                   Recusar
                 </Botao>

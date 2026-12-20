@@ -52,6 +52,11 @@ jobs:
             navegadores: chromium
             argumentos: '-RelogioControlado --grep "relógio controlado" e2e/identidade.spec.ts e2e/treinos.spec.ts'
     steps:
+      - name: Liberar espaço em disco no runner
+        if: matrix.nome == 'padrao'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

@@ -279,9 +279,9 @@ function identidadeDa33(rotulo: string): IdentidadeDescartavel {
   if (!telefone) {
     throw new Error(`3.3: rótulo sem telefone sintético reservado: ${rotulo}`);
   }
-  // O A04 pós-Stitch usa data mascarada dd/mm/aaaa; a fixture central ainda
-  // entrega ISO para APIs, então o cadastro pela UI recebe a forma BR.
-  return { ...novaIdentidade(rotulo), telefone, nascimento: '15/03/2002' };
+  // A fixture central entrega a data em ISO para APIs e preencherDadosUi
+  // converte para o campo A04 mascarado dd/mm/aaaa.
+  return { ...novaIdentidade(rotulo), telefone, nascimento: '2002-03-15' };
 }
 
 /**

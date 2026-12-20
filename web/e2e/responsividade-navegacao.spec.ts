@@ -259,7 +259,10 @@ test('2.2 botão pílula: ação inline Marcar lidas em A21 usa rounded-full com
   expect(estilo.classes).not.toContain('rounded-md');
   expect(estilo.classes).toContain('min-h-[44px]');
   expect(estilo.classes).toContain('siena-press');
-  expect(estilo.altura).toBeGreaterThanOrEqual(44);
+  expect(
+    Math.round(estilo.altura),
+    'alvo de toque de 44px (tolerância sub-pixel)',
+  ).toBeGreaterThanOrEqual(44);
   expect(estilo.raio).toBeGreaterThanOrEqual(estilo.altura / 2);
 });
 

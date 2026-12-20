@@ -458,3 +458,4 @@
 2026-12-20 | cobertura-e2e-integral 10.3 Agenda pós-Stitch (A09, A10 real, B08 página inteira) | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web; worker E2E 26/26; matriz 5/5 sem órfãos) | - | 1 | pi ctx_cb0582c9d58d | agy
 2026-12-20 | cobertura-e2e-integral 10.5 Financeiro pós-Stitch (A11/A12, B06/B07) | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web; worker E2E 31/31 + SemPix 3/3; matriz 4/4 sem órfãos) | - | 1 | pi ctx_7bf562796564 | agy
 2026-12-20 | cobertura-e2e-integral 10.4 Treinos e Ligas pós-Stitch (A13-A17, B03-B05) | aceita | ok (powershell -NoProfile -File scripts/validar.ps1 -Parte web; worker E2E 24/24; A16 estável; matriz 7/7 sem órfãos) | - | 1 | pi ctx_70e84697f9c3 | agy
+2026-12-20 | 10.6 | aceita | ok (testar-e2e.ps1 54/54 + verificar.mjs 0 erros + validar.ps1 -Parte web 888) | - | 1 | pi ctx_57e7f5f990a0 | agy

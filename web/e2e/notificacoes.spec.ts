@@ -554,7 +554,7 @@ test('6.2 A21: agrupamento Hoje, Esta semana e Anteriores com rodapé do Stitch'
     {
       id: 'e6200000-0000-4000-8000-00000000d101',
       type: 'training_reminder',
-      sourceEventKey: 'e2e-6.2-grupos-hoje',
+      sourceEventKey: 'e2e-6.2-grupos-hoje', // gitleaks:allow
       resourceId: null,
       title: 'Aviso de hoje',
       body: 'Aviso não lido do grupo Hoje.',
@@ -564,7 +564,7 @@ test('6.2 A21: agrupamento Hoje, Esta semana e Anteriores com rodapé do Stitch'
     {
       id: 'e6200000-0000-4000-8000-00000000d102',
       type: 'training_reminder_24h',
-      sourceEventKey: 'e2e-6.2-grupos-semana',
+      sourceEventKey: 'e2e-6.2-grupos-semana', // gitleaks:allow
       resourceId: null,
       title: 'Aviso da semana',
       body: 'Aviso não lido do grupo Esta semana.',
@@ -574,7 +574,7 @@ test('6.2 A21: agrupamento Hoje, Esta semana e Anteriores com rodapé do Stitch'
     {
       id: 'e6200000-0000-4000-8000-00000000d103',
       type: 'training_reminder_5h',
-      sourceEventKey: 'e2e-6.2-grupos-anteriores',
+      sourceEventKey: 'e2e-6.2-grupos-anteriores', // gitleaks:allow
       resourceId: null,
       title: 'Aviso anterior lido',
       body: 'Aviso já lido do grupo Anteriores.',

@@ -542,6 +542,43 @@ test('2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros'
   await entrar(page, 'mascCompTitular');
   await headingVisivel(page, 'José');
 
+  // O Next 16 reconcilia os metadados do <head> no cliente: durante a
+  // navegação para /inicio o <meta name="viewport"> do SSR é removido e
+  // reinserido junto com o theme-color. As asserções auto-retentivas abaixo
+  // aguardam o estado assentado do DOM sem enfraquecer o valor exigido.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    'content',
+    /width=device-width/,
+  );
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    'content',
+    '#F7F3EF',
+  );
+
+  // O HTML SSR bruto de /inicio (com a sessão do login, sem hidratação)
+  // também precisa entregar os metadados: aguardar a reconciliação no
+  // cliente não pode mascarar ausência no servidor.
+  const respostaSsr = await page.context().request.get('/inicio', { maxRedirects: 0 });
+  expect(respostaSsr.status(), 'SSR de /inicio precisa responder 200 sem redirecionar').toBe(200);
+  expect(new URL(respostaSsr.url()).pathname, 'SSR precisa permanecer na rota /inicio').toBe(
+    '/inicio',
+  );
+  const htmlSsr = await respostaSsr.text();
+  const metasSsr = (nome: string) =>
+    [...htmlSsr.matchAll(/<meta\b[^>]*>/gi)]
+      .map((m) => m[0])
+      .filter((tag) => new RegExp(`\\sname=["']${nome}["']`, 'i').test(tag));
+  const viewportSsr = metasSsr('viewport');
+  expect(
+    viewportSsr.some((tag) => /\scontent=["'][^"']*width=device-width/i.test(tag)),
+    `SSR de /inicio precisa conter meta viewport com width=device-width: ${viewportSsr.join(' | ')}`,
+  ).toBe(true);
+  const themeColorSsr = metasSsr('theme-color');
+  expect(
+    themeColorSsr.some((tag) => /\scontent=["']#F7F3EF["']/i.test(tag)),
+    `SSR de /inicio precisa conter meta theme-color com #F7F3EF: ${themeColorSsr.join(' | ')}`,
+  ).toBe(true);
+
   const documento = await page.evaluate(() => {
     // Coluna de web/app/layout.tsx (max-w-[390px] mx-auto), localizada
     // pelo seletor estável da casca ligado ao conteúdo — precisa conter
@@ -553,10 +590,6 @@ test('2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros'
     const caixa = coluna?.getBoundingClientRect();
     return {
       lang: document.documentElement.lang,
-      viewport:
-        document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
-      themeColor:
-        document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? '',
       fontesDeTerceiros: [...document.querySelectorAll<HTMLLinkElement>('link[href]')]
         .map((link) => link.href)
         .filter(
@@ -573,8 +606,6 @@ test('2.2 layout raiz: pt-BR, coluna de 390px centrada e sem fonte de terceiros'
   });
 
   expect(documento.lang).toBe('pt-BR');
-  expect(documento.viewport).toContain('width=device-width');
-  expect(documento.themeColor).toBe('#F7F3EF');
   expect(documento.fontesDeTerceiros).toEqual([]);
   expect(documento.fonteDoCorpo).toContain('Plus Jakarta Sans');
 

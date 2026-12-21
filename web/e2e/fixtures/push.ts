@@ -377,7 +377,7 @@ function scriptMockPush(cfg: {
       };
     },
     getKey(nome: string) {
-      const valor = nome === 'auth' ? dados.keys.auth : dados.keys.p256dh;
+      const valor = nome === 'auth' ? dados.keys.auth : dados.keys.p256dh; // gitleaks:allow
       return bytesDeBase64Url(valor);
     },
     async unsubscribe() {

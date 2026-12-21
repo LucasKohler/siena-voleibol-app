@@ -358,7 +358,7 @@ test('Proteção da gestão', async ({
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'Idempotency-Key': 'tentativa-proibida-e2e',
+        'Idempotency-Key': 'tentativa-proibida-e2e', // gitleaks:allow
       },
       body: JSON.stringify(pedido),
     });

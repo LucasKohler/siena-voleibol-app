@@ -2,7 +2,7 @@ name: Validar
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
     branches: [main, dev]
     types: [opened, reopened, synchronize, ready_for_review]
@@ -150,3 +150,33 @@ jobs:
             'nada=^(openspec|docs|screens|assets|\.agents|\.claude|\.codex|\.commandcode)/|^(AGENTS|CLAUDE|PLANEJAMENTO)\.md$|^orca\.yaml$|^opencode\.jsonc?$|^\.mcp\.json$'
           (cd web && npx --yes knip@6.56.2 --no-progress --no-exit-code) | bash .github/ci/relatorio.sh morto web
           bash .github/ci/relatorio.sh duplicado web
+
+  # Check único exigido pela fábrica: verde quando o escopo passou e as áreas
+  # que rodaram passaram (ou foram puladas por não ter mudança nelas).
+  validar:
+    name: validar
+    needs: [escopo, api, web]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir resultado dos jobs
+        shell: bash
+        env:
+          ESCOPO: ${{ needs.escopo.result }}
+          API: ${{ needs.api.result }}
+          WEB: ${{ needs.web.result }}
+          RASCUNHO: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          if [ "$RASCUNHO" = "true" ] && [ "$ESCOPO" = "skipped" ] && [ "$API" = "skipped" ] && [ "$WEB" = "skipped" ]; then
+            echo "PR em rascunho: validação pulada."
+            exit 0
+          fi
+          if [ "$ESCOPO" = "success" ] &&
+             { [ "$API" = "success" ] || [ "$API" = "skipped" ]; } &&
+             { [ "$WEB" = "success" ] || [ "$WEB" = "skipped" ]; }; then
+            echo "Validação ok: escopo=$ESCOPO api=$API web=$WEB"
+            exit 0
+          fi
+          echo "Validação falhou: escopo=$ESCOPO api=$API web=$WEB" >&2
+          exit 1

@@ -1,0 +1,27 @@
+{
+  "caso": "a08-inicio-base",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "data e horário do próximo treino (relativos ao instante da seed)",
+      "x": 33,
+      "y": 427,
+      "width": 324,
+      "height": 36
+    },
+    {
+      "rotulo": "item da agenda (título e data relativos ao instante da seed)",
+      "x": 17,
+      "y": 623,
+      "width": 356,
+      "height": 89
+    },
+    {
+      "rotulo": "item da agenda (título e data relativos ao instante da seed)",
+      "x": 17,
+      "y": 704,
+      "width": 356,
+      "height": 88
+    }
+  ]
+}

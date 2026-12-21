@@ -1,0 +1,28 @@
+{
+  "id": "b03-admin-treinos",
+  "tela": "B03",
+  "estado": "sessão fixa de 2030-04-11 19h30 selecionada no acompanhamento do admin, com duas confirmações, uma ausência justificada e um pendente",
+  "referencia": "screens/b03-admin-treinos/AdminTreinos.html",
+  "rotaApp": "/admin/treinos?category_id=masc_comp",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 4.1)",
+    "data": "2026-12-20",
+    "sha256Html": "a3134d50d17188a5cc7706aaa0c35492efa35796e6248bd3d16048720024e134",
+    "revisaoGit": "e7b2890501d23ca57c0dd602095b026897bd3a4c",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "eca9428c0d0ad4c2098d14c5940bfc28cac0e34381ec854ecab48c49adccdfd9",
+    "sha256AppPng": "024545301eca21e7de07c6b3966c4ea39642764c861a8d3cc2c5f906d3f33866",
+    "sha256Mascaras": "cf617091b82e001c96a5f662bc94573922a8ad8d7f598e7dd6bf85c6bff8b167",
+    "decisao": "Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "faixa horizontal de treinos da categoria (as demais sessões têm datas relativas à seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; dados dinâmicos das sessões de 2030 são criados no roteiro e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "a12-cobrancas-pix",
+  "tela": "A12",
+  "estado": "cobrança atrasada em bottom sheet sobre a lista, com QR e escudo, código PIX copiado e toast",
+  "referencia": "screens/a12-cobrancas-pix/CobrancasPix.html",
+  "rotaApp": "/cobrancas",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 5.3)",
+    "data": "2026-12-20",
+    "sha256Html": "11d66b77449749eaea2d8b4b8879d3727dffbeccfea36d1e769a2e968f0e2147",
+    "revisaoGit": "add1a26aec3a4cf5597ec62766542ff90475da94",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "30c9234b33e8d35f3018750b2c800f18cf3498d194b9d3d8b46ab2908180df1a",
+    "sha256AppPng": "c44c30754a858021a4be833eb7a82c27991fda32baf349de43f93f333ecc0dd0",
+    "sha256Mascaras": "8f53c0456583c2bbf902047749e0273fd3bdd0072e80269899edd7be388325c3",
+    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "fundo da lista e da barra do app atrás do bottom sheet (conteúdo mutável de outros casos)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

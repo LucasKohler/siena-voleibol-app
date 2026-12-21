@@ -1,0 +1,33 @@
+{
+  "id": "b02-admin-cadastros",
+  "tela": "B02",
+  "estado": "fila de cadastros pendentes no recorte de Masculino Competição",
+  "referencia": "screens/b02-admin-cadastros/AdminCadastros.html",
+  "rotaApp": "/admin/cadastros?category_id=masc_comp",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
+    "sha256Html": "ecc21f8085d045c7e9ef1503bea62e044a8875ad1d1e6b5c7077ac038be4e9c0",
+    "revisaoGit": "e9557d96e5ecb05d41899abd062807b1489acab7",
+    "sha256ReferenciaPng": "d7502176a004d2cf08b0f80690424980d8b2144eb6ea229676675e3b36957e2f",
+    "sha256AppPng": "835651be1f5377e88b379ad0677034ccddbdf26962e2171a2debe6d697b23a16",
+    "sha256Mascaras": "a6b85322d6996af18b4837fb94220a06ac26ee946060b47cab7feb9d86cebc6e",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+  },
+  "mascaras": [
+    "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)",
+    "título com contagem de aguardando aprovação e lista de cartões da fila (contas descartáveis de outros lotes)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app mantém o cartão \"Buscar conta\" para recuperação de A20 e as abas Pendentes/Contas recusadas antes da fila; o protótipo Stitch vai direto aos cartões."
+    },
+    {
+      "tipo": "estado",
+      "descricao": "A fila e as contagens variam com as contas descartáveis da execução e são mascaradas na comparação."
+    }
+  ]
+}

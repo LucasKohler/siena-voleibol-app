@@ -1,0 +1,20 @@
+{
+  "caso": "a15-convocacoes-disponibilidade",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "seletor de etapas",
+      "x": 16,
+      "y": 802,
+      "width": 358,
+      "height": 42
+    },
+    {
+      "rotulo": "cartão da etapa selecionada",
+      "x": 16,
+      "y": 146,
+      "width": 358,
+      "height": 240
+    }
+  ]
+}

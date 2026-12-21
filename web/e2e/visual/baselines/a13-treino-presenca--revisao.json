@@ -1,0 +1,26 @@
+{
+  "id": "a13-treino-presenca",
+  "tela": "A13",
+  "estado": "treino fixo de 2030-04-04 19h30 com três confirmações, um pendente, 75% confirmados e lista de confirmados recolhida",
+  "referencia": "screens/a13-treino-presenca/TreinoPresenca.html",
+  "rotaApp": "/treino?treino=<sessão fixa criada no roteiro>",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 4.1)",
+    "data": "2026-12-20",
+    "sha256Html": "b5ec4f575e987c3e200ebb8375308c7e2ff81cd9d5b64d527c4b13ed04f22d2e",
+    "revisaoGit": "e7b2890501d23ca57c0dd602095b026897bd3a4c",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "e2027c2db47efcd2d54abc9fe0cf1609819b9718078b33d0938801df98f7c29b",
+    "sha256AppPng": "19e59574ffec91d4d57abfd8b60ed500f6571d64831b90a10c0817b34939e06f",
+    "sha256Mascaras": "229f3bf615f9f1ed9a22274ca32cd713a3ecfbecb59db0c942651e9250249b78",
+    "decisao": "Registrar como baseline de regressão do lote 4.1 após o layout pós-Stitch; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; dados dinâmicos das sessões de 2030 são criados no roteiro e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "lote": "3.2",
+  "cenarios": [
+    {
+      "id": "autenticacao-entrada-com-google",
+      "titulo": "Entrada com Google",
+      "moduloSpec": "autenticacao",
+      "requisito": "Entrada com Google",
+      "spec": "openspec/specs/autenticacao/spec.md",
+      "telas": [
+        "A02",
+        "A03"
+      ],
+      "papel": "visitante/atleta",
+      "categoria": "todas",
+      "lote": "3.2",
+      "verificacao": "playwright",
+      "cenariosSpec": [
+        "Primeiro acesso com Google",
+        "Conta Google já cadastrada",
+        "Resposta inválida ou identidade em conflito"
+      ],
+      "testes": [
+        {
+          "cenario": "Primeiro acesso com Google",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth primeiro acesso: Google novo pré-preenche A04 e conclui em A06 pendente",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)"
+        },
+        {
+          "cenario": "Conta Google já cadastrada",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth conta vinculada ativa entra direto e a pendente volta a A06",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)"
+        },
+        {
+          "cenario": "Resposta inválida ou identidade em conflito",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth inválido: estado adulterado volta ao login sem sessão",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)"
+        },
+        {
+          "cenario": "Resposta inválida ou identidade em conflito",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth inválido: token reprovado pelo provedor volta ao login sem sessão",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)"
+        },
+        {
+          "cenario": "Resposta inválida ou identidade em conflito",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth inválido: código inválido no retorno volta ao login sem sessão",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)"
+        },
+        {
+          "cenario": "Resposta inválida ou identidade em conflito",
+          "arquivo": "e2e/identidade-oauth.spec.ts",
+          "titulo": "oauth conflito: e-mail de conta existente não vincula nem cria sessão",
+          "selecao": "SIENA_E2E_CONTRATO_OAUTH=1 (provedor local da 3.2 em SIENA_E2E_OAUTH_BASE_URL)"
+        }
+      ]
+    }
+  ]
+}

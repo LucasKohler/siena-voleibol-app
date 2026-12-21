@@ -1,0 +1,26 @@
+{
+  "id": "a02-login",
+  "tela": "A02",
+  "estado": "login local com telefone e senha preenchidos",
+  "referencia": "screens/a02-login/Login.html",
+  "rotaApp": "/login",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
+    "data": "2026-12-20",
+    "sha256Html": "72a92937e3f7b26bd3622b74380002647b2dacdf79f034c8dd9300ab280ed05a",
+    "revisaoGit": "e9557d96e5ecb05d41899abd062807b1489acab7",
+    "sha256ReferenciaPng": "0f39e74c1c011283779864c22eaf8c8c341319416061375288310c56220a136c",
+    "sha256AppPng": "bbbd951e5c6b7645e537401283aac084c6dd7855728ccc7d2e52defbed3f3e68",
+    "sha256Mascaras": "d56bf9c3654b670bd357cb9a226afcaf9b5a55d94eb3378cec95d96b1003cb68",
+    "navegador": "160.0.8195.19",
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+  },
+  "mascaras": [],
+  "divergencias": [
+    {
+      "tipo": "regra-vigente",
+      "descricao": "O app aceita e-mail ou telefone no mesmo campo, sem \"Manter conectado\", e mantém o link \"Esqueci minha senha\" para a recuperação assistida; o protótipo Stitch mostra apenas celular."
+    }
+  ]
+}

@@ -278,4 +278,19 @@ describe('Barra inferior', () => {
       expect(link).toHaveClass('min-h-[44px]');
     }
   });
+
+  it('mantém tabIndex=0 explícito nos links para foco por teclado no WebKit móvel', () => {
+    render(
+      <BarraInferior
+        variante="atleta"
+        modulosDisponiveis={ROTAS_DO_ATLETA}
+      />,
+    );
+
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(ROTAS_DO_ATLETA.length);
+    for (const link of links) {
+      expect(link).toHaveAttribute('tabindex', '0');
+    }
+  });
 });

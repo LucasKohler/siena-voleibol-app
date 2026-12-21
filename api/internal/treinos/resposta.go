@@ -151,7 +151,7 @@ FOR UPDATE`, treinoID, usuarioID).Scan(&revisaoAtual)
 	// antes da gravação. Se a resposta esperou por uma edição do início, o
 	// horário já atualizado é o que vale; se a espera foi pelo lock da própria
 	// resposta, a revisão acima já decidiu o conflito.
-	agora := time.Now()
+	agora := s.agora()
 	if !agora.Before(inicio.Add(-3 * time.Hour)) {
 		return RespostaDoAtleta{}, ErrPrazoEncerrado
 	}

@@ -1,0 +1,29 @@
+{
+  "id": "a16-convocacoes-lista",
+  "tela": "A16",
+  "estado": "lista publicada de fem_comp vista pela atleta convocada",
+  "referencia": "screens/a16-convocacoes-lista/ConvocacoesLista.html",
+  "rotaApp": "/convocacoes?etapa=e2000000-0000-4000-8000-000000000503",
+  "revisao": {
+    "status": "revisada",
+    "revisor": "Pi (lote 4.2)",
+    "data": "2026-12-20",
+    "sha256Html": "9c6ffdb1cde903defc9234fc2949731edca3230497c5301e427f717416eae468",
+    "revisaoGit": "e7b2890501d23ca57c0dd602095b026897bd3a4c",
+    "navegador": "160.0.8195.19",
+    "sha256ReferenciaPng": "1ff33b7d330f4cfa05913a268898d1a90ca0615adf17894da4fa40ddfe905e03",
+    "sha256AppPng": "aacaa54c48c03095c66393a8f28977bed0b866207307b4615e84918b43bd1878",
+    "sha256Mascaras": "1912324883b7bc76022463db8e798d38b78335762754a3cee6702c8f3543d2ff",
+    "decisao": "Registrar como baseline de regressão do lote 4.2; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+  },
+  "mascaras": [
+    "seletor de etapas (datas e situação relativas ao instante da seed)",
+    "banner pessoal de convocação (data e resumo da etapa relativos à seed)"
+  ],
+  "divergencias": [
+    {
+      "tipo": "fidelidade-a-conferir",
+      "descricao": "A captura usa a massa e os componentes reais do app; textos e dados dinâmicos são mascarados e as diferenças de composição em relação ao protótipo Stitch ficam registradas para o aceite visual."
+    }
+  ]
+}

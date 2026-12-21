@@ -1,0 +1,34 @@
+{
+  "caso": "a12-cobrancas-pix",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 10
+    },
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 0,
+      "y": 66,
+      "width": 390,
+      "height": 16
+    },
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 0,
+      "y": 10,
+      "width": 96,
+      "height": 56
+    },
+    {
+      "rotulo": "fundo da lista atrás do bottom sheet (conteúdo mutável de outros casos)",
+      "x": 294,
+      "y": 10,
+      "width": 96,
+      "height": 56
+    }
+  ]
+}

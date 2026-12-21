@@ -1,0 +1,13 @@
+{
+  "caso": "a16-convocacoes-lista",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "banner pessoal de convocação",
+      "x": 16,
+      "y": 364,
+      "width": 358,
+      "height": 134
+    }
+  ]
+}

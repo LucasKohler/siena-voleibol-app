@@ -1,0 +1,13 @@
+{
+  "caso": "a12-cobrancas-pix-sem-codigo",
+  "viewport": "390x844",
+  "mascaras": [
+    {
+      "rotulo": "linha de vencimento relativa ao instante da seed",
+      "x": 120,
+      "y": 86,
+      "width": 178,
+      "height": 27
+    }
+  ]
+}

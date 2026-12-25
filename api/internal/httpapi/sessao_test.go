@@ -50,6 +50,8 @@ const (
 	caminhoDaSessao   = "/api/auth/session"
 	caminhoDoLogout   = "/api/auth/logout"
 	caminhoDaPromocao = "/teste/promover"
+	// caminhoDoRascunhoDeTeste abre um rascunho de A03 na sessão do pedido.
+	caminhoDoRascunhoDeTeste = "/teste/rascunho"
 )
 
 // estadoDaSessao é o corpo mínimo que o Next usa para decidir a etapa do
@@ -70,6 +72,7 @@ type contaSintetica struct {
 // contas sintéticas.
 type ambienteDeSessao struct {
 	servidor http.Handler
+	sessoes  *autenticacao.Sessoes
 	pool     *pgxpool.Pool
 	atleta   contaSintetica
 	pendente contaSintetica
@@ -104,10 +107,18 @@ func novoAmbienteDeSessao(t *testing.T, seguro bool) *ambienteDeSessao {
 	// reais do roteador com sessão.
 	mux := http.NewServeMux()
 	mux.Handle("POST "+caminhoDaPromocao, sessoes.Carregar(rotaDePromocao(sessoes)))
+	mux.Handle("POST "+caminhoDoRascunhoDeTeste, sessoes.Carregar(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := sessoes.AbrirRascunhoLocal(r.Context(), "{}"); err != nil {
+			httpapi.EscreverErro(w, http.StatusInternalServerError, "internal", "abrir o rascunho")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})))
 	mux.Handle("/", roteador)
 
 	return &ambienteDeSessao{
 		servidor: mux,
+		sessoes:  sessoes,
 		pool:     pool,
 		atleta:   atleta,
 		pendente: pendente,

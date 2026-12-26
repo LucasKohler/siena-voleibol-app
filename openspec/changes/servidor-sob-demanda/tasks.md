@@ -63,7 +63,7 @@ Contratos, regras e arquivos disputados: `design.md`. Cada fatia vira um PR para
   - VALIDADOR: `powershell -NoProfile -File scripts/testar-e2e.ps1`
   - REF: `aguardarEncerramentoDaDisponibilidade` em `web/e2e/ligas.spec.ts`; `specs/autenticacao/spec.md`
   - DEPENDE DE: 1.1, 1.2, 1.3, 2.1
-- [ ] 3.2 [codex] Conferir o conjunto: validador completo, E2E completo e matriz; com a stack local parada por 10 minutos, comprovar em `pg_stat_activity` que nenhuma consulta da API ocorreu nesse intervalo; medir a fonte servida pelo build de produção (até 60 KB).
+- [x] 3.2 [codex] Conferir o conjunto: validador completo, E2E completo e matriz; com a stack local parada por 10 minutos, comprovar em `pg_stat_activity` que nenhuma consulta da API ocorreu nesse intervalo; medir a fonte servida pelo build de produção (até 60 KB).
   - ALVOS: nenhum arquivo
   - VALIDADOR: `powershell -NoProfile -File scripts/validar.ps1`
   - REF: `specs/tarefas-de-fundo/spec.md` (Período ocioso)

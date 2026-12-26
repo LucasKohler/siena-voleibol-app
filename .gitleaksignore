@@ -6,3 +6,9 @@
 8330239d016b271dd7de7c1bd1b8e221d4fcf857:web/e2e/agenda.spec.ts:generic-api-key:357
 bce0349afe57cf07dbe676d8a0da87474f2739fa:.gitleaksignore:generic-api-key:3
 bce0349afe57cf07dbe676d8a0da87474f2739fa:.gitleaksignore:generic-api-key:4
+# Testes E2E da cobertura integral (0d67847a): ids e chaves de idempotência fictícios, e o campo auth do PushSubscription simulado.
+0d67847a9255ee33454e2dcd72a6b1187be2f091:web/e2e/agenda.spec.ts:generic-api-key:361
+0d67847a9255ee33454e2dcd72a6b1187be2f091:web/e2e/fixtures/push.ts:generic-api-key:380
+0d67847a9255ee33454e2dcd72a6b1187be2f091:web/e2e/notificacoes.spec.ts:generic-api-key:557
+0d67847a9255ee33454e2dcd72a6b1187be2f091:web/e2e/notificacoes.spec.ts:generic-api-key:567
+0d67847a9255ee33454e2dcd72a6b1187be2f091:web/e2e/notificacoes.spec.ts:generic-api-key:577

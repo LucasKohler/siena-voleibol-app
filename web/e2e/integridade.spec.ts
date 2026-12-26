@@ -10,6 +10,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { CONTAS } from './fixtures/dados';
 import {
+  aguardarEncerramentoDaDisponibilidade,
   avisosDaEtapa,
   cancelarSeAtiva,
   corpoDeEtapa,
@@ -484,6 +485,7 @@ test(
       });
       expect(fechada.revisao).toBe(2);
       expect(fechada.estado).toBe('open_availability');
+      await aguardarEncerramentoDaDisponibilidade(paginaAdmin, criada.id, 3);
 
       const posPrazo = await responderDisponibilidade(titular.pagina, criada.id, true, 2);
       expect(posPrazo.status).toBe(403);
@@ -492,7 +494,7 @@ test(
         disponivel: !venceuDisponivel,
         revisao: 2,
       });
-      expect((await detalharEtapaDoAdmin(paginaAdmin, criada.id)).revisao).toBe(2);
+      expect((await detalharEtapaDoAdmin(paginaAdmin, criada.id)).revisao).toBe(3);
     } finally {
       if (etapaId !== null) {
         await cancelarSeAtiva(paginaAdmin, etapaId);
@@ -528,11 +530,12 @@ test(
       expect((await responderDisponibilidade(segunda.pagina, criada.id, true, 0)).status).toBe(200);
 
       const aberta = await detalharEtapaDoAdmin(paginaAdmin, criada.id);
-      const fechada = await editarEtapa(paginaAdmin, aberta, {
+      const editada = await editarEtapa(paginaAdmin, aberta, {
         prazo_disponibilidade: somarHoras(-3),
         previsao_publicacao: somarHoras(-2),
       });
-      expect(fechada.revisao).toBe(2);
+      expect(editada.revisao).toBe(2);
+      const fechada = await aguardarEncerramentoDaDisponibilidade(paginaAdmin, criada.id, 3);
 
       const montagem = await lerMontagemDeConvocacao(paginaAdmin, criada.id);
       expect(montagem.status).toBe(200);

@@ -80,6 +80,7 @@ export function useRevalidacao(
     function aoInteragir() {
       ultimaInteracao = Date.now();
       if (ciclo === undefined && document.visibilityState !== 'hidden') {
+        ultimaVolta = ultimaInteracao;
         iniciarCiclo();
         revalidarAtual.current();
       }

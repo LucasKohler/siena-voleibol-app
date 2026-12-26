@@ -120,6 +120,16 @@ describe('useRevalidacao', () => {
     expect(revalidar).toHaveBeenCalledTimes(11);
   });
 
+  it('busca uma vez quando o clique que retoma também devolve o foco', () => {
+    const revalidar = vi.fn();
+    renderHook(() => useRevalidacao(revalidar, { intervaloMs: MINUTO }));
+    vi.advanceTimersByTime(11 * MINUTO);
+    revalidar.mockClear();
+    fireEvent.pointerDown(document.body);
+    window.dispatchEvent(new Event('focus'));
+    expect(revalidar).toHaveBeenCalledTimes(1);
+  });
+
   it('continua enquanto há interação', () => {
     const revalidar = vi.fn();
     renderHook(() => useRevalidacao(revalidar, { intervaloMs: MINUTO }));

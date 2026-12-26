@@ -287,11 +287,11 @@ test(TITULO_DA_JORNADA, async ({
       await executarCicloControlado();
     }
 
-    // A edição deixou o prazo no passado. No binário padrão o ciclo
-    // periódico (1 min) chama EncerrarVencidas e persiste
-    // closed_waiting_list com revisão 3; abrir o formulário antes disso
+    // A edição deixou o prazo no passado. No binário padrão a própria
+    // gravação acorda as tarefas de fundo, que persistem
+    // closed_waiting_list com revisão 3 em segundos; abrir o formulário antes disso
     // poderia capturar a revisão 2 e ver o clique Publicar ser invalidado
-    // quando o ciclo passasse. Sincroniza com a transição real pela API
+    // quando a passagem rodasse. Sincroniza com a transição real pela API
     // antes de abrir e preencher B05, sem repetir o clique nem mascarar o
     // conflito.
     await expect
@@ -302,8 +302,8 @@ test(TITULO_DA_JORNADA, async ({
         },
         {
           message:
-            'a etapa deve ser encerrada pelo ciclo periódico normal antes de abrir B05',
-          timeout: 75_000,
+            'a etapa deve ser encerrada pelas tarefas de fundo antes de abrir B05',
+          timeout: 15_000,
           intervals: [250, 500, 1000, 2000],
         },
       )

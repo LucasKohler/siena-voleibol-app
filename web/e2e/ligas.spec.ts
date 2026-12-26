@@ -361,16 +361,16 @@ async function aguardarEncerramentoDaDisponibilidade(
   etapaId: string,
   revisao: number,
 ): Promise<void> {
-  // No modo controlado o ticker é substituído pelo ciclo explícito.
+  // No modo controlado não há tarefas de fundo: o ciclo é explícito.
   if (process.env.SIENA_E2E_CONTRATO_TEMPO === '1') {
     await executarCicloControlado();
   }
-  // O ciclo normal pode persistir o fechamento até um minuto após o prazo.
+  // As tarefas de fundo persistem o fechamento segundos após o prazo.
   await expect
     .poll(async () => {
       const etapa = await detalharEtapaDoAdmin(paginaAdmin, etapaId);
       return { estado: etapa.estado, revisao: etapa.revisao };
-    }, { timeout: 75_000, intervals: [250, 500, 1000, 2000] })
+    }, { timeout: 15_000, intervals: [250, 500, 1000, 2000] })
     .toEqual({ estado: 'closed_waiting_list', revisao });
 }
 

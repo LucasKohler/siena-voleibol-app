@@ -1,13 +1,13 @@
 # Proposal
 
-Orquestrador: agy · Revisor: Codex
+Orquestrador: Claude · Revisor: agy
 Trilha: Completa
 Dependências novas: nenhuma
 Migração: nenhuma
 
 ## Why
 
-A API consulta o banco a cada minuto e limpa sessões a cada 5 minutos, mesmo sem ninguém usando o app. Assim um PostgreSQL que hiberna quando fica parado (como o Neon) nunca dorme, e o clube paga por madrugadas vazias. No navegador há desperdícios parecidos: telas do admin que consultam a API mesmo em segundo plano, buscas repetidas ao voltar para o app e uma fonte de ícones de 4 MB para usar cerca de 75 ícones. Além disso, todos precisam entrar de novo toda vez que fecha o navegador ou a cada 24 horas.
+A API consulta o banco a cada minuto e limpa sessões a cada 5 minutos, mesmo sem ninguém usando o app. Assim um PostgreSQL que hiberna quando fica parado (como o Neon) nunca dorme, e o clube paga por madrugadas vazias. No navegador há desperdícios parecidos: telas do admin que consultam a API mesmo em segundo plano, buscas repetidas ao voltar para o app e uma fonte de ícones de 4 MB para usar 60 ícones. Além disso, todos precisam entrar de novo toda vez que fecha o navegador ou a cada 24 horas.
 
 ## What Changes
 
@@ -16,14 +16,16 @@ A API consulta o banco a cada minuto e limpa sessões a cada 5 minutos, mesmo se
 - **Rotina diária.** Remoção de comprovantes com 90 dias e limpeza de sessões vencidas rodam ao iniciar e uma vez por dia, depois da meia-noite de São Paulo. Cobrança vencida é conferida nessa rotina e também após cada gravação, para a recusa de um comprovante atrasado voltar a "Atrasada" sem espera.
 - **Telas do admin.** Treinos, Etapas e Convocações continuam atualizando a cada 60 s, mas só com a tela visível e em uso; param depois de 10 minutos sem interação e atualizam na hora em que o admin volta.
 - **Volta ao app.** Os vários eventos do navegador na mesma volta geram uma busca só por informação.
-- **Fonte de ícones.** Passa a conter só os ícones usados. Medido em 25/12/2026: de 4.029.180 bytes para cerca de 18 KB, com o mesmo desenho e ajuste de traço por tamanho. Usar um ícone fora da lista quebra a checagem de tipos.
+- **Fonte de ícones.** Passa a conter só os ícones usados. Medido em 25/12/2026: de 4.029.180 bytes para cerca de 15 KB, com o mesmo desenho e ajuste de traço por tamanho. Usar um ícone fora da lista quebra a checagem de tipos.
 - **Login de 30 dias.** A sessão de atleta, professor e admin dura 30 dias a partir da entrada e sobrevive ao fechamento do navegador.
 
 ### Aprovação
 
 Aprovada pelo Lucas em 25/12/2026, com 30 dias de login para todos os perfis: atleta, professor e admin.
 
-Envio autorizado pelo Lucas em 25/12/2026: cada fatia entra na `dev` por `merge_seguro` assim que o CI estiver verde e a revisão do Codex passar sem achado aberto. Achado que sobrar da 2ª rodada, ou recusa com `[Lucas]`, volta para ele. A `main` não está incluída.
+Envio autorizado pelo Lucas em 25/12/2026: cada fatia entra na `dev` por `merge_seguro` assim que o CI estiver verde e a revisão cruzada passar sem achado aberto. Achado que sobrar da 2ª rodada, ou recusa com `[Lucas]`, volta para ele. A `main` não está incluída.
+
+Execução decidida pelo Lucas em 25/12/2026: o Claude implementa nesta sessão, sem orquestrador nem workers, e o agy revisa no lugar do Codex. Por ser uma sessão só, as fatias viram commits de um único PR para a `dev`.
 
 ### Fora de escopo
 

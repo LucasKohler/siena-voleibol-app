@@ -222,6 +222,9 @@ type opcoesDoRoteador struct {
 	// que aceitam relógio (treinos, ligas, agenda e financeiro), fixada via
 	// ComRelogio; nil vale o relógio de parede de cada serviço.
 	relogio func() time.Time
+	// sinalizarGravacao avisa o agendador depois de cada gravação concluída,
+	// fixado via ComSinalDeGravacao; nil desliga o aviso.
+	sinalizarGravacao func()
 }
 
 // ComTransporteDePush substitui somente o push.Transporte do serviço de push

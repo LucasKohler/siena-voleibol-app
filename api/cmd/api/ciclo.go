@@ -15,13 +15,15 @@ import (
 )
 
 // dependenciasDoCiclo é a composição mínima de uma passagem do ciclo
-// global: pool, canal de push do processo e armazenamento da guarda.
-// A mesma estrutura serve à passagem periódica do binário padrão e ao
-// disparo manual do canal de controle E2E.
+// global: pool, canal de push do processo, armazenamento da guarda e
+// limpeza das sessões vencidas. A mesma estrutura serve ao agendador do
+// binário padrão e ao disparo manual do canal de controle E2E.
 type dependenciasDoCiclo struct {
 	pool          *pgxpool.Pool
 	servicoDePush *push.Servico
 	armazenamento *financeiro.Armazenamento
+	// limparSessoes apaga as sessões vencidas; nil pula a etapa.
+	limparSessoes func(context.Context) (int, error)
 	log           *slog.Logger
 }
 
@@ -32,6 +34,11 @@ type resumoDoCicloGlobal struct {
 	CobrancasVencidas     int                      `json:"cobrancas_vencidas"`
 	ComprovantesRemovidos int                      `json:"comprovantes_removidos"`
 	Lembretes             resumoDoCicloDeLembretes `json:"lembretes"`
+
+	// falhaDaGuarda fica fora do erro da passagem: o armazenamento de
+	// arquivos fora do ar não é falha de banco e só é tentado de novo na
+	// próxima rotina diária.
+	falhaDaGuarda error
 }
 
 // resumoDoCicloDeLembretes espelha treinos.ResumoDoCiclo na fronteira do
@@ -49,18 +56,19 @@ type resumoDoCicloDeLembretes struct {
 // passagem do ciclo global no instante corrente do relógio controlado.
 type executorDeCicloE2E func(ctx context.Context) (resumoDoCicloGlobal, error)
 
-// executarCicloGlobal roda uma passagem completa — encerramento de
-// etapas de liga, vencimentos, guarda de comprovantes e lembretes de
-// treino — reusando os executores existentes. Com fixo=false
-// (periódico do binário padrão) cada etapa consulta o relógio vivo na
+// executarCicloGlobal roda uma passagem — encerramento de etapas de liga,
+// vencimentos e lembretes de treino — reusando os executores existentes.
+// Com diaria=true ela inclui a guarda de comprovantes e a limpeza de
+// sessões, que não têm hora marcada e só rodam uma vez por dia. Com
+// fixo=false (binário padrão) cada etapa consulta o relógio vivo na
 // sua vez, como no caminho padrão anterior, e o executor de lembretes
 // relê o relógio de parede a cada decisão (ExecutarCicloAoVivo); com
 // fixo=true (controle E2E) um único instantâneo do relógio serve a
 // todas as etapas e ao ExecutarCiclo, determinístico. Uma etapa que
 // falha é registrada no log agregado, não interrompe as demais e
-// volta no erro agregado; o cancelamento do contexto interrompe a
-// passagem.
-func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, relogio func() time.Time, fixo bool) (resumoDoCicloGlobal, error) {
+// volta no erro agregado, menos a guarda, que fica em falhaDaGuarda; o
+// cancelamento do contexto interrompe a passagem.
+func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, relogio func() time.Time, fixo, diaria bool) (resumoDoCicloGlobal, error) {
 	var resumo resumoDoCicloGlobal
 	var falhas []error
 	log := dependencias.log
@@ -85,8 +93,8 @@ func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, 
 	servicoFinanceiro := financeiro.NovoServicoComRelogio(pool, nil, dependencias.armazenamento, instanteDaEtapa)
 	executor := treinos.NovoExecutorDeLembretes(pool, dependencias.servicoDePush)
 
-	// O encerramento das etapas vencidas aproveita o mesmo ciclo
-	// periódico dos lembretes. A atualização é condicional e
+	// O encerramento das etapas vencidas aproveita a mesma passagem
+	// dos lembretes. A atualização é condicional e
 	// repetível, e uma falha aqui não interrompe o ciclo de treinos.
 	inicioEtapas := time.Now()
 	encerradas, errEtapas := servicoDeLigas.EncerrarVencidas(ctx)
@@ -130,34 +138,49 @@ func executarCicloGlobal(ctx context.Context, dependencias dependenciasDoCiclo, 
 		}
 	}
 
-	// A guarda de comprovantes aproveita a mesma passagem: remove
-	// os objetos dos envios revisados com 90 dias ou mais (pendente
-	// nunca sai), sem tocar cobrança nem auditoria. O estágio tem
-	// prazo próprio para um storage indisponível não atrasar os
-	// lembretes desta passagem nem prender o ciclo; uma falha aqui
-	// é isolada e o log agrega só contagens, nunca chave nem URL.
-	inicioGuarda := time.Now()
-	ctxGuarda, cancelarGuarda := context.WithTimeout(ctx, prazoDaGuardaNoCiclo)
-	removidos, errGuarda := servicoFinanceiro.ProcessarGuardaDeComprovantes(ctxGuarda, instanteDaEtapa())
-	cancelarGuarda()
-	// O contador parcial da guarda é preservado mesmo quando o estágio falha
-	// ou o contexto é encerrado, pois os objetos já removidos não voltam.
-	resumo.ComprovantesRemovidos = removidos
-	if ctx.Err() != nil {
-		return resumo, ctx.Err()
-	}
-	if errGuarda != nil {
-		log.Error("guarda de comprovantes falhou",
-			"erro", errGuarda,
-			"comprovantes_removidos", removidos,
-			"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
-		)
-		falhas = append(falhas, errGuarda)
-	} else if removidos > 0 {
-		log.Info("guarda de comprovantes",
-			"comprovantes_removidos", removidos,
-			"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
-		)
+	if diaria {
+		// A guarda de comprovantes entra só na rotina diária: remove
+		// os objetos dos envios revisados com 90 dias ou mais (pendente
+		// nunca sai), sem tocar cobrança nem auditoria. O estágio tem
+		// prazo próprio para um storage indisponível não atrasar os
+		// lembretes desta passagem nem prender o ciclo; uma falha aqui
+		// é isolada e o log agrega só contagens, nunca chave nem URL.
+		inicioGuarda := time.Now()
+		ctxGuarda, cancelarGuarda := context.WithTimeout(ctx, prazoDaGuardaNoCiclo)
+		removidos, errGuarda := servicoFinanceiro.ProcessarGuardaDeComprovantes(ctxGuarda, instanteDaEtapa())
+		cancelarGuarda()
+		// O contador parcial da guarda é preservado mesmo quando o estágio falha
+		// ou o contexto é encerrado, pois os objetos já removidos não voltam.
+		resumo.ComprovantesRemovidos = removidos
+		if ctx.Err() != nil {
+			return resumo, ctx.Err()
+		}
+		if errGuarda != nil {
+			log.Error("guarda de comprovantes falhou",
+				"erro", errGuarda,
+				"comprovantes_removidos", removidos,
+				"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
+			)
+			resumo.falhaDaGuarda = errGuarda
+		} else if removidos > 0 {
+			log.Info("guarda de comprovantes",
+				"comprovantes_removidos", removidos,
+				"duracao_ms", time.Since(inicioGuarda).Milliseconds(),
+			)
+		}
+
+		if dependencias.limparSessoes != nil {
+			apagadas, errSessoes := dependencias.limparSessoes(ctx)
+			if ctx.Err() != nil {
+				return resumo, ctx.Err()
+			}
+			if errSessoes != nil {
+				log.Error("limpeza de sessões vencidas falhou", "erro", errSessoes)
+				falhas = append(falhas, errSessoes)
+			} else if apagadas > 0 {
+				log.Info("limpeza de sessões vencidas", "sessoes_apagadas", apagadas)
+			}
+		}
 	}
 
 	inicio := time.Now()

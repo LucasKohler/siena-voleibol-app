@@ -7,6 +7,7 @@ import type {
   TipoDaAgenda,
 } from './cards/card-da-agenda';
 import type { EstadoDoCard } from './cards/estado-do-card';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 const CAMINHO_DOS_PROXIMOS_ITENS = '/api/atleta/agenda/proximos';
 
@@ -161,28 +162,16 @@ export function useProximosItensDaAgenda(): EstadoDosProximosItensDaAgenda {
       void carregar();
     }
 
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
     carregarAtual.current = revalidar;
     void carregar();
-    window.addEventListener('focus', revalidar);
-    window.addEventListener('pageshow', revalidar);
-    window.addEventListener('popstate', revalidar);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
 
     return () => {
       carregarAtual.current = null;
       ativo = false;
-      window.removeEventListener('focus', revalidar);
-      window.removeEventListener('pageshow', revalidar);
-      window.removeEventListener('popstate', revalidar);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
   }, [tentarNovamente]);
+
+  useRevalidacao(() => carregarAtual.current?.(), { historico: true });
 
   return estado;
 }

@@ -28,6 +28,7 @@ import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // B04 · Administração de etapas, conforme screens/b04-admin-etapa/
 // AdminEtapa.html para a identidade e a decisão 4 do design: o seletor é o
@@ -387,32 +388,12 @@ function ConteudoDasEtapas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoriaDaPagina, idVisivel, tentativa]);
 
-  // Revalidação sem canal de tempo real: foco, retorno à aba visível e um
-  // intervalo enquanto B04 está aberta, como em B03. É ela que apresenta a
-  // transição para "aguardando lista" quando o prazo é atingido.
-  useEffect(() => {
-    function revalidar() {
-      setTentativa((valor) => valor + 1);
-    }
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
-    window.addEventListener('focus', revalidar);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    const intervalo = window.setInterval(
-      revalidar,
-      INTERVALO_DE_REVALIDACAO_MS,
-    );
-
-    return () => {
-      window.removeEventListener('focus', revalidar);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-      window.clearInterval(intervalo);
-    };
-  }, []);
+  // Revalidação sem canal de tempo real: ao voltar para a tela e em um
+  // intervalo enquanto B04 está visível e em uso, como em B03. É ela que
+  // apresenta a transição para "aguardando lista" quando o prazo é atingido.
+  useRevalidacao(() => setTentativa((valor) => valor + 1), {
+    intervaloMs: INTERVALO_DE_REVALIDACAO_MS,
+  });
 
   // Trocar a categoria compartilhada (inclusive por outra aba) fecha o
   // formulário e a confirmação, que pertencem ao recorte em que foram

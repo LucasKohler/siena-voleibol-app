@@ -15,6 +15,7 @@ import type {
   SalvamentoDaResposta,
 } from './cards/card-do-proximo-treino';
 import type { EstadoDoCard } from './cards/estado-do-card';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 const CAMINHO_DO_PROXIMO_TREINO = '/api/atleta/treinos/proximo';
 
@@ -308,29 +309,17 @@ export function useProximoTreino(): ControlesDoProximoTreino {
       void carregar();
     }
 
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
     carregarAtual.current = revalidar;
     void carregar();
-    window.addEventListener('focus', revalidar);
-    window.addEventListener('pageshow', revalidar);
-    window.addEventListener('popstate', revalidar);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
 
     return () => {
       carregarAtual.current = null;
       ativo = false;
       abortarConsultaEmVoo();
-      window.removeEventListener('focus', revalidar);
-      window.removeEventListener('pageshow', revalidar);
-      window.removeEventListener('popstate', revalidar);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
   }, [tentarNovamente, abortarConsultaEmVoo]);
+
+  useRevalidacao(() => carregarAtual.current?.(), { historico: true });
 
   const executarAcao = useCallback(
     async (

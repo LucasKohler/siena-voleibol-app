@@ -21,6 +21,7 @@ import {
 } from './painel-api';
 import { SeletorDeCategoria } from './seletor-de-categoria';
 import { dataCivilDe, horaCivilDe } from './treinos/formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // B01 · Painel administrativo, conforme screens/b01-admin-painel/AdminPainel.html
 // e D6. A API devolve as quatro categorias na ordem publicada, com zeros, e os
@@ -36,7 +37,7 @@ const COMPROMISSOS_VAZIOS: CompromissoDoPainel[] = [];
 
 const ESTILO_DO_COMPROMISSO: Record<
   string,
-  { icone: string; rotulo: string; cor: string; fundo: string }
+  { icone: NomeDeIcone; rotulo: string; cor: string; fundo: string }
 > = {
   treino: {
     icone: 'assignment',

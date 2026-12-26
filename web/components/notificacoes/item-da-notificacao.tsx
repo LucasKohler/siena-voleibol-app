@@ -5,13 +5,14 @@ import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
 import type { Aviso } from './central-api';
 import { rotuloDoInstante } from './formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // Aparência por tipo de aviso da referência A21. Tipos de mudanças futuras
 // caem no estilo neutro e continuam legíveis. O produtor não é escolhido pelo
 // cliente: o tipo chega resolvido pela API.
 const APARENCIA_POR_TIPO: Record<
   string,
-  { icone: string; classes: string }
+  { icone: NomeDeIcone; classes: string }
 > = {
   training_reminder_24h: {
     icone: 'assignment',

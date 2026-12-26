@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Icone } from './icone';
 
 type BottomSheetProps = {
   aberto: boolean;
@@ -101,9 +102,7 @@ export function BottomSheet({ aberto, titulo, aoFechar, children }: BottomSheetP
             onClick={aoFechar}
             className="siena-press shrink-0 w-10 h-10 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              close
-            </span>
+            <Icone nome="close" className="text-[20px]" />
           </button>
         </div>
         {children}

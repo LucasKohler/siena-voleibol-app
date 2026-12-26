@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Icone } from './icone';
 
 const DURACAO_TOAST_MS = 2400;
 
@@ -46,12 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div role="status" aria-live="polite">
         {toast && (
           <div className="siena-toast fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] px-space-4 py-space-3 rounded-full bg-noite text-on-primary border border-on-primary/15 shadow-sheet flex items-center gap-space-2">
-            <span
-              className="material-symbols-outlined shrink-0 text-[18px] text-sucesso"
-              aria-hidden="true"
-            >
-              check_circle
-            </span>
+            <Icone nome="check_circle" className="shrink-0 text-[18px] text-sucesso" />
             <span className="min-w-0 font-label text-label-lg">{toast.mensagem}</span>
             {acao && (
               <button

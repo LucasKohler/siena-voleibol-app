@@ -11,6 +11,7 @@ import {
   formatarDiaDoMes,
   formatarTituloDaAgendaNoSiena,
 } from '../formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // Posição 4 da Home (D2): próximos eventos acessíveis à categoria. A fonte
 // própria (GET /api/atleta/agenda/proximos) preenche até três itens em ordem
@@ -37,7 +38,7 @@ export type AgendaDoInicio = {
 
 const APRESENTACAO_DO_TIPO: Record<
   TipoDaAgenda,
-  { icone: string; rotulo: string; selo: string; iconeClasse: string }
+  { icone: NomeDeIcone; rotulo: string; selo: string; iconeClasse: string }
 > = {
   treino: {
     icone: 'assignment',

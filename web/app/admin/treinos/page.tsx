@@ -34,6 +34,7 @@ import {
   formatarHora,
 } from '@/components/admin/treinos/formato';
 import { BotaoDeLembrete } from './botao-de-lembrete';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // B03 · Administração de treinos, conforme screens/b03-admin-treinos/
 // AdminTreinos.html e D1/D2. A página parte da categoria compartilhada com
@@ -379,31 +380,11 @@ function ConteudoDosTreinos() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoriaDaPagina, idVisivel, tentativa]);
 
-  // Revalidação sem canal de tempo real: foco, retorno à aba visível e um
-  // intervalo enquanto B03 está aberta, como D2 pede.
-  useEffect(() => {
-    function revalidar() {
-      setTentativa((valor) => valor + 1);
-    }
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
-    window.addEventListener('focus', revalidar);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    const intervalo = window.setInterval(
-      revalidar,
-      INTERVALO_DE_REVALIDACAO_MS,
-    );
-
-    return () => {
-      window.removeEventListener('focus', revalidar);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-      window.clearInterval(intervalo);
-    };
-  }, []);
+  // Revalidação sem canal de tempo real: ao voltar para a tela e em um
+  // intervalo enquanto B03 está visível e em uso.
+  useRevalidacao(() => setTentativa((valor) => valor + 1), {
+    intervaloMs: INTERVALO_DE_REVALIDACAO_MS,
+  });
 
   // Trocar a categoria compartilhada (inclusive por outra aba) fecha o
   // formulário, que pertence ao recorte em que foi aberto.

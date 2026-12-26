@@ -39,6 +39,7 @@ import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // B05 · Montar convocação, conforme screens/b05-admin-convocacao/
 // AdminConvocacao.html para a organização visual e a decisão 4 do design:
@@ -475,32 +476,12 @@ function ConteudoDasConvocacoes() {
     tentativa,
   ]);
 
-  // Revalidação sem canal de tempo real: foco, retorno à aba visível e um
-  // intervalo enquanto B05 está aberta, como em B04. É ela que apresenta a
-  // transição pelo prazo e relê os disponíveis.
-  useEffect(() => {
-    function revalidar() {
-      setTentativa((valor) => valor + 1);
-    }
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
-    window.addEventListener('focus', revalidar);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    const intervalo = window.setInterval(
-      revalidar,
-      INTERVALO_DE_REVALIDACAO_MS,
-    );
-
-    return () => {
-      window.removeEventListener('focus', revalidar);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-      window.clearInterval(intervalo);
-    };
-  }, []);
+  // Revalidação sem canal de tempo real: ao voltar para a tela e em um
+  // intervalo enquanto B05 está visível e em uso, como em B04. É ela que
+  // apresenta a transição pelo prazo e relê os disponíveis.
+  useRevalidacao(() => setTentativa((valor) => valor + 1), {
+    intervaloMs: INTERVALO_DE_REVALIDACAO_MS,
+  });
 
   // Trocar de etapa ou de categoria limpa a seleção preparada, inclusive
   // quando a troca vem de outra aba ou a etapa some da lista na revalidação:

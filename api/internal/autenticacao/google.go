@@ -358,6 +358,7 @@ WHERE email = $1`, email).Scan(&existente)
 	if err := s.gerenciador.RenewToken(ctx); err != nil {
 		return ResultadoGoogle{}, fmt.Errorf("rotacionar a sessão do rascunho Google: %w", err)
 	}
+	s.gerenciador.RememberMe(ctx, false)
 	s.gerenciador.Remove(ctx, chaveUsuario)
 	s.gerenciador.Remove(ctx, chaveVersao)
 	s.gerenciador.Remove(ctx, chaveCadastro)

@@ -1,6 +1,6 @@
 // Service worker do A.E. Siena Voleibol, escrito à mão (design D9).
 // Trocar a VERSAO invalida o cache das versões anteriores no activate.
-const VERSAO = '3';
+const VERSAO = '4';
 const CACHE = `siena-v${VERSAO}`;
 const ESTATICOS = '/_next/static/';
 const PAGINA_OFFLINE = '/offline';

@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CHAVE_DE_NOTIFICACOES,
   EVENTO_DE_NOTIFICACOES,
 } from './eventos';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // Contagem de não lidas do sino (D5). O contrato de GET /api/notificacoes
 // devolve unread_count para todo o escopo, inclusive fora da página; pedimos a
@@ -14,6 +15,7 @@ import {
 // quando outra aba grava a chave de atualização e depois de uma leitura em A21.
 export function useContagemDeNaoLidas(): number | null {
   const [naoLidas, setNaoLidas] = useState<number | null>(null);
+  const carregarAtual = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -58,36 +60,26 @@ export function useContagemDeNaoLidas(): number | null {
       void carregar();
     }
 
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
     function aoMudarArmazenamento(evento: StorageEvent) {
       if (evento.key === CHAVE_DE_NOTIFICACOES || evento.key === null) {
         revalidar();
       }
     }
 
+    carregarAtual.current = revalidar;
     void carregar();
-    window.addEventListener('focus', revalidar);
-    window.addEventListener('pageshow', revalidar);
-    window.addEventListener('popstate', revalidar);
     window.addEventListener(EVENTO_DE_NOTIFICACOES, revalidar);
     window.addEventListener('storage', aoMudarArmazenamento);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
 
     return () => {
+      carregarAtual.current = null;
       ativo = false;
-      window.removeEventListener('focus', revalidar);
-      window.removeEventListener('pageshow', revalidar);
-      window.removeEventListener('popstate', revalidar);
       window.removeEventListener(EVENTO_DE_NOTIFICACOES, revalidar);
       window.removeEventListener('storage', aoMudarArmazenamento);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
   }, []);
+
+  useRevalidacao(() => carregarAtual.current?.(), { historico: true });
 
   return naoLidas;
 }

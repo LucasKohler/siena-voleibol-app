@@ -959,6 +959,7 @@ func TestCadastroGoogleCriaPendenciaSemSenha(t *testing.T) {
 	}, origemDaWeb, sessao)
 	confirmacao, _, _ := exigirConfirmacaoDoCadastro(t, respConfirmacao, http.StatusCreated)
 	sessao = cookieDeContinuacao(t, respConfirmacao, sessao)
+	exigirCookiePersistente(t, sessao)
 
 	conta := a.conta(t, confirmacao.UsuarioID)
 	if conta.GoogleSub == nil || *conta.GoogleSub != subNovo {

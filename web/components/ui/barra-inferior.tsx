@@ -3,13 +3,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cx } from '@/lib/cx';
+import { Icone } from './icone';
+import type { NomeDeIcone } from './icones-usados';
 
 type Variante = 'atleta' | 'admin';
 
 type Item = {
   rotulo: string;
   rota: string;
-  icone: string;
+  icone: NomeDeIcone;
   /**
    * Telas auxiliares que pertencem ao contexto do item. Elas mantêm o item
    * ativo para que a barra continue sendo o retorno à área principal.
@@ -104,9 +106,7 @@ export function BarraInferior({
                 aria-hidden="true"
                 className="flex items-center justify-center rounded-full px-space-3 py-1"
               >
-                <span className="material-symbols-outlined text-[20px]">
-                  {item.icone}
-                </span>
+                <Icone nome={item.icone} className="text-[20px]" />
               </span>
               <span className="font-label text-[11px] font-semibold">
                 {item.rotulo}
@@ -136,9 +136,7 @@ export function BarraInferior({
                 comPendencia && 'relative',
               )}
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-                {item.icone}
-              </span>
+              <Icone nome={item.icone} className="text-[20px]" />
               {comPendencia && (
                 <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-carmim-600" />
               )}

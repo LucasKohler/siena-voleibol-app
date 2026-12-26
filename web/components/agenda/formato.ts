@@ -7,6 +7,7 @@
 
 import { dataCivilDe, formatarHora } from '@/components/treinos/formato';
 import type { ItemDaAgenda } from './agenda-do-atleta-api';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 const NOMES_DOS_MESES = [
   'janeiro',
@@ -173,7 +174,7 @@ const ROTULO_DO_SLUG: Record<string, string> = {
   social: 'Confraternização',
 };
 
-const ICONE_DO_SLUG: Record<string, string> = {
+const ICONE_DO_SLUG: Record<string, NomeDeIcone> = {
   game: 'emoji_events',
   friendly: 'sports_volleyball',
   tryout: 'person_search',
@@ -190,7 +191,7 @@ export function rotuloDoItem(item: Pick<ItemDaAgenda, 'origem' | 'tipo'>): strin
   return ROTULO_DO_SLUG[item.tipo] ?? 'Evento';
 }
 
-export function iconeDoItem(item: Pick<ItemDaAgenda, 'origem' | 'tipo'>): string {
+export function iconeDoItem(item: Pick<ItemDaAgenda, 'origem' | 'tipo'>): NomeDeIcone {
   if (item.origem === 'treino') {
     return 'assignment';
   }

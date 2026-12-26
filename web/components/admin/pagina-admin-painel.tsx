@@ -21,6 +21,8 @@ import {
 } from './painel-api';
 import { SeletorDeCategoria } from './seletor-de-categoria';
 import { dataCivilDe, horaCivilDe } from './treinos/formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // B01 · Painel administrativo, conforme screens/b01-admin-painel/AdminPainel.html
 // e D6. A API devolve as quatro categorias na ordem publicada, com zeros, e os
@@ -36,7 +38,7 @@ const COMPROMISSOS_VAZIOS: CompromissoDoPainel[] = [];
 
 const ESTILO_DO_COMPROMISSO: Record<
   string,
-  { icone: string; rotulo: string; cor: string; fundo: string }
+  { icone: NomeDeIcone; rotulo: string; cor: string; fundo: string }
 > = {
   treino: {
     icone: 'assignment',
@@ -171,23 +173,7 @@ export function PaginaAdminPainel() {
 
   // Atualização ao recuperar o foco, como D6 exige: os totais são confirmados
   // pela API sem protocolo de tempo real, inclusive depois de decisões de B02.
-  useEffect(() => {
-    function aoRecuperarFoco() {
-      setTentativa((valor) => valor + 1);
-    }
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        setTentativa((valor) => valor + 1);
-      }
-    }
-
-    window.addEventListener('focus', aoRecuperarFoco);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    return () => {
-      window.removeEventListener('focus', aoRecuperarFoco);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-    };
-  }, []);
+  useRevalidacao(() => setTentativa((valor) => valor + 1));
 
   const linhas = painel?.categorias ?? LINHAS_VAZIAS;
   const presencaMediaPercentual = painel?.presencaMediaPercentual ?? null;

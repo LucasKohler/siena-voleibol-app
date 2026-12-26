@@ -6,6 +6,7 @@ import {
   formatarInicioDaEtapa,
 } from './formato';
 import { SeloDeEstado } from './selo-de-estado';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // Detalhe da etapa selecionada em B04: liga, título, situação efetiva, data e
 // hora, local, prazo da disponibilidade, previsão de publicação e vagas dos
@@ -24,7 +25,7 @@ function LinhaDeInformacao({
   rotulo,
   valor,
 }: {
-  icone: string;
+  icone: NomeDeIcone;
   rotulo: string;
   valor: string | null;
 }) {

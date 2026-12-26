@@ -262,7 +262,7 @@ func NovoRoteadorComSessao(
 	mux.Handle("PUT "+caminhoPushSubscription, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaDePush(sessoes, inscreverPush(servicoDePush))))))
 	mux.Handle("DELETE "+caminhoPushSubscription, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaDePush(sessoes, revogarPush(servicoDePush))))))
 
-	return ComMiddlewares(comErrosJSON(mux), log)
+	return ComMiddlewares(comSinalDeGravacao(comErrosJSON(mux), opcoesDoRoteador.sinalizarGravacao), log)
 }
 
 // privada mantém identidade e sessão fora de cache compartilhado, inclusive nas

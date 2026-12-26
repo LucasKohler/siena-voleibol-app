@@ -1,4 +1,4 @@
 @import "tailwindcss" source("../");
-@import "material-symbols/outlined.css" layer(base);
+@import "./icones.css" layer(base);
 @config "../../tailwind.config.js";
 @import "../../styles/siena-motion.css";

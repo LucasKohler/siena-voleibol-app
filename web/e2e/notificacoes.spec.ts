@@ -38,6 +38,7 @@ import {
   cancelarSeAtiva,
   corpoDeEtapa,
   criarEtapa,
+  aguardarEncerramentoDaDisponibilidade,
   detalharEtapaDoAdmin,
   editarEtapa,
   lerJson,
@@ -1049,11 +1050,12 @@ test('6.2 A21: avisos de etapa aberta, atualizada, convocação publicada e canc
     // da lista, que gera callup_published só para a conta convocada.
     const disponibilidade = await responderDisponibilidade(page, etapa.id, true, 0);
     expect(disponibilidade.status, JSON.stringify(disponibilidade.corpo)).toBe(200);
-    const fechada = await editarEtapa(paginaAdmin, atualizada, {
+    const editada = await editarEtapa(paginaAdmin, atualizada, {
       prazo_disponibilidade: somarHoras(-3),
       previsao_publicacao: somarHoras(-2),
     });
-    expect(fechada.revisao).toBe(3);
+    expect(editada.revisao).toBe(3);
+    const fechada = await aguardarEncerramentoDaDisponibilidade(paginaAdmin, etapa.id, 4);
     const montagem = await lerMontagemDeConvocacao(paginaAdmin, etapa.id);
     expect(montagem.status, JSON.stringify(montagem.corpo)).toBe(200);
     const candidato = montagem.corpo.grupos

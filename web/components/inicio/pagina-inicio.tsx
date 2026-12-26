@@ -566,12 +566,7 @@ export function PaginaInicio() {
           aria-live="polite"
           className="siena-toast fixed top-4 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-space-2 rounded-full border border-on-primary/15 bg-noite px-space-4 py-space-3 text-on-primary shadow-sheet"
         >
-          <span
-            className="material-symbols-outlined shrink-0 text-[18px] text-sucesso"
-            aria-hidden="true"
-          >
-            check_circle
-          </span>
+          <Icone nome="check_circle" className="shrink-0 text-[18px] text-sucesso" />
           <span className="min-w-0 font-label text-label-lg">{aviso}</span>
         </div>
       ) : null}

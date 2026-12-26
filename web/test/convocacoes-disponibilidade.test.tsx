@@ -149,7 +149,8 @@ function instanteDaDataCivil(dataCivil: string, hora = '12:00'): string {
 }
 
 function emDias(dias: number, hora = '12:00'): string {
-  const agora = new Date();
+  // Dia civil de São Paulo (UTC−3): das 21h à meia-noite o de UTC já virou.
+  const agora = new Date(Date.now() - 3 * 60 * 60 * 1000);
   const base = new Date(
     Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate() + dias),
   );

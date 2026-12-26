@@ -836,8 +836,11 @@ describe('B05 · revalidação de candidatos', () => {
     expect(screen.getByText('1 / 3')).toBeInTheDocument();
 
     // A disponibilidade volta na mesma revisão: Ana reaparece desmarcada.
+    // É outra volta ao app, mais de 1 segundo depois da primeira.
     cenario.semAnaMontagemDeA = false;
+    const relogio = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_001);
     revalidar();
+    relogio.mockRestore();
     const caixaAnaVoltando = await screen.findByRole('checkbox', {
       name: /Ana Atual/,
     });

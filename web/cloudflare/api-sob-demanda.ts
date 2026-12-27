@@ -167,6 +167,7 @@ export class ApiSobDemanda {
       await conteiner.ligar();
     }
     const limite = Date.now() + PRAZO_PARA_LIGAR_MS;
+    let ultimaFalha: unknown;
     while (Date.now() < limite) {
       try {
         const resposta = await conteiner.pedir(
@@ -177,15 +178,17 @@ export class ApiSobDemanda {
           this.pronta = true;
           return;
         }
-      } catch {
+        ultimaFalha = `respondeu ${resposta.status}`;
+      } catch (erro) {
         // A porta ainda não abriu.
+        ultimaFalha = erro;
       }
       if (!conteiner.running) {
         throw new Error('a API parou ao iniciar');
       }
       await esperar(200);
     }
-    throw new Error('a API não respondeu a tempo ao iniciar');
+    throw new Error(`a API não respondeu a tempo ao iniciar: ${String(ultimaFalha)}`);
   }
 
   private async consultarSono(): Promise<RespostaDoSono> {

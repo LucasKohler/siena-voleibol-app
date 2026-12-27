@@ -34,15 +34,15 @@
       },
       "revisao": {
         "status": "revisada",
-        "revisor": "Codex (revisão visual do piloto)",
-        "data": "2026-12-14",
+        "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+        "data": "2026-12-27",
         "sha256Html": "80ff9193a8532fb7125709dcd23fcaef92dcb78f76a9c98d6ba49f062b0a22fd",
-        "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
-        "navegador": "160.0.8195.19",
+        "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
         "sha256ReferenciaPng": "b86607a7593dc74c309a933ae6b18dc8f53118c88ad6209da74b054aa09d1281",
-        "sha256AppPng": "64afb5dcb7de5b4ca76afd908bba6469533cb702137072e17a8aabbec8e2044f",
+        "sha256AppPng": "1e0fb9413a99027e2e2860eecc272cc31b4d151d2e28f1d660d5984bd601d623",
         "sha256Mascaras": "3fdb0e8a0d161f84584e62936eb9c12759986d53659fa706edae56a332ca8265",
-        "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela."
+        "navegador": "160.0.8195.19",
+        "decisao": "Registrar o par como baseline de regressão do piloto. Levar as diferenças visuais de estilo à conferência de fidelidade do lote da tela. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
       }
     },
     {
@@ -59,15 +59,15 @@
       },
       "revisao": {
         "status": "revisada",
-        "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
-        "data": "2026-12-20",
+        "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+        "data": "2026-12-27",
         "sha256Html": "72a92937e3f7b26bd3622b74380002647b2dacdf79f034c8dd9300ab280ed05a",
-        "revisaoGit": "e9557d96e5ecb05d41899abd062807b1489acab7",
-        "navegador": "160.0.8195.19",
+        "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
         "sha256ReferenciaPng": "0f39e74c1c011283779864c22eaf8c8c341319416061375288310c56220a136c",
-        "sha256AppPng": "bbbd951e5c6b7645e537401283aac084c6dd7855728ccc7d2e52defbed3f3e68",
+        "sha256AppPng": "765c5810fe1c268bf9bd26a1fd80a56e873dbb528b5efac64d795b16d706564f",
         "sha256Mascaras": "d56bf9c3654b670bd357cb9a226afcaf9b5a55d94eb3378cec95d96b1003cb68",
-        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+        "navegador": "160.0.8195.19",
+        "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
       }
     },
     {
@@ -184,15 +184,15 @@
       },
       "revisao": {
         "status": "revisada",
-        "revisor": "Codex (gate visual da 3.3)",
-        "data": "2026-12-15",
+        "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+        "data": "2026-12-27",
         "sha256Html": "fcccf95ec60c49acc74e4aaca8fe8b183a60bdddc7994c2c3a52a1c8fee529ec",
-        "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
+        "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
         "navegador": "160.0.8195.19",
         "sha256ReferenciaPng": "812e2d5e56fb82b72449c6ad22add90cb38c6db3a4d462e14a8f582b4e18117f",
-        "sha256AppPng": "b7dec532fc13c08168e83a54a3f2c46a2bdbf100a395508b7753e88766147303",
-        "sha256Mascaras": "2c1648b60dc298a9daf7f39f7edf2755569c7bfb7719250b253f85eec44509a0",
-        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+        "sha256AppPng": "62593893e91e1b748a2d56abeeb6d1c9343c002ea54d6d591c464f3c5240fd75",
+        "sha256Mascaras": "f889ebdc39127d5900421805ea660a873ad8ec1fb57de6906a3785be2f020828",
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
       }
     },
     {
@@ -284,15 +284,15 @@
       },
       "revisao": {
         "status": "revisada",
-        "revisor": "Pi (lote 5.3)",
-        "data": "2026-12-20",
+        "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+        "data": "2026-12-27",
         "sha256Html": "342851c2391ca9b9ea2e24df59a76018185f4642fa153ee07f45887e68879808",
-        "revisaoGit": "add1a26aec3a4cf5597ec62766542ff90475da94",
+        "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
         "navegador": "160.0.8195.19",
         "sha256ReferenciaPng": "ad0e4f5975d17d58374f38c25f8fb70da21819d75c58ecd5087248356f67c447",
-        "sha256AppPng": "9201012d3cad4ca71da73ea7e28bb8285b757d35b3d06f5760e3721a0a59eecd",
+        "sha256AppPng": "c5355b36b7cf08fb1cc7dc0f1172598dcdddb4347d456014a2dc092c61e8906e",
         "sha256Mascaras": "deadcb49063a3c8748c3c498f3b32e54fbcbcc5413624db92b8e982e45f68e00",
-        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+        "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
       }
     },
     {
@@ -584,15 +584,15 @@
       },
       "revisao": {
         "status": "revisada",
-        "revisor": "Codex (gate visual da 3.3)",
-        "data": "2026-12-15",
+        "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+        "data": "2026-12-27",
         "sha256Html": "f9ac30cbf7c46251ea7122b099fea895da8273810e16e4905efc09b03f72aa99",
-        "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
+        "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
         "navegador": "160.0.8195.19",
         "sha256ReferenciaPng": "599a03a0ad2aceed6cbdd80c775aa6e8277d676e42663f21cfc23dcba2c57938",
-        "sha256AppPng": "0df1314891f6c3584d7c8307887c506d58393f247927f0e6272344aab4f7adb7",
+        "sha256AppPng": "95eca016227dda56185749a85f4b70431256caf634f1cff276920c7587a12a5a",
         "sha256Mascaras": "5bd77d640e80eecf6a1a6a5ffe2698b6e3ad93a9c888b28c42e3fca54eb42742",
-        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+        "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
       }
     },
     {

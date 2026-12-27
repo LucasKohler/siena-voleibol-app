@@ -972,9 +972,6 @@ test.describe('identidade 3.1', () => {
     const caixaEntrar = await entrar.boundingBox();
     expect(caixaEntrar?.height ?? 0).toBeGreaterThanOrEqual(44);
     await expect(paginaVisitante.getByRole('button', { name: 'Continuar com Google' })).toBeVisible();
-    await expect(
-      paginaVisitante.getByText(/Ao continuar você aceita os Termos e a Política de Privacidade\./),
-    ).toBeVisible();
     await identificador.fill(CONTAS.mascCompTitular.identificador);
     await expect(identificador).toHaveValue(CONTAS.mascCompTitular.identificador);
     await identificador.fill(CONTAS.mascCompTelefone.identificador);

@@ -18,7 +18,7 @@ import { ToastProvider } from '../components/ui/toast';
 // cadastro local e Google, etapa omitida/categoria inválida, identificador em
 // uso, correção de categoria, edição concorrente, saída de A06, aprovação e
 // opt-in de push) e as características visuais que não podem regredir:
-// escudo e apresentação em A01, ações em bloco, rodapé legal em A02, segundo
+// escudo e apresentação em A01, ações em bloco, segundo
 // contato e política de senha em A03, data dd/mm/aaaa sem input nativo em A04,
 // resumo/correção/saída em A05/A06 e recuperação assistida sem WhatsApp em A20.
 //
@@ -286,7 +286,7 @@ describe('A01 · Boas-vindas', () => {
 });
 
 describe('A02 · Login', () => {
-  it('aceita e-mail ou telefone, não tem Manter conectado e mostra rodapé legal', () => {
+  it('aceita e-mail ou telefone, não tem Manter conectado nem aceite de textos que não existem', () => {
     render(<PaginaLogin />);
 
     expect(
@@ -307,9 +307,7 @@ describe('A02 · Login', () => {
     });
     expect(recuperar).toHaveAttribute('href', '/recuperar-senha');
 
-    const principal = screen.getByRole('main');
-    expect(principal).toHaveTextContent(/Termos/i);
-    expect(principal).toHaveTextContent(/Política de Privacidade/i);
+    expect(screen.getByRole('main')).not.toHaveTextContent(/Termos|Política/i);
   });
 
   it.each([

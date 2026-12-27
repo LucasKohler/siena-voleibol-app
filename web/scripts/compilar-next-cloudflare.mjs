@@ -11,7 +11,10 @@ import path from 'node:path';
 
 const web = path.resolve(import.meta.dirname, '..');
 const next = createRequire(import.meta.url).resolve('next/dist/bin/next');
-const { status } = spawnSync(process.execPath, [next, 'build'], { cwd: web, stdio: 'inherit' });
+// Sem as chaves do Google na API, o botão levaria a um erro. Para ligar, ver
+// docs/hospedagem-cloudflare.md.
+const env = { NEXT_PUBLIC_LOGIN_GOOGLE: 'desligado', ...process.env };
+const { status } = spawnSync(process.execPath, [next, 'build'], { cwd: web, env, stdio: 'inherit' });
 if (status !== 0) {
   process.exit(status ?? 1);
 }

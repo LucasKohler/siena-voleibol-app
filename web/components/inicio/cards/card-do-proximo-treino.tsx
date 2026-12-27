@@ -161,6 +161,8 @@ export function CardDoProximoTreino({
               <div className="grid grid-cols-2 gap-space-2">
                 <Botao
                   variante="primario"
+                  icone="check"
+                  className="bg-sucesso! text-on-sucesso!"
                   onClick={aoConfirmarPresenca}
                   carregando={salvando === 'going'}
                   disabled={salvandoResposta || !prazoAberto}
@@ -169,6 +171,8 @@ export function CardDoProximoTreino({
                 </Botao>
                 <Botao
                   variante="secundario"
+                  icone="close"
+                  className="border-carmim-200! text-carmim-600!"
                   onClick={aoAbrirAusencia}
                   disabled={salvandoResposta || !prazoAberto}
                 >

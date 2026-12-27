@@ -805,7 +805,7 @@ describe('Cobranças do atleta · revisão R2', () => {
     ).toBeInTheDocument();
     expect(screen.queryByDisplayValue(PIX_ANTIGO)).toBeNull();
     await usuario.click(
-      screen.getByRole('button', { name: 'Copiar chave PIX' }),
+      screen.getByRole('button', { name: 'Copiar código PIX do clube' }),
     );
     expect(escrever).toHaveBeenCalledWith(PIX_NOVO);
   });

@@ -103,7 +103,7 @@ export function ResumoDoAtleta({
       <Link
         href="/meu-perfil"
         aria-label="Abrir Meu Perfil"
-        className="siena-press relative z-10 flex items-center gap-space-4"
+        className="siena-press relative z-10 flex items-center gap-space-4 max-[374px]:gap-space-3"
       >
         <span
           className={cx(
@@ -116,7 +116,7 @@ export function ResumoDoAtleta({
         <span className="flex min-w-0 flex-1 flex-col gap-space-1">
           <h2
             id="titulo-resumo-do-atleta"
-            className="truncate font-headline text-headline-md text-on-primary"
+            className="line-clamp-2 break-words font-headline text-headline-md text-on-primary max-[374px]:text-[20px]"
           >
             {atleta.name}
           </h2>
@@ -124,7 +124,7 @@ export function ResumoDoAtleta({
             {posicoes}
             {camisa}
           </span>
-          <span className="mt-0.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-on-primary/10 px-space-3 py-1 font-label text-[12px] font-bold text-on-primary">
+          <span className="mt-0.5 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-on-primary/10 px-space-3 py-1 font-label text-[12px] font-bold text-on-primary max-[374px]:gap-1 max-[374px]:px-space-2 max-[374px]:text-[11px]">
             <Icone nome="shield" className="text-[14px]" />
             {rotuloDaCategoria(categoria)}
           </span>

@@ -935,6 +935,15 @@ test('cadastros 3.4 B01 indicadores e grade Lançar', async ({ paginaAdmin }) =>
     { href: '/admin/financeiro/nova-cobranca', rotulo: 'Nova cobrança' },
     { href: '/admin/agenda/novo-evento', rotulo: 'Novo evento' },
   ] as const;
+  // As posições só valem depois da animação de entrada da seção.
+  await lancar.evaluate(async (secao) => {
+    const daSecao = document
+      .getAnimations()
+      .filter((animacao) =>
+        (animacao.effect as KeyframeEffect | null)?.target?.contains(secao),
+      );
+    await Promise.all(daSecao.map((animacao) => animacao.finished));
+  });
   const caixasDosAtalhos: number[] = [];
   for (const atalho of atalhos) {
     const link = lancar.locator(`a[href="${atalho.href}"]`);

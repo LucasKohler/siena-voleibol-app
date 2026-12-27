@@ -6,15 +6,15 @@
   "rotaApp": "/admin/financeiro/nova-cobranca",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (lote 5.3)",
-    "data": "2026-12-20",
+    "revisor": "Lucas Kohler (antes e depois conferido lado a lado)",
+    "data": "2026-12-27",
     "sha256Html": "a61e247060bc5d46726190e5ee9cf90d8d7191a1a51dec49033cf03c11eae661",
-    "revisaoGit": "add1a26aec3a4cf5597ec62766542ff90475da94",
+    "revisaoGit": "adef12a5aace2cca5bc3bcda085f4e6a04aa3c08",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "53f90762eb424f21d29bf39c19e37ebef282f5d8877d8cefbb47f4559ee5f9a3",
-    "sha256AppPng": "4cf887763e40b48d98a0656ffae3fc004a3d1b65345c5687f04788d71f4ca5e8",
-    "sha256Mascaras": "ad2c85487847e0b3a1d167396cf9161c89e46e129d17f98cc6135e5e81d39cfe",
-    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto."
+    "sha256AppPng": "fb0a64f1418eb93627c4c655a4bc0c2f99b48263b8df3e99b9af1540f8963cfb",
+    "sha256Mascaras": "1f86fa34de9b3694a1ecf23c38a493e8623742073835d08f1050bd280419afd9",
+    "decisao": "Registrar como baseline de regressão do lote 5.3; diferenças de fidelidade ao Stitch seguem para o aceite visual de produto. Baseline do app trocada em 2026-12-27 após a correção visual do painel do admin, aprovada pelo Lucas."
   },
   "mascaras": [
     "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)",

@@ -10,6 +10,7 @@ import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { cx } from '@/lib/cx';
 import { horaIsoParaHoraBR, isoParaDataBR } from '@/lib/formato-data-hora';
 import { useCategoriaDoAdmin } from './categoria-compartilhada';
 import { useAdminId } from './contexto-admin';
@@ -410,7 +411,14 @@ export function PaginaAdminPainel() {
                   <Icone nome="assignment_turned_in" className="text-[20px]" />
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+                  <span
+                    className={cx(
+                      'font-headline text-on-surface tabular-nums',
+                      presencaMediaPercentual === null
+                        ? 'text-title-lg'
+                        : 'text-headline-lg',
+                    )}
+                  >
                     {presencaMediaPercentual === null
                       ? 'Sem dados'
                       : `${presencaMediaPercentual}%`}
@@ -538,7 +546,7 @@ export function PaginaAdminPainel() {
                   id="proximos-titulo"
                   className="font-headline text-headline-md text-on-surface"
                 >
-                  Próximos da {selecionada.nome}
+                  Próximos compromissos
                 </h2>
                 <Link
                   href={`/admin/agenda?category_id=${encodeURIComponent(selecionada.id)}`}

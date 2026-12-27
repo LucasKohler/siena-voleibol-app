@@ -584,7 +584,8 @@ function ConteudoDosTreinos() {
               )}
 
             <Botao
-              variante="secundario"
+              // Com treinos na lista, a ação principal da tela é o lembrete.
+              variante={listaDaCategoria.length === 0 ? 'primario' : 'secundario'}
               type="button"
               icone="add"
               onClick={() => setFormulario({ modo: 'criar' })}
@@ -646,7 +647,7 @@ function ConteudoDosTreinos() {
               <div
                 role="group"
                 aria-label="Treinos da categoria"
-                className="flex w-full min-w-0 max-w-full gap-space-2 overflow-x-auto pb-1"
+                className="no-scrollbar flex w-full min-w-0 max-w-full gap-space-2 overflow-x-auto pb-1"
               >
                 {listaDaCategoria.map((treino) => {
                   const rotulo = formatarDataDoTreino(treino.inicio, new Date());

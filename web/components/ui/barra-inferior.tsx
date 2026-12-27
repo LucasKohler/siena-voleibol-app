@@ -88,7 +88,7 @@ export function BarraInferior({
   return (
     <nav
       aria-label="Navegação principal"
-      className="sticky bottom-0 z-40 mt-auto grid w-full grid-cols-5 border-t border-outline bg-surface-container/95 px-space-2 pt-space-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-md"
+      className="sticky bottom-0 z-40 mt-auto grid w-full grid-cols-5 border-t border-outline bg-surface-container/95 px-space-2 max-[374px]:px-1 pt-space-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-md"
     >
       {ITENS[variante].map((item) => {
         const disponivel = modulosDisponiveis.includes(item.rota);
@@ -108,7 +108,7 @@ export function BarraInferior({
               >
                 <Icone nome={item.icone} className="text-[20px]" />
               </span>
-              <span className="font-label text-[11px] font-semibold">
+              <span className="font-label text-[11px] font-semibold max-[374px]:tracking-tighter">
                 {item.rotulo}
               </span>
               <span className="sr-only">, indisponível nesta versão</span>
@@ -143,7 +143,7 @@ export function BarraInferior({
             </span>
             <span
               className={cx(
-                'font-label text-[11px]',
+                'font-label text-[11px] max-[374px]:tracking-tighter',
                 ativo ? 'font-bold' : 'font-semibold',
               )}
             >

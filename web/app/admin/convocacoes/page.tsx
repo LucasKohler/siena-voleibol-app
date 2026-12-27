@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useCategoriaDoAdmin } from '@/components/admin/categoria-compartilhada';
@@ -892,6 +893,12 @@ function ConteudoDasConvocacoes() {
                   <p className="font-body text-body-lg text-on-surface-variant text-pretty">
                     Nenhuma etapa cadastrada nesta categoria.
                   </p>
+                  <Link
+                    href="/admin/etapas"
+                    className="siena-press inline-flex min-h-[52px] w-full items-center justify-center rounded-lg bg-carmim-600 px-space-4 font-label text-label-lg text-on-primary"
+                  >
+                    Lançar etapa
+                  </Link>
                 </Card>
               )}
 

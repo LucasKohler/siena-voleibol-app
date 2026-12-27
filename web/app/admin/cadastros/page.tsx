@@ -20,6 +20,8 @@ import {
   type LinhaDoPainel,
 } from '@/components/admin/painel-api';
 import { SeletorDeCategoria } from '@/components/admin/seletor-de-categoria';
+import { SinoDeNotificacoes } from '@/components/notificacoes/sino-de-notificacoes';
+import { useContagemDeNaoLidas } from '@/components/notificacoes/use-contagem-de-nao-lidas';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Botao } from '@/components/ui/botao';
@@ -206,6 +208,7 @@ function resumoDoAtleta(cadastro: CadastroDaFila): string {
 }
 
 function ConteudoDaFila() {
+  const naoLidas = useContagemDeNaoLidas();
   const router = useRouter();
   const parametrosDaUrl = useSearchParams();
   const adminId = useAdminId();
@@ -1219,11 +1222,17 @@ function ConteudoDaFila() {
               Cadastros
             </h1>
           </div>
-          <div
-            aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-noite text-on-secondary"
-          >
-            <Icone nome="admin_panel_settings" className="text-[22px]" />
+          <div className="flex shrink-0 items-center gap-space-2">
+            <div
+              aria-hidden="true"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite text-on-secondary"
+            >
+              <Icone nome="admin_panel_settings" className="text-[22px]" />
+            </div>
+            <SinoDeNotificacoes
+              href="/admin/notificacoes"
+              naoLidas={naoLidas}
+            />
           </div>
         </header>
 
@@ -1322,8 +1331,8 @@ function ConteudoDaFila() {
               <h2 className="font-title text-title-lg">Buscar conta</h2>
             </div>
             <p className="font-body text-body-sm text-on-surface-variant text-pretty">
-              Localize pelo e-mail ou telefone cadastrado para atender a
-              recuperação de acesso de A20, inclusive de uma conta ativa.
+              Localize pelo e-mail ou telefone cadastrado para ajudar
+              quem perdeu o acesso, mesmo com a conta ativa.
             </p>
             <form className="flex flex-col gap-space-2" onSubmit={buscarConta}>
               <label

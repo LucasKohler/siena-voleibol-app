@@ -36,7 +36,6 @@ export class Api extends DurableObject<Env> {
     if (!conteiner) {
       throw new Error('contêiner da API não configurado');
     }
-    const porta = conteiner.getTcpPort(PORTA);
     // O limite não sobrevive a um reinício do objeto com o contêiner ligado.
     if (conteiner.running) {
       ctx.waitUntil(conteiner.setInactivityTimeout(INATIVIDADE_MAXIMA_MS));
@@ -63,8 +62,10 @@ export class Api extends DurableObject<Env> {
         pedir(pedido) {
           const endereco = new URL(pedido.url);
           endereco.protocol = 'http:';
+          // A porta é obtida a cada pedido: a que foi obtida com o contêiner
+          // desligado não alcança o que é ligado depois.
           // manual: os redirecionamentos do login com Google vão ao navegador.
-          return porta.fetch(new Request(endereco, pedido), { redirect: 'manual' });
+          return conteiner.getTcpPort(PORTA).fetch(new Request(endereco, pedido), { redirect: 'manual' });
         },
       },
     });

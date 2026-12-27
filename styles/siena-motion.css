@@ -1,6 +1,8 @@
 /* Siena Design System v1.2 — Motion & Fluidity Primitives */
 @layer utilities {
   .tabular-nums { font-variant-numeric: tabular-nums; }
+  /* Faixas roláveis na horizontal: rolam sem desenhar a barra no computador. */
+  .no-scrollbar { scrollbar-width: none; }
 }
 
 * {

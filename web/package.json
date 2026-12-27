@@ -8,11 +8,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p cloudflare",
     "test": "vitest run test",
     "test:e2e": "playwright test",
     "icones": "node scripts/gerar-icones.mjs",
-    "fonte-icones": "node scripts/gerar-fonte-icones.mjs"
+    "fonte-icones": "node scripts/gerar-fonte-icones.mjs",
+    "compilar:cloudflare": "opennextjs-cloudflare build",
+    "publicar": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "keywords": [],
   "author": "",
@@ -23,12 +25,14 @@
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.3.0",
-    "next": "^16.5.0",
+    "next": "^16.5.3",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
@@ -39,7 +43,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.0",
+    "eslint-config-next": "^16.5.3",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "material-symbols": "^0.50.0",
@@ -47,6 +51,7 @@
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

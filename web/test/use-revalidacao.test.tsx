@@ -106,18 +106,18 @@ describe('useRevalidacao', () => {
     expect(revalidar).toHaveBeenCalledTimes(2);
   });
 
-  it('pausa depois de 10 minutos parada e retoma na primeira interação', () => {
+  it('pausa depois de 3 minutos parada e retoma na primeira interação', () => {
     const revalidar = vi.fn();
     renderHook(() => useRevalidacao(revalidar, { intervaloMs: MINUTO }));
     vi.advanceTimersByTime(60 * MINUTO);
-    expect(revalidar).toHaveBeenCalledTimes(9);
+    expect(revalidar).toHaveBeenCalledTimes(2);
 
     fireEvent.pointerDown(document.body);
-    expect(revalidar).toHaveBeenCalledTimes(10);
+    expect(revalidar).toHaveBeenCalledTimes(3);
     fireEvent.keyDown(document.body, { key: 'a' });
-    expect(revalidar).toHaveBeenCalledTimes(10);
+    expect(revalidar).toHaveBeenCalledTimes(3);
     vi.advanceTimersByTime(MINUTO);
-    expect(revalidar).toHaveBeenCalledTimes(11);
+    expect(revalidar).toHaveBeenCalledTimes(4);
   });
 
   it('busca uma vez quando o clique que retoma também devolve o foco', () => {
@@ -133,8 +133,8 @@ describe('useRevalidacao', () => {
   it('continua enquanto há interação', () => {
     const revalidar = vi.fn();
     renderHook(() => useRevalidacao(revalidar, { intervaloMs: MINUTO }));
-    for (let i = 0; i < 4; i += 1) {
-      vi.advanceTimersByTime(5 * MINUTO);
+    for (let i = 0; i < 10; i += 1) {
+      vi.advanceTimersByTime(2 * MINUTO);
       fireEvent.scroll(document.body);
     }
     expect(revalidar).toHaveBeenCalledTimes(20);

@@ -22,7 +22,7 @@ type OpcoesDeRevalidacao = {
  */
 export function useRevalidacao(
   revalidar: () => void,
-  { intervaloMs, ociosoMs = 600_000, historico = false }: OpcoesDeRevalidacao = {},
+  { intervaloMs, ociosoMs = 180_000, historico = false }: OpcoesDeRevalidacao = {},
 ): void {
   const revalidarAtual = useRef(revalidar);
   useEffect(() => {

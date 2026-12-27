@@ -2,7 +2,7 @@
 
 A API faz sozinha quatro trabalhos: envia lembretes e avisos por push, encerra
 etapas de liga no prazo, marca cobranças como atrasadas e faz a limpeza diária
-(comprovantes com 90 dias e sessões vencidas). Ela não fica consultando o banco:
+(comprovantes com 90 dias, sessões vencidas e cópia do banco). Ela não fica consultando o banco:
 dorme até o próximo instante com trabalho, para um banco que hiberna parado
 poder dormir também.
 
@@ -24,7 +24,9 @@ código fica em `api/cmd/api/agendador.go` e `api/cmd/api/ciclo.go`.
 - **Sonda de saúde:** aponte a sonda periódica para `/api/healthz`, que não usa o
   banco. `/api/readyz` consulta o banco e, em uma sonda frequente, não o deixa
   dormir.
-- **O processo da API precisa ficar ligado.** Se a hospedagem o desligar por falta
-  de acesso, os lembretes só saem quando ele voltar.
+- **A API só pode ser desligada por quem a religa na hora certa.** `GET /interno/sono`
+  diz se ela está ocupada e até quando pode dormir. Na Cloudflare quem cuida disso é
+  o Worker ([hospedagem](hospedagem-cloudflare.md)). Uma hospedagem que apenas desliga
+  por falta de acesso atrasa os lembretes. A rota não deve ficar pública.
 - **Alteração direta no banco:** mudar treino, etapa ou cobrança por SQL não avisa a
   API. Reinicie-a, ou espere a próxima gravação ou rotina diária.

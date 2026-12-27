@@ -39,6 +39,7 @@ import (
 	"time"
 
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/backup"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
@@ -150,7 +151,11 @@ func servir() error {
 		log.Error("armazenamento dos comprovantes indisponível para a guarda", "erro", errArmazenamento)
 		armazenamentoDaGuarda = nil
 	}
-	dependencias := dependenciasDoCiclo{pool: pool, servicoDePush: servicoDePush, armazenamento: armazenamentoDaGuarda, limparSessoes: sessoes.LimparVencidas, log: log}
+	copia, err := backup.NovoServico(cfg.S3, os.Getenv(backup.VariavelBucket), cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	dependencias := dependenciasDoCiclo{pool: pool, servicoDePush: servicoDePush, armazenamento: armazenamentoDaGuarda, limparSessoes: sessoes.LimparVencidas, copia: copia, log: log}
 	executarCicloControlado := func(ctxCiclo context.Context) (resumoDoCicloGlobal, error) {
 		resumo, err := executarCicloGlobal(ctxCiclo, dependencias, relogioE2E.Agora, true, true)
 		return resumo, errors.Join(err, resumo.falhaDaGuarda)
@@ -162,6 +167,7 @@ func servir() error {
 	defer encerrarControle()
 
 	var pararJob, sinalizarGravacao func()
+	var despertar func() (time.Time, bool)
 	var encerrouJob <-chan struct{}
 	if modoControlado {
 		// Sem agendador nem sinal: um disparo automático no instante fixado
@@ -174,7 +180,7 @@ func servir() error {
 	} else {
 		jobCtx, parar := context.WithCancel(ctx)
 		pararJob = parar
-		sinalizarGravacao, encerrouJob = iniciarTarefasDeFundo(jobCtx, dependencias)
+		sinalizarGravacao, despertar, encerrouJob = iniciarTarefasDeFundo(jobCtx, dependencias)
 	}
 
 	// O contrato S3_* já validado pelo config.Load é fixado na montagem do
@@ -185,6 +191,7 @@ func servir() error {
 		httpapi.ComConfiguracaoS3(cfg.S3),
 		httpapi.ComRelogio(relogioE2E.Agora),
 		httpapi.ComSinalDeGravacao(sinalizarGravacao),
+		httpapi.ComDespertar(despertar),
 	}
 	opcoesDoRoteador = append(opcoesDoRoteador, opcoesDePush...)
 	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, opcoesDoRoteador...), log)
@@ -204,11 +211,12 @@ func servir() error {
 const prazoDaGuardaNoCiclo = 30 * time.Second
 
 // iniciarTarefasDeFundo sobe o agendador e devolve a função que o avisa de uma
-// gravação e o canal que fecha quando ele termina. A prontidão das tabelas é
+// gravação, a que diz até quando o processo pode dormir e o canal que fecha
+// quando ele termina. A prontidão das tabelas é
 // conferida só até o primeiro sucesso; enquanto o banco não estiver migrado, a
 // passagem é adiada sem derrubar a API. O log agrega apenas contagens e
 // duração, nunca material de inscrição.
-func iniciarTarefasDeFundo(ctx context.Context, dependencias dependenciasDoCiclo) (sinalizar func(), encerrou <-chan struct{}) {
+func iniciarTarefasDeFundo(ctx context.Context, dependencias dependenciasDoCiclo) (sinalizar func(), despertar func() (time.Time, bool), encerrou <-chan struct{}) {
 	bancoPronto := false
 	passagem := func(ctx context.Context, diaria bool) error {
 		if !bancoPronto {
@@ -221,6 +229,9 @@ func iniciarTarefasDeFundo(ctx context.Context, dependencias dependenciasDoCiclo
 			bancoPronto = true
 		}
 		_, err := executarCicloGlobal(ctx, dependencias, time.Now, false, diaria)
+		if diaria && ctx.Err() == nil {
+			copiarBancoDoDia(ctx, dependencias)
+		}
 		return err
 	}
 	proximo := func(ctx context.Context, agora time.Time) (time.Time, bool, error) {
@@ -237,7 +248,27 @@ func iniciarTarefasDeFundo(ctx context.Context, dependencias dependenciasDoCiclo
 		defer close(fim)
 		tarefas.rodar(ctx)
 	}()
-	return tarefas.sinalizar, fim
+	return tarefas.sinalizar, tarefas.despertar, fim
+}
+
+// prazoDoBackup limita a cópia diária, que roda depois dos lembretes da mesma
+// passagem para nunca os atrasar.
+const prazoDoBackup = 5 * time.Minute
+
+// copiarBancoDoDia faz o backup. A falha só vai para o log: a cópia é tentada de
+// novo na próxima rotina diária, sem repetir o trabalho da passagem.
+func copiarBancoDoDia(ctx context.Context, dependencias dependenciasDoCiclo) {
+	ctx, cancelar := context.WithTimeout(ctx, prazoDoBackup)
+	defer cancelar()
+	inicio := time.Now()
+	feita, err := dependencias.copia.Executar(ctx, inicio.In(fusoDaRotina))
+	if err != nil {
+		dependencias.log.Error("backup diário falhou", "erro", err, "copia_gravada", feita)
+		return
+	}
+	if feita {
+		dependencias.log.Info("backup diário", "duracao_ms", time.Since(inicio).Milliseconds())
+	}
 }
 
 // migrar roda o subcomando de migração com a mesma configuração do servidor.

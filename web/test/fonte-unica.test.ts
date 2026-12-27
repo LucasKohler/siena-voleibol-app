@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 // O npm test roda com o diretório atual em web/.
 const raizWeb = process.cwd();
-const pastasIgnoradas = new Set(['node_modules', '.next', 'coverage']);
+const pastasIgnoradas = new Set(['node_modules', '.next', '.open-next', '.wrangler', 'coverage']);
 
 function listarArquivos(pasta: string): string[] {
   return readdirSync(pasta, { withFileTypes: true }).flatMap((entrada) => {

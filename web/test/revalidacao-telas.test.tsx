@@ -164,14 +164,14 @@ describe.each(PERIODICAS)('%s · atualização periódica', (_nome, tela, lista)
     expect(vezes()).toBe(4);
   });
 
-  it('para depois de 10 minutos sem uso e retoma no primeiro toque', async () => {
+  it('para depois de 3 minutos sem uso e retoma no primeiro toque', async () => {
     await abrir(tela);
     await passarMinutos(30);
-    expect(vezes()).toBe(9);
+    expect(vezes()).toBe(2);
     fireEvent.pointerDown(document.body);
     await passar(0);
-    expect(vezes()).toBe(10);
+    expect(vezes()).toBe(3);
     await passar(MINUTO);
-    expect(vezes()).toBe(11);
+    expect(vezes()).toBe(4);
   });
 });

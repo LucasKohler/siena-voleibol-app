@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/backup"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/ligas"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
@@ -24,7 +25,9 @@ type dependenciasDoCiclo struct {
 	armazenamento *financeiro.Armazenamento
 	// limparSessoes apaga as sessões vencidas; nil pula a etapa.
 	limparSessoes func(context.Context) (int, error)
-	log           *slog.Logger
+	// copia faz o backup do dia na rotina diária; nil é o backup desligado.
+	copia *backup.Servico
+	log   *slog.Logger
 }
 
 // resumoDoCicloGlobal agrega as contagens das quatro etapas de uma

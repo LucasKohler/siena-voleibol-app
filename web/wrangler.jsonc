@@ -1,0 +1,33 @@
+{
+  // Site e API em um único Worker. Passo a passo: docs/hospedagem-cloudflare.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "siena-app",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "images": {
+    "binding": "IMAGES"
+  },
+  "containers": [
+    {
+      "class_name": "Api",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": { "dockerfile": "../api/Dockerfile", "build_context": "../api" }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "API", "class_name": "Api" }]
+  },
+  "exports": {
+    "Api": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "observability": {
+    "enabled": true
+  }
+}

@@ -128,7 +128,7 @@ func TestTarefasDeFundoEncerramEtapaNoPrazo(t *testing.T) {
 	longe := c.criarEtapaAberta(t, time.Now().Add(48*time.Hour))
 
 	ctx, parar := context.WithCancel(t.Context())
-	sinalizar, encerrou := iniciarTarefasDeFundo(ctx, c.dependencias)
+	sinalizar, _, encerrou := iniciarTarefasDeFundo(ctx, c.dependencias)
 	defer func() { parar(); <-encerrou }()
 
 	exigirEncerrada := func(id string) {

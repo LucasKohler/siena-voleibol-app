@@ -229,3 +229,33 @@ func TestRotinaDiariaDepoisDe(t *testing.T) {
 		}
 	}
 }
+
+func TestDespertarAcompanhaOAgendador(t *testing.T) {
+	devido := meioDiaEmSaoPaulo.Add(3 * time.Hour)
+	comAgendador(t, meioDiaEmSaoPaulo, func(c *cenarioDoAgendador) {
+		c.devido = &devido
+		c.naVez = func() { time.Sleep(time.Second) }
+	}, func(t *testing.T, c *cenarioDoAgendador) {
+		if _, livre := c.despertar(); livre {
+			t.Fatal("livre durante a passagem")
+		}
+		time.Sleep(2 * time.Second)
+		if em, livre := c.despertar(); !livre || !em.Equal(devido) {
+			t.Fatalf("despertar = %v, %v; quer %v", em, livre, devido)
+		}
+		c.sinalizar()
+		if _, livre := c.despertar(); livre {
+			t.Fatal("livre com um sinal pendente")
+		}
+		time.Sleep(2 * time.Second)
+
+		// Com o banco fora do ar, quem desliga o processo não deve religá-lo antes
+		// do maior intervalo, embora o agendador ligado tente em 1 minuto.
+		c.erro = errors.New("banco fora do ar")
+		c.sinalizar()
+		time.Sleep(2 * time.Second)
+		if em, livre := c.despertar(); !livre || time.Until(em) < 14*time.Minute || time.Until(em) > 15*time.Minute {
+			t.Fatalf("despertar com falha = daqui a %v, %v", time.Until(em), livre)
+		}
+	})
+}

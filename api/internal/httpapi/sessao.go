@@ -42,6 +42,9 @@ func NovoRoteadorComSessao(
 		}
 	}
 	mux := novoMux(pronto)
+	if opcoesDoRoteador.despertar != nil {
+		mux.HandleFunc(caminhoDoSono, consultarSono(opcoesDoRoteador.despertar))
+	}
 	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
 	// rotas de A03–A05 quanto a retirada do recibo no logout. O serviço de push
 	// lê o trio VAPID do ambiente no momento da construção; sem ele o canal

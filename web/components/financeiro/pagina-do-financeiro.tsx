@@ -8,6 +8,8 @@ import { useAdminId } from '../admin/contexto-admin';
 import { lerLinhasDoPainel, type LinhaDoPainel } from '../admin/painel-api';
 import { SeletorDeCategoria } from '../admin/seletor-de-categoria';
 import { formatarMoeda } from '../inicio/formato';
+import { SinoDeNotificacoes } from '../notificacoes/sino-de-notificacoes';
+import { useContagemDeNaoLidas } from '../notificacoes/use-contagem-de-nao-lidas';
 import { Botao } from '../ui/botao';
 import { Card } from '../ui/card';
 import { Icone } from '../ui/icone';
@@ -46,6 +48,7 @@ type ResumoDaCategoria = {
 };
 
 export function PaginaDoFinanceiro() {
+  const naoLidas = useContagemDeNaoLidas();
   const router = useRouter();
   const adminId = useAdminId();
   const [tela, setTela] = useState<Tela>('carregando');
@@ -176,13 +179,27 @@ export function PaginaDoFinanceiro() {
   return (
     <div className="mx-auto flex w-full max-w-[390px] flex-1 flex-col bg-surface">
       <main className="siena-stagger flex w-full flex-1 flex-col gap-space-4 px-space-5 pt-space-5 pb-24">
-        <header className="flex flex-col gap-space-1">
-          <span className="font-label text-label-sm uppercase text-carmim-600">
-            Gestão
-          </span>
-          <h1 className="font-headline text-headline-lg text-on-surface">
-            Financeiro
-          </h1>
+        <header className="flex items-center justify-between gap-space-3">
+          <div className="flex min-w-0 flex-col">
+            <span className="font-label text-label-sm uppercase text-carmim-600">
+              Gestão
+            </span>
+            <h1 className="font-headline text-headline-lg text-on-surface">
+              Financeiro
+            </h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-space-2">
+            <div
+              aria-hidden="true"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-noite text-on-secondary"
+            >
+              <Icone nome="admin_panel_settings" className="text-[22px]" />
+            </div>
+            <SinoDeNotificacoes
+              href="/admin/notificacoes"
+              naoLidas={naoLidas}
+            />
+          </div>
         </header>
 
         {tela === 'carregando' && (

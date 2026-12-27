@@ -400,7 +400,7 @@ describe('B01 · fidelidade visual ao Stitch', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: 'Próximos da Masculino Competição',
+        name: 'Próximos compromissos',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('Treino da Competição')).toBeInTheDocument();
@@ -418,7 +418,7 @@ describe('B01 · fidelidade visual ao Stitch', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: 'Próximos da Feminino Competição',
+        name: 'Próximos compromissos',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('Etapa de outra categoria')).toBeInTheDocument();
@@ -440,7 +440,7 @@ describe('B01 · fidelidade visual ao Stitch', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: 'Próximos da Masculino Competição',
+        name: 'Próximos compromissos',
       }),
     ).toBeInTheDocument();
     expect(
@@ -481,7 +481,7 @@ describe('B01 · fidelidade visual ao Stitch', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: 'Próximos da Masculino Competição',
+        name: 'Próximos compromissos',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('Compromisso 1')).toBeInTheDocument();

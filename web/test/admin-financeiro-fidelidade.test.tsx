@@ -579,6 +579,30 @@ describe('B07 · fidelidade da nova cobrança', () => {
     });
   });
 
+  it('não deixa lançar cobrança para categoria sem atletas ativos e diz o motivo', async () => {
+    const usuario = userEvent.setup();
+    const feminino = PAINEL.find((linha) => linha.category_id === 'fem_base')!;
+    const ativosAntes = feminino.active_athletes;
+    feminino.active_athletes = 0;
+    try {
+      renderizarB07();
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Feminino Base' }),
+      );
+
+      expect(
+        await screen.findByText(
+          'Feminino Base ainda não tem atletas ativos para cobrar.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Lançar cobrança' }),
+      ).toBeDisabled();
+    } finally {
+      feminino.active_athletes = ativosAntes;
+    }
+  });
+
   it('mantém ações em bloco e as regras de destinatários com erros 422', async () => {
     const usuario = userEvent.setup();
     renderizarB07();

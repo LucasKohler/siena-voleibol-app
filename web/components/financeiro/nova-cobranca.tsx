@@ -477,9 +477,11 @@ export function NovaCobranca({
     );
   }
 
+  const categoriaSemAtletas = modo === 'categoria' && atletasAtivos === 0;
+
   const rotuloDoEnvio =
     modo === 'categoria'
-      ? atletasAtivos === undefined
+      ? atletasAtivos === undefined || categoriaSemAtletas
         ? 'Lançar cobrança'
         : atletasAtivos === 1
           ? 'Lançar para 1 atleta'
@@ -549,7 +551,7 @@ export function NovaCobranca({
           className="w-full rounded bg-surface-container border border-outline px-space-3 py-space-2 font-display text-display-lg-mobile text-on-surface tabular-nums focus:outline-none focus:border-carmim-600"
         />
         <span className="font-body text-body-sm text-on-surface-variant">
-          Em reais, como R$ 90,00; a cobrança é gravada em centavos.
+          Em reais, como R$ 90,00.
         </span>
         {erros.valor !== undefined && (
           <p
@@ -577,7 +579,7 @@ export function NovaCobranca({
             erro={erros.vencimento}
           />
         </div>
-        <div className="flex flex-col gap-space-2">
+        <div className="flex flex-col gap-space-1">
           <label
             htmlFor={repeticaoId}
             className="font-label text-label-lg text-on-surface"
@@ -666,8 +668,9 @@ export function NovaCobranca({
 
         {modo === 'categoria' && (
           <p className="font-body text-body-sm text-on-surface-variant text-pretty">
-            Todos os atletas ativos de {nomeDaCategoria} recebem uma
-            cobrança com este título, valor e vencimento.
+            {categoriaSemAtletas
+              ? `${nomeDaCategoria} ainda não tem atletas ativos para cobrar.`
+              : `Todos os atletas ativos de ${nomeDaCategoria} recebem uma cobrança com este título, valor e vencimento.`}
           </p>
         )}
 
@@ -815,7 +818,7 @@ export function NovaCobranca({
         type="submit"
         icone="send"
         carregando={enviando}
-        disabled={categoriaPedida === ''}
+        disabled={categoriaPedida === '' || categoriaSemAtletas}
         className="w-full rounded-md"
       >
         {rotuloDoEnvio}

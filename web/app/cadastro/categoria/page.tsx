@@ -316,7 +316,7 @@ function TelaCadastroCategoria() {
           // A decisão administrativa já encerrou a análise: A05 não
           // sobrescreve a ficha e A06 apresenta o estado resultante.
           setErro(
-            'A análise do cadastro já foi decidida pela administração. Veja o estado atual em A06.',
+            'A análise do cadastro já foi decidida pela administração.',
           );
           router.push('/cadastro/em-analise');
           return;

@@ -948,7 +948,7 @@ test('cadastros 3.4 B01 indicadores e grade Lançar', async ({ paginaAdmin }) =>
 
   const proximos = paginaAdmin.locator('section[aria-labelledby="proximos-titulo"]');
   await expect(
-    proximos.getByRole('heading', { name: `Próximos da ${linha.nome}`, exact: true }),
+    proximos.getByRole('heading', { name: 'Próximos compromissos', exact: true }),
   ).toBeVisible();
   await expect(proximos.getByRole('link', { name: 'Agenda de eventos', exact: true })).toHaveAttribute(
     'href',

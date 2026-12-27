@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { cx } from '@/lib/cx';
 import type { CategoriaDoPainel } from './categoria-compartilhada';
 
@@ -37,11 +38,23 @@ export function SeletorDeCategoria({
   selecionada,
   aoSelecionar,
 }: Props) {
+  const faixaRef = useRef<HTMLDivElement>(null);
+
+  // Quando as categorias não cabem, a faixa rola até a escolhida.
+  useEffect(() => {
+    const faixa = faixaRef.current;
+    const ativa = faixa?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!faixa || !ativa) return;
+    faixa.scrollLeft =
+      ativa.offsetLeft - (faixa.clientWidth - ativa.offsetWidth) / 2;
+  }, [selecionada, categorias.length]);
+
   return (
     <div
+      ref={faixaRef}
       role="group"
       aria-label="Categorias"
-      className="relative flex w-full flex-nowrap items-stretch gap-1 overflow-x-auto rounded-full bg-noite p-1 text-on-secondary"
+      className="no-scrollbar relative flex w-full flex-nowrap items-stretch gap-1 overflow-x-auto rounded-full bg-noite p-1 text-on-secondary"
     >
       {categorias.map((categoria) => {
         const ativa = categoria.id === selecionada;
@@ -71,7 +84,7 @@ export function SeletorDeCategoria({
             aria-describedby={descricaoId}
             onClick={() => aoSelecionar(categoria.id)}
             className={cx(
-              'siena-press relative z-10 flex min-h-[52px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-3 py-1.5 text-center transition-colors duration-micro',
+              'siena-press relative z-10 flex min-h-[52px] shrink-0 grow flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2.5 py-1.5 max-[374px]:px-1.5 text-center transition-colors duration-micro',
               ativa
                 ? 'bg-surface-container text-on-surface shadow-sm'
                 : 'text-pedra-300',

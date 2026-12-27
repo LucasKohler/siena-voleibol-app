@@ -513,7 +513,7 @@ export function FormularioDeEvento({
                   disabled={camposBloqueados}
                   onClick={() => setTipo(item.valor)}
                   className={cx(
-                    'siena-press flex min-h-[52px] items-center gap-space-2 rounded-lg border-2 p-space-3 text-left',
+                    'siena-press flex min-h-[52px] items-center gap-space-2 max-[374px]:gap-1.5 rounded-lg border-2 px-space-2 py-space-3 text-left',
                     ativo
                       ? 'border-carmim-600 bg-carmim-100'
                       : 'border-outline bg-surface-container',
@@ -522,7 +522,7 @@ export function FormularioDeEvento({
                   <span
                     aria-hidden="true"
                     className={cx(
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-sm',
+                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-sm max-[374px]:h-7 max-[374px]:w-7',
                       CLASSES_DO_ICONE_DO_TIPO[item.valor],
                     )}
                   >
@@ -531,7 +531,7 @@ export function FormularioDeEvento({
                       className="text-[18px]"
                     />
                   </span>
-                  <span className="font-label text-label-lg text-on-surface">
+                  <span className="font-label text-label-lg text-on-surface max-[374px]:text-[12px]">
                     {item.rotulo}
                   </span>
                 </button>

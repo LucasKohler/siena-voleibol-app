@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -36,6 +37,9 @@ type agendador struct {
 	passagem func(ctx context.Context, diaria bool) error
 	proximo  func(ctx context.Context, agora time.Time) (time.Time, bool, error)
 	sinal    chan struct{}
+	// descansaAte é o próximo instante com trabalho enquanto o agendador espera;
+	// nil durante uma passagem.
+	descansaAte atomic.Pointer[time.Time]
 }
 
 func novoAgendador(
@@ -50,10 +54,21 @@ func novoAgendador(
 // chegam antes de a passagem começar viram uma só, e um sinal durante a
 // passagem gera outra em seguida.
 func (a *agendador) sinalizar() {
+	a.descansaAte.Store(nil)
 	select {
 	case a.sinal <- struct{}{}:
 	default:
 	}
+}
+
+// despertar informa até quando o processo pode ser desligado sem atrasar nada.
+// ok é false com uma passagem em andamento ou um sinal ainda não atendido.
+func (a *agendador) despertar() (em time.Time, ok bool) {
+	ate := a.descansaAte.Load()
+	if ate == nil || len(a.sinal) > 0 {
+		return time.Time{}, false
+	}
+	return *ate, true
 }
 
 // rodar executa a rotina diária ao iniciar e segue até o fim do contexto.
@@ -61,6 +76,7 @@ func (a *agendador) rodar(ctx context.Context) {
 	var proximaDiaria time.Time
 	falhas := 0
 	for ctx.Err() == nil {
+		a.descansaAte.Store(nil)
 		// A passagem que começa agora já atende o sinal pendente.
 		select {
 		case <-a.sinal:
@@ -87,12 +103,19 @@ func (a *agendador) rodar(ctx context.Context) {
 				alvo = instante
 			}
 		}
+		descansaAte := alvo
 		if err != nil {
-			alvo = a.relogio().Add(esperasAposFalha[min(falhas, len(esperasAposFalha)-1)])
+			agora := a.relogio()
+			alvo = agora.Add(esperasAposFalha[min(falhas, len(esperasAposFalha)-1)])
+			// Desligar o processo zera a contagem de falhas: quem o religa usa
+			// logo o maior intervalo, para um banco fora do ar por dias não o
+			// acordar a cada minuto.
+			descansaAte = agora.Add(esperasAposFalha[len(esperasAposFalha)-1])
 			falhas++
 		} else {
 			falhas = 0
 		}
+		a.descansaAte.Store(&descansaAte)
 		a.esperar(ctx, alvo)
 	}
 }

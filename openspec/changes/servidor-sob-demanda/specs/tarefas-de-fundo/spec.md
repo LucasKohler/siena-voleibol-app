@@ -58,6 +58,28 @@ Sem pedidos dos usuários e sem tarefa devida, a API MUST NOT consultar o banco 
 - **WHEN** a API termina um processamento, a fila está vazia e a próxima tarefa é daqui a várias horas
 - **THEN** nenhuma consulta ao banco é feita pelas tarefas de fundo até essa hora
 
+### Requirement: Desligamento sem uso
+A API SHALL informar, em uma rota fora de `/api/` e sem consultar o banco, se há trabalho em andamento e o próximo instante em que precisa estar ligada. A hospedagem MAY desligar a API quando ela está parada e MUST religá-la a tempo desse instante ou no primeiro pedido, o que vier antes.
+
+#### Scenario: Lembrete com a API desligada
+- **WHEN** ninguém usa o app e o próximo lembrete é daqui a várias horas
+- **THEN** a API pode ser desligada, e é religada antes desse instante para o lembrete sair na hora
+
+#### Scenario: Pedido com a API desligada
+- **WHEN** alguém abre o app com a API desligada
+- **THEN** ela é religada e o pedido é atendido, sem erro para o usuário
+
+#### Scenario: Visitante sem sessão
+- **WHEN** chega um pedido sem sessão a uma rota que exige entrada
+- **THEN** a resposta é 401 sem religar a API nem acordar o banco
+
+### Requirement: Cópia diária do banco
+Com um bucket de backup configurado, a rotina diária SHALL guardar no máximo uma cópia do banco por dia, sem as sessões, e apagar as que têm mais de 30 dias somente depois de gravar uma nova. A falha da cópia MUST NOT impedir as outras tarefas.
+
+#### Scenario: Cópia falha
+- **WHEN** a cópia ou o envio falha
+- **THEN** nenhuma cópia existente é apagada, nenhuma incompleta é guardada e a falha fica no log
+
 ### Requirement: Recuperação de falhas e reinícios
 Se o banco estiver indisponível, a API SHALL tentar de novo em intervalos crescentes, de 1 até no máximo 15 minutos, sem encerrar o processo. Ao iniciar, SHALL processar o que ficou devido enquanto esteve parada. Reinício, repetição ou mais de uma réplica MUST NOT duplicar aviso, envio ou transição.
 

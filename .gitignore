@@ -4,6 +4,9 @@
 
 node_modules/
 .next/
+.open-next/
+.wrangler/
+.dev.vars*
 next-env.d.ts
 *.tsbuildinfo
 coverage/

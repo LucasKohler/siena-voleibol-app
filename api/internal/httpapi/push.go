@@ -225,6 +225,8 @@ type opcoesDoRoteador struct {
 	// sinalizarGravacao avisa o agendador depois de cada gravação concluída,
 	// fixado via ComSinalDeGravacao; nil desliga o aviso.
 	sinalizarGravacao func()
+	// despertar responde a rota interna do sono, fixado via ComDespertar.
+	despertar func() (time.Time, bool)
 }
 
 // ComTransporteDePush substitui somente o push.Transporte do serviço de push

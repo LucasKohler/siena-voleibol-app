@@ -31,9 +31,9 @@ import {
 //
 // A página muda de estado conforme o fragmento, então o teste ajusta
 // window.location antes de renderizar. A API é sintética e não é chamada de
-// verdade. O import é dinâmico porque o arquivo só nasce em 14.2; antes disso
-// o teste "A20 existe" falha com asserção e os demais cenários ficam
-// aguardando a página, sem quebrar a compilação do web.
+// verdade. O import é dinâmico para a coleta não quebrar se o arquivo sumir:
+// nesse caso o teste "A20 existe" falha e os demais cenários também falham,
+// sem verde silencioso.
 
 const CAMINHO_DA_PAGINA_A20 = ['..', 'app', 'recuperar-senha', 'page'].join('/');
 const CAMINHO_DO_CONSUMO = '/api/auth/recuperacao';
@@ -173,7 +173,7 @@ describe('A20 existe no app', () => {
   });
 });
 
-describe.skipIf(PaginaA20 === null)('A20 · Recuperar senha', () => {
+describe('A20 · Recuperar senha', () => {
   it('sem segredo orienta o contato com a administração e volta ao login', () => {
     renderA20();
 

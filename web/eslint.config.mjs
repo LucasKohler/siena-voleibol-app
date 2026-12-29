@@ -6,7 +6,7 @@ import globals from 'globals';
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts']),
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts', '.open-next/**', '.wrangler/**']),
   {
     files: ['public/sw.js'],
     languageOptions: { globals: globals.serviceworker },

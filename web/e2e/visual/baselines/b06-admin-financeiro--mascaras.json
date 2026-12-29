@@ -5,78 +5,78 @@
     {
       "rotulo": "valor recebido do resumo mensal relativo às confirmações de outros casos",
       "x": 36,
-      "y": 230,
+      "y": 226,
       "width": 207,
       "height": 44
     },
     {
       "rotulo": "atualização do PIX relativa ao instante da seed",
       "x": 37,
-      "y": 684,
+      "y": 680,
       "width": 316,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Masculino Competição)",
       "x": 24,
-      "y": 117,
-      "width": 92,
+      "y": 113,
+      "width": 88,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Masculino Competição)",
-      "x": 57,
-      "y": 85,
+      "x": 53,
+      "y": 81,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Masculino Base)",
-      "x": 119,
-      "y": 117,
-      "width": 82,
+      "x": 115,
+      "y": 113,
+      "width": 78,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Masculino Base)",
-      "x": 142,
-      "y": 85,
+      "x": 134,
+      "y": 81,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Feminino Competição)",
-      "x": 204,
-      "y": 117,
-      "width": 88,
+      "x": 196,
+      "y": 113,
+      "width": 84,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Feminino Competição)",
-      "x": 233,
-      "y": 85,
+      "x": 221,
+      "y": 81,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Feminino Base)",
-      "x": 295,
-      "y": 117,
-      "width": 76,
+      "x": 283,
+      "y": 113,
+      "width": 72,
       "height": 20
     },
     {
       "rotulo": "badge de pendências do seletor (Feminino Base)",
-      "x": 312,
-      "y": 85,
+      "x": 296,
+      "y": 81,
       "width": 63,
       "height": 26
     },
     {
       "rotulo": "contagem de atletas do seletor (Categoria E2E Sem Elegíveis)",
-      "x": 374,
-      "y": 117,
-      "width": 16,
+      "x": 358,
+      "y": 113,
+      "width": 32,
       "height": 20
     }
   ]

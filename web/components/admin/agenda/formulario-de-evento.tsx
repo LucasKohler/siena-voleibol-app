@@ -27,6 +27,7 @@ import {
   horaCivilDe,
   horaCivilValida,
 } from './formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // Formulário de publicação e edição de B08. A data e a hora são civis de
 // São Paulo e seguem como texto para a API. Na criação, a audiência começa
@@ -58,7 +59,7 @@ type Props = {
 const CLASSE_DE_ENTRADA =
   'min-h-[52px] w-full min-w-0 rounded-md border border-outline bg-surface-container px-space-4 font-label text-[15px] text-on-surface tabular-nums focus:border-carmim-600 focus:outline-none focus:ring-2 focus:ring-carmim-600/20 disabled:opacity-60';
 
-const ICONES_DO_TIPO: Record<TipoDoEvento, string> = {
+const ICONES_DO_TIPO: Record<TipoDoEvento, NomeDeIcone> = {
   game: 'emoji_events',
   friendly: 'sports_volleyball',
   tryout: 'person_search',
@@ -512,7 +513,7 @@ export function FormularioDeEvento({
                   disabled={camposBloqueados}
                   onClick={() => setTipo(item.valor)}
                   className={cx(
-                    'siena-press flex min-h-[52px] items-center gap-space-2 rounded-lg border-2 p-space-3 text-left',
+                    'siena-press flex min-h-[52px] items-center gap-space-2 max-[374px]:gap-1.5 rounded-lg border-2 px-space-2 py-space-3 text-left',
                     ativo
                       ? 'border-carmim-600 bg-carmim-100'
                       : 'border-outline bg-surface-container',
@@ -521,7 +522,7 @@ export function FormularioDeEvento({
                   <span
                     aria-hidden="true"
                     className={cx(
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-sm',
+                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-sm max-[374px]:h-7 max-[374px]:w-7',
                       CLASSES_DO_ICONE_DO_TIPO[item.valor],
                     )}
                   >
@@ -530,7 +531,7 @@ export function FormularioDeEvento({
                       className="text-[18px]"
                     />
                   </span>
-                  <span className="font-label text-label-lg text-on-surface">
+                  <span className="font-label text-label-lg text-on-surface max-[374px]:text-[12px]">
                     {item.rotulo}
                   </span>
                 </button>

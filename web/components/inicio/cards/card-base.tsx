@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icone } from '@/components/ui/icone';
 import { cx } from '@/lib/cx';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 type VarianteCard = 'padrao' | 'alerta';
 
@@ -23,7 +24,7 @@ const CLASSES_DO_TITULO_POR_VARIANTE: Record<VarianteCard, string> = {
 type Props = {
   id: string;
   titulo: string;
-  icone: string;
+  icone: NomeDeIcone;
   cartao: string;
   children: ReactNode;
   href?: string;

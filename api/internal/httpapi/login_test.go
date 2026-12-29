@@ -191,6 +191,7 @@ func TestLoginPorEmailETelefone(t *testing.T) {
 				t.Fatalf("o login da conta %q não emitiu o cookie %q", caso.conta.ID, nomeDoCookie)
 			}
 			exigirAtributosDoCookie(t, cookie, false)
+			exigirCookiePersistente(t, cookie)
 			exigirCookieOpaco(t, cookie, caso.conta, caso.identificador)
 
 			// A sessão emitida pelo login é a mesma consultada pelo Next.

@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 
 import { CONTAS, ETAPAS } from './fixtures/dados';
-import { executarCicloControlado } from './fixtures/financeiro';
 import { testComPapeis } from './fixtures/papeis';
 import {
+  aguardarEncerramentoDaDisponibilidade,
   avisosDaEtapa,
   cancelarSeAtiva,
   corpoDeEtapa,
@@ -355,24 +355,6 @@ testComPapeis(
     await expect(recado).toHaveText('');
   },
 );
-
-async function aguardarEncerramentoDaDisponibilidade(
-  paginaAdmin: Page,
-  etapaId: string,
-  revisao: number,
-): Promise<void> {
-  // No modo controlado o ticker é substituído pelo ciclo explícito.
-  if (process.env.SIENA_E2E_CONTRATO_TEMPO === '1') {
-    await executarCicloControlado();
-  }
-  // O ciclo normal pode persistir o fechamento até um minuto após o prazo.
-  await expect
-    .poll(async () => {
-      const etapa = await detalharEtapaDoAdmin(paginaAdmin, etapaId);
-      return { estado: etapa.estado, revisao: etapa.revisao };
-    }, { timeout: 75_000, intervals: [250, 500, 1000, 2000] })
-    .toEqual({ estado: 'closed_waiting_list', revisao });
-}
 
 testComPapeis(
   '4.2 B05 e A16: montagem, publicação atômica, lista por papel e avisos da etapa',

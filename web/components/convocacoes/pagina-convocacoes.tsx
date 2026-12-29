@@ -31,6 +31,7 @@ import {
   type EtapaDoAdmin,
   type ListaPublicadaDoAtleta,
 } from './convocacoes-api';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao';
 type AbaDeConvocacoes = 'disponibilidade' | 'convocados';
@@ -135,7 +136,6 @@ export function PaginaConvocacoes() {
   const pedidoDoDetalhe = useRef(0);
   const pedidoDaListaPublicada = useRef(0);
   const mutacaoEmAndamento = useRef(false);
-  const ultimaRevalidacao = useRef(0);
   // Último detalhe aplicado à tela: quando uma releitura traz outra etapa
   // ou outra revisão da disponibilidade, o formulário em curso é
   // descartado porque a revisão capturada já não vale.
@@ -613,33 +613,12 @@ export function PaginaConvocacoes() {
 
   // Recuperar o foco revalida a lista e o detalhe (conflito e prazo
   // alheios entram pela releitura).
-  useEffect(() => {
-    function revalidar() {
-      const instante = Date.now();
-      if (instante - ultimaRevalidacao.current < 500) {
-        return;
-      }
-      ultimaRevalidacao.current = instante;
-      setAgora(new Date());
-      setCarregandoListaPublicada(true);
-      setTentativaDaLista((valor) => valor + 1);
-      setTentativaDoDetalhe((valor) => valor + 1);
-    }
-
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    window.addEventListener('focus', revalidar);
-
-    return () => {
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-      window.removeEventListener('focus', revalidar);
-    };
-  }, []);
+  useRevalidacao(() => {
+    setAgora(new Date());
+    setCarregandoListaPublicada(true);
+    setTentativaDaLista((valor) => valor + 1);
+    setTentativaDoDetalhe((valor) => valor + 1);
+  });
 
   // O relógio local fecha a janela no instante exato do prazo da etapa
   // carregada: um timeout agendado para a fronteira, em vez de esperar o

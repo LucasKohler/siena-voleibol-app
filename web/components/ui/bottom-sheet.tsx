@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Icone } from './icone';
 
 type BottomSheetProps = {
   aberto: boolean;
@@ -88,7 +89,7 @@ export function BottomSheet({ aberto, titulo, aoFechar, children }: BottomSheetP
         aria-modal="true"
         aria-labelledby={idTitulo}
         tabIndex={-1}
-        className="siena-sheet-panel relative z-10 w-full max-w-[390px] max-h-[90dvh] overflow-y-auto rounded-t-xl bg-surface-container px-space-5 pt-space-3 pb-space-6 flex flex-col gap-space-4 shadow-[0_-8px_24px_rgba(22,17,15,0.2)]"
+        className="siena-sheet-panel relative z-10 w-full max-w-[390px] max-h-[90dvh] overflow-y-auto [scrollbar-color:#D9CFC9_transparent] [scrollbar-width:thin] rounded-t-xl bg-surface-container px-space-5 pt-space-3 pb-space-6 flex flex-col gap-space-4 shadow-[0_-8px_24px_rgba(22,17,15,0.2)]"
       >
         <div className="shrink-0 w-10 h-1 rounded-full bg-outline-variant mx-auto" />
         <div className="flex items-start justify-between gap-space-3">
@@ -101,9 +102,7 @@ export function BottomSheet({ aberto, titulo, aoFechar, children }: BottomSheetP
             onClick={aoFechar}
             className="siena-press shrink-0 w-10 h-10 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              close
-            </span>
+            <Icone nome="close" className="text-[20px]" />
           </button>
         </div>
         {children}

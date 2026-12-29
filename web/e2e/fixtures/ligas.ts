@@ -5,6 +5,8 @@
 
 import { expect, type Page } from '@playwright/test';
 
+import { executarCicloControlado } from './financeiro';
+
 export interface Leitura<T> {
   status: number;
   corpo: T;
@@ -246,6 +248,29 @@ export async function detalharEtapaDoAdmin(
   const leitura = await lerJson<EtapaLiga>(pagina, 'GET', `/api/admin/etapas/${etapaId}`);
   expect(leitura.status, JSON.stringify(leitura.corpo)).toBe(200);
   return leitura.corpo;
+}
+
+/**
+ * Espera o servidor fechar a etapa cujo prazo passou. O fechamento sobe a
+ * revisão, então publicar antes dele seria recusado como conflito.
+ */
+export async function aguardarEncerramentoDaDisponibilidade(
+  paginaAdmin: Page,
+  etapaId: string,
+  revisao: number,
+): Promise<EtapaLiga> {
+  // No modo controlado não há tarefas de fundo: o ciclo é explícito.
+  if (process.env.SIENA_E2E_CONTRATO_TEMPO === '1') {
+    await executarCicloControlado();
+  }
+  // As tarefas de fundo persistem o fechamento segundos após o prazo.
+  await expect
+    .poll(async () => {
+      const etapa = await detalharEtapaDoAdmin(paginaAdmin, etapaId);
+      return { estado: etapa.estado, revisao: etapa.revisao };
+    }, { timeout: 15_000, intervals: [250, 500, 1000, 2000] })
+    .toEqual({ estado: 'closed_waiting_list', revisao });
+  return detalharEtapaDoAdmin(paginaAdmin, etapaId);
 }
 
 export async function editarEtapa(

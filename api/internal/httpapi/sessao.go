@@ -42,6 +42,9 @@ func NovoRoteadorComSessao(
 		}
 	}
 	mux := novoMux(pronto)
+	if opcoesDoRoteador.despertar != nil {
+		mux.HandleFunc(caminhoDoSono, consultarSono(opcoesDoRoteador.despertar))
+	}
 	// O serviço de cadastro usa o mesmo pool das sessões e atende tanto as
 	// rotas de A03–A05 quanto a retirada do recibo no logout. O serviço de push
 	// lê o trio VAPID do ambiente no momento da construção; sem ele o canal
@@ -262,7 +265,7 @@ func NovoRoteadorComSessao(
 	mux.Handle("PUT "+caminhoPushSubscription, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaDePush(sessoes, inscreverPush(servicoDePush))))))
 	mux.Handle("DELETE "+caminhoPushSubscription, privada(protegerOrigem(sessoes, sessoes.Carregar(ExigirAtletaDePush(sessoes, revogarPush(servicoDePush))))))
 
-	return ComMiddlewares(comErrosJSON(mux), log)
+	return ComMiddlewares(comSinalDeGravacao(comErrosJSON(mux), opcoesDoRoteador.sinalizarGravacao), log)
 }
 
 // privada mantém identidade e sessão fora de cache compartilhado, inclusive nas

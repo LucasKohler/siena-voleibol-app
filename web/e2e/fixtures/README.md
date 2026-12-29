@@ -169,7 +169,7 @@ Composição da 1.4: o binário dedicado (`-tags e2econtrole`, só no modo
 controlado) alimenta sessões de autenticação, roteador (treinos, ligas,
 agenda e financeiro via `httpapi.ComRelogio`) e executores do ciclo com
 uma única fonte de tempo mutável; o ciclo manual usa o instantâneo
-fixado para os executores existentes, e a passagem periódica é desligada
+fixado para os executores existentes, e o agendador é desligado
 nesse modo para não disputar as contagens. O listener de controle é
 separado das rotas públicas, só escuta em loopback e morre com o processo
 da execução ao fim da run. O relógio começa na parede e só congela no
@@ -177,7 +177,7 @@ primeiro `PUT /relogio` explícito — o binário dedicado sem endereço de
 controle (sem listener) segue permanentemente na parede, sem congelar
 no instante da subida. O binário padrão não tem a tag nem o listener:
 com `SIENA_E2E_CONTROLE_ADDR` presente ele se recusa a subir, e o runner
-comprova no modo padrão a passagem inicial do ciclo periódico no log da
+comprova no modo padrão a passagem inicial das tarefas de fundo no log da
 API; no caminho padrão cada etapa do ciclo (liga, vencimentos, guarda)
 consulta o relógio vivo na sua vez, e só a passagem disparada sob
 controle usa um único instantâneo para todas as etapas. A decisão de

@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { cx } from '../../lib/cx';
 import { Icone } from './icone';
+import type { NomeDeIcone } from './icones-usados';
 
 export type VarianteBotao = 'primario' | 'secundario' | 'fantasma';
 export type FormatoBotao = 'bloco' | 'pilula';
@@ -22,7 +23,7 @@ const CLASSES_POR_VARIANTE: Record<VarianteBotao, string> = {
 export type PropsBotao = ButtonHTMLAttributes<HTMLButtonElement> & {
   variante: VarianteBotao;
   formato?: FormatoBotao;
-  icone?: string;
+  icone?: NomeDeIcone;
   carregando?: boolean;
 };
 

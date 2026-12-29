@@ -133,6 +133,11 @@
           "titulo": "sessão: cookie HttpOnly Lax Path=/, logout pela origem encerra e origem inválida não altera"
         },
         {
+          "cenario": "Login e logout pela origem do app",
+          "arquivo": "e2e/identidade.spec.ts",
+          "titulo": "sessão: login de atleta e de admin vale 30 dias no navegador"
+        },
+        {
           "cenario": "Origem inválida",
           "arquivo": "e2e/identidade.spec.ts",
           "titulo": "sessão: cookie HttpOnly Lax Path=/, logout pela origem encerra e origem inválida não altera"

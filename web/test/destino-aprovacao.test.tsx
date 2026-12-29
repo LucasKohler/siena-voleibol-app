@@ -161,7 +161,13 @@ function semEnvioAutomatico() {
   expect(notificacoes.exibicao).not.toHaveBeenCalled();
   expect(notificacoes.registroDoServiceWorker).not.toHaveBeenCalled();
 
+  // O sino só lê a contagem de avisos (GET); isso não é envio.
   const caminhosDeEnvio = cenario.chamadas
+    .filter(
+      (chamada) =>
+        urlDaChamada(chamada).pathname !== '/api/notificacoes' ||
+        (chamada.init?.method ?? 'GET').toUpperCase() !== 'GET',
+    )
     .map((chamada) => urlDaChamada(chamada).pathname)
     .filter((caminho) =>
       /notifica|push|mensage|email|whatsapp|aviso|boas-vindas|welcome/i.test(
@@ -411,6 +417,7 @@ describe('Aprovação em B02 · sem envio automático', () => {
       caminhos.every(
         (caminho) =>
           caminho === '/api/admin/cadastros' ||
+          caminho === '/api/notificacoes' ||
           caminho === `/api/admin/cadastros/${ID_DA_APROVACAO}/aprovar`,
       ),
     ).toBe(true);

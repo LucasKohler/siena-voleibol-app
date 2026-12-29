@@ -713,6 +713,7 @@ func TestGoogleContaVinculadaEntraPelaIdentidadeDoProvedor(t *testing.T) {
 		t.Fatalf("a entrada vinculada não emitiu o cookie %q", nomeDoCookie)
 	}
 	exigirAtributosDoCookie(t, sessao, false)
+	exigirCookiePersistente(t, sessao)
 
 	estado := decodificarEstado(t, buscar(t, a.servidor, caminhoDaSessao, sessao))
 	if estado.UsuarioID != vinculada.ID {
@@ -758,6 +759,7 @@ func TestGooglePrimeiroAcessoValidoGuardaRascunhoParaA04(t *testing.T) {
 	}
 
 	// A conta só nasce ao confirmar A05; antes disso não há sessão autenticada.
+	exigirCookieDoNavegador(t, sessao)
 	a.exigirNaoAutenticado(t, sessao)
 
 	rascunho := a.lerRascunho(t, sessao)

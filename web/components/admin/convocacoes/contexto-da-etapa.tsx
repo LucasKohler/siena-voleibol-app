@@ -5,6 +5,7 @@ import {
 } from '../etapas/etapa-admin-api';
 import { formatarDataEHoraAbsoluta } from '../etapas/formato';
 import { SeloDeEstado } from '../etapas/selo-de-estado';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // Contexto da etapa escolhida em B05: liga, título, situação efetiva pelo
 // prazo, início, local, prazo da disponibilidade e previsão de publicação,
@@ -23,7 +24,7 @@ function LinhaDeInformacao({
   rotulo,
   valor,
 }: {
-  icone: string;
+  icone: NomeDeIcone;
   rotulo: string;
   valor: string | null;
 }) {

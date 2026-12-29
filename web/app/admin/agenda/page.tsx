@@ -28,6 +28,7 @@ import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // B08 · Gestão de eventos da agenda. A página parte da categoria
 // compartilhada com B01/B02/B03/B04 (a mesma chave por conta, com o
@@ -281,25 +282,9 @@ function ConteudoDaAgenda() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoriaDaPagina, tentativa]);
 
-  // Revalidação ao recuperar o foco ou voltar à aba visível, sem canal de
-  // tempo real: a lista relê o estado confirmado pela API.
-  useEffect(() => {
-    function revalidar() {
-      setTentativa((valor) => valor + 1);
-    }
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
-    window.addEventListener('focus', revalidar);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    return () => {
-      window.removeEventListener('focus', revalidar);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-    };
-  }, []);
+  // Revalidação ao voltar para a tela, sem canal de tempo real: a lista relê
+  // o estado confirmado pela API.
+  useRevalidacao(() => setTentativa((valor) => valor + 1));
 
   // Trocar a categoria compartilhada (inclusive por outra aba) fecha o
   // formulário e a confirmação, que pertencem ao recorte em que foram

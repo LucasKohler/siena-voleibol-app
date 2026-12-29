@@ -481,6 +481,25 @@ async function esperarHomeEstavel(pagina: Page): Promise<void> {
   );
 }
 
+/** Mês da baseline revisada de A08: o título do card é "Dezembro no Siena". */
+const INICIO_FIXO_DA_AGENDA = '2026-12-21T19:00:00Z';
+
+/**
+ * O título do card da agenda sai do mês dos itens ("Dezembro no Siena", ou
+ * "Próximos no Siena" quando a lista cruza meses) e fica fora das máscaras.
+ * Os itens continuam vindo da API; só a data deles é fixada, para o título
+ * não depender do dia da execução. A regra do título é dos testes de unidade.
+ */
+async function fixarMesDaAgenda(pagina: Page): Promise<void> {
+  await pagina.route('**/api/atleta/agenda/proximos', async (rota) => {
+    const resposta = await rota.fetch();
+    expect(resposta.status(), 'GET /api/atleta/agenda/proximos').toBe(200);
+    const corpo = (await resposta.json()) as { itens: { inicio: string }[] };
+    const itens = corpo.itens.map((item) => ({ ...item, inicio: INICIO_FIXO_DA_AGENDA }));
+    await rota.fulfill({ response: resposta, json: { ...corpo, itens } });
+  });
+}
+
 /**
  * A07/A08 (3.3): Home da categoria do titular, sem carregamento. A variante
  * base (A08) omite a etapa de liga e tem três cards; a de competição (A07)
@@ -496,6 +515,7 @@ async function abrirInicio(
 ): Promise<MascaraRetangulo[]> {
   await entrarComConta(pagina, chaveDaConta);
   await pagina.clock.install({ time: new Date(INSTANTE_VISUAL_FIXO) });
+  await fixarMesDaAgenda(pagina);
   await pagina.goto(caso.rotaApp);
   await esperarHomeEstavel(pagina);
   await esperarEstavel(pagina);
@@ -525,8 +545,8 @@ async function abrirInicio(
       'prazo de resposta da etapa aberta (relativo ao instante da seed)',
     )),
   );
-  // A agenda varia com o dia da execução: máscara cada item visível, sem
-  // cobrir o título do card nem a ação do link Ver agenda.
+  // Os itens da agenda variam com o dia da execução: máscara cada item visível,
+  // sem cobrir o título do card (mês fixado acima) nem o link Ver agenda.
   mascaras.push(
     ...(await medirTodosSeVisiveis(
       pagina.locator('[data-card="agenda"] ul > li'),

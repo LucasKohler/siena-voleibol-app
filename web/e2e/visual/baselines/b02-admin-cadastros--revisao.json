@@ -6,15 +6,15 @@
   "rotaApp": "/admin/cadastros?category_id=masc_comp",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
-    "data": "2026-12-20",
+    "revisor": "Lucas Kohler (antes e depois conferido lado a lado)",
+    "data": "2026-12-27",
     "sha256Html": "ecc21f8085d045c7e9ef1503bea62e044a8875ad1d1e6b5c7077ac038be4e9c0",
-    "revisaoGit": "e9557d96e5ecb05d41899abd062807b1489acab7",
+    "revisaoGit": "adef12a5aace2cca5bc3bcda085f4e6a04aa3c08",
     "sha256ReferenciaPng": "d7502176a004d2cf08b0f80690424980d8b2144eb6ea229676675e3b36957e2f",
-    "sha256AppPng": "835651be1f5377e88b379ad0677034ccddbdf26962e2171a2debe6d697b23a16",
-    "sha256Mascaras": "a6b85322d6996af18b4837fb94220a06ac26ee946060b47cab7feb9d86cebc6e",
+    "sha256AppPng": "d904fd8dbbe6f0467b294e1cbf5b7ed9a4d27f7b052e1862e40abf1a331e3807",
+    "sha256Mascaras": "e2ace4d6be8d60e7be02851dc4c66c48bec5062209bf4de6b64e266492ffb393",
     "navegador": "160.0.8195.19",
-    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas. Baseline do app trocada em 2026-12-27 após a correção visual do painel do admin, aprovada pelo Lucas."
   },
   "mascaras": [
     "contagens de atletas e badges de pendências do seletor de categoria (dados mutáveis por contas descartáveis)",

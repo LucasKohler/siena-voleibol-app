@@ -38,14 +38,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/autenticacao"
+	"github.com/LucasKohler/siena-voleibol-app/api/internal/backup"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/config"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/db"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/financeiro"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/httpapi"
-	"github.com/LucasKohler/siena-voleibol-app/api/internal/push"
 	"github.com/LucasKohler/siena-voleibol-app/api/internal/servidor"
 )
 
@@ -135,10 +133,11 @@ func servir() error {
 	}
 	sessoes := autenticacao.NovasSessoes(pool, origemWeb, seguro, opcoes...)
 
-	// O ciclo de lembretes acompanha o processo da API: uma passagem ao iniciar
-	// e outra aproximadamente a cada minuto, ambas interrompidas pelo mesmo
-	// contexto de desligamento. O canal de push é montado fora do roteador para
-	// compartilhar a configuração VAPID e o pool com o dreno da fila.
+	// As tarefas de fundo acompanham o processo da API: uma passagem ao iniciar,
+	// depois de cada gravação e no instante em que algo for devido, todas
+	// interrompidas pelo mesmo contexto de desligamento. O canal de push é
+	// montado fora do roteador para compartilhar a configuração VAPID e o pool
+	// com o dreno da fila.
 	servicoDePush, opcoesDePush, encerrarPush, errPush := montarPushDaComposicao(sessoes, os.Getenv, log)
 	if errPush != nil {
 		return errPush
@@ -152,9 +151,14 @@ func servir() error {
 		log.Error("armazenamento dos comprovantes indisponível para a guarda", "erro", errArmazenamento)
 		armazenamentoDaGuarda = nil
 	}
-	dependencias := dependenciasDoCiclo{pool: pool, servicoDePush: servicoDePush, armazenamento: armazenamentoDaGuarda, log: log}
+	copia, err := backup.NovoServico(cfg.S3, os.Getenv(backup.VariavelBucket), cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	dependencias := dependenciasDoCiclo{pool: pool, servicoDePush: servicoDePush, armazenamento: armazenamentoDaGuarda, limparSessoes: sessoes.LimparVencidas, copia: copia, log: log}
 	executarCicloControlado := func(ctxCiclo context.Context) (resumoDoCicloGlobal, error) {
-		return executarCicloGlobal(ctxCiclo, dependencias, relogioE2E.Agora, true)
+		resumo, err := executarCicloGlobal(ctxCiclo, dependencias, relogioE2E.Agora, true, true)
+		return resumo, errors.Join(err, resumo.falhaDaGuarda)
 	}
 	encerrarControle, errControle := subirControleE2E(os.Getenv("SIENA_E2E_CONTROLE_ADDR"), log, relogioE2E, executarCicloControlado)
 	if errControle != nil {
@@ -162,10 +166,11 @@ func servir() error {
 	}
 	defer encerrarControle()
 
-	var pararJob func()
+	var pararJob, sinalizarGravacao func()
+	var despertar func() (time.Time, bool)
 	var encerrouJob <-chan struct{}
 	if modoControlado {
-		// Sem passagem periódica: um disparo automático no instante fixado
+		// Sem agendador nem sinal: um disparo automático no instante fixado
 		// disputaria as contagens que o caso congelado lê do ciclo manual.
 		// O runner encerra o processo (e com ele o listener) ao fim da run.
 		pararJob = func() {}
@@ -175,7 +180,7 @@ func servir() error {
 	} else {
 		jobCtx, parar := context.WithCancel(ctx)
 		pararJob = parar
-		encerrouJob = iniciarCicloDeLembretes(jobCtx, pool, servicoDePush, armazenamentoDaGuarda, log)
+		sinalizarGravacao, despertar, encerrouJob = iniciarTarefasDeFundo(jobCtx, dependencias)
 	}
 
 	// O contrato S3_* já validado pelo config.Load é fixado na montagem do
@@ -185,6 +190,8 @@ func servir() error {
 	opcoesDoRoteador := []httpapi.OpcaoDoRoteador{
 		httpapi.ComConfiguracaoS3(cfg.S3),
 		httpapi.ComRelogio(relogioE2E.Agora),
+		httpapi.ComSinalDeGravacao(sinalizarGravacao),
+		httpapi.ComDespertar(despertar),
 	}
 	opcoesDoRoteador = append(opcoesDoRoteador, opcoesDePush...)
 	err = servidor.Rodar(ctx, cfg.Addr, httpapi.NovoRoteadorComSessao(log, pronto, sessoes, opcoesDoRoteador...), log)
@@ -196,9 +203,6 @@ func servir() error {
 	return err
 }
 
-// intervaloDoCicloDeLembretes é o período aproximado entre passagens do job.
-const intervaloDoCicloDeLembretes = time.Minute
-
 // prazoDaGuardaNoCiclo é o orçamento do estágio da guarda dentro de uma
 // passagem do ciclo: o mesmo prazo interno de ProcessarGuardaDeComprovantes.
 // Com contexto próprio, um storage pendurado encerra só o estágio — o
@@ -206,46 +210,65 @@ const intervaloDoCicloDeLembretes = time.Minute
 // e o lock transacional da guarda é liberado no fim da tentativa.
 const prazoDaGuardaNoCiclo = 30 * time.Second
 
-// iniciarCicloDeLembretes sobe a goroutine do job e devolve o canal que fecha
-// quando ela termina. A prontidão das tabelas é conferida antes de cada
-// passagem; enquanto o banco não estiver migrado, o ciclo é adiado sem derrubar
-// a API. O log agrega apenas contagens e duração, nunca material de inscrição.
-func iniciarCicloDeLembretes(ctx context.Context, pool *pgxpool.Pool, servico *push.Servico, armazenamento *financeiro.Armazenamento, log *slog.Logger) <-chan struct{} {
-	encerrou := make(chan struct{})
-	go func() {
-		defer close(encerrou)
-
-		executar := func() {
-			_, _ = executarCicloGlobal(ctx, dependenciasDoCiclo{pool: pool, servicoDePush: servico, armazenamento: armazenamento, log: log}, time.Now, false)
-		}
-		prontoParaExecutar := func() bool {
-			if err := db.Pronto(ctx, pool); err != nil {
+// iniciarTarefasDeFundo sobe o agendador e devolve a função que o avisa de uma
+// gravação, a que diz até quando o processo pode dormir e o canal que fecha
+// quando ele termina. A prontidão das tabelas é
+// conferida só até o primeiro sucesso; enquanto o banco não estiver migrado, a
+// passagem é adiada sem derrubar a API. O log agrega apenas contagens e
+// duração, nunca material de inscrição.
+func iniciarTarefasDeFundo(ctx context.Context, dependencias dependenciasDoCiclo) (sinalizar func(), despertar func() (time.Time, bool), encerrou <-chan struct{}) {
+	bancoPronto := false
+	passagem := func(ctx context.Context, diaria bool) error {
+		if !bancoPronto {
+			if err := db.Pronto(ctx, dependencias.pool); err != nil {
 				if ctx.Err() == nil {
-					log.Warn("ciclo de lembretes adiado até o banco ficar pronto", "erro", err)
+					dependencias.log.Warn("ciclo de lembretes adiado até o banco ficar pronto", "erro", err)
 				}
-				return false
+				return err
 			}
-			return true
+			bancoPronto = true
 		}
+		_, err := executarCicloGlobal(ctx, dependencias, time.Now, false, diaria)
+		if diaria && ctx.Err() == nil {
+			copiarBancoDoDia(ctx, dependencias)
+		}
+		return err
+	}
+	proximo := func(ctx context.Context, agora time.Time) (time.Time, bool, error) {
+		instante, ha, err := proximoTrabalho(ctx, dependencias.pool, agora)
+		if err != nil && ctx.Err() == nil {
+			dependencias.log.Error("cálculo da próxima tarefa de fundo falhou", "erro", err)
+		}
+		return instante, ha, err
+	}
 
-		if prontoParaExecutar() {
-			executar()
-		}
-
-		relogio := time.NewTicker(intervaloDoCicloDeLembretes)
-		defer relogio.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-relogio.C:
-				if prontoParaExecutar() {
-					executar()
-				}
-			}
-		}
+	tarefas := novoAgendador(time.Now, passagem, proximo)
+	fim := make(chan struct{})
+	go func() {
+		defer close(fim)
+		tarefas.rodar(ctx)
 	}()
-	return encerrou
+	return tarefas.sinalizar, tarefas.despertar, fim
+}
+
+// prazoDoBackup limita a cópia diária, que roda depois dos lembretes da mesma
+// passagem para nunca os atrasar.
+const prazoDoBackup = 5 * time.Minute
+
+// copiarBancoDoDia faz o backup. A falha só vai para o log: a cópia é tentada de
+// novo na próxima rotina diária, sem repetir o trabalho da passagem.
+func copiarBancoDoDia(ctx context.Context, dependencias dependenciasDoCiclo) {
+	ctx, cancelar := context.WithTimeout(ctx, prazoDoBackup)
+	defer cancelar()
+	inicio := time.Now()
+	feita, err := dependencias.copia.Executar(ctx, inicio.In(fusoDaRotina))
+	if err != nil {
+		dependencias.log.Error("backup diário falhou", "erro", err, "copia_gravada", feita)
+		return
+	}
+	if feita {
+		dependencias.log.Info("backup diário", "duracao_ms", time.Since(inicio).Milliseconds())
+	}
 }
 
 // migrar roda o subcomando de migração com a mesma configuração do servidor.

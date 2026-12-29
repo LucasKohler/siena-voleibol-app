@@ -883,6 +883,31 @@ test.describe('identidade 3.1', () => {
     await irParaB02(paginaAdmin);
   });
 
+  test('sessão: login de atleta e de admin vale 30 dias no navegador', async ({
+    browser,
+    paginaAdmin,
+  }) => {
+    const exigirTrintaDias = async (pagina: Page) => {
+      const cookies = await pagina.context().cookies(pagina.url());
+      const validade = cookies.find((c) => c.name === 'siena_sessao')?.expires ?? -1;
+      const dias = (validade - Date.now() / 1000) / 86_400;
+      expect(dias).toBeGreaterThan(29.9);
+      expect(dias).toBeLessThanOrEqual(30.01);
+    };
+
+    await exigirTrintaDias(paginaAdmin);
+    const sessao = await abrirSessaoComCredenciais(
+      browser,
+      CONTAS.mascCompTitular.identificador,
+      SENHA_ATLETA_E2E,
+    );
+    try {
+      await exigirTrintaDias(sessao.pagina);
+    } finally {
+      await sessao.contexto.close();
+    }
+  });
+
   test('sessão: cookie HttpOnly Lax Path=/, logout pela origem encerra e origem inválida não altera', async ({
     browser,
   }) => {

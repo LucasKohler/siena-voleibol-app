@@ -10,6 +10,7 @@ import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Card } from '@/components/ui/card';
 import { Icone } from '@/components/ui/icone';
+import { cx } from '@/lib/cx';
 import { horaIsoParaHoraBR, isoParaDataBR } from '@/lib/formato-data-hora';
 import { useCategoriaDoAdmin } from './categoria-compartilhada';
 import { useAdminId } from './contexto-admin';
@@ -21,6 +22,8 @@ import {
 } from './painel-api';
 import { SeletorDeCategoria } from './seletor-de-categoria';
 import { dataCivilDe, horaCivilDe } from './treinos/formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 // B01 · Painel administrativo, conforme screens/b01-admin-painel/AdminPainel.html
 // e D6. A API devolve as quatro categorias na ordem publicada, com zeros, e os
@@ -36,7 +39,7 @@ const COMPROMISSOS_VAZIOS: CompromissoDoPainel[] = [];
 
 const ESTILO_DO_COMPROMISSO: Record<
   string,
-  { icone: string; rotulo: string; cor: string; fundo: string }
+  { icone: NomeDeIcone; rotulo: string; cor: string; fundo: string }
 > = {
   treino: {
     icone: 'assignment',
@@ -171,23 +174,7 @@ export function PaginaAdminPainel() {
 
   // Atualização ao recuperar o foco, como D6 exige: os totais são confirmados
   // pela API sem protocolo de tempo real, inclusive depois de decisões de B02.
-  useEffect(() => {
-    function aoRecuperarFoco() {
-      setTentativa((valor) => valor + 1);
-    }
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        setTentativa((valor) => valor + 1);
-      }
-    }
-
-    window.addEventListener('focus', aoRecuperarFoco);
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    return () => {
-      window.removeEventListener('focus', aoRecuperarFoco);
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-    };
-  }, []);
+  useRevalidacao(() => setTentativa((valor) => valor + 1));
 
   const linhas = painel?.categorias ?? LINHAS_VAZIAS;
   const presencaMediaPercentual = painel?.presencaMediaPercentual ?? null;
@@ -424,7 +411,14 @@ export function PaginaAdminPainel() {
                   <Icone nome="assignment_turned_in" className="text-[20px]" />
                 </div>
                 <div className="flex flex-col">
-                  <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+                  <span
+                    className={cx(
+                      'font-headline text-on-surface tabular-nums',
+                      presencaMediaPercentual === null
+                        ? 'text-title-lg'
+                        : 'text-headline-lg',
+                    )}
+                  >
                     {presencaMediaPercentual === null
                       ? 'Sem dados'
                       : `${presencaMediaPercentual}%`}
@@ -552,7 +546,7 @@ export function PaginaAdminPainel() {
                   id="proximos-titulo"
                   className="font-headline text-headline-md text-on-surface"
                 >
-                  Próximos da {selecionada.nome}
+                  Próximos compromissos
                 </h2>
                 <Link
                   href={`/admin/agenda?category_id=${encodeURIComponent(selecionada.id)}`}

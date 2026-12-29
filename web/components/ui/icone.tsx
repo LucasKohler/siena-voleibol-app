@@ -1,7 +1,8 @@
 import { cx } from '../../lib/cx';
+import type { NomeDeIcone } from './icones-usados';
 
 export type PropsIcone = {
-  nome: string;
+  nome: NomeDeIcone;
   className?: string;
 };
 

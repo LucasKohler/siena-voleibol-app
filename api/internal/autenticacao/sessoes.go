@@ -38,9 +38,13 @@ const (
 	// recibo por esse mesmo hash do token anterior.
 	chaveRecibo = "cadastro_recibo"
 
-	// duracaoDaSessao é a validade absoluta de uma sessão, renovada na rotação
-	// do token (login, mudança de nível e conclusão do cadastro).
-	duracaoDaSessao = 24 * time.Hour
+	// duracaoSemConta é a validade da sessão que ainda não tem conta confirmada,
+	// como o rascunho de cadastro. Ela também termina com o navegador.
+	duracaoSemConta = 24 * time.Hour
+
+	// duracaoDaConta é a validade absoluta da sessão autenticada, contada da
+	// entrada e igual para todos os papéis. O uso não a estende.
+	duracaoDaConta = 30 * 24 * time.Hour
 )
 
 // Estado é o que o Next precisa para decidir a etapa do usuário: identidade,
@@ -110,13 +114,14 @@ func ComRevogacaoNoLogout(ctx context.Context, revogar RevogacaoNoLogout) contex
 func NovasSessoes(pool *pgxpool.Pool, origemWeb string, seguro bool, opcoes ...OpcaoDeSessao) *Sessoes {
 	gerenciador := scs.New()
 	gerenciador.Store = novoArmazenamentoDeSessoes(pool)
-	gerenciador.Lifetime = duracaoDaSessao
+	gerenciador.Lifetime = duracaoSemConta
 	// Guarda só o hash do token na tabela sessions: um vazamento do banco não
 	// entrega sessões válidas.
 	gerenciador.HashTokenInStore = true
 	// Cookie de sessão do spec: HttpOnly, SameSite=Lax, Path=/ e Secure fora
-	// de localhost. Sem Persist ele é de sessão do navegador; o logout revoga a
-	// sessão no servidor e manda o navegador apagar o cookie.
+	// de localhost. Sem Persist ele é de sessão do navegador até Promover ligar
+	// a validade da conta; o logout revoga a sessão no servidor e manda o
+	// navegador apagar o cookie.
 	gerenciador.Cookie = scs.SessionCookie{
 		Name:     NomeDoCookie,
 		HttpOnly: true,
@@ -156,8 +161,20 @@ type armazenamentoDeSessoes struct {
 	pool *pgxpool.Pool
 }
 
+// A limpeza periódica da biblioteca fica desligada: ela consultaria o banco a
+// cada 5 minutos mesmo sem uso. LimparVencidas faz o trabalho na rotina diária.
 func novoArmazenamentoDeSessoes(pool *pgxpool.Pool) *armazenamentoDeSessoes {
-	return &armazenamentoDeSessoes{PostgresStore: pgxstore.New(pool), pool: pool}
+	return &armazenamentoDeSessoes{PostgresStore: pgxstore.NewWithCleanupInterval(pool, 0), pool: pool}
+}
+
+// LimparVencidas apaga as sessões fora da validade e devolve quantas eram. É só
+// higiene: a leitura da sessão já ignora as vencidas.
+func (s *Sessoes) LimparVencidas(ctx context.Context) (int, error) {
+	resultado, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE expiry < now()`)
+	if err != nil {
+		return 0, fmt.Errorf("limpar as sessões vencidas: %w", err)
+	}
+	return int(resultado.RowsAffected()), nil
 }
 
 // DeleteCtx substitui a exclusão padrão quando o contexto traz uma revogação
@@ -199,7 +216,8 @@ func (s *Sessoes) Carregar(proximo http.Handler) http.Handler {
 // SCS pode persistir uma sessão marcada como Modified numa resposta de erro,
 // então uma falha na rotação não pode deixar a identidade gravada. Depois do
 // token novo, qualquer rascunho de cadastro ou vínculo OAuth anterior é
-// descartado; A05 regrava só o marcador mínimo de conclusão.
+// descartado; A05 regrava só o marcador mínimo de conclusão. A sessão passa a
+// valer duracaoDaConta e o cookie sobrevive ao fechamento do navegador.
 func (s *Sessoes) Promover(ctx context.Context, usuarioID string, versao int) error {
 	if usuarioID == "" {
 		return errors.New("promover a sessão: identidade vazia")
@@ -213,6 +231,8 @@ func (s *Sessoes) Promover(ctx context.Context, usuarioID string, versao int) er
 	s.limparEstadoDeCadastro(ctx)
 	s.gerenciador.Put(ctx, chaveUsuario, usuarioID)
 	s.gerenciador.Put(ctx, chaveVersao, strconv.Itoa(versao))
+	s.gerenciador.SetDeadline(ctx, time.Now().Add(duracaoDaConta))
+	s.gerenciador.RememberMe(ctx, true)
 	return nil
 }
 
@@ -224,6 +244,9 @@ func (s *Sessoes) AbrirRascunhoLocal(ctx context.Context, valor string) error {
 	if err := s.gerenciador.RenewToken(ctx); err != nil {
 		return fmt.Errorf("abrir o rascunho local: renovar o token: %w", err)
 	}
+	// O token novo volta o prazo a duracaoSemConta, mas preserva os valores da
+	// sessão, inclusive a persistência de uma conta anterior.
+	s.gerenciador.RememberMe(ctx, false)
 	s.limparEstadoDeCadastro(ctx)
 	s.gerenciador.Remove(ctx, chaveUsuario)
 	s.gerenciador.Remove(ctx, chaveVersao)

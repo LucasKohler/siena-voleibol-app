@@ -24,6 +24,7 @@ import {
   horaCivilDe,
   horaCivilValida,
 } from './formato';
+import type { NomeDeIcone } from '@/components/ui/icones-usados';
 
 // Formulário de lançamento e edição de B04, na hierarquia do protótipo
 // AdminEtapa.html (liga, título, data e hora, local, prazo, previsão e vagas)
@@ -88,7 +89,7 @@ type CampoComIconeProps = {
   id: string;
   nome: string;
   rotulo: string;
-  icone: string;
+  icone: NomeDeIcone;
   valor: string;
   desabilitado: boolean;
   aoDigitar: (valor: string) => void;

@@ -38,6 +38,7 @@ import {
   type RespostaDoTreino,
   type TreinoDaSemana,
 } from './treino-api';
+import { useRevalidacao } from '@/lib/use-revalidacao';
 
 type Tela = 'carregando' | 'conteudo' | 'restrito' | 'sessao';
 
@@ -97,7 +98,6 @@ export function PaginaTreino() {
   const mutacaoEmAndamento = useRef(false);
   const statusRef = useRef<HTMLParagraphElement | null>(null);
   const tituloRef = useRef<HTMLHeadingElement | null>(null);
-  const ultimaRevalidacao = useRef(0);
 
   function definirSelecao(id: string | null) {
     idSelecionadoRef.current = id;
@@ -522,33 +522,15 @@ export function PaginaTreino() {
 
   // Recuperar o foco revalida a carga e o prazo; o intervalo só atualiza o
   // relógio local para fechar as ações no instante `início − 3h`.
+  useRevalidacao(() => {
+    setAgora(new Date());
+    setTentativaDaLista((valor) => valor + 1);
+    setTentativaDoDetalhe((valor) => valor + 1);
+  });
+
   useEffect(() => {
-    function revalidar() {
-      const instante = Date.now();
-      if (instante - ultimaRevalidacao.current < 500) {
-        return;
-      }
-      ultimaRevalidacao.current = instante;
-      setAgora(new Date());
-      setTentativaDaLista((valor) => valor + 1);
-      setTentativaDoDetalhe((valor) => valor + 1);
-    }
-
-    function aoMudarVisibilidade() {
-      if (document.visibilityState === 'visible') {
-        revalidar();
-      }
-    }
-
-    document.addEventListener('visibilitychange', aoMudarVisibilidade);
-    window.addEventListener('focus', revalidar);
     const intervalo = window.setInterval(() => setAgora(new Date()), 30_000);
-
-    return () => {
-      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
-      window.removeEventListener('focus', revalidar);
-      window.clearInterval(intervalo);
-    };
+    return () => window.clearInterval(intervalo);
   }, []);
 
   useEffect(() => {

@@ -6,15 +6,15 @@
   "rotaApp": "/login",
   "revisao": {
     "status": "revisada",
-    "revisor": "Pi (lote 3.4, revisão pós-Stitch)",
-    "data": "2026-12-20",
+    "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+    "data": "2026-12-27",
     "sha256Html": "72a92937e3f7b26bd3622b74380002647b2dacdf79f034c8dd9300ab280ed05a",
-    "revisaoGit": "e9557d96e5ecb05d41899abd062807b1489acab7",
+    "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
     "sha256ReferenciaPng": "0f39e74c1c011283779864c22eaf8c8c341319416061375288310c56220a136c",
-    "sha256AppPng": "bbbd951e5c6b7645e537401283aac084c6dd7855728ccc7d2e52defbed3f3e68",
+    "sha256AppPng": "765c5810fe1c268bf9bd26a1fd80a56e873dbb528b5efac64d795b16d706564f",
     "sha256Mascaras": "d56bf9c3654b670bd357cb9a226afcaf9b5a55d94eb3378cec95d96b1003cb68",
     "navegador": "160.0.8195.19",
-    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas."
+    "decisao": "Registrar o par pós-Stitch como baseline de regressão do lote 3.4; as máscaras cobrem apenas dados mutáveis e as divergências de regra ou estado ficam documentadas. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
   },
   "mascaras": [],
   "divergencias": [

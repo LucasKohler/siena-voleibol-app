@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import escudo from '../../assets/images/escudo_ae_siena.png';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Icone } from '@/components/ui/icone';
+import { loginComGoogleLigado } from '@/lib/login-google';
 import { consultarSessao } from '@/lib/sessao';
 import { destinoPosAutenticacao } from '@/lib/sessao-api';
 
@@ -79,42 +80,44 @@ export default async function PaginaInicial() {
                 <span className="font-label text-label-lg">Entrar</span>
               </Link>
 
-              <form action="/api/auth/google/start" method="post">
-                <button
-                  type="submit"
-                  className="siena-press min-h-[52px] w-full rounded-md bg-on-primary/10 hover:bg-on-primary/15 border border-on-primary/15 text-on-primary flex items-center justify-center gap-space-3 px-space-5"
-                >
-                  <svg
-                    className="h-5 w-5 shrink-0"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
+              {loginComGoogleLigado() && (
+                <form action="/api/auth/google/start" method="post">
+                  <button
+                    type="submit"
+                    className="siena-press min-h-[52px] w-full rounded-md bg-on-primary/10 hover:bg-on-primary/15 border border-on-primary/15 text-on-primary flex items-center justify-center gap-space-3 px-space-5"
                   >
-                    <path
-                      fill="#EA4335"
-                      d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"
-                    />
-                    <path
-                      fill="#4285F4"
-                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"
-                    />
-                  </svg>
-                  <span className="font-label text-label-lg text-[15px]">
-                    Continuar com Google
-                  </span>
-                </button>
-              </form>
+                    <svg
+                      className="h-5 w-5 shrink-0"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        fill="#EA4335"
+                        d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"
+                      />
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"
+                      />
+                    </svg>
+                    <span className="font-label text-label-lg text-[15px]">
+                      Continuar com Google
+                    </span>
+                  </button>
+                </form>
+              )}
 
               <div className="pt-space-2 flex flex-col items-center gap-space-2">
                 <span className="font-body text-body-sm text-pedra-300">
-                  Sou novo no Siena ·
+                  Sou novo no Siena
                 </span>
                 <Link
                   href="/cadastro/acesso"

@@ -257,7 +257,7 @@ describe('Fidelidade visual de Cobranças e PIX do atleta', () => {
     const pagarTudo = screen.getByText('Pagar tudo');
     expect(pagarTudo.closest('a, button')).not.toBeNull();
 
-    expect(screen.getByText(/Chave PIX do clube/i)).toBeInTheDocument();
+    expect(screen.getByText('Código PIX do clube')).toBeInTheDocument();
     await waitFor(() =>
       expect(codigoLegivelNo(document, CODIGO_PIX)).toBe(true),
     );

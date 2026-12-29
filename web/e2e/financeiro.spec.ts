@@ -578,18 +578,18 @@ test.describe('financeiro 5.1', () => {
     expect(resumoAntesDaLista, 'resumo em aberto antes da lista de cobranças').toBe(true);
 
     const blocoPix = titular.pagina.locator('section').filter({
-      hasText: 'Chave PIX do clube (CNPJ)',
+      hasText: 'Código PIX do clube',
     });
     await expect(blocoPix).toBeVisible();
     if (pix.codigo_pix === null) {
       await expect(blocoPix).toContainText(
         'Código PIX indisponível: o clube ainda não configurou o PIX.',
       );
-      await expect(blocoPix.getByRole('button', { name: 'Copiar chave PIX' })).toHaveCount(0);
+      await expect(blocoPix.getByRole('button', { name: 'Copiar código PIX do clube' })).toHaveCount(0);
       return;
     }
-    await expect(blocoPix.getByLabel('Chave PIX do clube')).toHaveValue(pix.codigo_pix);
-    const copiar = blocoPix.getByRole('button', { name: 'Copiar chave PIX' });
+    await expect(blocoPix.getByRole('textbox', { name: 'Código PIX do clube' })).toHaveValue(pix.codigo_pix);
+    const copiar = blocoPix.getByRole('button', { name: 'Copiar código PIX do clube' });
     await expect(copiar).toBeVisible();
     await expect(copiar.locator('.material-symbols-outlined')).toHaveText('content_copy');
     await copiar.click();

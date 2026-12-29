@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { BotaoSair } from '@/components/sessao/botao-sair';
 import { Botao } from '@/components/ui/botao';
 import { Icone } from '@/components/ui/icone';
+import { loginComGoogleLigado } from '@/lib/login-google';
 import { avaliarSenha, criteriosFaltando } from '@/lib/senha';
 
 // A03 · Crie seu acesso, conforme screens/a03-cadastro-acesso/CadastroAcesso.html
@@ -287,48 +288,52 @@ export default function PaginaCadastroAcesso() {
         </Botao>
       </form>
 
-      <div className="flex items-center gap-space-3 text-on-surface-variant">
-        <span className="h-px flex-1 bg-outline" aria-hidden="true" />
-        <span className="font-body text-body-sm">ou</span>
-        <span className="h-px flex-1 bg-outline" aria-hidden="true" />
-      </div>
+      {loginComGoogleLigado() && (
+        <>
+          <div className="flex items-center gap-space-3 text-on-surface-variant">
+            <span className="h-px flex-1 bg-outline" aria-hidden="true" />
+            <span className="font-body text-body-sm">ou</span>
+            <span className="h-px flex-1 bg-outline" aria-hidden="true" />
+          </div>
 
-      <div className="flex flex-col gap-space-3 items-center">
-        <form action="/api/auth/google/start" method="post" className="w-full">
-          <Botao
-            variante="secundario"
-            type="submit"
-            className="w-full min-h-[52px] rounded"
-          >
-            <svg
-              className="h-5 w-5 shrink-0"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                fill="#EA4335"
-                d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"
-              />
-            </svg>
-            Cadastrar com Google
-          </Botao>
-        </form>
-        <p className="font-body text-body-sm text-on-surface-variant text-center">
-          Com Google, seu nome já vem preenchido.
-        </p>
-      </div>
+          <div className="flex flex-col gap-space-3 items-center">
+            <form action="/api/auth/google/start" method="post" className="w-full">
+              <Botao
+                variante="secundario"
+                type="submit"
+                className="w-full min-h-[52px] rounded"
+              >
+                <svg
+                  className="h-5 w-5 shrink-0"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#EA4335"
+                    d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.44 2.64 1.54 6.5l3.66 2.84C6.06 6.73 8.79 5 12 5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.2 14.66A7.2 7.2 0 0 1 4.82 12c0-.93.16-1.83.38-2.66L1.54 6.5A11.96 11.96 0 0 0 0 12c0 1.93.46 3.75 1.54 5.5l3.66-2.84z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.21 0-5.94-1.73-6.8-4.34L1.54 17.5C3.44 21.36 7.39 24 12 24z"
+                  />
+                </svg>
+                Cadastrar com Google
+              </Botao>
+            </form>
+            <p className="font-body text-body-sm text-on-surface-variant text-center">
+              Com Google, seu nome já vem preenchido.
+            </p>
+          </div>
+        </>
+      )}
 
       <div className="flex items-center justify-center gap-space-1 pt-space-2">
         <span className="font-body text-body-sm text-on-surface-variant">

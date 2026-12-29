@@ -536,21 +536,21 @@ export function ListaDeCobrancas({
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-space-1">
                 <span className="font-body text-body-sm text-on-surface-variant">
-                  Chave PIX do clube (CNPJ)
+                  Código PIX do clube
                 </span>
                 {estadoDoPix === 'carregando' ? (
                   <span
                     role="status"
                     className="font-body text-body-sm text-on-surface-variant"
                   >
-                    Carregando a chave PIX…
+                    Carregando o código PIX…
                   </span>
                 ) : estadoDoPix === 'erro' ? (
                   <span
                     role="alert"
                     className="font-body text-body-sm text-carmim-800"
                   >
-                    Não foi possível carregar a chave PIX do clube.
+                    Não foi possível carregar o código PIX do clube.
                   </span>
                 ) : codigoPix === null ? (
                   <span
@@ -564,7 +564,7 @@ export function ListaDeCobrancas({
                     readOnly
                     rows={2}
                     value={codigoPix}
-                    aria-label="Chave PIX do clube"
+                    aria-label="Código PIX do clube"
                     spellCheck={false}
                     onFocus={(evento) => evento.currentTarget.select()}
                     className="w-full resize-none rounded border border-outline bg-surface-container px-space-2 py-space-1 font-body text-body-sm break-all text-on-surface focus:border-carmim-600 focus:outline-none"
@@ -575,7 +575,7 @@ export function ListaDeCobrancas({
                 <button
                   type="button"
                   onClick={() => void copiarChavePix()}
-                  aria-label="Copiar chave PIX"
+                  aria-label="Copiar código PIX do clube"
                   className="siena-press flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-carmim-100 px-space-3 font-label text-label-lg text-carmim-600"
                 >
                   <Icone

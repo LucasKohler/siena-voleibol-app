@@ -6,15 +6,15 @@
   "rotaApp": "/meu-perfil",
   "revisao": {
     "status": "revisada",
-    "revisor": "Codex (gate visual da 3.3)",
-    "data": "2026-12-15",
+    "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+    "data": "2026-12-27",
     "sha256Html": "f9ac30cbf7c46251ea7122b099fea895da8273810e16e4905efc09b03f72aa99",
-    "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
+    "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "599a03a0ad2aceed6cbdd80c775aa6e8277d676e42663f21cfc23dcba2c57938",
-    "sha256AppPng": "0df1314891f6c3584d7c8307887c506d58393f247927f0e6272344aab4f7adb7",
+    "sha256AppPng": "95eca016227dda56185749a85f4b70431256caf634f1cff276920c7587a12a5a",
     "sha256Mascaras": "5bd77d640e80eecf6a1a6a5ffe2698b6e3ad93a9c888b28c42e3fca54eb42742",
-    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
   },
   "mascaras": [],
   "divergencias": [

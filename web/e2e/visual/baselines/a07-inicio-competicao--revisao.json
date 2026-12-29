@@ -6,15 +6,15 @@
   "rotaApp": "/inicio",
   "revisao": {
     "status": "revisada",
-    "revisor": "Codex (gate visual da 3.3)",
-    "data": "2026-12-15",
+    "revisor": "Lucas Kohler (aprovação das correções visuais da atleta)",
+    "data": "2026-12-27",
     "sha256Html": "fcccf95ec60c49acc74e4aaca8fe8b183a60bdddc7994c2c3a52a1c8fee529ec",
-    "revisaoGit": "426cccb02452de49ab1d81a91cf2f5dc1a536a9a",
+    "revisaoGit": "fc0b490950cb33ba2dacb3d7d91ed2a5506b3c47",
     "navegador": "160.0.8195.19",
     "sha256ReferenciaPng": "812e2d5e56fb82b72449c6ad22add90cb38c6db3a4d462e14a8f582b4e18117f",
-    "sha256AppPng": "b7dec532fc13c08168e83a54a3f2c46a2bdbf100a395508b7753e88766147303",
-    "sha256Mascaras": "2c1648b60dc298a9daf7f39f7edf2755569c7bfb7719250b253f85eec44509a0",
-    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5."
+    "sha256AppPng": "62593893e91e1b748a2d56abeeb6d1c9343c002ea54d6d591c464f3c5240fd75",
+    "sha256Mascaras": "f889ebdc39127d5900421805ea660a873ad8ec1fb57de6906a3785be2f020828",
+    "decisao": "Registrar como baseline de regressão. Encaminhar as divergências de fidelidade ao aceite visual de produto da 7.5. Baseline do app trocada em 2026-12-27 após as correções visuais das telas da atleta, aprovadas pelo Lucas."
   },
   "mascaras": [
     "data e horário do próximo treino (relativos ao instante da seed)",

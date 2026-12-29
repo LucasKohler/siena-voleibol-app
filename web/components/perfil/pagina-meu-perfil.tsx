@@ -283,7 +283,7 @@ async function lerPerfil(): Promise<ResultadoDaLeitura> {
 }
 
 function classesDoCampo(invalido: boolean): string {
-  return `min-h-[48px] w-full rounded border bg-surface-container-low px-space-3 font-body text-body-lg font-semibold text-on-surface tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+  return `min-h-[44px] w-full rounded-md border bg-surface-container px-space-3 font-body text-body-lg text-on-surface tabular-nums focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
     invalido
       ? 'border-carmim-600'
       : 'border-outline focus:border-carmim-600'
@@ -305,7 +305,7 @@ function Campo({
     <div className="flex flex-col gap-space-1">
       <label
         htmlFor={id}
-        className="font-label text-[12px] text-on-surface-variant"
+        className="font-label text-label-lg text-on-surface"
       >
         {rotulo}
       </label>

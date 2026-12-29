@@ -59,7 +59,7 @@ em conversa nem em comando.
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Chave do R2 |
 | `S3_BACKUP_BUCKET` | `siena-backup`; sem ele não há backup |
 | `SIENA_PUSH_VAPID_PUBLIC_KEY`, `SIENA_PUSH_VAPID_PRIVATE_KEY`, `SIENA_PUSH_VAPID_CONTACT` | Chaves das notificações. **Nunca troque**: todas teriam de ativar de novo |
-| `SIENA_GOOGLE_CLIENT_ID`, `SIENA_GOOGLE_CLIENT_SECRET` | Login com Google, se usado |
+| `SIENA_GOOGLE_CLIENT_ID`, `SIENA_GOOGLE_CLIENT_SECRET` | Login com Google, se usado. O botão fica escondido: para mostrar, troque `NEXT_PUBLIC_LOGIN_GOOGLE` para `ligado` em `web/scripts/compilar-next-cloudflare.mjs` e publique |
 
 ## Publicar
 

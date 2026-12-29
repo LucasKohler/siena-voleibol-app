@@ -596,8 +596,8 @@ test('visual 5.3 A11: lista de cobranças em 390x844 confere com as referências
         pagina.getByText('Código PIX indisponível: o clube ainda não configurou o PIX.'),
       ).toBeVisible();
     } else {
-      await expect(pagina.getByLabel('Chave PIX do clube')).toHaveValue(pix.codigo_pix);
-      await expect(pagina.getByRole('button', { name: 'Copiar chave PIX' })).toBeVisible();
+      await expect(pagina.getByRole('textbox', { name: 'Código PIX do clube' })).toHaveValue(pix.codigo_pix);
+      await expect(pagina.getByRole('button', { name: 'Copiar código PIX do clube' })).toBeVisible();
     }
     const lista = pagina.getByRole('list', { name: 'Suas cobranças' });
     await expect(lista).toBeVisible();

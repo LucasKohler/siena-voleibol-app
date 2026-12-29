@@ -36,11 +36,11 @@ import { ToastProvider } from '../components/ui/toast';
 //
 // CONTRATO CONGELADO, esperado da implementação (2.4). O import é
 // dinâmico (caminho montado em variável, como em
-// recuperacao-senha.test.tsx) porque o componente só nasce em 2.4: antes
-// disso o teste "existe" falha por asserção e os cenários são pulados,
-// sem quebrar lint, typecheck nem a coleta dos demais arquivos. A lib
-// qrcode.react é importada do mesmo jeito dinâmico, pelo mesmo motivo:
-// sem ela, nada aqui vira erro de resolução de módulo na coleta.
+// recuperacao-senha.test.tsx) para a coleta dos demais arquivos não
+// quebrar se o módulo sumir: nesse caso o teste "existe" falha e os
+// cenários também falham, sem verde silencioso. A lib qrcode.react é
+// importada do mesmo jeito dinâmico: sem ela, a referência do QR falha
+// na asserção em vez de pular o caso.
 //
 //	Componente: web/components/financeiro/pagar-com-pix.tsx
 //	  'use client', export nomeado `PagarComPix` (sem default).
@@ -233,7 +233,7 @@ describe('A12 existe no app', () => {
   });
 });
 
-describe.skipIf(PagarComPix === null)('A12 · Pagar com PIX', () => {
+describe('A12 · Pagar com PIX', () => {
   it('QR codifica exatamente o conteúdo copiado, com toast e ícone de check', async () => {
     // userEvent.setup() substitui navigator.clipboard pelo stub dele,
     // então o setup vem ANTES do mock de clipboard: instalar o mock
